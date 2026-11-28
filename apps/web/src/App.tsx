@@ -58,6 +58,7 @@ import { createLocalApi } from './api/localApi.ts'
 // 자주 안 쓰는 화면은 따로 받음 (2026-11-28 최적화): 성능 시험 · 스프라이트 모아 보기 · 도감 → 첫 화면이 가벼워짐
 const Bench = lazy(() => import('./Bench.tsx').then((m) => ({ default: m.Bench })))
 const Codex = lazy(() => import('./Codex.tsx').then((m) => ({ default: m.Codex })))
+const ProbabilityGuide = lazy(() => import('./ProbabilityGuide.tsx').then((m) => ({ default: m.ProbabilityGuide })))
 const SpriteGallery = lazy(() => import('./SpriteGallery.tsx').then((m) => ({ default: m.SpriteGallery })))
 
 const MAPS = MAP_DEFS.map(parseMap)
@@ -1002,6 +1003,9 @@ export function App() {
                 <button onClick={() => void api.dev?.grantTickets(5).then(setAccount)}>
                   <Icon name="ticket" /> 티켓 모두 +5
                 </button>
+                <button onClick={() => void api.dev?.grantGold(500).then(setAccount)}>
+                  <Icon name="coin" /> 골드 +500
+                </button>
                 <button
                   onClick={() =>
                     void showConfirm({ title: '막사 다시 뽑기', message: '막사 병사를 모두 새로 뽑을까요? 배치도 지워져요.', ok: '다시 뽑기', danger: true }).then((y) => void (y && api.dev?.resetBarracks(`시험판-${Math.floor(Math.random() * 1e6)}`).then((a) => {
@@ -1192,6 +1196,14 @@ export function App() {
           onNext={() => openStage(stageNo + 1)}
           onRetry={() => openStage(stageNo)}
           onSelect={goSelect}
+          onBarracks={() => {
+            setTab('barracks')
+            goSelect()
+          }}
+          onShop={() => {
+            setTab('shop')
+            goSelect()
+          }}
         />
       )}
       {/* 자동 배치 확인 (2026-11-28) */}
@@ -1254,6 +1266,8 @@ export function App() {
             </div>
             {/* 일시정지 창에서도 소리 켜기/끄기·크기 (2026-11-28, 설정과 같은 값) */}
             <SoundSettings compact />
+            {/* 명장면 다시 보기 켜기/끄기도 여기서 (2026-11-29, 설정과 같은 값) */}
+            <ReplaySetting compact />
             <p className="dim">스테이지로 가면 지금 하던 판은 사라져요</p>
             <div className="row pause-row">
               <button
@@ -1687,7 +1701,7 @@ function DevCodeModal({ onClose, onOk }: { onClose: () => void; onOk: () => void
  * 도감은 메뉴를 누르면 들어가는 아래 화면 (← 설정 으로 돌아옴)
  */
 function SettingsPage({ cfg, onSecret }: { cfg: DefenseConfig; onSecret: () => void }) {
-  const [view, setView] = useState<'main' | 'codex' | 'guide'>('main')
+  const [view, setView] = useState<'main' | 'codex' | 'guide' | 'prob'>('main')
   // "정보" 제목을 1.5초 간격 안으로 이어서 DEV_TAPS 번 누르면 개발자 코드 창 (이스터에그, 겉으론 아무 반응 없음)
   const taps = useRef<number[]>([])
   const tapInfo = () => {
@@ -1707,6 +1721,18 @@ function SettingsPage({ cfg, onSecret }: { cfg: DefenseConfig; onSecret: () => v
           <b>능력 설명</b>
         </div>
         <AbilityGuide cfg={cfg} />
+      </>
+    )
+  if (view === 'prob')
+    return (
+      <>
+        <div className="settings-sub-head">
+          <BackButton label="설정" onClick={() => setView('main')} />
+          <b>확률 안내</b>
+        </div>
+        <Suspense fallback={<p className="dim">불러오는 중…</p>}>
+          <ProbabilityGuide cfg={cfg} />
+        </Suspense>
       </>
     )
   if (view === 'codex')
@@ -1742,6 +1768,14 @@ function SettingsPage({ cfg, onSecret }: { cfg: DefenseConfig; onSecret: () => v
             <Icon name="guide" /> 능력 설명
           </span>
           <small className="dim">능력치 계산 · 등급</small>
+          <i>›</i>
+        </button>
+        {/* 확률 안내 (2026-11-29): 뽑기·합성·보상 확률 공지 */}
+        <button onClick={() => setView('prob')}>
+          <span>
+            <Icon name="dice" /> 확률 안내
+          </span>
+          <small className="dim">뽑기 · 합성 · 보상</small>
           <i>›</i>
         </button>
       </section>
@@ -1817,11 +1851,12 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
 }
 
 /** 화면 설정: 결정적 순간 다시 보기 켜기/끄기 (기본 켜짐) */
-function ReplaySetting() {
+/** compact = 일시정지 창 안 (2026-11-29): 제목·설명 없이 한 줄 */
+function ReplaySetting({ compact }: { compact?: boolean } = {}) {
   const [on, setOn] = useState(() => getSoundPrefs().replay)
   return (
-    <section className="sound-settings">
-      <h3>화면</h3>
+    <section className={`sound-settings ${compact ? 'compact' : ''}`}>
+      {!compact && <h3>화면</h3>}
       <div className="sound-row">
         <div className="sound-line">
           <span className="sound-name">명장면 다시 보기</span>
@@ -1838,7 +1873,7 @@ function ReplaySetting() {
             <span className="sr">{on ? '켜짐' : '꺼짐'}</span>
           </button>
         </div>
-        <p className="dim setting-note">우두머리 처치 · 마지막 처치 · 마지막 통과를 확대해서 천천히 보여 줘요</p>
+        {!compact && <p className="dim setting-note">우두머리 처치 · 마지막 처치 · 마지막 통과를 확대해서 천천히 보여 줘요</p>}
       </div>
     </section>
   )

@@ -91,6 +91,12 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
       get unlockAll() {
         return getUnlockAll()
       },
+      async grantGold(n) {
+        const a = read()
+        const next = { ...a, gold: (a.gold ?? 0) + n }
+        write(next)
+        return next
+      },
       async grantTickets(n) {
         const a = read()
         const tickets = Object.fromEntries(Object.entries(a.tickets).map(([k, v]) => [k, v + n])) as Account['tickets']

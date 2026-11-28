@@ -446,10 +446,10 @@ function BarracksPopup(props: {
             <Icon name="close" />
           </button>
           <UnitDetail u={u} cfg={cfg} />
-          {/* 바로 쓰기 4개 (2026-11-28): 능력치 변경 보통·상급·최상급 · 특수능력 변경 — 등급 고르는 단계 없이 바로 */}
+          {/* 바로 쓰기 4개 (2026-11-28): 능력치 변경 보통·상급·최상급 · 특수능력 변경 — 등급 고르는 단계 없이 바로. 보통은 유지할 능력치가 없어 확인 단계 없이 바로 바뀜 (2026-11-29) */}
           <div className="ud-actions four">
             {STAT_GRADES.map((g) => (
-              <button key={g} className={`act stat grade-${g}`} disabled={props.tickets[g] < 1} onClick={() => props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] })}>
+              <button key={g} className={`act stat grade-${g}`} disabled={props.tickets[g] < 1} onClick={() => (STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
                 <span className="a-main">
                   <Icon name={TICKET_ICON[g]} /> 능력치 변경
                 </span>
@@ -460,9 +460,9 @@ function BarracksPopup(props: {
                 {props.tickets[g] > 0 && <b className="badge">{badgeText(props.tickets[g])}</b>}
               </button>
             ))}
-            {/* 4번째 칸: 특수능력 있으면 "변경", 없으면 "부여" (2026-11-28) */}
+            {/* 4번째 칸: 특수능력 있으면 "변경", 없으면 "부여" (2026-11-28). 누르면 확인 단계 없이 바로 (2026-11-29) */}
             {u.ability ? (
-              <button className="act ability" disabled={props.tickets.ability < 1} onClick={() => props.setPopup({ kind: 'abilityPick', unit: u })}>
+              <button className="act ability" disabled={props.tickets.ability < 1} onClick={() => void props.onAbility(u)}>
                 <span className="a-main">
                   <Icon name="sparkle" /> 특수능력 변경
                 </span>
@@ -470,7 +470,7 @@ function BarracksPopup(props: {
                 {props.tickets.ability > 0 && <b className="badge">{badgeText(props.tickets.ability)}</b>}
               </button>
             ) : (
-              <button className="act grant" disabled={props.tickets.abilityGrant < 1} onClick={() => props.setPopup({ kind: 'abilityPick', unit: u })}>
+              <button className="act grant" disabled={props.tickets.abilityGrant < 1} onClick={() => void props.onGrant(u)}>
                 <span className="a-main">
                   <Icon name="gift" /> 특수능력 부여
                 </span>
@@ -497,7 +497,7 @@ function BarracksPopup(props: {
               const keep = STAT_TICKET_KEEP[g]
               const n = props.tickets[g]
               return (
-                <button key={g} disabled={n < 1} onClick={() => props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] })}>
+                <button key={g} disabled={n < 1} onClick={() => (STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
                   <b>{GRADE_SHORT[g]}</b>
                   <span>{keep ? `${keep}개 골라 유지, 나머지 다시` : '4개 모두 다시'}</span>
                   <em>{n}장</em>

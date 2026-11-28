@@ -19,6 +19,8 @@ export interface GameApi {
   /** 시험판 전용 (서버엔 없음) */
   dev?: {
     grantTickets(n: number): Promise<Account>
+    /** 골드 n 더하기 (2026-11-29) */
+    grantGold(n: number): Promise<Account>
     resetBarracks(seed: string): Promise<Account>
     setBest(best: number): Promise<Account>
     /** 모든 데이터 초기화: 캐릭·기록·별·골드를 비우고 첫 시작 권을 새로 받음 (= 새 계정) */

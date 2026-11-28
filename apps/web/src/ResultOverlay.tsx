@@ -32,6 +32,9 @@ export function ResultOverlay(props: {
   onNext: () => void
   onRetry: () => void
   onSelect: () => void
+  /** 막사·상점 탭으로 바로 (2026-11-29) */
+  onBarracks: () => void
+  onShop: () => void
 }) {
   const { cleared, stars, stage, detail } = props
   return (
@@ -75,9 +78,15 @@ export function ResultOverlay(props: {
         )}
         {props.reward && props.reward.gold > 0 && (
           <div className="result-reward">
-            <span>
-              <Icon name="coin" /> +{props.reward.gold} 골드{props.reward.firstClear ? ' (처음 깬 탄)' : !cleared ? ' (도전 보상)' : ' (다시 깬 탄 1/10)'}
-              {props.reward.bossBonus ? <span className="dim"> · 우두머리 첫 처치 +{props.reward.bossBonus}</span> : null}
+            {/* 골드 한 줄 + 아래에 출처 뱃지 (2026-11-29 사용자): 최초 클리어 · 리클리어 · 도전 보상 · 우두머리 */}
+            <span className="reward-gold">
+              <span className="rg-amount">
+                <Icon name="coin" /> +{props.reward.gold} 골드
+              </span>
+              <span className="rg-badges">
+                <i className={props.reward.firstClear ? 'first' : cleared ? 'replay' : 'try'}>{props.reward.firstClear ? '최초 클리어' : cleared ? '리클리어' : '도전 보상'}</i>
+                {props.reward.bossBonus ? <i className="boss">우두머리 +{props.reward.bossBonus}</i> : null}
+              </span>
             </span>
             {props.reward.ticket && <span className="reward-ticket">
                 <Icon name="party" /> {props.reward.ticket} +1!
@@ -85,16 +94,23 @@ export function ResultOverlay(props: {
           </div>
         )}
         <div className="result-detail">{detail}</div>
-        <div className="result-buttons">
-          {cleared && (
+        {/* 버튼 줄 (2026-11-29 사용자): [다음 탄] / [다시 하기 · 스테이지로] / [막사로 · 상점으로] — 줄마다 칸을 똑같이 나눔 */}
+        {cleared && (
+          <div className="result-buttons result-row">
             <button className="primary inline" onClick={props.onNext}>
               다음 탄 ({stageName(stage + 1)}) →
             </button>
-          )}
+          </div>
+        )}
+        <div className="result-buttons result-row">
           <button className={cleared ? '' : 'primary inline'} onClick={props.onRetry}>
             {cleared ? '다시 하기' : '배치 바꿔서 다시'}
           </button>
           <button onClick={props.onSelect}>스테이지로</button>
+        </div>
+        <div className="result-buttons result-row">
+          <button onClick={props.onBarracks}>막사로</button>
+          <button onClick={props.onShop}>상점으로</button>
         </div>
       </div>
     </div>

@@ -1,0 +1,163 @@
+import { useMemo } from 'react'
+import {
+  ABILITY_KINDS,
+  BOSS_FIRST_CLEAR_GOLD,
+  DRAW_BONUS_BP,
+  FIRST_CLEAR_TICKET_TABLE,
+  MERGE_COST,
+  MERGE_LUCK_HIGH_BP,
+  MERGE_LUCK_TOP_BP,
+  REPLAY_GOLD_DIV,
+  REPLAY_TICKET_DIV,
+  STAR_GOLD_BP,
+  STAR_TICKET_BP,
+  STAT_TICKET_ABILITY_BP,
+  STAT_TIERS,
+  statTier,
+  TICKET_NAMES,
+  type DefenseConfig,
+  type TicketKind,
+} from '@def/defense'
+
+/**
+ * 확률 안내 (2026-11-29, 설정 > 정보).
+ * 숫자는 모두 게임 규칙(엔진) 값에서 바로 가져옴 → 규칙을 바꾸면 이 화면도 저절로 맞춰짐.
+ * 등급 확률은 능력치 조합을 전부 세서 계산 (능력치 4개가 각각 균등이라 조합마다 확률이 같음)
+ */
+const pct = (bp: number) => `${Number((bp / 100).toFixed(2))}%`
+const plain = (s: string) => s.replace(/ /g, ' ')
+
+export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
+  // 등급별 확률: 모든 능력치 조합을 셈
+  const tierOdds = useMemo(() => {
+    const count = new Map<number, number>()
+    let total = 0
+    for (let atk = cfg.atk.min; atk <= cfg.atk.max; atk++)
+      for (let range = cfg.range.min; range <= cfg.range.max; range++)
+        for (let attackSpeed = cfg.attackSpeed.min; attackSpeed <= cfg.attackSpeed.max; attackSpeed++)
+          for (let agility = cfg.agility.min; agility <= cfg.agility.max; agility++) {
+            const t = statTier(cfg, { atk, range, attackSpeed, agility }).tier
+            count.set(t, (count.get(t) ?? 0) + 1)
+            total++
+          }
+    return STAT_TIERS.map((t) => ({ ...t, bp: ((count.get(t.tier) ?? 0) * 10_000) / total }))
+  }, [cfg])
+  const stars = ['실패', '★', '★★', '★★★']
+  const ticketSum = FIRST_CLEAR_TICKET_TABLE.reduce((n, [, w]) => n + w, 0)
+
+  return (
+    <div className="prob-guide">
+      <p className="dim prob-intro">
+        뽑기·합성·보상에 쓰이는 확률이에요.
+        <br />
+        따로 적지 않은 것은 모두 같은 확률(균등)로 뽑아요.
+      </p>
+
+      <section>
+        <h3>병사 뽑기</h3>
+        <ul className="guide-list">
+          <li>
+            능력치 4개는 각각 따로, 범위 안의 값이 모두 같은 확률이에요.
+            <ul>
+              <li>
+                공격력 {cfg.atk.min}~{cfg.atk.max} · 사거리 {cfg.range.min}~{cfg.range.max}칸 · 공속 {cfg.attackSpeed.min}~{cfg.attackSpeed.max} · 민첩 {cfg.agility.min}~{cfg.agility.max}
+              </li>
+            </ul>
+          </li>
+          <li>특수능력이 붙을 확률: {pct(cfg.abilityChanceBp)}</li>
+          <li>
+            뽑기 덤: 한 명 뽑을 때마다 {pct(DRAW_BONUS_BP)} 확률로 {plain(TICKET_NAMES.statNormal)} +1
+          </li>
+        </ul>
+        <h4 className="prob-sub">등급(헬멧 색) 확률</h4>
+        <table className="prob-table">
+          <tbody>
+            {tierOdds.map((t) => (
+              <tr key={t.tier}>
+                <td>
+                  <b className={`tl-dot t${t.tier}`} /> {t.name}
+                </td>
+                <td className="dim">{t.min}점 ~</td>
+                <td className="num">{pct(Math.round(t.bp))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="dim prob-note">등급은 능력치 점수로 정해져요. 특수능력은 등급과 상관없어요.</p>
+      </section>
+
+      <section>
+        <h3>특수능력</h3>
+        <ul className="guide-list">
+          <li>
+            종류 {ABILITY_KINDS.length}가지가 모두 같은 확률이에요. (각 약 {pct(Math.round(10_000 / ABILITY_KINDS.length))})
+          </li>
+          <li>종류가 정해지면 수치(발동 확률·시간 등)도 그 종류의 후보 중에서 같은 확률로 뽑아요. 후보는 도감에서 볼 수 있어요.</li>
+          <li>특수능력 변경 티켓·특수능력 부여 티켓도 같은 방식이에요.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>능력치 변경 티켓</h3>
+        <ul className="guide-list">
+          <li>바꾸는 능력치는 병사 뽑기와 같은 범위에서 같은 확률로 다시 뽑아요.</li>
+          <li>보통은 4개 모두, 상급은 1개 · 최상급은 2개를 골라 그대로 두고 나머지를 다시 뽑아요.</li>
+          <li>특수능력이 없는 병사에 쓰면 {pct(STAT_TICKET_ABILITY_BP)} 확률로 특수능력이 생겨요. (보통·상급·최상급 모두)</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>합성</h3>
+        <ul className="guide-list">
+          <li>정해진 인원을 넣으면 그 티켓이 확정으로 나와요.</li>
+          <li>
+            {plain(TICKET_NAMES.statNormal)}({MERGE_COST.statNormal}명)만 장마다 행운이 있어요.
+            <ul>
+              <li>최상급으로 바뀜: {pct(MERGE_LUCK_TOP_BP)}</li>
+              <li>상급으로 바뀜: {pct(MERGE_LUCK_HIGH_BP)}</li>
+              <li>보통 그대로: {pct(10_000 - MERGE_LUCK_TOP_BP - MERGE_LUCK_HIGH_BP)}</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>스테이지 보상</h3>
+        <ul className="guide-list">
+          <li>
+            골드 = 기본 골드 × 별 배율
+            <ul>
+              <li>기본 골드 = 2 × (10 + 탄 번호), 예) 50탄 120</li>
+              <li>{stars.map((s, i) => `${s} ${pct(STAR_GOLD_BP[i]!)}`).reverse().join(' · ')}</li>
+              <li>리클리어(이미 깬 탄)는 1/{REPLAY_GOLD_DIV}</li>
+              <li>우두머리 탄을 처음 깨면 +{BOSS_FIRST_CLEAR_GOLD}</li>
+            </ul>
+          </li>
+          <li>
+            깨면 가끔 티켓 1장
+            <ul>
+              <li>
+                최초 클리어: {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]!)}`).join(' · ')}
+              </li>
+              <li>
+                리클리어: {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]! / REPLAY_TICKET_DIV)}`).join(' · ')}
+              </li>
+              <li>실패하면 티켓 없음</li>
+            </ul>
+          </li>
+        </ul>
+        <h4 className="prob-sub">티켓이 나오면 어떤 티켓?</h4>
+        <table className="prob-table">
+          <tbody>
+            {FIRST_CLEAR_TICKET_TABLE.map(([k, w]: readonly [TicketKind, number]) => (
+              <tr key={k}>
+                <td>{plain(TICKET_NAMES[k])}</td>
+                <td className="num">{pct((w * 10_000) / ticketSum)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  )
+}

@@ -81,11 +81,15 @@ export function mergeRewards(rng: Rng, target: TicketKind, count: number): Ticke
   return Array.from({ length: count / cost }, () => (target === 'statNormal' ? mergeReward(rng, 3)! : target))
 }
 
+/** 능력치 변경권(보통) 합성 행운 (basis point): 최상급 1% · 상급 5% (확률 안내 화면도 이 값을 씀) */
+export const MERGE_LUCK_TOP_BP = 100
+export const MERGE_LUCK_HIGH_BP = 500
+
 /** 3명 합성 = 능력치 변경권(보통), 단 1% 최상급 · 5% 상급이 대신 나옴 */
 export function mergeReward(rng: Rng, count: number): TicketKind | null {
   const base = MERGE_TABLE[count]
   if (!base) return null
   if (count !== 3) return base
   const r = rng.int(10_000)
-  return r < 100 ? 'statTop' : r < 600 ? 'statHigh' : 'statNormal'
+  return r < MERGE_LUCK_TOP_BP ? 'statTop' : r < MERGE_LUCK_TOP_BP + MERGE_LUCK_HIGH_BP ? 'statHigh' : 'statNormal'
 }
