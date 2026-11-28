@@ -88,9 +88,17 @@ export function ResultOverlay(props: {
                 {props.reward.bossBonus ? <i className="boss">우두머리 +{props.reward.bossBonus}</i> : null}
               </span>
             </span>
-            {props.reward.ticket && <span className="reward-ticket">
-                <Icon name="party" /> {props.reward.ticket} +1!
-              </span>}
+            {/* 티켓 덤: 획득 문구 + 아래 "보너스" 뱃지 (2026-11-29) */}
+            {props.reward.ticket && (
+              <span className="reward-gold reward-ticket">
+                <span className="rg-amount">
+                  <Icon name="party" /> {props.reward.ticket} +1!
+                </span>
+                <span className="rg-badges">
+                  <i className="bonus">보너스</i>
+                </span>
+              </span>
+            )}
           </div>
         )}
         <div className="result-detail">{detail}</div>
