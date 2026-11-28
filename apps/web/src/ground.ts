@@ -1,6 +1,7 @@
 import { FONT } from './format.ts'
 import { positionAt, type GameMap } from '@def/defense'
 import type { StageTheme } from './format.ts'
+import { canvasMb, freeCanvas } from './canvasMem.ts'
 
 /**
  * 판 바닥 그림 (풀밭 또는 얼음 + 부드러운 길 + 입구·출구). 맵·스킨마다 한 번 그려 두고 재사용.
@@ -10,7 +11,27 @@ import type { StageTheme } from './format.ts'
  */
 export type GroundMode = 'play' | 'prepare'
 
+/**
+ * 그려 둔 바닥 그림 (2026-11-29 고침): 최근에 쓴 GROUND_KEEP 장만 들고 있고, 밀려난 그림은 메모리를 바로 돌려줌.
+ * 예전엔 지우지 않고 계속 쌓았는데, "명장면 다시 보기" 확대 중엔 배율이 매 프레임 달라 프레임마다 새 그림(장당 4~17MB)이 생겨
+ * 한 판에 수백 MB 씩 쌓였음 → 휴대폰이 느려지던 원인. 지금은 배율을 0.25 단계로 맞추고(groundScale), 부르는 쪽도 확대 중엔 "최대 확대" 한 가지 배율만 씀
+ */
+const GROUND_KEEP = 3
+/** 바닥 그림 배율 상한 (판 좌표 1px 당 화면 픽셀). 이보다 크게 확대하면 그림을 늘려 씀 */
+const GROUND_MAX_SCALE = 4
 const cache = new Map<string, HTMLCanvasElement>()
+/** 바로 앞에 쓴 그림 (거의 매 프레임 같은 그림이라 순서 바꾸기를 건너뜀) */
+let lastKey = ''
+
+/** 필요한 배율 → 실제로 그려 둘 배율: 0.25 단계로 올림 (화면 폭이 조금 바뀔 때마다 새로 그리지 않게), 1 ~ GROUND_MAX_SCALE */
+export const groundScale = (want: number) => Math.min(GROUND_MAX_SCALE, Math.max(1, Math.ceil(want * 4 - 0.001) / 4))
+
+/** 지금 들고 있는 바닥 그림 수 · 메모리(MB) — 개발자 탭 "메모리" 표시용 */
+export function groundCacheStats(): { count: number; mb: number } {
+  let mb = 0
+  for (const cv of cache.values()) mb += canvasMb(cv)
+  return { count: cache.size, mb }
+}
 
 /** 칸마다 고정된 무작위 (장식 위치용, 매번 같게) */
 function hash(x: number, y: number, k: number): number {
@@ -47,12 +68,22 @@ const SKINS = {
   },
 } as const
 
+/** scale = 판 좌표 1px 을 화면 픽셀 몇 개로 그릴지 (보이는 크기 × 기기 배율). groundScale 로 단계에 맞춰 씀 */
 export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale: number, theme: StageTheme = 'grass'): HTMLCanvasElement {
+  scale = groundScale(scale)
   const key = `${map.id}|${mode}|${cell}|${scale}|${theme}`
   const S = SKINS[theme]
   const ice = theme === 'ice'
   const hit = cache.get(key)
-  if (hit) return hit
+  if (hit) {
+    // 최근에 쓴 것을 맨 뒤로 (Map 은 넣은 순서 → 맨 앞이 가장 오래 안 쓴 것)
+    if (key !== lastKey) {
+      cache.delete(key)
+      cache.set(key, hit)
+      lastKey = key
+    }
+    return hit
+  }
   const W = map.width * cell
   const H = map.height * cell
   const cv = document.createElement('canvas')
@@ -253,6 +284,13 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
   }
 
   cache.set(key, cv)
+  lastKey = key
+  // 오래 안 쓴 그림부터 버림
+  while (cache.size > GROUND_KEEP) {
+    const oldest = cache.keys().next().value as string
+    freeCanvas(cache.get(oldest)!)
+    cache.delete(oldest)
+  }
   return cv
 }
 

@@ -177,8 +177,8 @@ button.link.back { font-size: 20px; }
 .result-overlay.lose .result-card { border: 3px solid #78909c; }
 @keyframes ro-pop { from { transform: scale(0.6) translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
 .result-banner { font-size: 30px; font-weight: 900; letter-spacing: 1px; margin-bottom: 4px; }
-.result-overlay.win .result-banner { background: linear-gradient(90deg, #ffea00, #ff9100, #ff1744, #d500f9, #2979ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.5)); animation: ro-shine 2s linear infinite; background-size: 200% 100%; }
-@keyframes ro-shine { to { background-position: 200% 0; } }
+/* 무지개 글자는 흐르지 않고 멈춰 있음 (2026-11-29 사용자): 흐르게 하면 결과 창이 떠 있는 내내 글자를 다시 칠해서 메인 스레드를 씀 (재 보니 12% → 멈추면 2%) */
+.result-overlay.win .result-banner { background: linear-gradient(90deg, #ffea00, #ff9100, #ff1744, #d500f9, #2979ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.5)); }
 .result-overlay.lose .result-banner { color: #78909c; }
 .result-big-stars { font-size: 52px; line-height: 1.1; margin: 4px 0 2px; }
 .result-big-stars span { display: inline-block; margin: 0 2px; animation: ro-star 0.5s cubic-bezier(.2,1.8,.4,1) both; }
@@ -374,9 +374,8 @@ button.danger:hover:not(:disabled) { background: #ef5350; }
 
 /* 무지개 캐릭 (2026-11-28): 줄은 평범하게, 얼굴 칸만 흐르는 무지개 틀 + 흰 테두리 + 빛무리 */
 /* 가로 무지개(빨강 → … → 보라 → 빨강)를 정확히 한 무늬 길이(200%)만큼 흘려 이음매 없이 돎 */
-.face-rainbow { display: inline-flex; flex: none; border-radius: 10px; background: linear-gradient(90deg, #ff1744, #ff9100, #ffea00, #00e676, #2979ff, #d500f9, #ff1744) 0 0 / 200% 100% repeat-x; animation: face-rainbow-flow 3s linear infinite; box-shadow: 0 0 0 2px #fff, 0 0 9px 2px rgba(224,64,251,0.55); }
+.face-rainbow { display: inline-flex; flex: none; border-radius: 10px; box-shadow: 0 0 0 2px #fff, 0 0 9px 2px rgba(224,64,251,0.55); } /* 흐르는 무지개 바탕은 파일 맨 아래 "끝없이 도는 애니메이션 가볍게" */
 .face-rainbow .face.sprite { background-color: transparent; box-shadow: none; }
-@keyframes face-rainbow-flow { from { background-position: 0% 0; } to { background-position: 200% 0; } }
 
 /* 캐릭 설명 (2026-11-28): 이름 / 능력치 꼬리표 / 특수능력 — 꼬리표 단위로 줄바꿈 */
 .unit-name { display: flex; align-items: center; gap: 4px; }
@@ -429,9 +428,8 @@ section.barracks-page { background: none; border: none; box-shadow: none; paddin
 .face.sprite { position: relative; overflow: visible; }
 .face-art { position: absolute; left: -16.667%; top: -16.667%; width: 133.333%; height: 133.333%; background-position: 0 0; background-repeat: no-repeat; pointer-events: none; }
 /* 무지개 얼굴 (2026-11-28 다시): 줄무늬가 지나가는 대신 칸 전체 색이 은은하게 바뀜
-   — 무지개를 칸의 6배로 깔아 한 번에 한두 색만 보이고, 대각선으로 천천히 왕복 */
-.face-rainbow { background: linear-gradient(135deg, #ff6b8a, #ffb35c, #ffe066, #7be495, #6ab8ff, #b78bff, #ff6b8a); background-size: 600% 600%; animation: face-rainbow-shift 9s ease-in-out infinite alternate; }
-@keyframes face-rainbow-shift { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+   — 무지개를 칸의 6배로 깔아 한 번에 한두 색만 보이고, 대각선으로 천천히 왕복.
+   2026-11-29: 같은 모양을 GPU 만 쓰는 방식으로 바꿈 → 규칙은 파일 맨 아래 "끝없이 도는 애니메이션 가볍게" */
 
 /* 막사 메인 버튼 2개 + 권 현황 한 줄 (2026-11-28) */
 .barracks-actions.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1186,6 +1184,9 @@ html, body { touch-action: manipulation; }
 /* 절취선 더 가늘고 촘촘하게 (2026-11-29) */
 .stage-road .road-edge { stroke-width: 4px; stroke-dasharray: 5 5; }
 .stage-road .road-dash { stroke-width: 2px; stroke-dasharray: 5 5; }
+/* 한 번 더 가늘고 촘촘하게 (2026-11-29 "투박하다"): 갈색 1.5px · 흰 테두리 3px, 3 그리고 3.5 쉼 (둥근 끝이 선 굵기만큼 길어 보여서 쉼을 조금 더) */
+.stage-road .road-edge { stroke-width: 3px; stroke-dasharray: 3 3.5; }
+.stage-road .road-dash { stroke-width: 1.5px; stroke-dasharray: 3 3.5; }
 
 /* 상점 줄 누르면 자세히 창 (2026-11-29) */
 .shop-list li.shop-row { cursor: pointer; }
@@ -1228,3 +1229,56 @@ html, body { touch-action: manipulation; }
 .modal:has(.drawn-list) .draw-bonus { margin: 0 0 6px; padding: 4px 8px; gap: 4px 6px; }
 .modal:has(.drawn-list) .drawn-tools { margin: 0 0 4px; }
 .modal:has(.drawn-list) .drawn-list { padding-top: 0; }
+.modal.unit-info { max-width: 360px; text-align: left; }
+/* 모두 뽑기 창 (2026-11-29): 좁은 화면에서 창 바깥·안쪽 여백을 줄여 민첩 10 같은 두 자리도 능력치 4개가 한 줄에 */
+@media (max-width: 340px) {
+  .modal-back:has(.drawn-list) { padding: 10px; }
+  .modal:has(.drawn-list) { padding-left: 10px; padding-right: 10px; }
+  .modal:has(.drawn-list) .drawn-list { padding-left: 2px; }
+}
+/* ── 스크롤 그림자 (2026-11-29 규칙: 스크롤 되는 곳은 모두 위·아래 끝에 "바탕색" 그림자 → 고정 부분 밑으로 흐려지며 들어감) ──
+   스크롤 상자 안 위·아래에 높이 0 sticky 막대(::before/::after)를 두고 그 그림자를 씀 → 상자 밖으로 안 샘.
+   새 스크롤 상자는 아래 선택자 목록에 넣고 변수만 맞추면 됨:
+     --sf-bg 상자 바탕색 · --sf-pt/--sf-pb 상자 위/아래 안쪽 여백(막대를 여백 끝=보이는 끝에 맞춤) · --sf-gap flex gap(상쇄) · --sf-blur/--sf-spread 크기 */
+.drawn-list, .modal:not(:has(.drawn-list)), .ab2-box.scrolls { --sf-bg: var(--card); }
+.drawn-list::before, .drawn-list::after,
+.modal:not(:has(.drawn-list))::before, .modal:not(:has(.drawn-list))::after,
+.ab2-box.scrolls::before, .ab2-box.scrolls::after {
+  content: ''; position: sticky; z-index: 1; display: block; height: 0; flex: none; pointer-events: none;
+  box-shadow: 0 0 var(--sf-blur, 8px) var(--sf-spread, 6px) var(--sf-bg);
+}
+.drawn-list::before, .modal:not(:has(.drawn-list))::before, .ab2-box.scrolls::before { top: 0; transform: translateY(calc(-1 * var(--sf-pt, 0px))); margin-bottom: calc(-1 * var(--sf-gap, 0px)); }
+.drawn-list::after, .modal:not(:has(.drawn-list))::after, .ab2-box.scrolls::after { bottom: 0; transform: translateY(var(--sf-pb, 0px)); margin-top: calc(-1 * var(--sf-gap, 0px)); }
+.drawn-list { --sf-gap: 10px; }
+.modal { --sf-pt: 14px; --sf-pb: 14px; }
+.modal.sheet { --sf-pt: 16px; --sf-pb: calc(14px + env(safe-area-inset-bottom)); }
+.ab2-box.scrolls { --sf-bg: #fff6dc; --sf-pt: 5px; --sf-pb: 5px; --sf-blur: 4px; --sf-spread: 2px; }
+.ab2.big .ab2-box.scrolls { --sf-pt: 8px; --sf-pb: 8px; }
+/* 가로 스크롤 목록(진행 화면 슬라임·병사 칸, 2026-11-29): 고른 병사의 노란 테두리가 왼쪽 끝에서 잘리던 것 → 좌우 안쪽 여백 8px(바깥은 -8px 로 줄 맞춤 그대로).
+   좌우 끝에 바탕색 그림자 = 세로 "스크롤 그림자"와 같은 방식(높이 대신 폭 0 sticky 막대). 그림자 닿는 거리(번짐 4 + 흐림 8/2 = 8px) = 안쪽 여백 → 맨 끝에선 칸을 안 가림 */
+.monster-chips, .unit-chips { --sf-bg: var(--card); --sf-p: 8px; padding-left: var(--sf-p); padding-right: var(--sf-p); margin-left: calc(-1 * var(--sf-p)); margin-right: calc(-1 * var(--sf-p)); }
+.unit-chips { padding-top: 3px; }
+.monster-chips { --sf-gap: 12px; }
+.unit-chips { --sf-gap: 6px; }
+.monster-chips::before, .monster-chips::after, .unit-chips::before, .unit-chips::after {
+  content: ''; position: sticky; z-index: 1; flex: none; width: 0; align-self: stretch; pointer-events: none;
+  box-shadow: 0 0 8px 4px var(--sf-bg);
+}
+.monster-chips::before, .unit-chips::before { left: 0; transform: translateX(calc(-1 * var(--sf-p))); margin-right: calc(-1 * var(--sf-gap)); }
+.monster-chips::after, .unit-chips::after { right: 0; transform: translateX(var(--sf-p)); margin-left: calc(-1 * var(--sf-gap)); }
+/* 개발자 모드 성능 표시 (2026-11-29): 판 왼쪽 위 작은 글자 — 프레임 수 · 한 프레임 계산 시간 · 효과 수 · 그림 메모리 */
+.perf-hud { position: absolute; left: 6px; top: 14px; z-index: 3; pointer-events: none; padding: 1px 6px; border-radius: 6px; background: rgba(0,0,0,0.6); color: #fff; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.5; white-space: nowrap; }
+.perf-hud:empty { display: none; }
+
+/* ── 끝없이 도는 애니메이션 가볍게 (2026-11-29, 재 보고 고침) ──
+   1) 무지개 얼굴 틀: 배경 위치를 움직이면 프레임마다 메인 스레드가 스타일 계산·칠하기를 다시 함 → 길쭉한 무지개 판을 transform 으로 밂 (GPU 가 옮기기만 함).
+      판 = 얼굴 폭의 11배 · 135도 무지개, 왼쪽으로 10칸 밂 → 예전(600% 배경을 대각선으로 100% 이동)과 보이는 색·속도가 똑같음.
+   2) 화면에 보일 때만 돌림 ([data-live] — onScreen.ts 가 붙임): 무지개 틀 · 지도 얼음 맵의 눈과 표지판 반짝임 */
+.face-rainbow { position: relative; }
+.face-rainbow > .rb-bg { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.face-rainbow > .rb-bg > i { position: absolute; left: 0; top: 0; width: 1100%; height: 100%; background: linear-gradient(135deg, #ff6b8a, #ffb35c, #ffe066, #7be495, #6ab8ff, #b78bff, #ff6b8a); }
+.face-rainbow[data-live] > .rb-bg > i { animation: face-rainbow-slide 9s ease-in-out infinite alternate; }
+@keyframes face-rainbow-slide { from { transform: translateX(0); } to { transform: translateX(-90.909%); } }
+@media (prefers-reduced-motion: reduce) { .face-rainbow[data-live] > .rb-bg > i { animation: none; } }
+.chapter:not([data-live]) .snow { display: none; }
+.chapter.ice:not([data-live]) .chapter-sign::before { animation: none; }

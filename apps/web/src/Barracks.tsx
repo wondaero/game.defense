@@ -240,7 +240,7 @@ function Modal({ title, children, onClose, sheet }: { title: string; children: R
 
 /** 캐릭 자세히 (창 위쪽): 큰 얼굴 · 이름 · 등급·점수 · 능력치 4개(뜻 포함) · 특수능력 전체 설명 */
 /** keep: 능력치 변경(상급·최상급)에서 유지할 능력치를 능력치 줄 체크로 고를 때 (2026-11-28) */
-function UnitDetail({ u, cfg, keep }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void } }) {
+export function UnitDetail({ u, cfg, keep }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void } }) {
   const look = unitLook(cfg, u)
   const b = baseStats(cfg, u)
   const ab = abilityText(u)
@@ -306,7 +306,7 @@ function UnitDetail({ u, cfg, keep }: { u: UnitInstance; cfg: DefenseConfig; kee
             특수능력: <span>{ab.name}</span>
           </b>
           {/* 뽑을 수 있는 값 전부 + 이 캐릭이 뽑은 값 강조 (2026-11-28) */}
-          <AbBox>
+          <AbBox measureKey={JSON.stringify(u.ability)}>
             <AbilityRolls ability={u.ability} />
           </AbBox>
         </div>
@@ -314,6 +314,64 @@ function UnitDetail({ u, cfg, keep }: { u: UnitInstance; cfg: DefenseConfig; kee
         <p className="dim">특수능력 없음 — 부여 티켓으로 붙이거나, 능력치 변경 때 5% 확률로 생겨요</p>
       )}
     </div>
+  )
+}
+
+/** 합성 확인 창: 넣는 병사 목록 · 누르면 그 위에 병사 자세히 창이 겹쳐 뜸 (2026-11-29) */
+function MergeConfirm({ units: list, target, cfg, onClose, onMerge }: { units: UnitInstance[]; target: TicketKind; cfg: DefenseConfig; onClose: () => void; onMerge: () => void }) {
+  const [pick, setPick] = useState<UnitInstance | null>(null)
+  // 아까운 병사(파랑 이상 · 특수능력 있음)가 섞였으면 한 번 더 알려 줌
+  const precious = list.filter((u) => statTier(cfg, u).tier >= 4 || u.ability)
+  const n = list.length / MERGE_COST[target]
+  return (
+    <>
+      <Modal title={`${list.length}명 합성`} onClose={onClose}>
+        <p>
+          받는 것: <b>{TICKET_NAMES[target]} {n}장</b>
+          {/* 확률 안내는 무조건 2번째 줄 (2026-11-29) */}
+          {target === 'statNormal' && (<><br /><span className="dim">(장마다 1% 최상급 · 5% 상급)</span></>)}
+        </p>
+        {/* 문장마다 한 줄 (2026-11-29) */}
+        {precious.length > 0 && (
+          <p className="warn">
+            <Icon name="warn" /> 좋은 병사 {precious.length}명이 들어 있어요.
+            <br />
+            (파랑 이상이거나 특수능력 있음)
+            <br />
+            합성하면 사라져요.
+          </p>
+        )}
+        {/* 창 안 병사 목록 = 모두 뽑기와 같은 모양(얼굴·이름 / 능력치 / 특수능력, 병사마다 구분선), 누르면 자세히 */}
+        <ul className="roster drawn-list">
+          {list.map((u) => (
+            <UnitRow key={u.id} u={u} cfg={cfg} stacked onClick={() => setPick(u)} />
+          ))}
+        </ul>
+        <div className="row end">
+          <button onClick={onClose}>취소</button>
+          <button className="primary inline" onClick={onMerge}>
+            합성하기
+          </button>
+        </div>
+      </Modal>
+      {pick && <UnitPeek u={pick} cfg={cfg} onClose={() => setPick(null)} />}
+    </>
+  )
+}
+
+/** 목록 창 위에 겹쳐 뜨는 병사 자세히 (2026-11-29): 닫으면 아래 목록이 스크롤 위치 그대로 남음 */
+function UnitPeek({ u, cfg, onClose }: { u: UnitInstance; cfg: DefenseConfig; onClose: () => void }) {
+  return (
+    <Modal title="" onClose={onClose}>
+      <div className="drawn-detail">
+        <UnitDetail u={u} cfg={cfg} />
+      </div>
+      <div className="row end">
+        <button className="primary inline" onClick={onClose}>
+          닫기
+        </button>
+      </div>
+    </Modal>
   )
 }
 
@@ -330,46 +388,30 @@ function DrawBonus({ n }: { n: number }) {
 /** 모두 뽑기 결과 (2026-11-29): 막사와 같은 보기(능력 있음/없음) · 정렬로 목록, 창 안에서만 스크롤 */
 function DrawnMany({ units, bonus, cfg, onClose }: { units: UnitInstance[]; bonus: number; cfg: DefenseConfig; onClose: () => void }) {
   const [view, setView] = useState<RosterView>({ filter: 'all', sort: 'score' })
-  // 목록에서 누른 캐릭 → 캐릭 자세히 모양(등급 사다리·막대)으로, "‹ 목록" 으로 돌아옴 (2026-11-29)
+  // 목록에서 누른 병사 → 그 위에 자세히 창이 겹쳐 뜸 (2026-11-29)
   const [pick, setPick] = useState<UnitInstance | null>(null)
   const list = viewRoster(cfg, units, view)
-  if (pick)
-    return (
-      <Modal title="" onClose={onClose}>
-        <div className="drawn-back">
-          <button className="back-btn" onClick={() => setPick(null)}>
-            <Icon name="back" size="1em" />
-            목록
-          </button>
+  return (
+    <>
+      <Modal title={`${units.length}명이 왔어요!`} onClose={onClose}>
+        {bonus > 0 && <DrawBonus n={bonus} />}
+        <div className="drawn-tools">
+          <RosterTools view={view} onChange={setView} roster={units} />
         </div>
-        <div className="drawn-detail">
-          <UnitDetail u={pick} cfg={cfg} />
-        </div>
+        <ul className="roster drawn-list">
+          {list.map((u) => (
+            <UnitRow key={u.id} u={u} cfg={cfg} stacked onClick={() => setPick(u)} />
+          ))}
+          {list.length === 0 && <p className="dim">해당하는 병사가 없어요.</p>}
+        </ul>
         <div className="row end">
           <button className="primary inline" onClick={onClose}>
             확인
           </button>
         </div>
       </Modal>
-    )
-  return (
-    <Modal title={`${units.length}명이 왔어요!`} onClose={onClose}>
-      {bonus > 0 && <DrawBonus n={bonus} />}
-      <div className="drawn-tools">
-        <RosterTools view={view} onChange={setView} roster={units} />
-      </div>
-      <ul className="roster drawn-list">
-        {list.map((u) => (
-          <UnitRow key={u.id} u={u} cfg={cfg} stacked onClick={() => setPick(u)} />
-        ))}
-        {list.length === 0 && <p className="dim">해당하는 병사가 없어요.</p>}
-      </ul>
-      <div className="row end">
-        <button className="primary inline" onClick={onClose}>
-          확인
-        </button>
-      </div>
-    </Modal>
+      {pick && <UnitPeek u={pick} cfg={cfg} onClose={() => setPick(null)} />}
+    </>
   )
 }
 
@@ -616,35 +658,8 @@ function BarracksPopup(props: {
           </div>
         </Modal>
       )
-    case 'mergeConfirm': {
-      const list = props.units.filter((u) => pp.ids.includes(u.id))
-      // 아까운 캐릭(파랑 이상 · 특수능력 있음)이 섞였으면 한 번 더 알려 줌
-      const precious = list.filter((u) => statTier(cfg, u).tier >= 4 || u.ability)
-      const n = pp.ids.length / MERGE_COST[pp.target]
-      return (
-        <Modal title={`${list.length}명 합성`} onClose={onClose}>
-          <p>
-            받는 것: <b>
-              {TICKET_NAMES[pp.target]} {n}장
-            </b>
-            {pp.target === 'statNormal' && <span className="dim"> (장마다 1% 최상급 · 5% 상급)</span>}
-          </p>
-          {precious.length > 0 && <p className="warn">
-              <Icon name="warn" /> 좋은 병사 {precious.length}명이 들어 있어요 (파랑 이상이거나 특수능력 있음). 합성하면 사라져요</p>}
-          <ul className="roster small">
-            {list.map((u) => (
-              <UnitRow key={u.id} u={u} cfg={cfg} />
-            ))}
-          </ul>
-          <div className="row end">
-            <button onClick={onClose}>취소</button>
-            <button className="primary inline" onClick={() => void props.onMerge(pp.target, pp.ids)}>
-              합성하기
-            </button>
-          </div>
-        </Modal>
-      )
-    }
+    case 'mergeConfirm':
+      return <MergeConfirm units={props.units.filter((u) => pp.ids.includes(u.id))} target={pp.target} cfg={cfg} onClose={onClose} onMerge={() => void props.onMerge(pp.target, pp.ids)} />
     case 'merged': {
       // 받은 권 모아 세기 (보통 합성은 행운으로 상급·최상급이 섞일 수 있음)
       const got = new Map<TicketKind, number>()
@@ -731,7 +746,7 @@ function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitI
             특수능력: <span>{abB ? abB.name : '없음'}</span> → <span>{abA ? abA.name : '없음'}</span>
           </b>
           {abA && (
-            <AbBox>
+            <AbBox measureKey={abA.desc}>
               <AbilityDesc name={abA.name} desc={abA.desc} />
             </AbBox>
           )}

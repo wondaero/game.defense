@@ -90,9 +90,27 @@ export function unlockAudio() {
     const d = noiseBuf.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   }
-  if (ctx.state === 'suspended') void ctx.resume()
+  // 'suspended' 뿐 아니라 아이폰의 'interrupted'(전화·다른 앱 뒤) 도 다시 켬. 화면이 안 보일 땐 안 켬 (보이게 되면 아래 visibilitychange 가 켬)
+  if (ctx.state !== 'running' && !document.hidden) void ctx.resume()
   if (prefs.bgm) bgm.start()
 }
+
+/**
+ * 화면이 안 보이면(다른 앱·탭으로 감, 화면 꺼짐) 소리 장치를 재우고, 돌아오면 깨움 (2026-11-29).
+ * - 안 보이는 동안 배경음 타이머가 계속 돌며 소리를 예약하지 않게 (배터리)
+ * - 돌아왔을 때 밀린 박자를 한꺼번에 예약해 수천 개 소리가 동시에 나던 일 방지 (아래 bgm 의 "늦었으면 건너뜀"과 함께)
+ */
+function onVisibility() {
+  if (!ctx) return
+  if (document.hidden) {
+    bgm.stop()
+    void ctx.suspend()
+  } else {
+    void ctx.resume()
+    if (prefs.bgm) bgm.start()
+  }
+}
+document.addEventListener('visibilitychange', onVisibility)
 
 const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12)
 
@@ -110,6 +128,11 @@ function tone(bus: GainNode, type: OscillatorType, hz: number, t: number, dur: n
   o.connect(g).connect(bus)
   o.start(t)
   o.stop(t + dur + 0.02)
+  // 다 울리면 바로 떼어 냄 — 안 떼면 브라우저가 치울 때까지 소리 그래프에 남아 계산 몫을 차지함 (초당 100개 넘게 만들어짐)
+  o.onended = () => {
+    o.disconnect()
+    g.disconnect()
+  }
 }
 
 /** 잡음 한 번 (filter = 거르는 종류·주파수) */
@@ -126,6 +149,11 @@ function noise(bus: GainNode, t: number, dur: number, vol: number, filter: Biqua
   s.connect(f).connect(g).connect(bus)
   s.start(t, Math.random() * 0.5)
   s.stop(t + dur + 0.02)
+  s.onended = () => {
+    s.disconnect()
+    f.disconnect()
+    g.disconnect()
+  }
 }
 
 // ── 배경음 ──
@@ -242,6 +270,8 @@ const TRACKS = { town: TOWN, peace: PEACE, boss: BOSS }
 export type TrackName = keyof typeof TRACKS
 
 let bgmTimer: number | null = null
+/** 배경음 예약이 이만큼(초) 넘게 밀리면 따라잡지 않고 지금부터 다시 */
+const BGM_LATE_SEC = 0.3
 let nextTime = 0
 let step = 0
 let track: TrackName = 'town'
@@ -254,6 +284,9 @@ export const bgm = {
     nextTime = ctx.currentTime + 0.08
     // 0.1초 앞까지 미리 예약해 두는 방식 (타이머가 조금 늦어도 박자가 안 흔들림)
     bgmTimer = window.setInterval(() => {
+      // 많이 늦었으면(타이머가 멈췄다 돌아옴 — 화면이 잠깐 얼었거나 앱이 뒤에 있었음) 밀린 박자는 건너뜀.
+      // 안 그러면 밀린 만큼을 한꺼번에 예약해서 소리 수백~수천 개가 동시에 나고 그 순간 멈칫함
+      if (nextTime < ctx!.currentTime - BGM_LATE_SEC) nextTime = ctx!.currentTime + 0.05
       while (nextTime < ctx!.currentTime + 0.12) {
         // 곡 바꾸기는 박(짝수 칸)에서, 새 곡은 처음부터
         if (pendingTrack && step % 2 === 0) {
@@ -304,7 +337,8 @@ export const bgm = {
 const lastAt: Record<string, number> = {}
 /** 같은 종류는 gapMs 안에 한 번만 (배속·광역에서 수십 번 겹치는 것 방지) */
 function gate(kind: string, gapMs: number): number | null {
-  if (!ctx || !prefs.sfx) return null
+  // 소리 장치가 자는 중엔 예약하지 않음 (예약해 두면 깨어날 때 한꺼번에 남)
+  if (!ctx || !prefs.sfx || ctx.state !== 'running') return null
   const now = ctx.currentTime
   if (now - (lastAt[kind] ?? -1) < gapMs / 1000) return null
   lastAt[kind] = now
@@ -400,6 +434,7 @@ export const sfx = {
 // 개발 중 이 파일을 고쳐 저장하면(HMR) 새 모듈이 또 곡을 틀어서 옛 곡과 두 곡이 겹침 → 옛 모듈의 곡·소리 장치를 끔 (2026-11-28)
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
+    document.removeEventListener('visibilitychange', onVisibility)
     bgm.stop()
     void ctx?.close()
   })

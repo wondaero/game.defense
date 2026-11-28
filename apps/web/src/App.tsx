@@ -34,21 +34,24 @@ import {
   stepWave,
   type Cell,
   type DefenseConfig,
+  type StageDef,
   type MonsterAbilityKind,
   type MonsterSpec,
   type Placements,
   type UnitInstance,
   type WaveSim,
 } from '@def/defense'
-import { CELL_PX, draw, monsterScreenPos, monsterSprite, newAnimState, PAD, type Fx } from './draw.ts'
-import { loadSprites, motionDuration } from './sprites.ts'
+import { CELL_PX, draw, monsterScreenPos, monsterSprite, newAnimState, PAD, warmBoardText, type Fx } from './draw.ts'
+import { motionDuration, spriteCacheStats, stageSprites } from './sprites.ts'
+import { groundCacheStats } from './ground.ts'
+import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
 import { usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
 import { unitLook, stageName, stageTheme } from './format.ts'
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
-import { Barracks } from './Barracks.tsx'
+import { Barracks, UnitDetail } from './Barracks.tsx'
 import type { DevSnapshot, GameApi } from './api/api.ts'
 import { createLocalApi } from './api/localApi.ts'
 
@@ -150,15 +153,37 @@ export function App() {
   const [askAuto, setAskAuto] = useState(false)
   /** 배치 화면: 눌러 본 출연 몬스터 (2026-11-28) */
   const [monsterInfo, setMonsterInfo] = useState<{ spec: MonsterSpec; count: number } | null>(null)
+  /** 진행 중 아래 목록에서 누른 병사 프로필 (2026-11-29) */
+  const [unitInfo, setUnitInfo] = useState<UnitInstance | null>(null)
+  /** 프로필 창이 연 일시정지인지 (닫을 때 원래 상태로) */
+  const infoPauseRef = useRef<boolean | null>(null)
+  /** 진행 중이면 일시정지하고 프로필 창 열기 */
+  const openInfo = (open: () => void) => {
+    if (live.current.screen === 'play' && infoPauseRef.current == null) {
+      infoPauseRef.current = live.current.paused
+      setPaused(true)
+    }
+    open()
+  }
+  const closeInfo = () => {
+    setMonsterInfo(null)
+    setUnitInfo(null)
+    if (infoPauseRef.current != null) {
+      setPaused(infoPauseRef.current)
+      infoPauseRef.current = null
+    }
+  }
   /** 화면 버튼으로 탄 고르기에 돌아가는 중 (history.back 뒤 popstate 에서 묻지 않고 이동) */
   const leavingRef = useRef(false)
-  const [, setUiTick] = useState(0)
+  /** 이번 판에서 통과한 슬라임 수 (제목 줄 별). 루프가 바뀔 때만 알려 줌 */
+  const [leaked, setLeaked] = useState(0)
+  const leakedRef = useRef(0)
+  /** 제목 줄 시간 글자 — 루프가 직접 고쳐 씀 (React 는 이 안을 안 건드림) */
+  const timeRef = useRef<HTMLSpanElement>(null)
+  /** 개발자 모드 성능 표시 (판 왼쪽 위) */
+  const perfRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => localStorage.setItem(SAVE_KEY, JSON.stringify(save)), [save])
-  useEffect(() => {
-    void loadSprites()
-  }, [])
-
   const stage = useMemo(() => stageDef(stageNo), [stageNo])
   const map = mapById(stage.mapId)
   const roster = useMemo(() => account?.units ?? [], [account])
@@ -203,11 +228,39 @@ export function App() {
     const ctx = canvas.getContext('2d')!
     let raf = 0
     let last = performance.now()
-    let lastUi = 0
+    /**
+     * 마지막으로 넣은 canvas.style.width (2026-11-29).
+     * 요소에서 다시 읽어 비교하면 브라우저가 식을 정리해 돌려줘서(calc(42dvh * 0.8) → 33.6dvh) 늘 달라 보임
+     * → 프레임마다 스타일을 다시 써서 화면 전체 스타일 계산이 초당 60번 돌고 있었음
+     */
+    let wantWidth = ''
+    /** 화면에 보이는 판 폭(CSS px). 매 프레임 clientWidth 를 읽으면 레이아웃을 강제로 다시 재므로, 폭이 바뀔 때만 알림받음 */
+    let cssWidth = canvas.clientWidth
+    const ro = new ResizeObserver(() => {
+      cssWidth = canvas.clientWidth
+    })
+    ro.observe(canvas)
+    /** 결과 화면이 된 시각 (0 = 결과 화면 아님) */
+    let resultSince = 0
+    /** 제목 줄 시간 글자를 마지막으로 고친 시각 */
+    let timeAt = 0
+    // 개발자 모드 성능 표시: 1초마다 프레임 수 · 한 프레임 계산 시간 평균
+    let perfFrames = 0
+    let perfCost = 0
+    let perfAt = last
     const loop = (realNow: number) => {
+      raf = requestAnimationFrame(loop)
       const L = live.current
+      // 그리는 횟수 제한 (2026-11-29): 120Hz 화면에서 두 배로 그려 봐야 차이는 거의 없고 발열·배터리만 두 배 → 프레임 간격이 MIN_FRAME_MS 보다 짧으면 건너뜀.
+      // 결과 화면은 판이 결과 창 뒤에 깔려 있을 뿐이라 잠깐 뒤(쓰러지는 모습이 끝난 뒤)부터 천천히
+      if (L.screen !== 'result') resultSince = 0
+      else if (!resultSince) resultSince = realNow
+      const minGap = resultSince && realNow - resultSince > RESULT_SETTLE_MS ? RESULT_FRAME_MS : MIN_FRAME_MS
+      if (realNow - last < minGap) return
       const dt = Math.min(250, realNow - last)
       last = realNow
+      const hud = perfRef.current
+      const frameStart = hud ? performance.now() : 0
       const sim = simRef.current
       const tickMs = 1000 / L.cfg.tickRate
       // 연출 (2026-11-29): 결정적 순간 1초 전으로 되감아 그 1초를 FINALE_SLOW 배(기본 속도 기준, 1초 → 3초)로 다시 보여 줌
@@ -248,6 +301,7 @@ export function App() {
           stepWave(sim)
           collectFx(sim, now)
           // 결정적 순간이면: 같은 재료로 판을 새로 만들어 1초 전까지 돌려 둠 → 그 1초를 느리게 다시
+          // (판 하나를 처음부터 다시 계산해도 2~5ms — npm run perf 로 잼. 따로 상태를 복사해 둘 필요 없음)
           const f = getSoundPrefs().replay ? finaleSpot(sim) : null
           if (f && replayRef.current) {
             const endTick = sim.tick
@@ -272,23 +326,37 @@ export function App() {
         }
         if (sim.done && !finaleRef.current) finishStage(sim)
       }
-      if (now - lastUi > 100) {
-        lastUi = now
-        setUiTick((t) => t + 1)
+      // 제목 줄의 시간 · 별 (2026-11-29): 예전엔 0.1초마다 화면 전체(App)를 다시 그려서 보여 줬음 → 배치 화면에선 병사 100명 목록이 초당 10번 다시 그려짐.
+      // 지금은 시간 글자만 직접 바꾸고, 별은 통과 수가 바뀔 때만 상태를 바꿈
+      const shown = simRef.current
+      const timeEl = timeRef.current
+      // 시간 글자는 0.1초(실제 시간)에 한 번만 — ×4 배속이면 숫자는 초당 40번 바뀌지만 그만큼 자주 고쳐 봐야 읽지도 못하고 레이아웃만 다시 잼
+      if (timeEl && (realNow - timeAt >= 100 || !timeEl.firstChild)) {
+        timeAt = realNow
+        const txt = `${shown ? (shown.tick / L.cfg.tickRate).toFixed(1) : '0.0'}초`
+        if (timeEl.textContent !== txt) timeEl.textContent = txt
+      }
+      if (shown && L.screen === 'play' && shown.leaked !== leakedRef.current) {
+        leakedRef.current = shown.leaked
+        setLeaked(shown.leaked)
       }
       fxRef.current = fxRef.current.filter((f) => now - f.born < f.life)
       // (now = 화면 시간: 연출 중엔 느리게)
       // 판은 논리 크기(W×H)로 그리고, 화면이 좁으면 CSS(max-width:100%)로 줄어든다.
       // 실제 표시 폭 × dpr 로 비트맵을 다시 잡아서 줄어들어도 흐려지지 않게.
-      const dpr = window.devicePixelRatio || 1
+      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1)
       const W = L.map.width * CELL_PX + PAD * 2
       const H = L.map.height * CELL_PX + PAD * 2
       // 배치 화면은 판을 작게(화면 높이의 약 42%) → 아래 캐릭 목록이 더 보이게 (2026-11-28)
       // 진행·결과 화면은 판을 최대한 크게: 폭은 화면 폭까지, 높이는 위 제목·아래 조작/가로 목록 몫(약 230px)만 남김 (2026-11-28)
       const ratio = (W / H).toFixed(4)
       const want = L.screen === 'prepare' ? `min(${W}px, calc(42dvh * ${ratio}))` : `min(${Math.round(W * 1.5)}px, max(calc(240px * ${ratio}), calc((100dvh - 180px) * ${ratio})))`
-      if (canvas.style.width !== want) canvas.style.width = want
-      const scale = (canvas.clientWidth || W) / W
+      if (want !== wantWidth) {
+        wantWidth = want
+        canvas.style.width = want
+        cssWidth = canvas.clientWidth
+      }
+      const scale = (cssWidth || W) / W
       const bw = Math.round(W * scale * dpr)
       const bh = Math.round(H * scale * dpr)
       if (canvas.width !== bw || canvas.height !== bh) {
@@ -325,6 +393,9 @@ export function App() {
         fx: fxRef.current,
         now,
         theme: stageTheme(L.stageNo),
+        // 미리 그려 두는 그림(바닥·글자)의 해상도. 확대 연출 중엔 "최대 확대" 한 가지로 고정
+        // — 확대 배율을 그대로 쓰면 프레임마다 값이 달라 바닥 그림을 프레임마다 새로 만들게 됨 (예전에 메모리가 쌓이던 원인)
+        res: scale * dpr * (fin ? FINALE_ZOOM : 1),
       })
       // 연출 중 가장자리를 살짝 어둡게
       if (fin && ease > 0) {
@@ -337,10 +408,25 @@ export function App() {
         ctx.fillStyle = g
         ctx.fillRect(0, 0, cw, ch)
       }
-      raf = requestAnimationFrame(loop)
+      // 개발자 모드: 판 위에 성능 표시 (1초마다) — 초당 그린 횟수 · 한 프레임 계산 시간(이 함수가 쓴 시간) 평균 · 효과 수 · 그림 메모리
+      if (hud) {
+        perfFrames++
+        perfCost += performance.now() - frameStart
+        if (realNow - perfAt >= 1000) {
+          const sp = spriteCacheStats()
+          const mb = sp.mb + groundCacheStats().mb + glyphCacheStats().mb
+          hud.textContent = `${Math.round((perfFrames * 1000) / (realNow - perfAt))}fps · ${(perfCost / perfFrames).toFixed(1)}ms · 효과 ${fxRef.current.length} · 그림 ${sp.sheets}장 ${mb.toFixed(0)}MB`
+          perfFrames = 0
+          perfCost = 0
+          perfAt = realNow
+        }
+      }
     }
     raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showBoard])
 
@@ -490,6 +576,9 @@ export function App() {
         }
       }
     }
+    // 효과가 너무 많이 쌓이면 오래된 것부터 버림
+    const over = fxRef.current.length - FX_MAX
+    if (over > 0) fxRef.current.splice(0, over)
   }
 
   function finishStage(sim: WaveSim) {
@@ -568,6 +657,25 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  /**
+   * 이 탄의 판에 나올 그림 (2026-11-29): 배치한 병사의 몸·도구 + 출연 슬라임 (우두머리는 왼쪽 볼 때 쓰는 그림도).
+   * 이 목록만 픽셀로 바꿔 두고 나머지는 버림 (sprites.ts stageSprites) — 예전엔 모든 그림 59장(320MB)을 열자마자 다 바꿔 뒀음
+   */
+  const spriteIdsFor = (st: StageDef, units: readonly UnitInstance[]) => {
+    const ids: string[] = []
+    for (const u of units) {
+      const look = unitLook(cfg, u)
+      ids.push(look.body)
+      if (look.tool) ids.push(look.tool)
+    }
+    for (const { spec } of stageSummary(st)) {
+      const id = monsterSprite(spec)
+      ids.push(id)
+      if (id.startsWith('mon_boss')) ids.push(`${id}_m`)
+    }
+    return ids
+  }
+
   const openStage = (n: number) => {
     enterSubScreen()
     setStageNo(n)
@@ -576,11 +684,19 @@ export function App() {
     setSelectedId(null)
     setResult(null)
     setScreen('prepare')
+    // 배치 화면을 보는 동안 이 탄의 그림을 미리 준비 (병사 먼저 — 배치 화면에 바로 보임)
+    const st = stageDef(n)
+    const saved = save.placementsByMap[st.mapId] ?? {}
+    void stageSprites(spriteIdsFor(st, roster.filter((u) => saved[u.id])))
+      // 그다음 판에 나올 글자의 글꼴도 미리 (처음 한 번만): 특수능력 이름 · 슬라임 능력 이름
+      .then(() => warmBoardText([...Object.values(ABILITY_NAMES), ...Object.values(MONSTER_ABILITIES).map((a) => a.name)]))
   }
 
   const startStage = async () => {
     // 판마다 새 씨앗 (api 가 정함 — 서버라면 서버가 정해서 조작 불가) → 다시 해도 장애물 자리·명중·특수능력 발동이 달라짐
     const { runId, seed } = await api.startStage(stageNo)
+    // 이 판에 나올 그림이 다 준비된 뒤 시작 (보통 배치 화면에서 이미 끝나 있음). 혹시 오래 걸려도 SPRITE_WAIT_MS 뒤엔 그냥 시작 — 덜 된 그림은 준비되는 대로 나옴
+    await Promise.race([stageSprites(spriteIdsFor(stage, roster.filter((u) => placements[u.id]))), new Promise((r) => setTimeout(r, SPRITE_WAIT_MS))])
     runRef.current = { runId, stageNo, placements: { ...placements } }
     replayRef.current = [cfg, map, stage, roster, placements, cfg.startLives, seed]
     simRef.current = createWave(...replayRef.current)
@@ -589,6 +705,8 @@ export function App() {
     finaleRef.current = null
     clockOffRef.current = 0
     fxRef.current = []
+    leakedRef.current = 0
+    setLeaked(0)
     setSelectedId(null)
     setPaused(false)
     live.current.screen = 'play'
@@ -713,7 +831,6 @@ export function App() {
     return { x: Math.floor(((e.clientX - r.left) * k - PAD) / CELL_PX), y: Math.floor(((e.clientY - r.top) * k - PAD) / CELL_PX) }
   }
 
-  const sim = simRef.current
   const maxOpen = unlockAll ? Infinity : best + 1
 
   if (screen === 'bench')
@@ -1044,10 +1161,12 @@ export function App() {
         {/* 오른쪽 묶음: 시간 · 별 (별이 맨 오른쪽 → 시간 자리수가 늘어도 별은 안 움직임, 2026-11-28) */}
         <div className="ph-right">
           <span className="ph-time">
-            <Icon name="timer" /> {sim ? (sim.tick / cfg.tickRate).toFixed(1) : '0.0'}초</span>
+            {/* 시간 글자는 그리기 루프가 직접 씀 (0.1초마다 화면 전체를 다시 그리지 않게, 2026-11-29) */}
+            <Icon name="timer" /> <span ref={timeRef} />
+          </span>
           {(() => {
             // 지금 별 = 3 − 통과 수 (결과 화면이면 받은 별)
-            const now = screen === 'result' && result ? result.stars : Math.max(0, 3 - (sim ? sim.leaked : 0))
+            const now = screen === 'result' && result ? result.stars : Math.max(0, 3 - leaked)
             return (
               <span className="ph-stars" title={`지금 별 ${now}개 (1마리 통과할 때마다 하나씩 줄어요)`}>
                 {[1, 2, 3].map((k) => (
@@ -1160,6 +1279,8 @@ export function App() {
       )}
       <main>
         <div className={`board ${stageTheme(stageNo)}`}>
+          {/* 개발자 모드: 프레임 수 · 한 프레임 계산 시간 · 효과 수 · 그림 메모리 (그리기 루프가 1초마다 씀) */}
+          {devOn && <span className="perf-hud" ref={perfRef} />}
           <canvas
             ref={canvasRef}
             onClick={(e) => onCellClick(cellFromEvent(e))}
@@ -1198,11 +1319,11 @@ export function App() {
           {screen !== 'prepare' && (
             <section className="play-info">
               <h3>
-                출연 슬라임 <span className="dim">· 맵 {map.name} · 눌러서 보기</span>
+                출연 슬라임 <span className="dim">· 눌러서 보기</span>
               </h3>
-              <MonsterChips summary={summary} onPick={(spec, count) => setMonsterInfo({ spec, count })} />
+              <MonsterChips summary={summary} onPick={(spec, count) => openInfo(() => setMonsterInfo({ spec, count }))} />
               <h3>
-                출전 병사 {placedCount}명 <span className="dim">· 눌러서 사거리 보기</span>
+                출전 병사 {placedCount}명 <span className="dim">· 눌러서 보기 · 판에서 누르면 사거리</span>
               </h3>
               <ul className="unit-chips">
                 {roster
@@ -1211,7 +1332,7 @@ export function App() {
                     const look = unitLook(cfg, u)
                     return (
                       <li key={u.id}>
-                        <button className={selectedId === u.id ? 'on' : ''} onClick={() => setSelectedId(selectedId === u.id ? null : u.id)} title={look.title}>
+                        <button className={selectedId === u.id ? 'on' : ''} onClick={() => openInfo(() => setUnitInfo(u))} title={look.title}>
                           <UnitFace body={look.body} tool={look.tool} rainbow={look.tier === 6} />
                         </button>
                       </li>
@@ -1302,7 +1423,7 @@ export function App() {
 
       {/* 출연 슬라임 자세히 — 확인만 하는 창이라 가운데 */}
       {monsterInfo && (
-        <div className="modal-back" onClick={() => setMonsterInfo(null)}>
+        <div className="modal-back" onClick={closeInfo}>
           <div className="modal monster-info" onClick={(e) => e.stopPropagation()}>
             <div className="mi-head">
               <UnitFace body={monsterSprite(monsterInfo.spec)} tool={null} big />
@@ -1339,8 +1460,24 @@ export function App() {
               )
             })}
             <div className="row end">
-              <button className="primary inline" onClick={() => setMonsterInfo(null)}>
-                확인
+              <button className="primary inline" onClick={closeInfo}>
+                {infoPauseRef.current != null ? '계속하기' : '확인'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 진행 중 병사 프로필 (2026-11-29): 일시정지 + 막사 자세히와 같은 모양 */}
+      {unitInfo && (
+        <div className="modal-back" onClick={closeInfo}>
+          <div className="modal unit-info" onClick={(e) => e.stopPropagation()}>
+            <div className="drawn-detail">
+              <UnitDetail u={unitInfo} cfg={cfg} />
+            </div>
+            <div className="row end">
+              <button className="primary inline" onClick={closeInfo}>
+                {infoPauseRef.current != null ? '계속하기' : '확인'}
               </button>
             </div>
           </div>
@@ -1365,6 +1502,20 @@ const FINALE_REPLAY_MS = 1000
 const FINALE_TAIL_MS = 900
 const FINALE_ZOOM = 2
 const FINALE_SLOW = 1 / 3
+/**
+ * 그리기 횟수 제한 (2026-11-29, 발열·배터리):
+ * - 프레임 간격이 MIN_FRAME_MS(9ms) 보다 짧으면 그 프레임은 건너뜀 → 120Hz·144Hz 화면은 절반(60·72번)만 그림. 60Hz·90Hz 는 그대로
+ * - 결과 화면은 RESULT_SETTLE_MS 뒤부터 RESULT_FRAME_MS 간격(초당 약 15번)으로 — 판이 결과 창 뒤에 깔려 있을 뿐이라
+ * - 기기 배율(dpr)은 MAX_DPR 까지만 (3 을 넘겨 그려도 눈으로는 같고 픽셀 수만 늘어남)
+ * - 판 위 효과는 FX_MAX 개까지 (넘으면 오래된 것부터 버림 — 전체 공격이 연달아 터질 때 등, 어차피 겹쳐서 안 보임)
+ */
+const MIN_FRAME_MS = 9
+const RESULT_FRAME_MS = 60
+const RESULT_SETTLE_MS = 1500
+const MAX_DPR = 3
+const FX_MAX = 260
+/** 게임 시작을 누른 뒤 그림 준비를 기다리는 최대 시간 */
+const SPRITE_WAIT_MS = 3000
 const DEV_CODE_GRACE_MIN = 2
 const DEV_TAPS = 7
 function devCodeOk(given: string): boolean {

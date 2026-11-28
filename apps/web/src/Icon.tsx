@@ -33,7 +33,7 @@ const ICONS = {
   /** 스테이지 (풀밭 위 꼬부랑 S자 길, 2026-11-28 칼 대신) */
   road: () => (
     <>
-      {/* 풀밭 + 꼬부랑 길: 아래(가까운 쪽)는 굵고 위(먼 쪽)로 갈수록 가늘게 → 멀리 이어지는 느낌. 길 끝은 테두리에서 잘림 (2026-11-28) */}
+      {/* 풀밭 + 꼬부랑 길: 아래(가까운 쪽)는 굵고 위(먼 쪽)로 갈수록 가늘게 → 멀리 이어지는 느낌. 길 끝은 테두리에서 잘림 (2026-11-28, 2026-11-29 절취선으로) */}
       <defs>
         <clipPath id="road-tile">
           <rect x="1.5" y="1.5" width="21" height="21" rx="5" />
@@ -45,14 +45,13 @@ const ICONS = {
       </defs>
       <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="url(#road-grass)" />
       <g clipPath="url(#road-tile)">
-        <path d="M9.5 26 C9.5 21.5 4.2 21 5.2 17.2 C5.8 15.2 9 14.6 12 14.2" fill="none" stroke={O} strokeWidth={5.6} />
-        <path d="M12 14.2 C15.5 13.7 18.6 12.6 18 10.2 C17.5 8.4 13.5 8.6 11.2 7.4" fill="none" stroke={O} strokeWidth={4.6} />
-        <path d="M11.2 7.4 C9.4 6.4 9.6 4.4 11.8 3 C13 2.2 14 1 14.4 -1" fill="none" stroke={O} strokeWidth={3.7} />
-        <path d="M9.5 26 C9.5 21.5 4.2 21 5.2 17.2 C5.8 15.2 9 14.6 12 14.2" fill="none" stroke="#f0d29f" strokeWidth={3.5} />
-        <path d="M12 14.2 C15.5 13.7 18.6 12.6 18 10.2 C17.5 8.4 13.5 8.6 11.2 7.4" fill="none" stroke="#f0d29f" strokeWidth={2.7} />
-        <path d="M11.2 7.4 C9.4 6.4 9.6 4.4 11.8 3 C13 2.2 14 1 14.4 -1" fill="none" stroke="#f0d29f" strokeWidth={2} />
-        <path d="M9.5 26 C9.5 21.5 4.2 21 5.2 17.2 C5.8 15.2 9 14.6 12 14.2" fill="none" stroke="#fff" strokeWidth={0.8} strokeDasharray="1.3 1.6" />
-        <path d="M12 14.2 C15.5 13.7 18.6 12.6 18 10.2 C17.5 8.4 13.5 8.6 11.2 7.4" fill="none" stroke="#fff" strokeWidth={0.7} strokeDasharray="1.3 1.6" />
+        {/* 길 = 스테이지 지도와 같은 절취선(흰 테두리 + 갈색 짧은 선, 끝 둥글게), 먼 쪽일수록 가늘고 촘촘 (2026-11-29) */}
+        <path d="M9.5 26 C9.5 21.5 4.2 21 5.2 17.2 C5.8 15.2 9 14.6 12 14.2" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth={2.5} strokeLinecap="round" strokeDasharray="1.8 2.7" />
+        <path d="M12 14.2 C15.5 13.7 18.6 12.6 18 10.2 C17.5 8.4 13.5 8.6 11.2 7.4" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth={2.2} strokeLinecap="round" strokeDasharray="1.6 2.4" />
+        <path d="M11.2 7.4 C9.4 6.4 9.6 4.4 11.8 3 C13 2.2 14 1 14.4 -1" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth={1.9} strokeLinecap="round" strokeDasharray="1.4 2.1" />
+        <path d="M9.5 26 C9.5 21.5 4.2 21 5.2 17.2 C5.8 15.2 9 14.6 12 14.2" fill="none" stroke="#7a5a38" strokeWidth={1.3} strokeLinecap="round" strokeDasharray="1.8 2.7" />
+        <path d="M12 14.2 C15.5 13.7 18.6 12.6 18 10.2 C17.5 8.4 13.5 8.6 11.2 7.4" fill="none" stroke="#7a5a38" strokeWidth={1.1} strokeLinecap="round" strokeDasharray="1.6 2.4" />
+        <path d="M11.2 7.4 C9.4 6.4 9.6 4.4 11.8 3 C13 2.2 14 1 14.4 -1" fill="none" stroke="#7a5a38" strokeWidth={0.9} strokeLinecap="round" strokeDasharray="1.4 2.1" />
         {/* 풀 몇 포기 + 작은 꽃 */}
         <path d="M17.5 19.5 l.6-1.6 .6 1.6 M19.3 19.8 l.5-1.3 .5 1.3 M4.5 9.5 l.5-1.3 .5 1.3" fill="none" stroke="#4e9a35" strokeWidth={0.8} strokeLinecap="round" />
         <circle cx="5.2" cy="4.8" r="1" fill="#ff8fb1" />

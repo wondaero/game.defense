@@ -2,6 +2,7 @@ import { Icon } from './Icon.tsx'
 import { useEffect, useRef } from 'react'
 import { LAST_NORMAL_STAGE, STAGES_PER_MAP, stageMapId } from '@def/defense'
 import { chapterTheme, stageName, stageShort } from './format.ts'
+import { watchOnScreen } from './onScreen.ts'
 
 /**
  * 탄 고르기: 풀밭 위 구불구불한 길에 탄이 동그라미로 놓인 지도.
@@ -43,6 +44,14 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
     box.scrollTop = Math.max(0, nodeY(pos(current)) - box.clientHeight / 2)
     box.style.scrollBehavior = ''
   }, [current])
+
+  // 얼음 맵의 눈 · 표지판 반짝임은 그 맵이 화면에 보일 때만 돌림 (2026-11-29, styles.css 의 [data-live])
+  // — 지도엔 얼음 맵이 13개(눈송이 182개)인데 화면엔 한두 개만 보임. 안 보이는 것까지 돌면 가만히 있어도 CPU 를 씀
+  const chapterCount = Math.ceil(count / STAGES_PER_MAP)
+  useEffect(() => {
+    const stops = Array.from(boxRef.current?.querySelectorAll('.chapter.ice') ?? [], watchOnScreen)
+    return () => stops.forEach((stop) => stop())
+  }, [chapterCount])
 
   // 길: 탄 사이를 세로로 부드럽게 휘는 곡선
   let d = `M ${nodeX(0)} ${nodeY(0) - TOP}`

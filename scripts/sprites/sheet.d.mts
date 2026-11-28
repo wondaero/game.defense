@@ -28,5 +28,7 @@ export declare const FRAME: number
 export declare function spriteBook(): {
   meta: SpriteMeta
   sheetSvg(id: string): string | null
+  /** 첫 프레임 한 칸만 든 SVG (목록 얼굴용). 없으면 null */
+  faceSvg(id: string): string | null
   ids: string[]
 }

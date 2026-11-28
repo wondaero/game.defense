@@ -19,11 +19,20 @@
   - `map.ts` 맵 해석·길 위 거리 ↔ 좌표, `maps.ts` 맵 데이터(**직접 고치지 말 것 — `docs/map유형.xlsx` 를 고치고 `npm run maps` → `npm run rank-maps` → `npm run calibrate`**), `mapOrder.ts` 맵 난이도 순서(`npm run rank-maps` 가 생성), `stages.ts` 탄 공식(1~100 + 무한)·몬스터·몬스터 능력, `abilities.ts` 캐릭 특수능력, `roster.ts` 캐릭 뽑기, `barracks.ts` 막사 규칙(뽑기·능력치/특수능력 변경·합성·권), `account.ts` 계정 요청 처리(막사 요청·탄 판정 — 나중에 서버가 그대로 씀), `sim.ts` 탄 진행(명중 판정 포함), `config.ts` 설정
   - `reference.ts` 탄 난이도 기준 덱, `autoplace.ts` 자동 배치, `stageHp.ts` 탄별 체력 표 (**`npm run calibrate` 가 생성 — 규칙·몬스터·맵을 바꾸면 다시 실행**, 스크립트는 `scripts/calibrate.ts`)
 - `apps/web` 브라우저 시험판 (Vite + React, 판은 canvas)
-  - `sprites.ts` 스프라이트 불러오기·그리기, `draw.ts` 판 그리기(개체별 애니메이션 상태 AnimState), `ground.ts` 바닥 그림(풀밭·길·입구/출구, 맵마다 한 번 그려 캐시. 배치 중에만 배치 칸 네모), `api/` 계정 창구(`api.ts` 모양, `localApi.ts` 지금 쓰는 브라우저판 — **화면은 계정을 직접 고치지 말고 api 로만**), `Barracks.tsx` 막사 화면, `UnitList.tsx` 캐릭 목록 줄·필터·정렬, `StageMap.tsx` 탄 고르기 지도(구불구불한 길 위 동그라미 탄), `Bench.tsx` 그리기 성능 시험
-- `scripts/sprites/` 그림 (SVG 코드로 직접 그림): `art.mjs` 캐릭(헬멧 쓴 사람: 헬멧 색 6등급 `unit_t1~6` + 특수능력 도구 겹 그림 `tool_*`)·몬스터 12종(슬라임 + 특성 소품 `mon_*`)·소품 시안(`acc_*`)의 모션별 프레임. 캐릭 모습은 `apps/web/src/format.ts` unitLook, **PNG 없음 (2026-11-28):** 게임이 `sheet.mjs`(시트 만들기, 프레임마다 둘레 여백 16 — 그림은 96 안에 그리고 휘두르는 것만 여백까지)로 art.mjs 를 직접 읽어 그 자리에서 그림(`apps/web/src/sprites.ts`, 열 때 시트마다 한 번 2배 픽셀로). **그림 추가·수정 = art.mjs 의 SVG 태그만 고치면 끝** (개발 서버는 저장하면 바로 다시 그림, 변환 명령 필요 없음). 개발자 탭 "스프라이트 모아 보기"는 화면 안에서 바로 그림(`SpriteGallery.tsx`, 2026-11-28 — 예전 public/sprites 파일 방식은 배포판에서 404). `build.mjs`(`npm run sprites`)는 파일로 따로 보고 싶을 때만 (dev·build 에서 빠짐)
+  - `sprites.ts` 스프라이트 준비·그리기(**그 탄에 나오는 시트만** 픽셀로 바꿔 둠: 탄을 열 때 `stageSprites`, 나머지는 버림), `draw.ts` 판 그리기(개체별 애니메이션 상태 AnimState), `glyphs.ts` 판 위 글자·빛 그림(한 번 만들어 두고 복사), `ground.ts` 바닥 그림(풀밭·길·입구/출구, 최근 3장만 캐시. 배치 중에만 배치 칸 네모), `canvasMem.ts` 캔버스 메모리 반환, `onScreen.ts` 화면에 보일 때만 `data-live`(끝없이 도는 CSS 애니메이션용), `api/` 계정 창구(`api.ts` 모양, `localApi.ts` 지금 쓰는 브라우저판 — **화면은 계정을 직접 고치지 말고 api 로만**), `Barracks.tsx` 막사 화면, `UnitList.tsx` 캐릭 목록 줄·필터·정렬, `StageMap.tsx` 탄 고르기 지도(구불구불한 길 위 동그라미 탄), `Bench.tsx` 그리기 성능 시험
+- `scripts/sprites/` 그림 (SVG 코드로 직접 그림): `art.mjs` 캐릭(헬멧 쓴 사람: 헬멧 색 6등급 `unit_t1~6` + 특수능력 도구 겹 그림 `tool_*`)·몬스터 12종(슬라임 + 특성 소품 `mon_*`)·소품 시안(`acc_*`)의 모션별 프레임. 캐릭 모습은 `apps/web/src/format.ts` unitLook, **PNG 없음 (2026-11-28):** 게임이 `sheet.mjs`(시트 만들기, 프레임마다 둘레 여백 16 — 그림은 96 안에 그리고 휘두르는 것만 여백까지)로 art.mjs 를 직접 읽어 그 자리에서 그림(`apps/web/src/sprites.ts`, 쓰는 시트만 2배 픽셀로 — 한 장 4.5~6MB 라 다 바꿔 두면 320MB). **그림 추가·수정 = art.mjs 의 SVG 태그만 고치면 끝** (개발 서버는 저장하면 바로 다시 그림, 변환 명령 필요 없음). 개발자 탭 "스프라이트 모아 보기"는 화면 안에서 바로 그림(`SpriteGallery.tsx`, 2026-11-28 — 예전 public/sprites 파일 방식은 배포판에서 404). `build.mjs`(`npm run sprites`)는 파일로 따로 보고 싶을 때만 (dev·build 에서 빠짐)
 - 확인: `npm run typecheck`, `npx vitest run`, `npm run build`. 실행: `npm run dev` → http://localhost:5180
 - 난이도 곡선 확인: `SIM=1 npx vitest run` → 덱별로 몇 탄까지 가는지 출력 (PowerShell: `$env:SIM=1; npx vitest run`)
+- 성능 확인 (2026-11-29): `npm run perf` 엔진(탄별 틱 시간) · `npm run perf:browser [탄] [heavy|mixed] [판 수]` 화면(크롬 필요 — 지도 → 배치 → 진행 ×4 → 결과를 실제로 눌러 가며 그림 메모리 · 메인 스레드 % · 프레임 시간을 표로). **그리기·캐시·애니메이션을 건드리면 `perf:browser` 로 "그림 메모리가 판을 거듭해도 안 느는지" 확인**. 개발자 모드면 진행 화면 판 위에 fps · 프레임 시간 · 그림 MB 표시
 - 시험판 저장: 계정(캐릭·권·최고 기록·별)은 localStorage `defense.account.v1`(localApi), 화면 설정(맵별 배치 등)은 `defense.save.v1`
+
+## 성능 규칙 (2026-11-29, 재 보고 정함 — 어기면 휴대폰이 느려짐)
+- **화면 밖 캔버스(시트 · 바닥 · 글자 그림)는 꼭 개수 상한을 두고, 버릴 땐 `freeCanvas`**. 캐시 이름표(key)에 프레임마다 바뀌는 값(확대 배율 등)을 넣지 말 것 — 예전에 명장면 확대 한 번에 수백 MB 가 쌓였음
+- **그리기 루프에서 React 상태를 주기적으로 바꾸지 말 것** (App 전체가 다시 그려짐). 자주 바뀌는 글자는 ref 로 직접 고치고, 상태는 값이 바뀔 때만
+- 그리기 루프에서 매 프레임 DOM 을 읽거나(`clientWidth` · `getBoundingClientRect`) 스타일을 쓰지 말 것
+- 판 위 글자는 `textGlyph`(glyphs.ts)로 — 매 프레임 `strokeText` 금지 (그리기에서 가장 무거움)
+- 끝없이 도는 CSS 애니메이션은 `transform` · `opacity` 만 움직이고(배경 위치·그림자 금지), 화면에 보일 때만 돌릴 것 (`onScreen.ts` 의 `data-live`)
+- 화면을 재는 효과(`useLayoutEffect` 에서 폭·줄 수 재기)의 기준값에 `children` 같은 "매번 새 객체"를 넣지 말 것
 
 ## 금지
 - Supabase 비밀 키(service_role / sb_secret)를 앱·대화·커밋에 넣지 않는다

@@ -132,7 +132,7 @@ export const HYPNOSIS_CELLS = 5
  */
 export const RESIST_POWER = 20
 /** 저항 판정을 하는 능력 */
-export const RESISTABLE: readonly AbilityKind[] = ['stun', 'recall', 'hypnosis', 'poison', 'instakill', 'iceTile', 'lullaby']
+export const RESISTABLE: readonly AbilityKind[] = ['stun', 'recall', 'hypnosis', 'poison', 'instakill', 'iceTile']
 /** 빙결: 멈추는 시간 (스턴과 같은 규칙, 풀리면 STUN_IMMUNE_MS 면역) */
 export const ICE_TILE_MS = 1000
 /** 자장가: 잠드는 시간 / 이만큼 맞으면 깸 (2026-11-28 사용자: 맞아도 안 깸 또는 5대 맞으면 깸 → 5대) */

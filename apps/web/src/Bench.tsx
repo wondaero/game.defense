@@ -1,6 +1,6 @@
 import { BackButton } from './Icon.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { drawSprite, loadSprites, motionDuration } from './sprites.ts'
+import { drawSprite, motionDuration, stageSprites } from './sprites.ts'
 
 /**
  * 성능 시험: 몬스터 N마리 + 캐릭 N명이 각자 다른 모션으로 움직일 때 초당 프레임 수.
@@ -70,7 +70,8 @@ export function Bench({ onBack }: { onBack: () => void }) {
     let frames = 0
     let lastFps = t0
     let last = t0
-    void loadSprites().then(() => {
+    // 이 시험에 나오는 그림만 준비 (2026-11-29: 모든 그림을 한꺼번에 바꿔 두지 않음)
+    void stageSprites([...MON_TYPES.map((t) => `mon_${t}`), ...UNIT_IDS, ...TOOL_IDS]).then(() => {
       const loop = (now: number) => {
         if (!alive) return
         const dt = (now - last) / 1000

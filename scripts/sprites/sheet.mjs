@@ -49,5 +49,20 @@ export function spriteBook() {
     cache.set(file, svg)
     return svg
   }
-  return { meta, sheetSvg, ids: list.map((e) => e.id) }
+  const faces = new Map()
+  /**
+   * 첫 프레임 한 칸만 든 SVG (2026-11-29): 목록의 얼굴 그림용.
+   * 시트 전체(프레임 18~24칸)를 배경으로 깔면 얼굴 하나 칠할 때마다 안 보이는 칸까지 다 그려야 해서 목록이 무거움
+   */
+  function faceSvg(id) {
+    const file = meta.entities[id]?.file ?? id
+    if (faces.has(file)) return faces.get(file)
+    const e = byId.get(file)
+    if (!e) return null
+    const first = Object.keys(e.motions)[0]
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${FRAME}" height="${FRAME}" viewBox="0 0 ${FRAME} ${FRAME}"><g transform="translate(${PAD} ${PAD})">${e.draw(e.motions[first].frames[0])}</g></svg>\n`
+    faces.set(file, svg)
+    return svg
+  }
+  return { meta, sheetSvg, faceSvg, ids: list.map((e) => e.id) }
 }

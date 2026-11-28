@@ -567,9 +567,9 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       break
     }
     case 'lullaby':
-      // 판 위 몬스터 모두 잠듦 (왕 포함, 몬스터마다 저항)
+      // 판 위 몬스터 모두 잠듦 (왕 포함, 저항 없음 — 면역만)
       for (const m of sim.monsters) {
-        if (m.hp <= 0 || m.spec.immunities.includes('lullaby') || isInvincible(sim, m) || !lands(m)) continue
+        if (m.hp <= 0 || m.spec.immunities.includes('lullaby') || isInvincible(sim, m)) continue // 저항 없음 (2026-11-29: 거의 안 자서 뺌)
         m.sleepUntil = sim.tick + msToTicks(cfg, LULLABY_MS)
         m.sleepHits = 0
       }

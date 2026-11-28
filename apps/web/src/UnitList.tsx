@@ -2,7 +2,8 @@ import { Icon } from './Icon.tsx'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { baseStats, statScore, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { abilityText, unitLook } from './format.ts'
-import { sheetGrid, sheetUrl } from './sprites.ts'
+import { faceUrl } from './sprites.ts'
+import { useOnScreen } from './onScreen.ts'
 
 /** 캐릭 목록 줄 · 필터 · 정렬 (막사와 탄 준비 화면이 같이 씀) */
 
@@ -85,17 +86,35 @@ export function RosterTools(props: { view: RosterView; onChange: (v: RosterView)
 
 /** 캐릭 얼굴: 스프라이트 첫 프레임(몸 + 도구)을 작게 */
 export function UnitFace({ body, tool, rainbow, big }: { body: string; tool: string | null; rainbow?: boolean; big?: boolean }) {
-  // SVG 시트를 그대로 배경으로 (PNG 없음). 그림 층(.face-art)은 프레임 여백까지 포함해 칸보다 크게 깔아
+  // 첫 프레임 SVG 를 그대로 배경으로 (PNG 없음). 그림 층(.face-art)은 프레임 여백까지 포함해 칸보다 크게 깔아
   // 도구·불꽃이 칸 밖으로 나가도 잘리지 않게 (2026-11-28)
-  const bg = [tool, body].map((id) => (id ? sheetUrl(id) : null)).filter(Boolean).map((u) => `url(${u})`).join(', ')
-  const grid = sheetGrid(body) ?? { cols: 6, rows: 3 }
+  // 2026-11-29: 시트 전체(18~24프레임)가 아니라 첫 프레임 한 칸짜리 SVG — 얼굴 하나 칠할 때 그릴 양이 1/18~1/24 (목록 스크롤이 가벼워짐)
+  const bg = [tool, body].map((id) => (id ? faceUrl(id) : null)).filter(Boolean).map((u) => `url(${u})`).join(', ')
   const face = (
     <span className={`face sprite ${big ? 'big' : ''}`}>
-      <span className="face-art" style={{ backgroundImage: bg, backgroundSize: `${grid.cols * 100}% ${grid.rows * 100}%` }} />
+      <span className="face-art" style={{ backgroundImage: bg, backgroundSize: '100% 100%' }} />
     </span>
   )
   // 무지개 캐릭: 얼굴 칸만 흐르는 무지개 틀
-  return rainbow ? <span className="face-rainbow">{face}</span> : face
+  return rainbow ? <RainbowFrame>{face}</RainbowFrame> : face
+}
+
+/**
+ * 흐르는 무지개 틀 (2026-11-29 고침).
+ * 예전엔 배경 위치(background-position)를 움직였는데, 그러면 프레임마다 메인 스레드가 스타일 계산·칠하기를 다시 함
+ * (재 보니 무지개 병사 13명이 보이는 배치 화면에서 메인 스레드의 1/4). → 길쭉한 무지개 판(.rb-bg i)을 transform 으로 미는 방식:
+ * GPU 가 판을 옮기기만 해서 메인 스레드는 쉼. 보이는 색·속도는 예전과 같음. 화면 밖에선 멈춤(data-live)
+ */
+function RainbowFrame({ children }: { children: ReactNode }) {
+  const ref = useOnScreen<HTMLSpanElement>()
+  return (
+    <span className="face-rainbow" ref={ref}>
+      <span className="rb-bg" aria-hidden>
+        <i />
+      </span>
+      {children}
+    </span>
+  )
 }
 
 /** 능력치 4개 (실제로 쓰는 값). 특수능력(전체 강화·호크아이)으로 올라간 값은 up */
@@ -156,9 +175,11 @@ export function UnitRow(props: {
       {props.note && <span className="tag note">{props.note}</span>}
     </div>
   )
+  const tags = statTags(props.cfg, u)
   const stats = (
-    <StatTagRow>
-      {statTags(props.cfg, u).map((t) => (
+    // measureKey: 꼬리표 글자가 바뀔 때만 폭을 다시 잼
+    <StatTagRow measureKey={tags.map((t) => `${t.value}${t.up ? '^' : ''}`).join('|')}>
+      {tags.map((t) => (
         <span key={t.label} className={`${t.up ? 'up' : ''} ${t.max ? 'max' : ''}`} title={t.max ? '최고값' : undefined}>
           {t.label} <b>{t.value}</b>
           {t.up && '▲'}
@@ -172,7 +193,7 @@ export function UnitRow(props: {
       <b className="ab2-title">
         특수능력: <span>{ab.name}</span>
       </b>
-      <AbBox>
+      <AbBox measureKey={ab.desc}>
         <AbilityDesc name={ab.name} desc={ab.desc} />
       </AbBox>
     </div>
@@ -220,7 +241,12 @@ export function UnitRow(props: {
  * - 4줄 이상이면 실제 줄 위치를 재서 "3줄 + 4번째 줄 절반" 까지만 보이게 → 아래 더 있음을 알 수 있음. 그때만 상자 안 스크롤
  * - 줄마다 글자 크기가 달라도(설명·보충) 실제 줄 높이로 계산. 화면 폭이 바뀌면 다시 잼
  */
-export function AbBox({ children }: { children: ReactNode }) {
+/**
+ * measureKey (2026-11-29): 내용이 바뀌었는지 알려 주는 글자. 이게 바뀔 때만 다시 잼.
+ * 예전엔 children 을 기준으로 삼았는데, children 은 화면을 다시 그릴 때마다 새 객체라 **매번** 다시 쟀음
+ * (줄마다 레이아웃을 강제로 재는 일 + ResizeObserver 새로 만들기 → 목록 100줄이면 다시 그릴 때마다 수백 번)
+ */
+export function AbBox({ children, measureKey }: { children: ReactNode; measureKey: string }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const [maxH, setMaxH] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -248,7 +274,7 @@ export function AbBox({ children }: { children: ReactNode }) {
     const ro = new ResizeObserver(measure)
     ro.observe(el.parentElement ?? el)
     return () => ro.disconnect()
-  }, [children])
+  }, [measureKey])
   return (
     <p ref={ref} className={`ab2-box ${maxH != null ? 'scrolls' : ''}`} style={{ maxHeight: maxH != null ? maxH : 'none' }}>
       {children}
@@ -260,7 +286,7 @@ export function AbBox({ children }: { children: ReactNode }) {
  * 능력치 꼬리표 줄 (2026-11-29): 4개가 한 줄에 들어가면 4×1, 안 들어가면 2×2 (3+1 로 어정쩡하게 꺾이지 않게).
  * 꼬리표 폭 합 + 간격을 줄 폭과 비교해서 정함, 폭이 바뀌면 다시 잼
  */
-function StatTagRow({ children }: { children: ReactNode }) {
+function StatTagRow({ children, measureKey }: { children: ReactNode; measureKey: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const [two, setTwo] = useState(false)
   useLayoutEffect(() => {
@@ -274,10 +300,18 @@ function StatTagRow({ children }: { children: ReactNode }) {
       setTwo((cur) => (cur === next ? cur : next))
     }
     measure()
+    // 줄 폭뿐 아니라 꼬리표 각각의 폭도 지켜봄: 글꼴(Pretendard)이 늦게 받아지면 처음엔 넓은 대체 글꼴로 재서
+    // 2×2 로 굳어 버리던 것 (2026-11-29, 같은 자릿수인데 어떤 병사만 2줄)
     const ro = new ResizeObserver(measure)
     ro.observe(el)
-    return () => ro.disconnect()
-  }, [children])
+    for (const k of Array.from(el.children)) ro.observe(k)
+    document.fonts?.addEventListener?.('loadingdone', measure)
+    void document.fonts?.ready.then(measure)
+    return () => {
+      ro.disconnect()
+      document.fonts?.removeEventListener?.('loadingdone', measure)
+    }
+  }, [measureKey])
   return (
     <div ref={ref} className={`stat-tags ${two ? 'two' : ''}`}>
       {children}

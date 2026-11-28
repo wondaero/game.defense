@@ -1,8 +1,9 @@
-import { baseStats, inRange, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, inRange, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
-import { drawSprite, drawSpriteTinted, motionDuration, spritesReady } from './sprites.ts'
+import { drawSprite, drawSpriteTinted, motionDuration, spriteMissing, type SpriteTint } from './sprites.ts'
+import { drawGlyph, glowGlyph, glyphRes, textGlyph, warmText } from './glyphs.ts'
 import { drawBlackHole, drawFinishFlag, groundImage, type GroundMode } from './ground.ts'
 import type { StageTheme } from './format.ts'
 
@@ -45,6 +46,11 @@ export interface DrawInput {
   anim: AnimState
   /** 판 스킨 (풀밭 / 얼음) */
   theme?: StageTheme
+  /**
+   * 판 좌표 1px 이 화면 픽셀 몇 개인가 (보이는 크기 × 기기 배율, 확대 연출 중엔 × 최대 확대).
+   * 미리 그려 두는 그림(바닥 · 글자)을 이 해상도로 준비 — 캔버스에서 매번 읽어 오지 않고 부르는 쪽이 알려 줌 (2026-11-29)
+   */
+  res: number
 }
 
 /** 화면용 애니메이션 상태 (게임 계산과 무관). clock = 게임 시간(밀리초) → 일시정지·배속 따라감 */
@@ -78,6 +84,46 @@ export function monsterFacesLeft(map: GameMap, dist: number, id: number, memo: M
   return memo.get(id) ?? false
 }
 
+/** 맹독 색: 몸 위쪽부터 보라로 물듦 (아래는 원래 색) */
+const POISON_TINT: SpriteTint = {
+  key: 'poison',
+  stops: [
+    [0.15, 'rgba(126,30,160,0.92)'],
+    [0.5, 'rgba(156,56,184,0.62)'],
+    [0.86, 'rgba(186,104,200,0)'],
+  ],
+}
+/** 팡 효과의 불똥 6방향 */
+const BURST_DIRS = Array.from({ length: 6 }, (_, i) => ({ x: Math.cos((Math.PI * 2 * i) / 6 + 0.4), y: Math.sin((Math.PI * 2 * i) / 6 + 0.4) }))
+/** 자장가 음표 (모양 k 는 크기도 정해져 있음: 26 + 7k) */
+const NOTE_GLYPHS = ['♪', '♫', '♬', '♩']
+const NOTE_COLORS = ['#ff80ab', '#80d8ff', '#ffd54f', '#b388ff', '#69f0ae', '#ff9e80']
+const NOTE_FONT = (px: number) => `900 ${px}px system-ui, sans-serif`
+
+let warmed = false
+/**
+ * 판에 나오는 글자의 글꼴을 미리 준비 (한 번만, 판을 처음 열 때 부름). 조금씩 나눠서 함 → 한꺼번에 하면 그 순간 멈칫.
+ * 재 보니 자장가 음표가 처음 뜨는 프레임이 글꼴 찾기로 혼자 길었음 (나머지 프레임의 수십 배)
+ */
+export async function warmBoardText(extra: readonly string[] = []) {
+  if (warmed) return
+  warmed = true
+  const jobs: [string, string][] = [
+    ...NOTE_GLYPHS.map((g, k): [string, string] => [NOTE_FONT(26 + k * 7), g]),
+    ['bold 13px ' + FONT, '0123456789!+ 빗나감 버팀 피함 무적 왕은 안 통함'],
+    ['bold 13px ' + FONT, extra.join(' ')],
+    ['bold 16px ' + FONT, 'Z'],
+    ['bold 18px ' + FONT, '?'],
+    ['bold 14px ' + FONT, '↓ ⇄ 민첩 1'],
+    ['bold 7px ' + FONT, Object.values(MONSTER_ABILITIES).map((a) => a.icon).join('')],
+    ['16px serif', '🔒'],
+  ]
+  for (const [font, text] of jobs) {
+    await new Promise((r) => setTimeout(r, 40))
+    warmText(font, text)
+  }
+}
+
 /** 몬스터마다 길 옆으로 살짝 흩어 그리기 (화면용, 계산엔 영향 없음) */
 const jitter = (id: number) => ({ x: (((id * 37) % 9) - 4) * 0.035, y: (((id * 53) % 9) - 4) * 0.035 })
 
@@ -95,21 +141,21 @@ export function monsterScreenPos(map: GameMap, dist: number, id: number) {
 
 export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   const { map, cfg } = d
-  const W = map.width * CELL_PX
-  const H = map.height * CELL_PX
-  ctx.clearRect(0, 0, W + PAD * 2, H + PAD * 2)
+  // (판 지우기는 부르는 쪽이 캔버스 전체를 한 번 지움)
   ctx.save()
   ctx.translate(PAD, PAD)
   // 2배 데미지: 판이 살짝 흔들림
   if (d.anim.shakeUntil && d.now < d.anim.shakeUntil) ctx.translate(Math.sin(d.now * 0.9) * 3, Math.cos(d.now * 1.3) * 2)
 
+  // 글자 그림 해상도 (0.5 단계)
+  const gres = glyphRes(d.res)
   // 진행 중엔 sim 의 실제 자리 (날려 보내기로 옮겨질 수 있음), 준비 중엔 배치
-  const unitAt = new Map<string, UnitInstance>()
-  if (d.sim) for (const su of d.sim.units) unitAt.set(`${su.cell.x},${su.cell.y}`, su.inst)
+  const onBoard: { x: number; y: number; u: UnitInstance; su: SimUnit | null }[] = []
+  if (d.sim) for (const su of d.sim.units) onBoard.push({ x: su.cell.x, y: su.cell.y, u: su.inst, su })
   else
     for (const u of d.roster) {
       const c = d.placements[u.id]
-      if (c) unitAt.set(`${c.x},${c.y}`, u)
+      if (c) onBoard.push({ x: c.x, y: c.y, u, su: null })
     }
   const selected = d.roster.find((u) => u.id === d.selectedId) ?? null
   // 사거리 미리 보기: 선택한 캐릭을 마우스 칸(배치 중) 또는 선 자리 기준으로
@@ -118,7 +164,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
 
   // 바닥: 풀밭 + 부드러운 길 (배치 중에만 배치 칸 네모·길 방향 화살표). 맵마다 한 번 그려 둔 그림을 씀
   const mode: GroundMode = d.sim ? 'play' : 'prepare'
-  ctx.drawImage(groundImage(map, mode, CELL_PX, Math.max(1, ctx.getTransform().a), d.theme), 0, 0, map.width * CELL_PX, map.height * CELL_PX)
+  ctx.drawImage(groundImage(map, mode, CELL_PX, d.res, d.theme), 0, 0, map.width * CELL_PX, map.height * CELL_PX)
   drawFinishFlag(ctx, map, CELL_PX, d.now)
   drawBlackHole(ctx, map, CELL_PX, d.now)
 
@@ -216,18 +262,16 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   // 캐릭 (스프라이트: 기본 idle, 공격하면 attack, 얼면 frozen)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  const sprites = spritesReady()
   let idx = 0
   // 칸보다 크게 그려도 되게(넘침 허용): 위쪽 칸부터 그려서 아래 칸 캐릭이 앞에 보이게
-  const lvl = d.sim ? Math.max(0, ...d.sim.levelBuffs.filter((b) => d.sim!.tick < b.until).map((b) => b.level)) : 0
+  let lvl = 0
+  if (d.sim) for (const b of d.sim.levelBuffs) if (d.sim.tick < b.until && b.level > lvl) lvl = b.level
   const levelScale = 1 + lvl * 0.1
-  const unitsInOrder = [...unitAt].sort(([a], [b]) => Number(a.split(',')[1]) - Number(b.split(',')[1]) || Number(a.split(',')[0]) - Number(b.split(',')[0]))
-  for (const [k, u] of unitsInOrder) {
-    const [x, y] = k.split(',').map(Number) as [number, number]
+  onBoard.sort((a, b) => a.y - b.y || a.x - b.x)
+  for (const { x, y, u, su } of onBoard) {
     const cx = (x + 0.5) * CELL_PX
     const cy = (y + 0.5) * CELL_PX
     const look = unitLook(cfg, u)
-    const su = d.sim?.units.find((s) => s.inst.id === u.id)
     const frozen = !!(su && d.sim && d.sim.tick < su.frozenUntil)
     const weakened = !!(su && d.sim && d.sim.tick < su.weakenedUntil)
     const sealed = !!(su && d.sim && d.sim.tick < su.sealedUntil)
@@ -276,10 +320,11 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     const foot = cy + CELL_PX * 0.42
     // 아군 전체 레벨업 중엔 캐릭이 커짐: +1 = 1.1배 · +2 = 1.2배 · +3 = 1.3배 (여러 개면 가장 높은 것) — 글자 대신 (2026-11-27)
     const size = CELL_PX * UNIT_SCALE * levelScale
-    if (frozen && look.tool && sprites) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
-    const drawn = sprites && drawSprite(ctx, look.body, motion, t, cx, foot, size)
+    if (frozen && look.tool) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
+    const drawn = drawSprite(ctx, look.body, motion, t, cx, foot, size)
     if (!frozen && look.tool && drawn) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
-    if (!drawn) {
+    // 그림을 준비하는 잠깐은 그냥 안 그림 (곧 나옴). 그림 자체가 없을 때만 동그라미로 대신
+    if (!drawn && spriteMissing(look.body)) {
       ctx.fillStyle = look.color
       ctx.beginPath()
       ctx.arc(cx, cy, CELL_PX * 0.4, 0, Math.PI * 2)
@@ -296,24 +341,11 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     }
     if (agiStolen) {
       // 몬스터에게 민첩을 빼앗김: 민첩 1
-      ctx.font = 'bold 11px ' + FONT
-      ctx.textAlign = 'center'
-      ctx.lineWidth = 3
-      ctx.strokeStyle = '#000'
-      ctx.strokeText('민첩 1', cx, cy + CELL_PX * 0.5)
-      ctx.fillStyle = '#80cbc4'
-      ctx.fillText('민첩 1', cx, cy + CELL_PX * 0.5)
-      ctx.lineWidth = 1
+      drawGlyph(ctx, textGlyph('민첩 1', 'bold 11px ' + FONT, 11, '#80cbc4', '#000', 3, gres), cx, cy + CELL_PX * 0.5)
     }
     if (weakened) {
       // 약화: 보라 아래 화살표
-      ctx.font = 'bold 14px ' + FONT
-      ctx.fillStyle = '#b388ff'
-      ctx.strokeStyle = '#000'
-      ctx.lineWidth = 3
-      ctx.strokeText('↓', cx - CELL_PX * 0.36, cy - CELL_PX * 0.34)
-      ctx.fillText('↓', cx - CELL_PX * 0.36, cy - CELL_PX * 0.34)
-      ctx.lineWidth = 1
+      drawGlyph(ctx, textGlyph('↓', 'bold 14px ' + FONT, 14, '#b388ff', '#000', 3, gres), cx - CELL_PX * 0.36, cy - CELL_PX * 0.34)
     }
   }
 
@@ -383,15 +415,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.lineWidth = 1
       }
       // 맹독 (2026-11-28): 몸 위쪽부터 보라로 물듦 (아래는 원래 색), 뽀글 방울은 아래에서
-      const drawn =
-        sprites &&
-        (m.poisonDmg > 0
-          ? drawSpriteTinted(ctx, facing(monsterSprite(m.spec), flip), motion, mt, p.x, foot, size, flip, [
-              [0.15, 'rgba(126,30,160,0.92)'],
-              [0.5, 'rgba(156,56,184,0.62)'],
-              [0.86, 'rgba(186,104,200,0)'],
-            ])
-          : drawSprite(ctx, facing(monsterSprite(m.spec), flip), motion, mt, p.x, foot, size, flip))
+      const spriteId = facing(monsterSprite(m.spec), flip)
+      const drawn = m.poisonDmg > 0 ? drawSpriteTinted(ctx, spriteId, motion, mt, p.x, foot, size, flip, POISON_TINT) : drawSprite(ctx, spriteId, motion, mt, p.x, foot, size, flip)
       if (d.sim.tick < m.iceUntil) {
         // 빙결: 반투명 얼음 덩어리 + 반짝 줄
         const w = size * 0.8
@@ -415,53 +440,29 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.lineWidth = 1
       }
       if (d.sim.tick < m.sleepUntil) {
-        // 자장가: Z 가 올라가며 커짐
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
+        // 자장가: Z 가 올라가며 커짐 (글자 그림 하나를 크기만 바꿔 그림)
+        const z = textGlyph('Z', 'bold 16px ' + FONT, 16, '#b3e5fc', 'rgba(0,0,0,0.5)', 3, gres)
         for (let k = 0; k < 2; k++) {
           const q = (d.now / 800 + k / 2 + m.id * 0.13) % 1
           ctx.globalAlpha = 1 - q
-          ctx.font = `bold ${Math.round(size * (0.22 + 0.16 * q))}px ${FONT}`
-          const zx = p.x + size * (0.2 + 0.25 * q)
-          const zy = foot - size * (0.9 + 0.4 * q)
-          ctx.lineWidth = 3
-          ctx.strokeStyle = 'rgba(0,0,0,0.5)'
-          ctx.strokeText('Z', zx, zy)
-          ctx.fillStyle = '#b3e5fc'
-          ctx.fillText('Z', zx, zy)
+          drawGlyph(ctx, z, p.x + size * (0.2 + 0.25 * q), foot - size * (0.9 + 0.4 * q), (size * (0.22 + 0.16 * q)) / 16)
         }
         ctx.globalAlpha = 1
-        ctx.lineWidth = 1
       }
       if (d.sim.tick < m.stolenUntil && m.stolenAgi > 0) {
         // 민첩 빼앗기: 머리 옆 청록 ⇄
-        ctx.font = `bold ${Math.round(size * 0.28)}px ${FONT}`
-        ctx.textAlign = 'center'
-        ctx.lineWidth = 3
-        ctx.strokeStyle = 'rgba(0,0,0,0.55)'
-        ctx.strokeText('⇄', p.x - size * 0.42, foot - size * 0.78)
-        ctx.fillStyle = '#4db6ac'
-        ctx.fillText('⇄', p.x - size * 0.42, foot - size * 0.78)
-        ctx.lineWidth = 1
+        const px = Math.round(size * 0.28)
+        drawGlyph(ctx, textGlyph('⇄', `bold ${px}px ${FONT}`, px, '#4db6ac', 'rgba(0,0,0,0.55)', 3, gres), p.x - size * 0.42, foot - size * 0.78)
       }
       if (m.hypnoLeft > 0) {
         // 최면: 머리 위에 물음표가 계속 퐁퐁 (세 개가 번갈아 올라가며 흐려짐)
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
+        const qm = textGlyph('?', 'bold 18px ' + FONT, 18, '#e1bee7', 'rgba(0,0,0,0.55)', 3, gres)
         for (let k = 0; k < 3; k++) {
           const t = ((d.now / 900 + k / 3 + m.id * 0.17) % 1)
           ctx.globalAlpha = 1 - t
-          ctx.font = `bold ${Math.round(size * (0.32 + 0.1 * (1 - t)))}px ${FONT}`
-          const qx = p.x + (k - 1) * size * 0.28 + Math.sin(d.now / 200 + k) * 2
-          const qy = foot - size * (0.95 + t * 0.45)
-          ctx.lineWidth = 3
-          ctx.strokeStyle = 'rgba(0,0,0,0.55)'
-          ctx.strokeText('?', qx, qy)
-          ctx.fillStyle = '#e1bee7'
-          ctx.fillText('?', qx, qy)
+          drawGlyph(ctx, qm, p.x + (k - 1) * size * 0.28 + Math.sin(d.now / 200 + k) * 2, foot - size * (0.95 + t * 0.45), (size * (0.32 + 0.1 * (1 - t))) / 18)
         }
         ctx.globalAlpha = 1
-        ctx.lineWidth = 1
       }
       if (m.poisonDmg > 0) {
         // 맹독: 위로 올라가는 보라 방울 (몸 색은 위에서 그라데이션, 발밑 타원은 없앰)
@@ -493,6 +494,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         // 능력 표시 = 도감과 같은 색 동그라미 + 흰 기호 (2026-11-28), 체력 막대 오른쪽에 나란히
         const r = 5.5
         ctx.font = 'bold 7px ' + FONT
+        ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         t.abilities.forEach((a, i) => {
           const cx = p.x + bw / 2 + 3 + r + i * (r * 2 + 1)
@@ -508,7 +510,6 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
           ctx.fillStyle = '#fff'
           ctx.fillText(MONSTER_ABILITIES[a].icon, cx, cy + 0.5)
         })
-        ctx.textBaseline = 'alphabetic'
       }
     }
   }
@@ -527,37 +528,26 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.stroke()
       ctx.lineWidth = 1
     } else if (f.kind === 'text') {
-      ctx.fillStyle = f.color ?? '#fff'
-      ctx.font = 'bold 13px ' + FONT
-      ctx.strokeStyle = '#000'
-      ctx.lineWidth = 3
-      ctx.strokeText(f.text ?? '', f.to.x, f.to.y - 16 - k * 18)
-      ctx.fillText(f.text ?? '', f.to.x, f.to.y - 16 - k * 18)
-      ctx.lineWidth = 1
+      // 글자 그림을 한 번 만들어 두고 복사 (같은 숫자·색이 계속 나옴)
+      drawGlyph(ctx, textGlyph(f.text ?? '', 'bold 13px ' + FONT, 13, f.color ?? '#fff', '#000', 3, gres), f.to.x, f.to.y - 16 - k * 18)
     } else if (f.kind === 'bolt' && f.from) {
       // 빛 구슬: 꼬리 4개 + 빛나는 머리
-      ctx.globalAlpha = 1
       const sz = f.size ?? 1
-      const at = (q: number) => ({ x: f.from!.x + (f.to.x - f.from!.x) * q, y: f.from!.y + (f.to.y - f.from!.y) * q })
+      const fx = f.from.x
+      const fy = f.from.y
+      const dx = f.to.x - fx
+      const dy = f.to.y - fy
+      ctx.fillStyle = f.color ?? '#fff'
       for (let t = 4; t >= 1; t--) {
         const q = Math.max(0, k - t * 0.09)
-        const p = at(q)
-        ctx.fillStyle = f.color ?? '#fff'
         ctx.globalAlpha = 0.18 * (5 - t)
         ctx.beginPath()
-        ctx.arc(p.x, p.y, (5 - t) * 1.3 * sz, 0, Math.PI * 2)
+        ctx.arc(fx + dx * q, fy + dy * q, (5 - t) * 1.3 * sz, 0, Math.PI * 2)
         ctx.fill()
       }
       ctx.globalAlpha = 1
-      const p = at(k)
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 8 * sz)
-      g.addColorStop(0, '#ffffff')
-      g.addColorStop(0.45, f.color ?? '#fff')
-      g.addColorStop(1, 'rgba(255,255,255,0)')
-      ctx.fillStyle = g
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, 8 * sz, 0, Math.PI * 2)
-      ctx.fill()
+      // 빛나는 머리: 미리 그려 둔 빛 그림 (매 프레임 그라데이션을 새로 만들지 않음)
+      drawGlyph(ctx, glowGlyph(f.color ?? '#fff', 8, gres), fx + dx * k, fy + dy * k, sz)
     } else if (f.kind === 'slash') {
       // 베기: 맞은 자리에서 반달이 휙 돌아감
       const sz = f.size ?? 1
@@ -584,15 +574,16 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.arc(f.to.x, f.to.y, (5 + k * 16) * sz, 0, Math.PI * 2)
       ctx.stroke()
       ctx.lineCap = 'round'
+      // 불똥 6개는 한 번에 그림 (선 하나씩 따로 그리던 것 — 효과가 많을 때 그리기 횟수가 6배였음)
+      const r0 = (6 + k * 14) * sz
+      const r1 = (10 + k * 20) * sz
+      ctx.beginPath()
       for (let i = 0; i < 6; i++) {
-        const a = (Math.PI * 2 * i) / 6 + 0.4
-        const r0 = (6 + k * 14) * sz
-        const r1 = (10 + k * 20) * sz
-        ctx.beginPath()
-        ctx.moveTo(f.to.x + Math.cos(a) * r0, f.to.y + Math.sin(a) * r0)
-        ctx.lineTo(f.to.x + Math.cos(a) * r1, f.to.y + Math.sin(a) * r1)
-        ctx.stroke()
+        const c = BURST_DIRS[i]!
+        ctx.moveTo(f.to.x + c.x * r0, f.to.y + c.y * r0)
+        ctx.lineTo(f.to.x + c.x * r1, f.to.y + c.y * r1)
       }
+      ctx.stroke()
       ctx.lineCap = 'butt'
       ctx.lineWidth = 1
     } else if (f.kind === 'area') {
@@ -659,12 +650,9 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.lineWidth = 1
     } else if (f.kind === 'notes') {
       // 자장가 (2026-11-28): 캐릭에게서 커다란 음표가 쏟아져 나와 판 전체로 퍼지며 둥실둥실 떠오름
-      const glyphs = ['♪', '♫', '♬', '♩']
-      const colors = ['#ff80ab', '#80d8ff', '#ffd54f', '#b388ff', '#69f0ae', '#ff9e80']
+      // 2026-11-29: 음표 26개를 매 프레임 글자로 그리던 것(테두리 글자라 가장 무거웠음) → 음표 그림 12가지(모양 4 × 색 6 중 나오는 짝)를 만들어 두고 복사
       const span = Math.max(map.width, map.height) * CELL_PX
       const ms = d.now - f.born
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
       for (let i = 0; i < 26; i++) {
         // 음표마다 조금씩 늦게 나옴 → 쏟아지는 느낌
         const t = (ms - i * 45) / (f.life - 26 * 45)
@@ -674,21 +662,16 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         const dist = ease * span * (0.45 + (i % 5) * 0.12)
         const x = f.to.x + Math.cos(ang) * dist + Math.sin(t * 9 + i) * 8
         const y = f.to.y + Math.sin(ang) * dist * 0.8 - t * CELL_PX * 1.2
-        const size = (26 + (i % 4) * 7) * (t < 0.15 ? t / 0.15 : 1)
+        const px = 26 + (i % 4) * 7
+        const note = textGlyph(NOTE_GLYPHS[i % 4]!, NOTE_FONT(px), px, NOTE_COLORS[i % NOTE_COLORS.length]!, 'rgba(255,255,255,0.95)', 4, gres)
         ctx.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1
         ctx.save()
         ctx.translate(x, y)
         ctx.rotate(Math.sin(t * 6 + i) * 0.35)
-        ctx.font = `900 ${size}px system-ui, sans-serif`
-        ctx.lineWidth = 4
-        ctx.strokeStyle = 'rgba(255,255,255,0.95)'
-        ctx.strokeText(glyphs[i % 4]!, 0, 0)
-        ctx.fillStyle = colors[i % colors.length]!
-        ctx.fillText(glyphs[i % 4]!, 0, 0)
+        // 처음 15% 동안 커지며 나옴
+        drawGlyph(ctx, note, 0, 0, t < 0.15 ? t / 0.15 : 1)
         ctx.restore()
       }
-      ctx.lineWidth = 1
-      ctx.textBaseline = 'alphabetic'
     } else if (f.kind === 'leak' || f.kind === 'skill') {
       ctx.strokeStyle = f.color ?? '#f44336'
       ctx.lineWidth = 4
