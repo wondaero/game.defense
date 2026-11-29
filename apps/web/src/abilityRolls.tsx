@@ -23,7 +23,8 @@ type Part = string | { opts: string[]; pick: number; unit?: string }
 const pct = (bp: number) => `${bp / 100}`
 const sec = (ms: number) => `${ms / 1000}`
 const pickOf = <T,>(opts: readonly T[], v: T) => Math.max(0, opts.indexOf(v))
-const o = <T,>(opts: readonly T[], v: T, fmt: (x: T) => string, unit?: string): Part => ({ opts: opts.map(fmt), pick: pickOf(opts, v), unit })
+// 뽑기 후보에 없는 값(개발자 모드로 직접 넣은 확률 등)은 그 값만 보여 줌 (2026-11-29)
+const o = <T,>(opts: readonly T[], v: T, fmt: (x: T) => string, unit?: string): Part => (opts.includes(v) ? { opts: opts.map(fmt), pick: pickOf(opts, v), unit } : { opts: [fmt(v)], pick: 0, unit })
 const cd = (k: Ability['kind']) => (ABILITY_COOLDOWN_MS[k] ? [`쿨타임 ${sec(ABILITY_COOLDOWN_MS[k])}초`] : [])
 
 function parts(a: Ability): { main: Part[]; notes: Part[][] } {

@@ -146,3 +146,29 @@ describe('특수능력 부여 티켓 (2026-11-28)', () => {
     expect(SHOP_PRICES.abilityGrant).toBe(3000)
   })
 })
+
+describe('탄 보상 보너스 티켓 (2026-11-29)', () => {
+  it('우두머리 탄 첫 클리어는 티켓 확정 · 10탄 묶음 ★★★ 선물 상자 (한 번만)', async () => {
+    const { judgeStage, newAccount, DEFAULT_CONFIG, Rng, createRngState, rollRoster, smartPlace, stageDef, MAP_DEFS, parseMap } = await import('../src/index.ts')
+    const cfg = { ...DEFAULT_CONFIG }
+    const strong = rollRoster(cfg, createRngState('boss-t')).units.map((u, i) => ({ ...u, id: `u${i}`, atk: 30, range: 2, attackSpeed: 5, agility: 10 }))
+    let acc = { ...newAccount(strong), best: 9, stars: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 3])) }
+    const st = stageDef(10)
+    const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
+    const placements = smartPlace(cfg, map, strong, {})
+    const j = judgeStage(cfg, acc, { stageNo: 10, placements, seed: 1 }, new Rng(createRngState(7)))
+    if (!j.ok) throw new Error(j.error)
+    expect(j.value.cleared).toBe(true)
+    expect(j.value.reward.ticket).not.toBeNull()
+    // 10탄 묶음 ★★★ 선물 상자: 다 모으기 전엔 못 열고, 열면 티켓 하나, 두 번은 못 엶
+    const { applyBarracks } = await import('../src/index.ts')
+    const rng = () => new Rng(createRngState(3))
+    const notYet = applyBarracks(cfg, { ...acc, stars: { ...acc.stars, 10: 2 } }, { type: 'claimPerfect', block: 0 }, rng())
+    expect(notYet.ok).toBe(false)
+    const full = { ...acc, stars: { ...acc.stars, 10: 3 } }
+    const got = applyBarracks(cfg, full, { type: 'claimPerfect', block: 0 }, rng())
+    if (!got.ok) throw new Error(got.error)
+    expect(got.value).toMatchObject({ type: 'perfectClaimed', from: 1, to: 10 })
+    expect(applyBarracks(cfg, got.account, { type: 'claimPerfect', block: 0 }, rng()).ok).toBe(false)
+  })
+})

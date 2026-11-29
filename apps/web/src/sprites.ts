@@ -13,8 +13,11 @@ import { canvasMb, freeCanvas } from './canvasMem.ts'
 
 const book = spriteBook()
 const meta = book.meta
-/** 픽셀로 바꿀 때 배율 (예전 PNG 와 같은 2배 — 칸 하나가 화면에서 60px 안팎이라 충분) */
-const RASTER_SCALE = 2
+/**
+ * 픽셀로 바꿀 때 배율. 2026-11-29: 2 → 1.5 (메모리 약 절반, 사용자). 프레임 한 칸 128 → 192px —
+ * 판에서 병사 한 명은 화면에 60~80 CSS px × 기기 배율 3 ≈ 200px 안팎이라 거의 같은 선명도 (명장면 2배 확대 때만 살짝 덜 또렷)
+ */
+const RASTER_SCALE = 1.5
 /** 이번 탄 목록(stageSprites)에 없는 시트는 이만큼만 남김 (배치 화면에서 새로 올린 병사 · 방금 전 탄의 그림) */
 const EXTRA_SHEETS = 4
 /** 맹독처럼 색을 입힌 시트는 따로 몇 장만 */
@@ -24,10 +27,18 @@ const RECENT_MS = 3000
 
 const urls = new Map<string, string>()
 const faceUrls = new Map<string, string>()
+/**
+ * 픽셀로 바꾼 시트. 2026-11-29: 프레임마다 둘레 빈 여백을 잘라 냄 — 모든 프레임에서 그림이 닿는 칸(합친 범위)만 남김.
+ * cw·ch = 잘라 낸 칸 크기, ox·oy = 원래 프레임 안에서 잘라 낸 칸이 시작하는 자리 (모두 시트 픽셀)
+ */
 interface Sheet {
   cv: HTMLCanvasElement
   /** 마지막으로 그린 시각 (performance.now) */
   used: number
+  cw: number
+  ch: number
+  ox: number
+  oy: number
 }
 const sheets = new Map<string, Sheet>()
 const tinted = new Map<string, Sheet>()
@@ -71,18 +82,54 @@ export function faceUrl(id: string): string | null {
 }
 
 /** 시트 한 장을 픽셀로 */
-async function rasterize(file: string): Promise<HTMLCanvasElement> {
+/** 시트 한 장을 픽셀로 + 빈 여백 잘라 내기 */
+async function rasterize(file: string): Promise<Omit<Sheet, 'used'>> {
   const e = meta.entities[file]
   const url = sheetUrl(file)
   if (!e || !url) throw new Error(`그림 없음: ${file}`)
   const img = new Image()
   img.src = url
   await img.decode()
+  const S = Math.round(meta.frame * RASTER_SCALE)
+  const full = document.createElement('canvas')
+  full.width = e.cols * S
+  full.height = e.rows * S
+  const fc = full.getContext('2d', { willReadFrequently: true })!
+  fc.drawImage(img, 0, 0, full.width, full.height)
+  // 모든 프레임에서 그림(투명하지 않은 픽셀)이 닿는 범위를 프레임 안 좌표로 합침
+  const data = fc.getImageData(0, 0, full.width, full.height).data
+  let x0 = S
+  let y0 = S
+  let x1 = -1
+  let y1 = -1
+  for (let y = 0; y < full.height; y++) {
+    const fy = y % S
+    const rowOff = y * full.width * 4
+    for (let x = 0; x < full.width; x++) {
+      if (data[rowOff + x * 4 + 3]! < 8) continue
+      const fx = x % S
+      if (fx < x0) x0 = fx
+      if (fx > x1) x1 = fx
+      if (fy < y0) y0 = fy
+      if (fy > y1) y1 = fy
+    }
+  }
+  if (x1 < 0) {
+    x0 = y0 = 0
+    x1 = y1 = 0
+  }
+  // 1px 여유 (부드러운 가장자리)
+  x0 = Math.max(0, x0 - 1)
+  y0 = Math.max(0, y0 - 1)
+  const cw = Math.min(S, x1 + 2) - x0
+  const ch = Math.min(S, y1 + 2) - y0
   const cv = document.createElement('canvas')
-  cv.width = Math.round(e.cols * meta.frame * RASTER_SCALE)
-  cv.height = Math.round(e.rows * meta.frame * RASTER_SCALE)
-  cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height)
-  return cv
+  cv.width = e.cols * cw
+  cv.height = e.rows * ch
+  const c = cv.getContext('2d')!
+  for (let r = 0; r < e.rows; r++) for (let k = 0; k < e.cols; k++) c.drawImage(full, k * S + x0, r * S + y0, cw, ch, k * cw, r * ch, cw, ch)
+  freeCanvas(full)
+  return { cv, cw, ch, ox: x0, oy: y0 }
 }
 
 /** 색 입힌 시트 중 이 시트에서 만든 것 버리기 */
@@ -126,8 +173,8 @@ function request(file: string): Promise<void> {
     try {
       // 시트 사이에 한 박자 쉼 → 여러 장을 바꾸는 동안에도 화면이 그려지고 터치가 먹음
       await new Promise((r) => setTimeout(r, 0))
-      const cv = await rasterize(file)
-      sheets.set(file, { cv, used: performance.now() })
+      const r = await rasterize(file)
+      sheets.set(file, { ...r, used: performance.now() })
       trimSheets()
     } catch {
       // 못 바꾼 그림은 다시 시도하지 않음 → 그리는 쪽이 동그라미로 대신 그림 (spriteMissing)
@@ -176,21 +223,23 @@ export function motionDuration(id: string, motion: string): number {
 }
 
 /** 시트에서 프레임 하나를 잘라 그림 */
-function blit(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, row: number, frames: number, fps: number, loop: boolean, t: number, x: number, y: number, size: number, flip: boolean) {
+function blit(ctx: CanvasRenderingContext2D, sh: Sheet, row: number, frames: number, fps: number, loop: boolean, t: number, x: number, y: number, size: number, flip: boolean) {
   let f = Math.floor((Math.max(0, t) * fps) / 1000)
   f = loop ? f % frames : Math.min(f, frames - 1)
-  const S = meta.frame * RASTER_SCALE
-  // size = 그림(여백 뺀) 크기 → 실제로 그릴 프레임은 여백만큼 더 큼
-  size = size / meta.content
-  const top = y - size * meta.footY
+  // size = 그림(여백 뺀) 크기 → 원래 프레임 한 칸이 화면에서 D. 잘라 낸 칸은 그 안의 (ox, oy) 부터 (cw, ch)
+  const D = size / meta.content
+  const k = D / Math.round(meta.frame * RASTER_SCALE)
+  const top = y - D * meta.footY + sh.oy * k
+  const w = sh.cw * k
+  const h = sh.ch * k
   if (flip) {
     ctx.save()
     ctx.translate(x, 0)
     ctx.scale(-1, 1)
-    ctx.drawImage(img, f * S, row * S, S, S, -size / 2, top, size, size)
+    ctx.drawImage(sh.cv, f * sh.cw, row * sh.ch, sh.cw, sh.ch, -D / 2 + sh.ox * k, top, w, h)
     ctx.restore()
   } else {
-    ctx.drawImage(img, f * S, row * S, S, S, x - size / 2, top, size, size)
+    ctx.drawImage(sh.cv, f * sh.cw, row * sh.ch, sh.cw, sh.ch, x - D / 2 + sh.ox * k, top, w, h)
   }
 }
 
@@ -210,7 +259,7 @@ export function drawSprite(ctx: CanvasRenderingContext2D, id: string, motion: st
     return false
   }
   sh.used = performance.now()
-  blit(ctx, sh.cv, m.row, m.frames, m.fps, m.loop, t, x, y, size, flip)
+  blit(ctx, sh, m.row, m.frames, m.fps, m.loop, t, x, y, size, flip)
   return true
 }
 
@@ -246,19 +295,21 @@ export function drawSpriteTinted(ctx: CanvasRenderingContext2D, id: string, moti
     c.drawImage(base.cv, 0, 0)
     // 그림 픽셀 위에만 덮임(source-atop). 줄(모션)마다 프레임 위~아래로 같은 그라데이션
     c.globalCompositeOperation = 'source-atop'
-    const S = meta.frame * RASTER_SCALE
+    // 그라데이션은 원래 프레임(잘라 내기 전) 위~아래 기준
+    const S = Math.round(meta.frame * RASTER_SCALE)
     for (let row = 0; row < e.rows; row++) {
-      const g = c.createLinearGradient(0, row * S, 0, (row + 1) * S)
+      const top = row * base.ch - base.oy
+      const g = c.createLinearGradient(0, top, 0, top + S)
       for (const [at, col] of tint.stops) g.addColorStop(at, col)
       c.fillStyle = g
-      c.fillRect(0, row * S, cv.width, S)
+      c.fillRect(0, row * base.ch, cv.width, base.ch)
     }
-    sh = { cv, used: now }
+    sh = { cv, used: now, cw: base.cw, ch: base.ch, ox: base.ox, oy: base.oy }
     tinted.set(key, sh)
     evict(tinted, MAX_TINTED)
   }
   sh.used = now
-  blit(ctx, sh.cv, m.row, m.frames, m.fps, m.loop, t, x, y, size, flip)
+  blit(ctx, sh, m.row, m.frames, m.fps, m.loop, t, x, y, size, flip)
   return true
 }
 

@@ -227,7 +227,8 @@ const UNIT_MOTIONS = {
 // 오른쪽을 보고 그림. 소품은 겹 3개: back(몸 뒤) · face(몸 위, 눈 아래) · front(맨 앞)
 // p.phase = 걷기 프레임 번호(0~5) → 날개·망토·목도리가 흔들림
 function slimeBody(p, body) {
-  let s = path('M22,88 Q11,88 11,76 Q10,44 48,36 Q86,44 85,76 Q85,88 74,88 Z', body) // 아래 양쪽 모서리를 둥글게 (2026-11-27)
+  // 모찌처럼 아래 양쪽을 크게 둥글리고 바닥도 살짝 볼록 (2026-11-29 사용자). 발밑(88)은 그대로
+  let s = path('M30,88 Q10,88 9.5,70 Q11,42 48,36 Q85,42 86.5,70 Q86,88 66,88 Q48,89.5 30,88 Z', body)
   s += path('M24,52 Q30,44 40,42', 'none', { stroke: '#ffffff', 'stroke-width': 3, opacity: 0.7 })
   return s
 }

@@ -61,8 +61,8 @@ const rand = (k: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null }) {
-  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero } = props
+export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null; /** 이미 연 10탄 묶음 선물 상자 */ claimed?: readonly number[]; onClaim?: (block: number) => void }) {
+  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero, claimed = [], onClaim } = props
   const boxRef = useRef<HTMLDivElement>(null)
   // 지도 폭 (2026-11-29): 넓은 화면일수록 길 양옆에 풍경을 더 많이 — 좁으면 덜 (가로 스크롤 없이)
   const [boxW, setBoxW] = useState(360)
@@ -230,6 +230,22 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           )
         })}
 
+        {/* 숨은 선물 상자 (2026-11-29 사용자): 10탄 묶음을 모두 ★★★ 로 깨면 그 묶음 끝(우두머리 탄) 옆 빈 땅에 나타남 → 누르면 티켓. 연 상자는 사라짐 */}
+        {Array.from({ length: Math.floor(Math.min(count, LAST_NORMAL_STAGE) / 10) }, (_, b) => {
+          const to = (b + 1) * 10
+          if (claimed.includes(b) || !Array.from({ length: 10 }, (_, k) => stars[b * 10 + 1 + k] ?? 0).every((s) => s >= 3)) return null
+          const u = SWING_U[(to - 1) % SWING_U.length]!
+          // 우두머리 발판 반대쪽(길이 덜 지나는 쪽) 빈자리
+          const side = u - (U_MIN + U_MAX) / 2 >= 0 ? -1 : 1
+          const x = side * (((U_MAX - U_MIN) / 2) * DX + 6)
+          return (
+            <button key={`gift${b}`} className="gift-box" style={{ left: `calc(50% + ${x.toFixed(1)}px)`, top: nodeY(pos(to)) - 6, zIndex: count + 20 }} onClick={() => onClaim?.(b)} title={`${b * 10 + 1}~${to}탄 ★★★ 선물`}>
+              <Icon name="gift" />
+              <small>★★★</small>
+            </button>
+          )
+        })}
+
         {Array.from({ length: count }, (_, i) => {
           const n = i + 1
           const boss = n % 10 === 0
@@ -247,16 +263,20 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
               onClick={() => onOpen(n)}
               title={boss ? `${stageName(n)} · 우두머리` : stageName(n)}
             >
-              {boss && <span className="crown">
-                  {/* 얼음 맵이면 얼음 왕관 */}
-                  <Icon name={stageTheme(n) === 'ice' ? 'iceCrown' : 'crown'} />
-                </span>}
+
               {/* 입체 발판 (2026-11-29 리뉴얼): 비스듬히 본 두께 있는 판 — 모양은 CSS(.tile) */}
               <span className="tile" aria-hidden />
               {/* '도전!' 꼬리표는 뺌 (2026-11-29 사용자) — 떠 있는 발판 + 병사로 충분 */}
               {/* 지금 탄 발판 위에 우리 병사가 서서 숨 쉼 (지나간 탄엔 없음) */}
               {n === current && !cleared && !locked && hero && <StageHero body={hero.body} tool={hero.tool} />}
-              <span className="num">{stageShort(n)}</span>
+              <span className="num">
+                {/* 왕관은 숫자에 붙임 → 별이 있든 없든 숫자와 왕관 사이가 늘 같음 (2026-11-29) */}
+                {boss && <span className="crown">
+                  {/* 얼음 맵이면 얼음 왕관 */}
+                  <Icon name={stageTheme(n) === 'ice' ? 'iceCrown' : 'crown'} />
+                </span>}
+                {stageShort(n)}
+              </span>
               {cleared && (
                 <span className="node-stars">
                   {[1, 2, 3].map((k) => (

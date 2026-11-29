@@ -39,10 +39,12 @@ export interface Account {
   stars: Record<number, number>
   /** 화폐 (이름 *임시* 골드) — 탄을 깨면 얻음, 상점에서 씀 */
   gold: number
+  /** 10탄 묶음(0 = 1~10탄, 1 = 11~20탄 …)을 모두 ★★★ 로 깨서 보너스 티켓을 이미 받은 묶음 (2026-11-29) */
+  perfectBlocks?: number[]
 }
 
 export function newAccount(units: UnitInstance[] = []): Account {
-  return { units, tickets: { ...START_TICKETS }, nextUnitId: units.length + 1, best: 0, stars: {}, gold: 0 }
+  return { units, tickets: { ...START_TICKETS }, nextUnitId: units.length + 1, best: 0, stars: {}, gold: 0, perfectBlocks: [] }
 }
 
 export type StatGrade = 'statNormal' | 'statHigh' | 'statTop'
@@ -63,6 +65,8 @@ export type BarracksAction =
   | { type: 'merge'; unitIds: string[]; target: TicketKind }
   /** 상점에서 골드로 권 사기 (2026-11-28) */
   | { type: 'buy'; kind: TicketKind }
+  /** 10탄 묶음(block 0 = 1~10탄)을 모두 ★★★ 로 깬 선물 상자 열기 (2026-11-29) */
+  | { type: 'claimPerfect'; block: number }
 
 /**
  * 상점 값 (골드, 2026-11-28 *임시*). 합성 비율(능력치 보통 3명 · 뽑기 5명 · 상급 8명 · 특수능력 10명 · 최상급 12명)에 맞춰
@@ -84,14 +88,30 @@ export type BarracksOutcome =
   | { type: 'changed'; before: UnitInstance; after: UnitInstance; used: TicketKind; gainedAbility: boolean }
   | { type: 'merged'; count: number; target: TicketKind; rewards: TicketKind[] }
   | { type: 'bought'; kind: TicketKind; price: number }
+  | { type: 'perfectClaimed'; ticket: TicketKind; from: number; to: number }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
 
 const fail = (error: string) => ({ ok: false as const, error })
 
 /** 막사 요청 처리 (검사 → 권 쓰기 → 결과). 계정은 고치지 않고 새 계정을 돌려줌 */
+/** 이 묶음(0 = 1~10탄)을 모두 ★★★ 로 깼나 */
+export const perfectBlockDone = (acc: Pick<Account, 'stars'>, block: number) => Array.from({ length: PERFECT_BLOCK }, (_, i) => acc.stars[block * PERFECT_BLOCK + 1 + i] ?? 0).every((s) => s >= 3)
+
 export function applyBarracks(cfg: DefenseConfig, acc: Account, action: BarracksAction, rng: Rng): Answer<BarracksOutcome> {
   const unit = (id: string) => acc.units.find((u) => u.id === id)
+  if (action.type === 'claimPerfect') {
+    const b = action.block
+    if (!Number.isInteger(b) || b < 0) return fail('잘못된 선물 상자예요.')
+    if ((acc.perfectBlocks ?? []).includes(b)) return fail('이미 받은 선물이에요.')
+    if (!perfectBlockDone(acc, b)) return fail(`${b * PERFECT_BLOCK + 1}~${(b + 1) * PERFECT_BLOCK}탄을 모두 ★★★ 로 깨야 열 수 있어요.`)
+    const ticket = rollTicketKind(rng)
+    return {
+      ok: true,
+      account: { ...acc, tickets: addTickets(acc.tickets, [ticket]), perfectBlocks: [...(acc.perfectBlocks ?? []), b] },
+      value: { type: 'perfectClaimed', ticket, from: b * PERFECT_BLOCK + 1, to: (b + 1) * PERFECT_BLOCK },
+    }
+  }
   const spend = (k: TicketKind): Tickets => ({ ...acc.tickets, [k]: acc.tickets[k] - 1 })
   switch (action.type) {
     case 'draw': {
@@ -222,43 +242,61 @@ export const BOSS_FIRST_CLEAR_GOLD = 100
 export const REPLAY_TICKET_DIV = 10
 /** 권이 나오면 어떤 권인지 (합 10000) */
 export const FIRST_CLEAR_TICKET_TABLE: readonly (readonly [TicketKind, number])[] = [
-  ['draw', 5000],
+  ['draw', 4950],
   ['statNormal', 3500],
   ['ability', 1000],
   ['statHigh', 400],
   ['statTop', 100],
+  // 2026-11-29 사용자: 특수능력 부여 티켓도 0.5% (뽑기 티켓 몫에서 뺌 → 합 10000 그대로)
+  ['abilityGrant', 50],
 ]
 export interface StageReward {
   gold: number
   /** 그중 우두머리 첫 처치 보너스 */
   bossBonus: number
   ticket: TicketKind | null
+  /** 티켓이 나온 까닭: luck = 별 확률 · boss = 우두머리 탄 첫 클리어 확정 (2026-11-29) */
+  ticketReason: 'luck' | 'boss' | null
   firstClear: boolean
 }
 
 /** ⚠ 시험용 스위치 (2026-11-29): true 면 탄을 깰 때마다 능력치 변경 티켓(최상급) 확정. 난수는 그대로 굴려서 끄면 원래 흐름 */
 const TEST_FORCE_TOP_TICKET = false
 
+/** 티켓 종류 뽑기 (FIRST_CLEAR_TICKET_TABLE 비율) */
+function rollTicketKind(rng: Rng): TicketKind {
+  let r = rng.int(10_000)
+  for (const [k, w] of FIRST_CLEAR_TICKET_TABLE) {
+    if (r < w) return k
+    r -= w
+  }
+  return FIRST_CLEAR_TICKET_TABLE[0]![0]
+}
+
+/** 10탄 묶음 모두 ★★★ 보너스: 묶음 크기 */
+export const PERFECT_BLOCK = 10
+
 function rollStageReward(acc: Account, n: number, cleared: boolean, stars: number, rng: Rng): StageReward {
   const replay = acc.stars[n]! > 0
-  if (!cleared) return { gold: stageGold(n, 0, replay), bossBonus: 0, ticket: null, firstClear: false }
+  if (!cleared) return { gold: stageGold(n, 0, replay), bossBonus: 0, ticket: null, ticketReason: null, firstClear: false }
   const firstClear = !replay
   // 권: 별에 따라 처음 ★ 5% · ★★ 10% · ★★★ 15%, 다시 깬 탄은 1/10 — 어떤 권인지 비율은 같음 (2026-11-28)
   let ticket: TicketKind | null = null
+  let ticketReason: StageReward['ticketReason'] = null
   if (rng.int(firstClear ? 10_000 : 10_000 * REPLAY_TICKET_DIV) < STAR_TICKET_BP[Math.max(0, Math.min(3, stars))]!) {
-    let r = rng.int(10_000)
-    for (const [k, w] of FIRST_CLEAR_TICKET_TABLE) {
-      if (r < w) {
-        ticket = k
-        break
-      }
-      r -= w
-    }
+    ticket = rollTicketKind(rng)
+    ticketReason = 'luck'
   }
+  // 우두머리 탄(10·20·30…) 첫 클리어 = 티켓 확정 (2026-11-29 사용자, 종류 비율은 같음). 별 확률로 이미 나왔으면 그것으로
+  if (!ticket && firstClear && n % 10 === 0) {
+    ticket = rollTicketKind(rng)
+    ticketReason = 'boss'
+  }
+  // 10탄 묶음 ★★★ 보너스는 결과에서 바로 주지 않고, 스테이지 지도의 선물 상자를 눌러 받음 (claimPerfect, 2026-11-29 사용자)
   // ⚠ 시험용 (2026-11-29 사용자): 깨면 무조건 최상급 티켓 — 시험 끝나면 false 로 되돌릴 것
   if (TEST_FORCE_TOP_TICKET) ticket = 'statTop'
   const bossBonus = firstClear && n % 10 === 0 ? BOSS_FIRST_CLEAR_GOLD : 0
-  return { gold: stageGold(n, stars, replay) + bossBonus, bossBonus, ticket, firstClear }
+  return { gold: stageGold(n, stars, replay) + bossBonus, bossBonus, ticket, ticketReason, firstClear }
 }
 
 export type StageJudgement = WaveResult & { bossLeaked: boolean; newBest: boolean; reward: StageReward }
@@ -267,6 +305,12 @@ export type StageJudgement = WaveResult & { bossLeaked: boolean; newBest: boolea
  * 탄 결과 판정: 화면이 보낸 건 탄 번호 + 배치 + 씨앗뿐. 같은 엔진으로 처음부터 다시 돌려 결과를 정함.
  * rng = 보상 난수 (서버가 굴림). skipOpenCheck = 시험판 "모든 탄 열기" 용 (서버엔 없음)
  */
+const addTickets = (t: Tickets, ks: (TicketKind | null)[]): Tickets => {
+  const out = { ...t }
+  for (const k of ks) if (k) out[k] += 1
+  return out
+}
+
 export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, rng: Rng, skipOpenCheck = false): Answer<StageJudgement> {
   if (!skipOpenCheck && !stageOpen(acc, rep.stageNo)) return fail('아직 열리지 않은 탄이에요.')
   const ids = Object.keys(rep.placements)
@@ -288,7 +332,7 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
         best: Math.max(acc.best, n),
         stars: { ...acc.stars, [n]: Math.max(acc.stars[n] ?? 0, r.stars) },
         gold: (acc.gold ?? 0) + reward.gold,
-        tickets: reward.ticket ? { ...acc.tickets, [reward.ticket]: acc.tickets[reward.ticket] + 1 } : acc.tickets,
+        tickets: addTickets(acc.tickets, [reward.ticket]),
       }
     : { ...acc, gold: (acc.gold ?? 0) + reward.gold } // 실패도 조금 (위로금)
   return { ok: true, account: next, value: { ...r, bossLeaked: sim.bossLeaked, newBest: r.cleared && n > acc.best, reward } }

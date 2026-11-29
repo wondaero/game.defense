@@ -142,7 +142,14 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
               <li>
                 리클리어(이미 깬 탄): {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]! / REPLAY_TICKET_DIV)}`).join(' · ')}
               </li>
+              <li>우두머리 탄(10·20·30…)은 처음 깨면 티켓 확정</li>
               <li>실패하면 티켓 없음</li>
+            </ul>
+          </li>
+          <li>
+            10탄 묶음(1~10, 11~20 …)을 모두 ★★★ 로 깨면 티켓 1장 더 (묶음마다 한 번)
+            <ul>
+              <li>종류는 아래 비율과 같음</li>
             </ul>
           </li>
         </ul>

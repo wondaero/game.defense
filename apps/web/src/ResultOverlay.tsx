@@ -28,7 +28,7 @@ export function ResultOverlay(props: {
   stage: number
   detail: string
   /** 받은 보상 (2026-11-27): 화폐 + 처음 깬 탄이면 가끔 권 */
-  reward?: { gold: number; bossBonus?: number; ticket: string | null; firstClear: boolean } | null
+  reward?: { gold: number; bossBonus?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean } | null
   onNext: () => void
   onRetry: () => void
   onSelect: () => void
@@ -95,7 +95,8 @@ export function ResultOverlay(props: {
                   <Icon name="party" /> {props.reward.ticket} +1
                 </span>
                 <span className="rg-badges">
-                  <i className="bonus">보너스</i>
+                  {/* 우두머리 탄 첫 클리어 확정이면 "우두머리 보너스", 별 확률로 나왔으면 "보너스" (2026-11-29) */}
+                  <i className={props.reward.ticketReason === 'boss' ? 'boss' : 'bonus'}>{props.reward.ticketReason === 'boss' ? '우두머리 보너스' : '보너스'}</i>
                 </span>
               </span>
             )}

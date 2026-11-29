@@ -111,7 +111,32 @@ export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseCon
           </select>
         </label>
         {u.ability &&
-          fields.map((f) => (
+          fields.map((f) =>
+            f.key === 'chanceBp' ? (
+              // 확률은 직접 넣을 수 있게 (시험용, 2026-11-29): 0~100% · 뽑기 후보는 빠른 버튼
+              <div key={f.key} className="dev-field dev-chance">
+                <span>{f.label}</span>
+                <span className="dc-input">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={u.ability!.chanceBp / 100}
+                    onChange={(e) => setField('chanceBp', Math.min(10_000, Math.max(0, Math.round(Number(e.target.value || 0) * 100))))}
+                  />
+                  %
+                </span>
+                <span className="dc-quick">
+                  {[...f.opts.map(Number), 10_000].map((v) => (
+                    <button key={v} className={u.ability!.chanceBp === v ? 'on' : ''} onClick={() => setField('chanceBp', v)}>
+                      {v / 100}%
+                    </button>
+                  ))}
+                </span>
+              </div>
+            ) : (
             <label key={f.key} className="dev-field">
               <span>{f.label}</span>
               <select value={String((u.ability as unknown as Record<string, number | string>)[f.key] ?? f.opts[0])} onChange={(e) => setField(f.key, typeof f.opts[0] === 'number' ? Number(e.target.value) : e.target.value)}>
@@ -122,7 +147,8 @@ export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseCon
                 ))}
               </select>
             </label>
-          ))}
+          ),
+          )}
       </div>
       <div className="row end">
         <button onClick={onCancel}>취소</button>

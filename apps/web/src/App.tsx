@@ -857,7 +857,27 @@ export function App() {
         {/* 제목 줄 없음 (2026-11-28): 지금 탭은 아래 메뉴가 알려 줌. 골드는 쓰는 곳(상점 탭 줄 · 막사)에서만 */}
         {/* 스테이지 (2026-11-28): 풀밭 지도가 화면을 가득 채움 (아래 메뉴·정보 알약은 그 위에 떠 있음).
             무한 버튼 대신 100탄 위로 지도가 이어짐: 무한 1, 무한 2 … (깬 탄 + 몇 개 미리 보기) */}
-        {tab === 'stages' && <StageMap count={Math.max(LAST_NORMAL_STAGE, best + INFINITE_PREVIEW)} best={best} stars={account?.stars ?? {}} maxOpen={maxOpen} onOpen={openStage} bottomSpace={TABBAR_SPACE} hero={heroLook} />}
+        {tab === 'stages' && (
+          <StageMap
+            count={Math.max(LAST_NORMAL_STAGE, best + INFINITE_PREVIEW)}
+            best={best}
+            stars={account?.stars ?? {}}
+            maxOpen={maxOpen}
+            onOpen={openStage}
+            bottomSpace={TABBAR_SPACE}
+            hero={heroLook}
+            claimed={account?.perfectBlocks ?? []}
+            onClaim={(block) =>
+              void api
+                .barracks({ type: 'claimPerfect', block })
+                .then(({ account: a, outcome }) => {
+                  setAccount(a)
+                  if (outcome.type === 'perfectClaimed') void showAlert(`${outcome.from}~${outcome.to}탄 모두 ★★★ 달성!\n${TICKET_NAMES[outcome.ticket].replace(/\u00a0/g, ' ')} +1`, '선물 상자')
+                })
+                .catch((e: unknown) => void showAlert(e instanceof Error ? e.message : String(e), '열 수 없어요'))
+            }
+          />
+        )}
 
         {tab === 'barracks' && account && (
           <Barracks

@@ -1574,3 +1574,37 @@ button.primary,
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 120px), transparent);
   mask-image: linear-gradient(180deg, #000 calc(100% - 120px), transparent);
 }
+.mode-bar > button { min-height: var(--btn-h); display: inline-flex; align-items: center; justify-content: center; } /* 합성 막대의 [티켓 변경]·[취소]도 [합성하기]와 같은 높이 (2026-11-29) */
+.dev-chance { flex-wrap: wrap; }
+.dev-chance .dc-input { display: inline-flex; align-items: center; gap: 4px; flex: 1; max-width: 62%; }
+.dev-chance .dc-input input { flex: 1; min-width: 0; font: inherit; font-size: 15px; font-weight: 800; padding: 6px 8px; border-radius: 10px; border: 1.5px solid var(--line-dark); text-align: right; }
+.dev-chance .dc-quick { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; justify-content: flex-end; }
+.dev-chance .dc-quick button { padding: 3px 9px; font-size: 12.5px; }
+.result-reward .rg-badges i.perfect { background: linear-gradient(90deg, #f6b600, #e08e00); } /* 10탄 묶음 ★★★ 보너스 */
+/* 숨은 선물 상자 (10탄 묶음 ★★★, 2026-11-29): 통통 튀며 반짝 */
+.stage-map .gift-box {
+  position: absolute; transform: translate(-50%, -50%); width: 52px; height: 52px; padding: 0; border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  background: linear-gradient(180deg, #fff6c9, #ffd54f); border: 2.5px solid #fff; box-shadow: 0 0 0 2px #f0a800, 0 4px 0 2px #c98a00, 0 0 18px 4px rgba(255,214,0,0.55);
+  animation: gift-bounce 1.2s ease-in-out infinite;
+}
+.stage-map .gift-box svg.icon { width: 28px; height: 28px; }
+.stage-map .gift-box small { font-size: 9px; color: #b06d00; line-height: 1; letter-spacing: -0.5px; }
+@keyframes gift-bounce { 0%, 100% { transform: translate(-50%, -50%); } 50% { transform: translate(-50%, calc(-50% - 6px)); } }
+@media (prefers-reduced-motion: reduce) { .stage-map .gift-box { animation: none; } }
+/* ══ 발판 색 정리 (2026-11-29 사용자) ══
+   - 금·은·동(깬 탄)은 테마와 상관없이 같은 색 — 얼음 맵의 서리 덧칠·안쪽 빛은 잠긴 탄·지금 탄에만
+   - 잠긴 탄: 풀밭 = 이끼 낀 돌(회녹색), 얼음 = 얼음판(하늘색) — 은색 메달과 헷갈리지 않게 더 진하게
+   - 은 메달은 흰색에 가까워 잠긴 탄처럼 보였음 → 금속 느낌 회청색 */
+.stage-map .node.cleared.g2 { --top: #d3dde4; --side: #7f93a1; --ink: #33475a; }
+.stage-map .node.cleared.g2 .tile { background-image: linear-gradient(135deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 45%); }
+.stage-map .node.ice.cleared .tile { box-shadow: 1px 1px 0 var(--side), 2px 2px 0 var(--side), 3px 3px 0 var(--side), 4px 4px 0 var(--side), 5px 5px 0 var(--side), 6px 6px 0 var(--side), 7px 7px 0 var(--side), 8px 8px 0 var(--side), 9px 9px 0 var(--side), 10px 10px 0 var(--side), 11px 11px 0 var(--side), 14px 14px 12px rgba(0,0,0,0.22); }
+.stage-map .node.ice.cleared:not(.g2) .tile { background-image: none; }
+.stage-map .node.locked, .stage-map .node:disabled { --top: #b7c0ab; --side: #7a856d; --ink: #66705b; }
+.stage-map .node.ice.locked, .stage-map .node.ice:disabled { --top: #bcdcef; --side: #6f9fc0; --ink: #5d88a6; }
+/* 왕관: 위로 떠서 위 탄에 붙어 보이던 것 → 조금만 내림 */
+.stage-map .node .crown, .stage-map .node.boss .crown { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); line-height: 0; z-index: 2; filter: drop-shadow(0 1px 0 rgba(0,0,0,0.25)); } /* 2026-11-29: 숫자 자리는 그대로, 왕관만 발판 쪽으로 내림 (숫자와 살짝 겹쳐도 됨, 사용자) */
+.stage-map .node .crown svg.icon { width: 16px; height: 16px; }
+/* 왕관 = 숫자 기준 (2026-11-29 사용자: 별 유무와 상관없이 숫자와 왕관 사이가 같게) */
+.stage-map .node .num { position: relative; }
+.stage-map .node .num .crown, .stage-map .node.boss .num .crown { position: absolute; top: auto; bottom: calc(100% - 3px); left: 50%; transform: translateX(-50%); }
