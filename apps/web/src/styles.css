@@ -1639,3 +1639,5 @@ img, svg, canvas { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) { .title-pic, .title-vs, .title-cloud { animation: none; } }
 .title-settings-modal .install-section { margin: 0 0 8px; text-align: left; }
 .title-settings-modal .install-section h3 { font-size: 14px; margin: 4px 0; }
+/* 타이틀 배경 = 풀밭 (2026-11-30 사용자): 스테이지 지도와 같은 초록 + 은은한 점무늬 */
+.title-screen { background-color: #6aaa4e; background-image: radial-gradient(rgba(255,255,255,0.09) 1.3px, transparent 1.6px), linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0.08)); background-size: 22px 22px, 100% 100%; }

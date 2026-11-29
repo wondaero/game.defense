@@ -900,7 +900,6 @@ export function App() {
         settings={
           <>
             <SoundSettings compact />
-            <ReplaySetting compact />
             <InstallSection />
           </>
         }
