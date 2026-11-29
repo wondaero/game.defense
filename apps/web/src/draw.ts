@@ -1,4 +1,4 @@
-import { baseStats, inRange, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, inRange, isCommander, MORALE_RADIUS, moraleAt, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -268,10 +268,30 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   if (d.sim) for (const b of d.sim.levelBuffs) if (d.sim.tick < b.until && b.level > lvl) lvl = b.level
   const levelScale = 1 + lvl * 0.1
   onBoard.sort((a, b) => a.y - b.y || a.x - b.x)
+  // 총사령관 "사기 충전" (2026-11-29): 받는 병사 발밑에 금빛 기운. 진행 중엔 엔진 판정 그대로, 배치 중엔 배치 자리로 미리 보여 줌
+  const commanders = d.sim ? [] : onBoard.filter((b) => isCommander(cfg, b.u))
+  const morale = (x: number, y: number) => (d.sim ? moraleAt(d.sim, { x, y }) : commanders.some((c) => inRange(c, { x, y }, MORALE_RADIUS, 'square')))
   for (const { x, y, u, su } of onBoard) {
     const cx = (x + 0.5) * CELL_PX
     const cy = (y + 0.5) * CELL_PX
     const look = unitLook(cfg, u)
+    if (morale(x, y)) {
+      // 금빛 기운: 발밑 타원 + 위로 퍼지는 은은한 빛 (천천히 숨쉬기)
+      const pulse = 0.75 + 0.25 * Math.sin(d.now / 380 + x + y)
+      const g = ctx.createRadialGradient(cx, cy + CELL_PX * 0.3, 2, cx, cy + CELL_PX * 0.3, CELL_PX * 0.48)
+      g.addColorStop(0, `rgba(255,214,0,${0.55 * pulse})`)
+      g.addColorStop(1, 'rgba(255,214,0,0)')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.ellipse(cx, cy + CELL_PX * 0.3, CELL_PX * 0.48, CELL_PX * 0.3, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = `rgba(255,193,7,${0.9 * pulse})`
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      ctx.ellipse(cx, cy + CELL_PX * 0.4, CELL_PX * 0.4, CELL_PX * 0.14, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.lineWidth = 1
+    }
     const frozen = !!(su && d.sim && d.sim.tick < su.frozenUntil)
     const weakened = !!(su && d.sim && d.sim.tick < su.weakenedUntil)
     const sealed = !!(su && d.sim && d.sim.tick < su.sealedUntil)

@@ -19,7 +19,7 @@ import {
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
 import { Rng, seedFromString } from './rng.ts'
-import { baseStats, type UnitInstance } from './roster.ts'
+import { baseStats, statScore, type UnitInstance } from './roster.ts'
 import {
   BLINK_CELLS,
   FREEZE_IMMUNE_MS,
@@ -114,6 +114,8 @@ export interface SimUnit {
   agiCopyUntil: number
   /** 몬스터 "민첩 빼앗기": 이 틱까지 민첩 1 */
   agiStolenUntil: number
+  /** 총사령관(능력치 점수 100)인가 — 고유 능력 "사기 충전" (2026-11-29) */
+  commander: boolean
 }
 
 export interface Obstacle {
@@ -215,7 +217,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, obstacleUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0 }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, obstacleUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst) }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   return {
     cfg,
@@ -241,10 +243,30 @@ export function createWave(
   }
 }
 
-/** 레벨업 버프를 반영한 능력치 */
-export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false) {
+/**
+ * 총사령관 고유 능력 "사기 충전" (2026-11-29 사용자): 총사령관(능력치 점수 100) 주변 8칸 + 자신의 아군이 판 내내
+ * 모든 능력치 +MORALE_BONUS (공격력 · 사거리 · 공속 · 민첩 모두 +1 — 사용자: 공격도 +1). 뽑는 특수능력과 별개.
+ * 총사령관 여럿이 겹쳐도 +1 까지 · 총사령관이 봉인되면 그동안 꺼짐 · 아군 전체 레벨업과는 더해짐
+ */
+export const MORALE_BONUS = 1
+export const MORALE_RADIUS = 1
+export const isCommander = (cfg: DefenseConfig, u: UnitInstance) => statScore(cfg, { ...u, ability: null }) >= 100
+/** 이 칸에 선 아군이 지금 사기 충전을 받는가 */
+export function moraleAt(sim: WaveSim, cell: Cell): boolean {
+  for (const c of sim.units) if (c.commander && sim.tick >= c.sealedUntil && inRange(c.cell, cell, MORALE_RADIUS, 'square')) return true
+  return false
+}
+
+/** 레벨업 버프를 반영한 능력치. plus = 사기 충전처럼 모든 능력치에 항상 더하는 값 */
+export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0) {
   // 강화 특수능력이면 올라간 능력치에서 시작 (봉인 중엔 원래 값)
   let { atk, range, attackSpeed, agility } = baseStats(sim.cfg, inst, sealed)
+  if (plus > 0) {
+    atk += plus
+    range += plus
+    attackSpeed += plus
+    agility += plus
+  }
   for (const b of sim.levelBuffs) {
     if (sim.tick >= b.until) continue
     const has = (s: BuffStat) => b.stat === s || b.stat === 'all'
@@ -303,7 +325,7 @@ function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean
 /** 캐릭이 몬스터 기술을 민첩으로 피하나 */
 /** 판 위 캐릭의 지금 능력치: 봉인(강화 꺼짐) · 광폭화(공속·민첩 2배) 반영 */
 export function unitStatsNow(sim: WaveSim, u: SimUnit) {
-  const st = unitStats(sim, u.inst, sim.tick < u.sealedUntil)
+  const st = unitStats(sim, u.inst, sim.tick < u.sealedUntil, moraleAt(sim, u.cell) ? MORALE_BONUS : 0)
   if (sim.tick < u.frenzyUntil) {
     // 광폭화 (2026-11-27): 공속 2배(한 틱 두 번은 안 치게 windowTicks 까지) · 민첩 2배
     st.attackSpeed = Math.min(sim.windowTicks, st.attackSpeed * 2)

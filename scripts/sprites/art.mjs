@@ -92,6 +92,17 @@ const SKIN = '#ffe0bd'
 /** 오른팔(공격하는 팔)의 회전: 도구도 같은 회전으로 그려서 손에 붙어 다님 */
 const armRot = (p) => `rotate(${-15 - (p.armUp ?? 0) * 120} 67 62)`
 
+/** 선글라스 (2026-11-29): 눈 위에 검은 렌즈 두 알 + 다리 + 반짝 줄. 총사령관만 씀 (사기 충전을 받는 병사는 판에서 금빛 기운으로 구분) */
+function shades(T) {
+  const lens = (cx) => `<rect x="${cx - 5.5}" y="46" width="11" height="8" rx="3" fill="${T('#212121')}" stroke="${OUT}" stroke-width="2"/>`
+  return (
+    path('M28,47 L35.5,49', 'none', { 'stroke-width': 2.2 }) +
+    lens(41) +
+    lens(52) +
+    path('M38,48.5 L40.5,47.8 M49,48.5 L51.5,47.8', 'none', { stroke: '#ffffff', 'stroke-width': 1.4, opacity: 0.85 })
+  )
+}
+
 function human(h, p) {
   const T = tinter(p)
   const helmet = T(h.helmet)
@@ -124,6 +135,8 @@ function human(h, p) {
   if (h.sparkle) s += twinkle(70, 14, 5) + twinkle(24, 20, 3.5)
   // 얼굴
   s += eyes(p, 41, 52, 50, 0.9)
+  // 총사령관: 선글라스 (2026-11-29 사용자)
+  if (h.shades) s += shades(T)
   s += ell(35, 56, 3.5, 2.2, T('#f48fb1'), { 'stroke-width': 0, opacity: 0.55 }) + ell(61, 56, 3.5, 2.2, T('#f48fb1'), { 'stroke-width': 0, opacity: 0.55 })
   s += mouth(p, 48, 57, 3)
   let out = posed(p, s)
@@ -139,6 +152,8 @@ const TIERS = [
   { id: 'unit_t4', name: '파랑 헬멧', helmet: '#1e88e5' },
   { id: 'unit_t5', name: '보라 헬멧', helmet: '#8e24aa' },
   { id: 'unit_t6', name: '무지개 헬멧 (능력치 최상)', helmet: '#7c4dff', rainbow: true, sparkle: true },
+  /** 총사령관 (점수 100, 2026-11-29): 무지개 헬멧 + 선글라스 */
+  { id: 'unit_cmd', name: '총사령관 (무지개 헬멧 + 선글라스)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: true },
 ]
 
 /** 특수능력 도구 (손 기준 좌표: 손 = 0,0 / 위쪽 = 음수). 오른팔과 같이 돌아감 */

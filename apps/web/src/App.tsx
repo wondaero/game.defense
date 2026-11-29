@@ -1838,6 +1838,9 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
         <p className="dim" style={{ margin: '0 0 8px' }}>
           능력치 점수(0~100)로 정해져요. 특수능력으로 오른 값은 점수에 안 들어가요
         </p>
+        <p className="dim" style={{ margin: '0 0 8px' }}>
+          점수 100점(능력치 모두 최고)은 <b>총사령관</b> — 선글라스를 쓰고, 고유 능력 <b>사기 충전</b>(자신과 주변 8칸 아군의 공격력 · 사거리 · 공속 · 민첩 모두 +1)이 있어요
+        </p>
         <ul className="guide-tiers">
           {STAT_TIERS.map((t) => (
             <li key={t.tier}>

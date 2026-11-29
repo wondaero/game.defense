@@ -137,10 +137,10 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
             깨면 가끔 티켓 1장
             <ul>
               <li>
-                최초 클리어: {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]!)}`).join(' · ')}
+                뉴클리어(처음 깸): {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]!)}`).join(' · ')}
               </li>
               <li>
-                리클리어: {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]! / REPLAY_TICKET_DIV)}`).join(' · ')}
+                리클리어(이미 깬 탄): {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]! / REPLAY_TICKET_DIV)}`).join(' · ')}
               </li>
               <li>실패하면 티켓 없음</li>
             </ul>

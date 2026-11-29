@@ -236,6 +236,9 @@ export interface StageReward {
   firstClear: boolean
 }
 
+/** ⚠ 시험용 스위치 (2026-11-29): true 면 탄을 깰 때마다 능력치 변경 티켓(최상급) 확정. 난수는 그대로 굴려서 끄면 원래 흐름 */
+const TEST_FORCE_TOP_TICKET = false
+
 function rollStageReward(acc: Account, n: number, cleared: boolean, stars: number, rng: Rng): StageReward {
   const replay = acc.stars[n]! > 0
   if (!cleared) return { gold: stageGold(n, 0, replay), bossBonus: 0, ticket: null, firstClear: false }
@@ -252,6 +255,8 @@ function rollStageReward(acc: Account, n: number, cleared: boolean, stars: numbe
       r -= w
     }
   }
+  // ⚠ 시험용 (2026-11-29 사용자): 깨면 무조건 최상급 티켓 — 시험 끝나면 false 로 되돌릴 것
+  if (TEST_FORCE_TOP_TICKET) ticket = 'statTop'
   const bossBonus = firstClear && n % 10 === 0 ? BOSS_FIRST_CLEAR_GOLD : 0
   return { gold: stageGold(n, stars, replay) + bossBonus, bossBonus, ticket, firstClear }
 }

@@ -578,6 +578,8 @@ section.barracks-page { background: none; border: none; box-shadow: none; paddin
  * hidden 대신 clip: hidden 은 스크롤 상자가 돼서 sticky(판 고정 · 막사 위쪽 고정)가 깨짐
  */
 html, body { overflow-x: clip; overscroll-behavior-x: none; }
+/* 아래로 당겨 새로고침 막기 (2026-11-29 사용자, 앱으로 설치했을 때 게임 중 실수로 새로고침되지 않게). 화면 끝에서 튕기는 것도 같이 꺼짐 */
+html, body { overscroll-behavior-y: none; }
 
 /* 특수능력 뽑기 값: 뽑힌 값 굵게 + 밑줄, 나머지 옅게 (2026-11-28) */
 .roll-pick { font-weight: 800; color: #8a4f00; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: #f0a500; }
@@ -1318,3 +1320,15 @@ button.primary,
   min-height: var(--btn-h); display: inline-flex; align-items: center; justify-content: center; gap: 4px; line-height: 1.2;
 }
 .result-reward .rg-badges i.bonus { background: #8e24aa; }
+/* 결과 창 티켓 덤 문구는 항상 한 줄 (2026-11-29): "능력치 변경 티켓(최상급) +1!" 이 280px 에서 +1 만 떨어지던 것 → 줄바꿈 금지 + 좁은 화면은 글자·여백 조금 작게 */
+.result-reward .reward-ticket .rg-amount { white-space: nowrap; }
+@media (max-width: 340px) {
+  .result-reward .reward-ticket { padding-left: 6px; padding-right: 6px; }
+  .result-reward .reward-ticket .rg-amount { font-size: 13px; letter-spacing: -0.3px; }
+}
+.result-reward + .result-detail { margin-top: 10px; } /* 보상 상자와 'n마리 처치' 사이 여백 (2026-11-29) */
+/* 총사령관 고유 능력 상자 (2026-11-29): 금색 */
+.ab2.unique-ab .ab2-title span { color: #b8860b; }
+.ab2.unique-ab .ab2-box { background: #fff3c4; border-color: #f0c94a; max-height: none; }
+.ab2.unique-ab + .ab2, .ab2.unique-ab + p { margin-top: 10px; }
+.result-sub { white-space: nowrap; } @media (max-width: 340px) { .result-sub { font-size: 14px; letter-spacing: -0.3px; } } /* 결과 한 줄 문구는 항상 한 줄 (2026-11-29) */

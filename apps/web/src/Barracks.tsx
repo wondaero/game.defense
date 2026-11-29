@@ -300,6 +300,18 @@ export function UnitDetail({ u, cfg, keep }: { u: UnitInstance; cfg: DefenseConf
         {row('attackSpeed', '공속', b.attackSpeed, u.attackSpeed, '', cfg.attackSpeed.min, cfg.attackSpeed.max)}
         {row('agility', '민첩', b.agility, u.agility, '', cfg.agility.min, cfg.agility.max)}
       </ul>
+      {/* 총사령관 고유 능력 (2026-11-29): 뽑는 특수능력과 별개 */}
+      {look.special === 'commander' && (
+        <div className="ab2 big unique-ab">
+          <b className="ab2-title">
+            고유 능력: <span>사기 충전</span>
+          </b>
+          <p className="ab2-box">
+            <span className="ab-desc">총사령관과 주변 8칸 아군의 모든 능력치 +1 (판 내내)</span>
+            <span className="ab-note">공격력 · 사거리 · 공속 · 민첩 모두 +1 · 총사령관이 여럿이어도 +1 · 봉인되면 꺼짐</span>
+          </p>
+        </div>
+      )}
       {ab && u.ability ? (
         <div className="ab2 big">
           <b className="ab2-title">

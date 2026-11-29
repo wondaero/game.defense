@@ -628,3 +628,34 @@ describe('새 능력 (2026-11-28: 캐릭 즉사·빙결·자장가·민첩 복�
     for (let s = 10; s <= 200; s += 10) expect(stageDef(s).monsters.boss!.abilities).not.toContain('split')
   })
 })
+
+describe('총사령관 사기 충전 (2026-11-29)', () => {
+  const st = stageDef(1)
+  const map = maps[st.mapId]!
+  // 배치 칸 중 서로 붙은 두 칸 + 멀리 떨어진 한 칸
+  const slots: { x: number; y: number }[] = []
+  map.tiles.forEach((row, y) => row.forEach((t, x) => t === 'slot' && slots.push({ x, y })))
+  const a = slots.find((s) => slots.some((o) => o !== s && Math.max(Math.abs(o.x - s.x), Math.abs(o.y - s.y)) === 1))!
+  const b = slots.find((o) => o !== a && Math.max(Math.abs(o.x - a.x), Math.abs(o.y - a.y)) === 1)!
+  const far = slots.find((o) => Math.max(Math.abs(o.x - a.x), Math.abs(o.y - a.y)) > 2)!
+  const mk = (id: string, atk: number, range: number, speed: number, agi: number): UnitInstance => ({ id, image: 'img1', atk, range, attackSpeed: speed, agility: agi, ability: null })
+  const boss = mk('cmd', cfg.atk.max, cfg.range.max, cfg.attackSpeed.max, cfg.agility.max)
+  const near = mk('near', 15, 1, 2, 6)
+  const away = mk('away', 15, 1, 2, 6)
+  it('총사령관 자신 + 주변 8칸 아군만 모든 능력치 +1, 봉인되면 꺼짐', () => {
+    const sim = createWave(cfg, map, st, [boss, near, away], { cmd: a, near: b, away: far }, 3)
+    const s = (id: string) => unitStatsNow(sim, sim.units.find((u) => u.inst.id === id)!)
+    expect(s('near')).toMatchObject({ atk: 16, range: 2, attackSpeed: 3, agility: 7 })
+    expect(s('away')).toMatchObject({ atk: 15, range: 1, attackSpeed: 2, agility: 6 })
+    expect(s('cmd').range).toBe(cfg.range.max + 1)
+    sim.units.find((u) => u.inst.id === 'cmd')!.sealedUntil = sim.tick + 10
+    expect(s('near')).toMatchObject({ atk: 15, range: 1 })
+  })
+  it('총사령관이 둘이어도 +1 까지', () => {
+    const boss2 = { ...boss, id: 'cmd2' }
+    const c = slots.find((o) => o !== a && o !== b && Math.max(Math.abs(o.x - b.x), Math.abs(o.y - b.y)) === 1)
+    if (!c) return
+    const sim = createWave(cfg, map, st, [boss, boss2, near], { cmd: a, cmd2: c, near: b }, 3)
+    expect(unitStatsNow(sim, sim.units.find((u) => u.inst.id === 'near')!).atk).toBe(16)
+  })
+})

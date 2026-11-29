@@ -39,7 +39,8 @@ export function abilityText(u: UnitInstance): { name: string; desc: string } | n
 export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
   const t = statTier(cfg, u)
   return {
-    body: `unit_t${t.tier}`,
+    // 총사령관(100점)은 선글라스 쓴 그림 (2026-11-29)
+    body: t.score >= 100 ? 'unit_cmd' : `unit_t${t.tier}`,
     tool: u.ability ? `tool_${u.ability.kind}` : null,
     color: t.color,
     tier: t.tier,
