@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -47,8 +47,18 @@ export type Ability =
    * 길이 끊기는(풀밭) 칸에서 멈춤. 관통 피해는 슬라임마다 따로 명중 판정, 피해 = 공격력 − 방어력, 다른 특수능력은 안 걸림
    */
   | { kind: 'pierce'; chanceBp: number }
+  /**
+   * 멀티샷 (2026-11-29 spec 18): 사거리 안 슬라임을 최대 count 마리(맞힌 대상 포함) 함께 공격.
+   * 추가 대상은 출구에 가까운 순 · 마리마다 명중 판정 · 피해 = 공격력 − 방어력, 다른 특수능력은 안 걸림
+   */
+  | { kind: 'multishot'; chanceBp: number; count: number }
+  /**
+   * 표적 (2026-11-29 spec 19): 때린 슬라임에 표적을 남김 → 이 병사는 그 슬라임이 죽거나 통과할 때까지
+   * 사거리와 상관없이 그 슬라임만 공격. 표적이 있는 동안은 다시 발동 안 함 (쿨타임 = 표적이 없어질 때까지)
+   */
+  | { kind: 'mark'; chanceBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -68,6 +78,8 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   lullaby: '자장가',
   agiCopy: '민첩 복사',
   pierce: '관통',
+  multishot: '멀티샷',
+  mark: '표적',
 }
 
 /** 쿨타임 (0 = 없음). 장애물은 판당 1회라 따로 */
@@ -89,6 +101,8 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   lullaby: 20_000,
   agiCopy: 10_000,
   pierce: 0,
+  multishot: 0,
+  mark: 0, // 표적이 없어질 때까지 (따로 처리)
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -113,6 +127,10 @@ export const ROLL_TABLE = {
   agiCopy: { chanceBp: [500, 1000] },
   /** spec 17 원안 20/30% → 2026-11-28 사용자 결정 10/15% */
   pierce: { chanceBp: [1000, 1500] },
+  /** spec 18 원안 10/20% → 2026-11-29 추천대로 10/15%, 최대 3/4/5마리(맞힌 대상 포함) */
+  multishot: { chanceBp: [1000, 1500], count: [3, 4, 5] },
+  /** spec 19: 5/10% */
+  mark: { chanceBp: [500, 1000] },
 } as const
 
 /** 광역공격 범위: 맞힌 자리 중심 (2 × 반경 + 1) 칸 정사각형 = 5×5 */
@@ -200,6 +218,10 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: pick(rng, t.agiCopy.chanceBp) }
     case 'pierce':
       return { kind, chanceBp: pick(rng, t.pierce.chanceBp) }
+    case 'multishot':
+      return { kind, chanceBp: pick(rng, t.multishot.chanceBp), count: pick(rng, t.multishot.count) }
+    case 'mark':
+      return { kind, chanceBp: pick(rng, t.mark.chanceBp) }
   }
 }
 
@@ -255,5 +277,9 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 때린 슬라임의 민첩을 ${sec(AGI_COPY_MS)} 동안 내 민첩에 더함${tail}`
     case 'pierce':
       return `${pct(a.chanceBp)} 확률로 관통: 가로·세로로 쏘면 곧게 이어진 길의 슬라임 모두, 대각선이면 그 칸의 슬라임 모두 피해 (피해 = 공격력 − 방어력, 슬라임마다 명중 판정)`
+    case 'multishot':
+      return `${pct(a.chanceBp)} 확률로 멀티샷: 사거리 안 슬라임을 최대 ${a.count}마리 함께 공격 (맞힌 대상 포함, 슬라임마다 명중 판정, 피해 = 공격력 − 방어력)`
+    case 'mark':
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임에 표적: 그 슬라임이 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격 (표적이 있는 동안 다시 안 걸림)`
   }
 }

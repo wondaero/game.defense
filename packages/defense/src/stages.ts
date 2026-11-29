@@ -36,7 +36,7 @@ export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
 export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '민첩', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
-export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split'
+export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal'
 
 /** 몬스터 종류의 기본값 (1탄 기준) */
 export interface MonsterBase {
@@ -138,6 +138,13 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   absorb: { name: '흡수', icon: '◎', chanceBp: 1000, cooldownMs: 10_000, durationMs: 1000, uses: 0 },
   // 13. 분열: 현재 체력을 반씩 나눠 두 마리 (나온 쪽은 능력 없음, 왕은 안 가짐) / 마리당 1회
   split: { name: '분열', icon: '◐', chanceBp: 1000, cooldownMs: 0, durationMs: 0, uses: 1 },
+  // 14. 헤드셋 (2026-11-29 spec): 자장가 면역 — 항상 (발동 없음)
+  headset: { name: '헤드셋', icon: '♫', chanceBp: 0, cooldownMs: 0, durationMs: 0, uses: 0 },
+  // 15. 사이렌 (spec 20% · 4배): 맞으면 1.5초 동안 이동속도 4배 / 마리당 1회 (시간·횟수 2026-11-29 사용자)
+  siren: { name: '사이렌', icon: '!', chanceBp: 2000, cooldownMs: 0, durationMs: 1500, uses: 1 },
+  // 16. 차원이동 (spec 사다리 → 2026-11-29 사용자): 맞으면 5% 확률로 지금 칸에 입구, PORTAL_CELLS 칸 앞에 출구 블랙홀
+  //     → 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로 / 마리당 1회
+  portal: { name: '차원이동', icon: '◉', chanceBp: 500, cooldownMs: 0, durationMs: 0, uses: 1 },
 }
 
 /** 판정 순서 (한 공격에 여러 능력이 있으면 이 순서로 굴림 → 결정성) */
@@ -155,7 +162,16 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
   'seal',
   'agiSteal',
   'armorUp',
+  'siren',
+  'portal',
+  'headset',
 ]
+/** 맞을 때 굴리지 않는 능력 (항상 켜져 있음) */
+export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset']
+/** 차원이동: 입구에서 출구까지 칸 수 (*임시* 3칸, 출구 칸 바로 앞까지만) */
+export const PORTAL_CELLS = 3
+/** 사이렌 속도 배율 */
+export const SIREN_SPEED_MUL = 4
 /** 왕(우두머리)은 갖지 않는 능력 */
 export const NOT_FOR_BOSS: readonly MonsterAbilityKind[] = ['split']
 
@@ -260,6 +276,12 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec):
       return `맞으면 ${pct} 확률로 ${sec(d.durationMs)} 동안 받는 피해를 모두 체력으로 회복 (최대 체력까지)${tail}`
     case 'split':
       return `맞으면 ${pct} 확률로 분열: 지금 체력을 반씩 나눠 두 마리가 됨 (나온 쪽은 능력 없음)${tail}`
+    case 'headset':
+      return '헤드셋을 써서 자장가에 안 걸림 (항상)'
+    case 'siren':
+      return `맞으면 ${pct} 확률로 사이렌을 켜고 ${sec(d.durationMs)} 동안 이동속도 ${SIREN_SPEED_MUL}배${tail}`
+    case 'portal':
+      return `맞으면 ${pct} 확률로 차원이동 통로: 지금 칸에 입구, ${PORTAL_CELLS}칸 앞에 출구 — 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로${tail}`
   }
 }
 

@@ -73,6 +73,10 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       return { main: [chance(t.agiCopy.chanceBp), ` 확률로 때린 슬라임의 민첩을 ${sec(AGI_COPY_MS)}초 동안 내 민첩에 더함`], notes: cd(a.kind).map((x) => [x]) }
     case 'pierce':
       return { main: [chance(t.pierce.chanceBp), ' 확률로 관통: 가로·세로로 쏘면 곧게 이어진 길의 슬라임 모두 피해'], notes: [['대각선이면 그 칸의 슬라임만'], ['피해 = 공격력 − 방어력'], ['슬라임마다 명중 판정'], ['길이 끊기면 멈춤']] }
+    case 'multishot':
+      return { main: [chance(t.multishot.chanceBp), ' 확률로 사거리 안 슬라임 최대 ', o(t.multishot.count, a.count, String, '마리'), ' 함께 공격'], notes: [['맞힌 대상 포함'], ['출구에 가까운 순'], ['슬라임마다 명중 판정'], ['피해 = 공격력 − 방어력']] }
+    case 'mark':
+      return { main: [chance(t.mark.chanceBp), ' 확률로 때린 슬라임에 표적: 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격'], notes: [['표적이 있는 동안 다시 안 걸림']] }
   }
 }
 
@@ -143,6 +147,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: t.frenzy.chanceBp[0], cooldownMs: t.frenzy.cooldownMs[0] }
     case 'hawkeye':
       return { kind, chanceBp: 0, plus: t.hawkeye.plus[0] }
+    case 'multishot':
+      return { kind, chanceBp: t.multishot.chanceBp[0], count: t.multishot.count[0] }
     default:
       return { kind, chanceBp: (t[kind] as { chanceBp: readonly number[] }).chanceBp[0]! } as Ability
   }

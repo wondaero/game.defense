@@ -284,7 +284,8 @@ describe('진행', () => {
     const map = maps[base.mapId]!
     const ros = Array.from({ length: 6 }, (_, i) => unit(i, 12, 2, 2, 1))
     const p = greedyPlacements(cfg, map, ros)
-    for (const kind of MONSTER_ABILITY_KINDS) {
+    // 헤드셋은 발동하는 능력이 아니라(항상 자장가 면역) 따로 시험
+    for (const kind of MONSTER_ABILITY_KINDS.filter((k) => k !== 'headset')) {
       const def = MONSTER_ABILITIES[kind] as { chanceBp: number }
       const saved = def.chanceBp
       def.chanceBp = 10_000
@@ -657,5 +658,82 @@ describe('총사령관 사기 충전 (2026-11-29)', () => {
     if (!c) return
     const sim = createWave(cfg, map, st, [boss, boss2, near], { cmd: a, cmd2: c, near: b }, 3)
     expect(unitStatsNow(sim, sim.units.find((u) => u.inst.id === 'near')!).atk).toBe(16)
+  })
+})
+
+describe('2026-11-29 새 능력 (멀티샷 · 표적 · 헤드셋 · 사이렌 · 차원이동)', () => {
+  const st0 = stageDef(1)
+  const map = maps[st0.mapId]!
+  const slots: { x: number; y: number }[] = []
+  map.tiles.forEach((row, y) => row.forEach((t, x) => t === 'slot' && slots.push({ x, y })))
+  const cfgP = makeConfig({ forceProc: true })
+  const mk = (ability: Ability | null, range = 2): UnitInstance => ({ id: 'u', image: 'img1', atk: 30, range, attackSpeed: 5, agility: 10, ability })
+  const monType = st0.groups[0]!.monster
+  const stageWith = (abilities: MonsterAbilityKind[], count = 6) => ({ ...st0, monsters: { [monType]: { ...st0.monsters[monType]!, abilities, hp: 100_000 } }, groups: [{ monster: monType, count, delayMs: 0, intervalMs: 50 }] })
+  /** 첫 길 칸 근처 배치 칸 */
+  const near = slots.find((s) => map.path.slice(0, 4).some((c) => Math.abs(c.x - s.x) + Math.abs(c.y - s.y) <= 1))!
+  it('멀티샷: 한 번에 여러 마리가 맞음', () => {
+    const sim = createWave(cfgP, map, stageWith([]), [mk({ kind: 'multishot', chanceBp: 1000, count: 5 })], { u: near }, 20)
+    let most = 0
+    for (let t = 0; t < 200 && !sim.done; t++) {
+      stepWave(sim)
+      const hit = new Set(sim.events.filter((e) => e.type === 'hit' || e.type === 'miss').map((e) => (e as { monsterId: number }).monsterId))
+      most = Math.max(most, hit.size)
+    }
+    expect(most).toBeGreaterThan(1)
+  })
+  it('표적: 찍은 슬라임이 사거리 밖으로 가도 그것만 공격', () => {
+    const sim = createWave(cfgP, map, stageWith([], 1), [mk({ kind: 'mark', chanceBp: 1000 }, 1)], { u: near }, 20)
+    let markedId = 0
+    let hitOutside = false
+    for (let t = 0; t < 2000 && !sim.done; t++) {
+      stepWave(sim)
+      const u = sim.units[0]!
+      if (u.markId) markedId = u.markId
+      for (const e of sim.events) {
+        if ((e.type === 'hit' || e.type === 'miss') && e.monsterId === markedId) {
+          const c = map.path[Math.min(map.path.length - 1, Math.floor(e.dist / CELL))]!
+          if (!inRange(u.cell, c, 1, cfg.rangeShape)) hitOutside = true
+        }
+      }
+    }
+    expect(markedId).toBeGreaterThan(0)
+    expect(hitOutside).toBe(true)
+  })
+  it('헤드셋 슬라임은 자장가에 안 걸림', () => {
+    const sim = createWave(cfgP, map, stageWith(['headset'], 3), [mk({ kind: 'lullaby', chanceBp: 300 })], { u: near }, 20)
+    let slept = false
+    for (let t = 0; t < 300 && !sim.done; t++) {
+      stepWave(sim)
+      if (sim.monsters.some((m) => sim.tick < m.sleepUntil)) slept = true
+    }
+    expect(slept).toBe(false)
+  })
+  it('차원이동: 통로가 생기면 입구에 닿은 슬라임이 출구로 건너뜀', () => {
+    const cfgM = makeConfig()
+    const sim = createWave(cfgM, map, stageWith(['portal'], 1), [], {}, 20)
+    stepWave(sim)
+    sim.portals.push({ from: 2, to: 5 })
+    let jumped = false
+    for (let t = 0; t < 400 && !sim.done; t++) {
+      const before = sim.monsters[0]?.dist ?? 0
+      stepWave(sim)
+      const m = sim.monsters[0]
+      if (m && Math.floor(before / CELL) <= 2 && Math.floor(m.dist / CELL) === 5) jumped = true
+    }
+    expect(jumped).toBe(true)
+  })
+  it('사이렌: 켜진 동안 4배로 이동', () => {
+    const cfgM = makeConfig()
+    const sim = createWave(cfgM, map, stageWith(['siren'], 1), [], {}, 20)
+    stepWave(sim)
+    const m = sim.monsters[0]!
+    const a = m.dist
+    stepWave(sim)
+    const normal = m.dist - a
+    m.sirenUntil = sim.tick + 5
+    const b = m.dist
+    stepWave(sim)
+    expect(m.dist - b).toBe(normal * 4)
   })
 })

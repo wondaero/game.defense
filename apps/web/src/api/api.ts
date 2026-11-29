@@ -1,4 +1,4 @@
-import type { Account, BarracksAction, BarracksOutcome, Placements, StageJudgement } from '@def/defense'
+import type { Account, BarracksAction, BarracksOutcome, Placements, StageJudgement, UnitInstance } from '@def/defense'
 
 /**
  * 화면 ↔ 계정 창구 (2026-11-27).
@@ -21,6 +21,8 @@ export interface GameApi {
     grantTickets(n: number): Promise<Account>
     /** 골드 n 더하기 (2026-11-29) */
     grantGold(n: number): Promise<Account>
+    /** 병사 하나를 통째로 바꿈 (2026-11-29 개발자: 능력치·특수능력 직접 편집). 같은 id 의 병사를 찾아 덮어씀 */
+    setUnit(unit: UnitInstance): Promise<Account>
     resetBarracks(seed: string): Promise<Account>
     setBest(best: number): Promise<Account>
     /** 모든 데이터 초기화: 캐릭·기록·별·골드를 비우고 첫 시작 권을 새로 받음 (= 새 계정) */

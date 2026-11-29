@@ -124,6 +124,33 @@ export async function warmBoardText(extra: readonly string[] = []) {
   }
 }
 
+/** 차원이동 소용돌이 (입구는 빨려 들어가는 쪽, 출구는 반대로 돎) */
+function portalSwirl(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, out: boolean) {
+  const R = CELL_PX * 0.32
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(1, 0.62)
+  const g = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R)
+  g.addColorStop(0, out ? 'rgba(255,255,255,0.95)' : 'rgba(20,0,40,0.95)')
+  g.addColorStop(0.5, 'rgba(142,36,170,0.75)')
+  g.addColorStop(1, 'rgba(142,36,170,0)')
+  ctx.fillStyle = g
+  ctx.beginPath()
+  ctx.arc(0, 0, R, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.rotate(((out ? 1 : -1) * now) / 500)
+  ctx.strokeStyle = 'rgba(234,128,252,0.9)'
+  ctx.lineWidth = 2.5
+  ctx.lineCap = 'round'
+  for (let k = 0; k < 3; k++) {
+    ctx.rotate((Math.PI * 2) / 3)
+    ctx.beginPath()
+    ctx.arc(0, 0, R * 0.62, 0, 1.6)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 /** 몬스터마다 길 옆으로 살짝 흩어 그리기 (화면용, 계산엔 영향 없음) */
 const jitter = (id: number) => ({ x: (((id * 37) % 9) - 4) * 0.035, y: (((id * 53) % 9) - 4) * 0.035 })
 
@@ -247,6 +274,28 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.stroke()
     }
     ctx.lineWidth = 1
+  }
+
+  // 차원이동 통로 (2026-11-29): 입구·출구 칸에 보라 소용돌이, 입구 → 출구 점선
+  for (const pt of d.sim?.portals ?? []) {
+    const a = map.path[pt.from]!
+    const b = map.path[pt.to]!
+    const ax = (a.x + 0.5) * CELL_PX
+    const ay = (a.y + 0.5) * CELL_PX
+    const bx = (b.x + 0.5) * CELL_PX
+    const by = (b.y + 0.5) * CELL_PX
+    ctx.save()
+    ctx.setLineDash([4, 6])
+    ctx.lineDashOffset = -d.now / 40
+    ctx.strokeStyle = 'rgba(206,147,216,0.8)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(ax, ay)
+    ctx.lineTo(bx, by)
+    ctx.stroke()
+    ctx.restore()
+    portalSwirl(ctx, ax, ay, d.now, false)
+    portalSwirl(ctx, bx, by, d.now, true)
   }
 
   // 마우스 칸 (배치 중)
@@ -377,6 +426,9 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
 
   // 몬스터 (직전 틱 ~ 현재 틱 사이를 보간). 뒤에 있는 것부터
   if (d.sim) {
+    // 표적 특수능력이 찍은 슬라임 id (2026-11-29)
+    const marked = new Set<number>()
+    for (const su of d.sim.units) if (su.markId) marked.add(su.markId)
     const ms = [...d.sim.monsters].sort((a, b) => a.dist - b.dist)
     for (const m of ms) {
       const dist = m.prevDist + (m.dist - m.prevDist) * d.alpha
@@ -413,6 +465,24 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
           ctx.lineTo(p.x + back * size * 0.6, foot - size * (0.42 + dy))
           ctx.stroke()
         }
+        ctx.lineWidth = 1
+      }
+      if (d.sim.tick < m.sirenUntil) {
+        // 사이렌: 머리 위 경광등이 빨강·파랑으로 번쩍 + 빛
+        const red = Math.floor(d.now / 120) % 2 === 0
+        const lx = p.x
+        const ly = foot - size * 0.9
+        ctx.fillStyle = red ? 'rgba(255,82,82,0.35)' : 'rgba(68,138,255,0.35)'
+        ctx.beginPath()
+        ctx.arc(lx, ly, size * 0.32, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = red ? '#ff1744' : '#2979ff'
+        ctx.strokeStyle = '#3f3123'
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.roundRect(lx - size * 0.1, ly - size * 0.08, size * 0.2, size * 0.14, 3)
+        ctx.fill()
+        ctx.stroke()
         ctx.lineWidth = 1
       }
       if (d.sim.tick < m.armorUpUntil) {
@@ -502,6 +572,28 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.arc(p.x, p.y, t.size * CELL_PX, 0, Math.PI * 2)
         ctx.fill()
         ctx.stroke()
+      }
+      if (marked.has(m.id)) {
+        // 표적: 빨간 조준 고리 + 십자 (천천히 돎)
+        const cy = foot - size * 0.42
+        const r = size * 0.55
+        ctx.save()
+        ctx.translate(p.x, cy)
+        ctx.rotate(d.now / 900)
+        ctx.strokeStyle = '#ff1744'
+        ctx.lineWidth = 2.2
+        ctx.beginPath()
+        ctx.arc(0, 0, r, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.beginPath()
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2
+          ctx.moveTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7)
+          ctx.lineTo(Math.cos(a) * r * 1.25, Math.sin(a) * r * 1.25)
+        }
+        ctx.stroke()
+        ctx.restore()
+        ctx.lineWidth = 1
       }
       // 체력 막대 + 몬스터 능력 표시
       const top = foot - size * 0.82

@@ -1,0 +1,135 @@
+import { useState } from 'react'
+import { ABILITY_KINDS, ABILITY_NAMES, ROLL_TABLE, STAT_NAMES, type Ability, type AbilityKind, type BuffStat, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { sampleAbility } from './abilityRolls.tsx'
+import { UnitRow } from './UnitList.tsx'
+
+/**
+ * 개발자 모드: 병사 능력치·특수능력 직접 편집 (2026-11-29).
+ * - 능력치 4개: 뽑기 범위 안에서 −/+
+ * - 특수능력: 없음 또는 19종 중 하나, 그 종류의 수치는 뽑기 후보(ROLL_TABLE) 중에서
+ * - [총사령관]: 능력치 모두 최고 · [최저]: 모두 최소
+ * 저장은 api.dev.setUnit (서버엔 없는 기능)
+ */
+type StatKey = 'atk' | 'range' | 'attackSpeed' | 'agility'
+const STATS: [StatKey, string][] = [
+  ['atk', '공격력'],
+  ['range', '사거리'],
+  ['attackSpeed', '공속'],
+  ['agility', '민첩'],
+]
+
+/** 종류별로 고를 수 있는 칸: [이름, 특수능력 객체의 키, 후보, 보여 줄 글자] */
+type Field = { label: string; key: string; opts: readonly (number | string)[]; fmt: (v: number | string) => string }
+const pct = (v: number | string) => `${Number(v) / 100}%`
+const sec = (v: number | string) => `${Number(v) / 1000}초`
+function fieldsOf(kind: AbilityKind, a: Ability): Field[] {
+  const t = ROLL_TABLE as unknown as Record<string, Record<string, readonly (number | string)[]>>
+  const chance = (k: string): Field[] => (t[k]?.chanceBp ? [{ label: '확률', key: 'chanceBp', opts: t[k]!.chanceBp!, fmt: pct }] : [])
+  switch (kind) {
+    case 'stun':
+      return [...chance('stun'), { label: '시간', key: 'durationMs', opts: t.stun!.durationMs!, fmt: sec }]
+    case 'obstacle': {
+      const ob = (a as Extract<Ability, { kind: 'obstacle' }>).obstacle
+      return [
+        ...chance('obstacle'),
+        { label: '종류', key: 'obstacle', opts: t.obstacle!.obstacle!, fmt: (v) => (v === 'damage' ? '가시' : '늪') },
+        { label: ob === 'damage' ? '피해' : '느려짐', key: 'amountBp', opts: ob === 'damage' ? t.obstacle!.damageBp! : t.obstacle!.slowBp!, fmt: pct },
+        { label: '개수', key: 'count', opts: t.obstacle!.count!, fmt: (v) => `${v}개` },
+      ]
+    }
+    case 'teamLevel':
+      return [...chance('teamLevel'), { label: '능력치', key: 'stat', opts: t.teamLevel!.stat!, fmt: (v) => STAT_NAMES[v as BuffStat] }, { label: '레벨', key: 'level', opts: t.teamLevel!.level!, fmt: (v) => `+${v}` }]
+    case 'poison':
+      return [...chance('poison'), { label: '1초 피해', key: 'pctBp', opts: t.poison!.pctBp!, fmt: pct }]
+    case 'boostAll':
+      return [{ label: '배율', key: 'mulBp', opts: t.boost!.mulBp!, fmt: (v) => `×${Number(v) / 10000}` }]
+    case 'frenzy':
+      return [...chance('frenzy'), { label: '쿨타임', key: 'cooldownMs', opts: t.frenzy!.cooldownMs!, fmt: sec }]
+    case 'hawkeye':
+      return [{ label: '사거리', key: 'plus', opts: t.hawkeye!.plus!, fmt: (v) => `+${v}` }]
+    case 'multishot':
+      return [...chance('multishot'), { label: '마릿수', key: 'count', opts: t.multishot!.count!, fmt: (v) => `${v}마리` }]
+    default:
+      return chance(kind)
+  }
+}
+
+export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseConfig; unit: UnitInstance; onSave: (u: UnitInstance) => void; onCancel: () => void }) {
+  const [u, setU] = useState<UnitInstance>(unit)
+  const range = { atk: cfg.atk, range: cfg.range, attackSpeed: cfg.attackSpeed, agility: cfg.agility }
+  const setStat = (k: StatKey, v: number) => setU((x) => ({ ...x, [k]: Math.min(range[k].max, Math.max(range[k].min, v)) }))
+  const setKind = (k: string) => setU((x) => ({ ...x, ability: k ? sampleAbility(k as AbilityKind) : null }))
+  const setField = (key: string, v: number | string) =>
+    setU((x) => {
+      if (!x.ability) return x
+      const next = { ...x.ability, [key]: v } as Ability
+      // 장애물 종류를 바꾸면 수치 후보도 바뀜 → 첫 후보로
+      if (next.kind === 'obstacle' && key === 'obstacle') next.amountBp = (v === 'damage' ? ROLL_TABLE.obstacle.damageBp : ROLL_TABLE.obstacle.slowBp)[0]!
+      return { ...x, ability: next }
+    })
+  const all = (pick: 'max' | 'min') => setU((x) => ({ ...x, atk: range.atk[pick], range: range.range[pick], attackSpeed: range.attackSpeed[pick], agility: range.agility[pick] }))
+  const fields = u.ability ? fieldsOf(u.ability.kind, u.ability) : []
+
+  return (
+    <div className="dev-edit">
+      <h4 className="sheet-title">개발자: 직접 바꾸기</h4>
+      {/* 미리 보기 (목록 줄과 같은 모양) */}
+      <ul className="roster dev-edit-preview">
+        <UnitRow u={u} cfg={cfg} stacked />
+      </ul>
+      <div className="dev-edit-stats">
+        {STATS.map(([k, label]) => (
+          <div key={k} className="dev-stat">
+            <span className="ds-name">{label}</span>
+            <button onClick={() => setStat(k, u[k] - 1)} disabled={u[k] <= range[k].min}>
+              −
+            </button>
+            <b>{u[k]}</b>
+            <button onClick={() => setStat(k, u[k] + 1)} disabled={u[k] >= range[k].max}>
+              +
+            </button>
+            <small className="dim">
+              {range[k].min}~{range[k].max}
+            </small>
+          </div>
+        ))}
+        <div className="row dev-quick">
+          <button onClick={() => all('max')}>총사령관 (모두 최고)</button>
+          <button onClick={() => all('min')}>모두 최저</button>
+        </div>
+      </div>
+      <div className="dev-edit-ability">
+        <label className="dev-field">
+          <span>특수능력</span>
+          <select value={u.ability?.kind ?? ''} onChange={(e) => setKind(e.target.value)}>
+            <option value="">없음</option>
+            {ABILITY_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {ABILITY_NAMES[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {u.ability &&
+          fields.map((f) => (
+            <label key={f.key} className="dev-field">
+              <span>{f.label}</span>
+              <select value={String((u.ability as unknown as Record<string, number | string>)[f.key] ?? f.opts[0])} onChange={(e) => setField(f.key, typeof f.opts[0] === 'number' ? Number(e.target.value) : e.target.value)}>
+                {f.opts.map((v) => (
+                  <option key={String(v)} value={String(v)}>
+                    {f.fmt(v)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+      </div>
+      <div className="row end">
+        <button onClick={onCancel}>취소</button>
+        <button className="primary inline" onClick={() => onSave(u)}>
+          저장
+        </button>
+      </div>
+    </div>
+  )
+}

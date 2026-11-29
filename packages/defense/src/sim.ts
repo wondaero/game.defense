@@ -26,6 +26,9 @@ import {
   GROUP_HEAL_BP,
   MONSTER_ABILITIES,
   MONSTER_ABILITY_KINDS,
+  PASSIVE_MONSTER_ABILITIES,
+  PORTAL_CELLS,
+  SIREN_SPEED_MUL,
   type MonsterAbilityKind,
   type MonsterId,
   type MonsterSpec,
@@ -82,6 +85,8 @@ export interface Monster {
   stolenUntil: number
   /** 분열로 나온 쪽 (능력 없음) */
   isClone: boolean
+  /** 사이렌: 이 틱까지 이동속도 SIREN_SPEED_MUL 배 */
+  sirenUntil: number
   /** 능력별 다음 발동 가능 틱 (쿨타임) */
   abilityReadyAt: Partial<Record<MonsterAbilityKind, number>>
   /** 능력별 쓴 횟수 (마리당 횟수 제한) */
@@ -116,6 +121,8 @@ export interface SimUnit {
   agiStolenUntil: number
   /** 총사령관(능력치 점수 100)인가 — 고유 능력 "사기 충전" (2026-11-29) */
   commander: boolean
+  /** 표적 특수능력으로 찍은 슬라임 id (0 = 없음) — 이 병사는 사거리 상관없이 이것만 공격 (2026-11-29) */
+  markId: number
 }
 
 export interface Obstacle {
@@ -159,6 +166,8 @@ export interface WaveSim {
   monsters: Monster[]
   units: SimUnit[]
   obstacles: Obstacle[]
+  /** 차원이동 통로: 길 칸 번호 from 에 닿으면 to 칸 가운데로 (판이 끝날 때까지) */
+  portals: { from: number; to: number }[]
   /** 아군 전체 레벨업 */
   levelBuffs: { stat: BuffStat; level: number; until: number }[]
   lives: number
@@ -217,7 +226,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, obstacleUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst) }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, obstacleUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   return {
     cfg,
@@ -231,6 +240,7 @@ export function createWave(
     monsters: [],
     units,
     obstacles: [],
+    portals: [],
     levelBuffs: [],
     lives,
     killed: 0,
@@ -366,6 +376,7 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
     stolenAgi: 0,
     stolenUntil: 0,
     isClone: false,
+    sirenUntil: 0,
     abilityReadyAt: {},
     abilityUsed: {},
   }
@@ -388,7 +399,7 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
   const { cfg, map } = sim
   for (const kind of MONSTER_ABILITY_KINDS) {
     if (m.hp <= 0) return
-    if (!m.spec.abilities.includes(kind)) continue
+    if (!m.spec.abilities.includes(kind) || PASSIVE_MONSTER_ABILITIES.includes(kind)) continue
     const d = MONSTER_ABILITIES[kind]
     if (sim.tick < (m.abilityReadyAt[kind] ?? 0)) continue
     if (d.uses && (m.abilityUsed[kind] ?? 0) >= d.uses) continue
@@ -473,6 +484,17 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
       case 'absorb':
         m.absorbUntil = sim.tick + msToTicks(cfg, d.durationMs)
         break
+      case 'siren':
+        m.sirenUntil = sim.tick + msToTicks(cfg, d.durationMs)
+        break
+      case 'portal': {
+        // 지금 칸 → PORTAL_CELLS 칸 앞 (출구 칸 바로 앞까지만). 같은 입구가 이미 있거나 앞으로 못 가면 안 씀
+        const from = pathIndexAt(map, m.dist)
+        const to = Math.min(from + PORTAL_CELLS, map.path.length - 2)
+        if (to <= from || sim.portals.some((p) => p.from === from)) fired = false
+        else sim.portals.push({ from, to })
+        break
+      }
       case 'split': {
         // 지금 체력을 반씩. 나온 쪽은 같은 종류·같은 자리, 능력 없음 (다시 분열 안 함)
         if (m.hp < 2) {
@@ -499,6 +521,8 @@ function rollProc(sim: WaveSim, u: SimUnit): boolean {
   const a = u.inst.ability
   if (!a || sim.tick < u.abilityReadyAt || sim.tick < u.sealedUntil || a.chanceBp <= 0) return false
   if (a.kind === 'obstacle' && u.obstacleUsed) return false
+  // 표적: 찍어 둔 슬라임이 살아 있는 동안은 다시 안 걸림
+  if (a.kind === 'mark' && u.markId && sim.monsters.some((m) => m.id === u.markId && m.hp > 0)) return false
   // 시험용 확률 100% 여도 난수는 똑같이 한 번 씀 (켜고 끄는 것 말고는 결과 흐름이 같게)
   if (sim.rng.int(BP) >= (sim.cfg.forceProc ? BP : a.chanceBp)) return false
   const cd = a.kind === 'frenzy' ? a.cooldownMs : ABILITY_COOLDOWN_MS[a.kind]
@@ -591,7 +615,8 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
     case 'lullaby':
       // 판 위 몬스터 모두 잠듦 (왕 포함, 저항 없음 — 면역만)
       for (const m of sim.monsters) {
-        if (m.hp <= 0 || m.spec.immunities.includes('lullaby') || isInvincible(sim, m)) continue // 저항 없음 (2026-11-29: 거의 안 자서 뺌)
+        // 헤드셋 슬라임은 안 걸림 (2026-11-29)
+        if (m.hp <= 0 || m.spec.immunities.includes('lullaby') || m.spec.abilities.includes('headset') || isInvincible(sim, m)) continue // 저항 없음 (2026-11-29: 거의 안 자서 뺌)
         m.sleepUntil = sim.tick + msToTicks(cfg, LULLABY_MS)
         m.sleepHits = 0
       }
@@ -611,6 +636,24 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       }
       break
     }
+    case 'multishot': {
+      // 사거리 안 다른 슬라임: 출구에 가까운 순으로 (count − 1) 마리, 마리마다 명중 판정 (2026-11-29 spec 18)
+      const st = unitStatsNow(sim, u)
+      const weak = sim.tick < u.weakenedUntil
+      const others = sim.monsters
+        .filter((m) => m !== target && m.hp > 0 && !m.spec.immunities.includes('multishot') && inRange(u.cell, cellOfMonster(sim, m), st.range, cfg.rangeShape))
+        .sort((a, b) => b.dist - a.dist || a.id - b.id)
+        .slice(0, Math.max(0, proc.count - 1))
+      for (const m of others) {
+        const hitBp = agilityChanceBp(st.agility, monsterAgility(sim, m))
+        if (sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp)) damage(sim, u, m, atk, false, true)
+        else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: m.id, dist: m.dist })
+      }
+      break
+    }
+    case 'mark':
+      if (!target.spec.immunities.includes('mark') && target.hp > 0) u.markId = target.id
+      break
     case 'agiCopy':
       u.agiCopy = Math.floor(monsterAgility(sim, target))
       u.agiCopyUntil = sim.tick + msToTicks(cfg, AGI_COPY_MS)
@@ -649,7 +692,7 @@ export function stepWave(sim: WaveSim) {
     if (sim.tick < m.stunnedUntil || sim.tick < m.sleepUntil) continue
     const o = obstacleAt(m)
     const slow = o?.kind === 'slow' ? o.amountBp : 0
-    const speed = sim.tick < m.hasteUntil ? m.speed * 2 : m.speed
+    const speed = sim.tick < m.sirenUntil ? m.speed * SIREN_SPEED_MUL : sim.tick < m.hasteUntil ? m.speed * 2 : m.speed
     const step = Math.max(1, speed - applyBp(speed, slow))
     if (m.hypnoLeft > 0) {
       // 최면: 뒤로 걸어감 → 다 가면 다시 앞으로
@@ -659,6 +702,12 @@ export function stepWave(sim: WaveSim) {
       continue
     }
     m.dist += step
+    // 차원이동 통로: 입구 칸에 들어서면 출구 칸 가운데로 (앞으로 걸을 때만, 출구가 늘 앞이라 되돌아오지 않음)
+    if (sim.portals.length) {
+      const at = pathIndexAt(map, m.dist)
+      const p = sim.portals.find((q) => q.from === at)
+      if (p) m.dist = m.prevDist = p.to * CELL + CELL / 2
+    }
     if (m.dist >= map.length) {
       m.hp = 0
       // 몬스터 한 마리 = 1. 단 왕(우두머리)은 통과하면 바로 실패 (2026-11-27)
@@ -701,7 +750,13 @@ export function stepWave(sim: WaveSim) {
     u.atkGauge += weak ? speed : speed * 2
     const ready = u.atkGauge >= full && sim.tick >= u.frozenUntil
     let target: Monster | null = null
-    if (ready) {
+    // 표적: 찍어 둔 슬라임이 살아 있으면 사거리와 상관없이 그것만 (죽거나 통과하면 풀림)
+    if (u.markId) {
+      const marked = sim.monsters.find((m) => m.id === u.markId && m.hp > 0) ?? null
+      if (!marked) u.markId = 0
+      else if (ready) target = marked
+    }
+    if (ready && !u.markId) {
       for (const m of sim.monsters) {
         if (m.hp <= 0) continue
         if (!inRange(u.cell, cellOf(m), st.range, cfg.rangeShape)) continue

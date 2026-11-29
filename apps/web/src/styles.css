@@ -64,7 +64,8 @@ section h3 { margin: 0 0 8px; font-size: 15px; }
 
 .roster { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .roster li { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
-.roster li:hover { background: #f6eedb; }
+/* 마우스 올림 색은 마우스가 있는 기기에서만 (2026-11-29): 폰은 누른 뒤에도 :hover 가 남아, 병사 창이 떠 있는 동안 뒤 목록 줄이 눌린 색으로 보였음 */
+@media (hover: hover) { .roster li:hover { background: #f6eedb; } }
 .roster li.sel { border-color: #ffb300; background: #fff4cc; }
 .roster li.placed .face { box-shadow: 0 0 0 2px #66bb6a; }
 .face { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
@@ -1550,3 +1551,26 @@ button.primary,
 /* 지금 탄 발판: 크게·떠 있기·둥실·그림자 모두 뺌 → 다른 발판과 같은 자리·크기, 색만 초록 (2026-11-29 사용자) */
 .stage-map .node.current, .stage-map .node.boss.current { transform: translate(-50%, -50%); animation: none; }
 .stage-map .node.current::before { content: none; }
+.stage-map { overflow-x: hidden; } /* 풍경이 넘쳐도 가로 스크롤 없이 (2026-11-29) */
+/* 개발자: 병사 직접 편집 (2026-11-29) */
+.dev-edit-btn { width: 100%; margin-top: 10px; background: #fff3e0; border-color: #ffb74d; color: #e65100; font-weight: 700; box-shadow: 0 2px 0 #ffb74d; }
+.dev-edit .roster { margin: 0 0 10px; }
+.dev-edit-stats { display: flex; flex-direction: column; gap: 6px; }
+.dev-stat { display: grid; grid-template-columns: 52px 36px 36px 36px 1fr; align-items: center; gap: 6px; }
+.dev-stat b { text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+.dev-stat button { min-height: 32px; padding: 0; font-size: 18px; font-weight: 800; }
+.dev-stat .ds-name { font-weight: 700; font-size: 14px; }
+.dev-stat small { text-align: right; }
+.dev-quick { gap: 6px; margin-top: 4px; }
+.dev-quick button { flex: 1; font-size: 13px; padding: 6px 4px; }
+.dev-edit-ability { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.dev-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; }
+.dev-field select { flex: 1; max-width: 62%; font-size: 14px; padding: 6px; border-radius: 10px; }
+/* 얼음 맵 구간 눈밭 배경은 뺌 (2026-11-29): 맵이 4탄(약 100px)마다 바뀌어 풀밭·눈밭이 줄무늬처럼 번갈아 지저분해 보임 → 배경은 풀밭 하나, 얼음은 발판으로만 */
+/* 설원 (51탄~, 2026-11-29): 한 덩어리 눈밭, 아래(풀밭 쪽) 끝 120px 에 걸쳐 흐려짐 */
+.stage-map .snowfield {
+  position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(rgba(255,255,255,0.85) 1.2px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(180deg, #e9f5fc, #dcedf8);
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 120px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 120px), transparent);
+}

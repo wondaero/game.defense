@@ -91,6 +91,13 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
       get unlockAll() {
         return getUnlockAll()
       },
+      async setUnit(unit) {
+        const a = read()
+        if (!a.units.some((u) => u.id === unit.id)) throw new ApiError('없는 병사예요.')
+        const next = { ...a, units: a.units.map((u) => (u.id === unit.id ? { ...unit } : u)) }
+        write(next)
+        return next
+      },
       async grantGold(n) {
         const a = read()
         const next = { ...a, gold: (a.gold ?? 0) + n }

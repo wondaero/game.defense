@@ -24,6 +24,7 @@ import { AbBox, AbilityDesc, RosterTools, UnitFace, UnitRow, viewRoster, type Ro
 import { abilityText, unitLook } from './format.ts'
 import type { GameApi } from './api/api.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
+import { DevUnitEditor } from './DevUnitEditor.tsx'
 
 /**
  * 막사: 캐릭 목록 + 캐릭 뽑기 · 합성 (메인) / 능력치 변경 · 특수능력 변경 (캐릭을 누르면 뜨는 창, 2026-11-28).
@@ -41,6 +42,8 @@ type Popup =
   | { kind: 'gradePick'; unitId: string }
   | { kind: 'statPick'; grade: StatGrade; unit: UnitInstance; keep: StatKey[] }
   | { kind: 'abilityPick'; unit: UnitInstance }
+  /** 개발자: 능력치·특수능력 직접 편집 (2026-11-29) */
+  | { kind: 'devEdit'; unit: UnitInstance }
   /** 결과 창. redo = 같은 캐릭에 같은 권으로 바로 다시 (2026-11-28) */
   | { kind: 'changed'; title: string; before: UnitInstance; after: UnitInstance; note?: string; redo: Redo }
   /** 합성: 만들 권 고르기 */
@@ -64,6 +67,8 @@ export function Barracks(props: {
   onAccount: (next: Account, removedIds?: string[]) => void
   view: RosterView
   onView: (v: RosterView) => void
+  /** 개발자 모드면 병사 창에 [개발자: 직접 바꾸기] (2026-11-29) */
+  dev?: boolean
 }) {
   const { cfg, account } = props
   const { units, tickets } = account
@@ -119,6 +124,12 @@ export function Barracks(props: {
     const o = await send({ type: 'grantAbility', unitId: unit.id })
     if (o?.type === 'changed') setPopup({ kind: 'changed', title: '특수능력 부여 티켓 사용', before: o.before, after: o.after, note: '특수능력이 생겼어요!', redo: { type: 'ability' } })
     else setPopup(null)
+  }
+  const devSave = async (u: UnitInstance) => {
+    if (!props.api.dev) return
+    const next = await props.api.dev.setUnit(u)
+    props.onAccount(next)
+    setPopup({ kind: 'unit', unitId: u.id })
   }
   const doMerge = async (target: TicketKind, ids: string[]) => {
     const o = await send({ type: 'merge', unitIds: ids, target })
@@ -213,7 +224,7 @@ export function Barracks(props: {
         ))}
       </ul>
 
-      {popup && <BarracksPopup popup={popup} cfg={cfg} units={units} tickets={tickets} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onMerge={doMerge} onMergeTarget={(target) => {
+      {popup && <BarracksPopup popup={popup} cfg={cfg} units={units} tickets={tickets} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
           }} setPopup={setPopup} />}
@@ -440,6 +451,8 @@ function BarracksPopup(props: {
   onMerge: (target: TicketKind, ids: string[]) => Promise<void>
   onMergeTarget: (target: TicketKind) => void
   setPopup: (p: Popup) => void
+  dev?: boolean
+  onDevSave: (u: UnitInstance) => Promise<void>
 }) {
   const { popup: pp, cfg, onClose } = props
   const one = (u: UnitInstance) => (
@@ -491,9 +504,24 @@ function BarracksPopup(props: {
               </button>
             )}
           </div>
+          {/* 개발자 모드: 티켓 없이 능력치·특수능력을 직접 (2026-11-29) */}
+          {props.dev && (
+            <button className="dev-edit-btn" onClick={() => props.setPopup({ kind: 'devEdit', unit: u })}>
+              <Icon name="wrench" /> 개발자: 직접 바꾸기
+            </button>
+          )}
         </Modal>
       )
     }
+    case 'devEdit':
+      return (
+        <Modal title="" onClose={onClose} sheet>
+          <button className="sheet-close" aria-label="닫기" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+          <DevUnitEditor cfg={cfg} unit={pp.unit} onCancel={() => props.setPopup({ kind: 'unit', unitId: pp.unit.id })} onSave={(u) => void props.onDevSave(u)} />
+        </Modal>
+      )
     case 'gradePick': {
       const u = props.units.find((x) => x.id === pp.unitId)
       if (!u) return null

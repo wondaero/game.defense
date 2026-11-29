@@ -102,6 +102,9 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   agiSteal: '#4db6ac',
   absorb: '#69f0ae',
   split: '#aed581',
+  headset: '#9fa8da',
+  siren: '#ff5252',
+  portal: '#ce93d8',
 }
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
@@ -861,6 +864,7 @@ export function App() {
             cfg={cfg}
             account={account}
             api={api}
+            dev={devOn}
             onAccount={(next, removed) => {
               setAccount(next)
               // 합성으로 없어진 캐릭은 모든 맵 배치에서 뺌 (배치는 화면 설정)

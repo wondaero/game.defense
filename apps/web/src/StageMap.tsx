@@ -1,7 +1,7 @@
 import { Icon } from './Icon.tsx'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LAST_NORMAL_STAGE, STAGES_PER_MAP, stageMapId } from '@def/defense'
-import { chapterTheme, stageName, stageShort } from './format.ts'
+import { chapterTheme, ICE_FROM, stageName, stageShort, stageTheme } from './format.ts'
 import { watchOnScreen } from './onScreen.ts'
 import { sheetGrid, sheetUrl } from './sprites.ts'
 import { GRASS_PROPS, ICE_PROPS, Prop } from './Scenery.tsx'
@@ -48,6 +48,8 @@ const U_MAX = Math.max(...SWING_U)
 /** k번째 탄(1탄 = 0)의 가로 위치: 가운데에서 몇 px */
 const stageOffset = (k: number) => (SWING_U[((k % SWING_U.length) + SWING_U.length) % SWING_U.length]! - (U_MIN + U_MAX) / 2) * DX
 const nodeY = (i: number) => TOP + i * STEP
+/** 길 양옆 풍경 칸 폭 (px) */
+const SIDE_COL = 78
 
 /** 풀밭 꽃잎 색 (분홍·빨강·하양·보라·주황·하늘) */
 const FLOWER_COLORS = ['#ff8fb1', '#ff6b6b', '#ffffff', '#c792ea', '#ffb74d', '#81d4fa']
@@ -62,6 +64,16 @@ const rand = (k: number) => {
 export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null }) {
   const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero } = props
   const boxRef = useRef<HTMLDivElement>(null)
+  // 지도 폭 (2026-11-29): 넓은 화면일수록 길 양옆에 풍경을 더 많이 — 좁으면 덜 (가로 스크롤 없이)
+  const [boxW, setBoxW] = useState(360)
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const ro = new ResizeObserver(() => setBoxW(box.clientWidth))
+    ro.observe(box)
+    setBoxW(box.clientWidth)
+    return () => ro.disconnect()
+  }, [])
   const current = Math.min(best + 1, count)
   const height = nodeY(count - 1) + TOP + bottomSpace
   /** n탄이 위에서 몇 번째 자리인가 (100탄 = 0) */
@@ -132,7 +144,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           // 장식이 놓인 자리의 탄 → 그 구간이 얼음이면 눈송이
           const y = rand(k + 999) * height
           const n = Math.min(count, Math.max(1, count - Math.round((y - TOP) / STEP)))
-          const ice = chapterTheme(Math.floor((n - 1) / STAGES_PER_MAP)) === 'ice'
+          const ice = stageTheme(n) === 'ice'
           // 발판 길은 가운데 띠를 차지 → 장식은 양옆 가장자리에만 (2026-11-29)
           const side = rand(k)
           const xPct = side < 0.5 ? 3 + side * 24 : 85 + (side - 0.5) * 24
@@ -157,24 +169,63 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           )
         })}
 
+        {/* 설원 (2026-11-29): 51탄부터 위는 화면 폭 전체 눈밭 — 풀밭에서 120px 에 걸쳐 서서히 바뀜 */}
+        {count >= ICE_FROM && <div className="snowfield" style={{ top: 0, height: nodeY(pos(ICE_FROM)) + 40 }} aria-hidden />}
+
+        {/* 길 양옆 넓은 풍경 (2026-11-29): 길 바깥 빈 땅을 SIDE_COL 폭 칸으로 나눠, 두 탄마다 칸마다 일부에만 소품.
+            화면이 넓을수록 칸이 많아져 풍경이 많아지고, 좁으면(280px) 칸이 없어 안 나옴. 위치는 탄 번호·칸 번호로 정해져 매번 같음 */}
+        {(() => {
+          // 길 가장자리에서 34px 넘게 떨어진 곳부터 (2026-11-29 사용자: 블럭에 붙은 것 떨어뜨리기)
+          const pathHalf = ((U_MAX - U_MIN) / 2) * DX + TW / 2 + 34
+          const cols = Math.max(0, Math.floor((boxW / 2 - pathHalf - 10) / SIDE_COL))
+          if (!cols) return null
+          const out = []
+          for (let n = 1; n <= count; n += 3) {
+            const ice = stageTheme(n) === 'ice'
+            const pool = ice ? ICE_PROPS : GRASS_PROPS
+            for (let side = -1; side <= 1; side += 2) {
+              for (let c = 0; c < cols; c++) {
+                const r = rand(n * 101 + c * 17 + (side > 0 ? 7 : 0))
+                if (r > 0.2) continue
+                const x = side * (pathHalf + (c + 0.5) * SIDE_COL + (rand(n * 13 + c) - 0.5) * 24)
+                const size = 40 + Math.floor(rand(n * 29 + c * 3 + side) * 20)
+                out.push(
+                  <Prop
+                    key={`s${n}_${side}_${c}`}
+                    kind={pool[Math.floor(rand(n * 7 + c * 5 + side * 3) * pool.length)]!}
+                    x={`calc(50% + ${x.toFixed(1)}px)`}
+                    y={nodeY(pos(n)) + Math.floor(rand(n * 3 + c) * 20)}
+                    size={size}
+                    z={pos(n) + 1}
+                    flip={rand(n + c * 11) < 0.5}
+                  />,
+                )
+              }
+            }
+          }
+          return out
+        })()}
+
         {/* 풍경 (2026-11-29): 발판 길이 한쪽 끝으로 꺾인 탄마다, 반대편 빈자리에 소품 하나 (+ 가끔 작은 것 하나 더). 얼음 맵이면 얼음 소품 */}
         {Array.from({ length: count }, (_, i) => {
           const n = i + 1
           const k = n - 1
           const u = SWING_U[k % SWING_U.length]!
           if (u !== U_MIN && u !== U_MAX) return null
-          const ice = chapterTheme(Math.floor((n - 1) / STAGES_PER_MAP)) === 'ice'
+          const ice = stageTheme(n) === 'ice'
           const pool = ice ? ICE_PROPS : GRASS_PROPS
           const kind = pool[Math.floor(rand(n * 7 + 3) * pool.length)]!
           // 반대편 끝 자리 (가운데에서 px) — 길이 왼쪽 끝이면 오른쪽, 오른쪽 끝이면 왼쪽
           const far = (u === U_MIN ? U_MAX : U_MIN) - (U_MIN + U_MAX) / 2
-          const x = far * DX + (u === U_MIN ? 4 : -4)
-          const y = nodeY(pos(n)) + 12
+          // 빈 삼각형의 가운데(그 탄 높이)에 — 위아래 발판에서 가장 먼 자리 (2026-11-29: 블럭에 붙어 보이던 것)
+          const x = far * DX
+          const y = nodeY(pos(n)) + 22
           const small = pool[Math.floor(rand(n * 13 + 5) * pool.length)]!
           return (
             <span key={`p${n}`} className="scenery-group">
-              <Prop kind={kind} x={`calc(50% + ${x.toFixed(1)}px)`} y={y} size={58} z={pos(n) + 1} flip={rand(n * 3) < 0.5} />
-              {rand(n * 17) < 0.55 && <Prop kind={small} x={`calc(50% + ${(x + (u === U_MIN ? -30 : 30)).toFixed(1)}px)`} y={y + 20} size={34} z={pos(n) + 2} flip={rand(n * 5) < 0.5} />}
+              <Prop kind={kind} x={`calc(50% + ${x.toFixed(1)}px)`} y={y} size={48} z={pos(n) + 1} flip={rand(n * 3) < 0.5} />
+              {/* 작은 것 하나 더: 길 바깥쪽으로 더 떨어진 자리, 화면 안에 들어올 때만 (좁은 화면에선 안 나옴) */}
+              {rand(n * 17) < 0.45 && boxW / 2 - Math.abs(x) > 80 && <Prop kind={small} x={`calc(50% + ${(x + Math.sign(x) * 50).toFixed(1)}px)`} y={y + 14} size={32} z={pos(n) + 2} flip={rand(n * 5) < 0.5} />}
             </span>
           )
         })}
@@ -185,7 +236,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const cleared = n <= best
           const locked = n > maxOpen
           const inf = n > LAST_NORMAL_STAGE
-          const ice = chapterTheme(Math.floor((n - 1) / STAGES_PER_MAP)) === 'ice'
+          const ice = stageTheme(n) === 'ice'
           const cls = ['node', ice && 'ice', inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
           return (
             <button
@@ -198,7 +249,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
             >
               {boss && <span className="crown">
                   {/* 얼음 맵이면 얼음 왕관 */}
-                  <Icon name={chapterTheme(Math.floor((n - 1) / STAGES_PER_MAP)) === 'ice' ? 'iceCrown' : 'crown'} />
+                  <Icon name={stageTheme(n) === 'ice' ? 'iceCrown' : 'crown'} />
                 </span>}
               {/* 입체 발판 (2026-11-29 리뉴얼): 비스듬히 본 두께 있는 판 — 모양은 CSS(.tile) */}
               <span className="tile" aria-hidden />

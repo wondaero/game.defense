@@ -7,12 +7,14 @@ export const stageName = (n: number) => (n > LAST_NORMAL_STAGE ? `무한 ${n - L
 export const stageShort = (n: number) => (n > LAST_NORMAL_STAGE ? `∞${n - LAST_NORMAL_STAGE}` : `${n}`)
 
 /**
- * 판·지도 스킨 (2026-11-28): 맵 구간(4탄)마다 풀밭 ↔ 얼음 번갈아 — 1~4 풀밭, 5~8 얼음, …
- * 겉모습만 (규칙·체력 보정과 무관). 지도(StageMap)와 판(ground.ts)이 같이 씀
+ * 판·지도 스킨 (2026-11-29 바꿈, 사용자): **1~50탄 풀밭 · 51~100탄 얼음** (예전엔 4탄마다 번갈아서 지도가 줄무늬처럼 보였음).
+ * 무한 탄(101~)은 새 테마가 생기기 전까지 얼음 *임시*. 겉모습만 (규칙·체력 보정과 무관). 지도(StageMap)와 판(ground.ts)이 같이 씀
  */
 export type StageTheme = 'grass' | 'ice'
-export const chapterTheme = (chapter: number): StageTheme => (chapter % 2 ? 'ice' : 'grass')
-export const stageTheme = (n: number): StageTheme => chapterTheme(Math.floor((n - 1) / STAGES_PER_MAP))
+export const ICE_FROM = 51
+export const stageTheme = (n: number): StageTheme => (n >= ICE_FROM ? 'ice' : 'grass')
+/** 맵 구간(4탄) 테마 = 그 구간 첫 탄 기준 */
+export const chapterTheme = (chapter: number): StageTheme => stageTheme(chapter * STAGES_PER_MAP + 1)
 
 /** 그림 8종 (성능 무관, 임시 그림 = 예전 프로젝트와 같은 이모지) */
 export const IMAGE_INFO: Record<string, { emoji: string; name: string; color: string }> = {
@@ -74,6 +76,9 @@ export const MON_AB_COLOR: Readonly<Record<MonsterAbilityKind, string>> = {
   agiSteal: '#00897b',
   absorb: '#c62828',
   split: '#7cb342',
+  headset: '#3949ab',
+  siren: '#e53935',
+  portal: '#6a1b9a',
 }
 
 /** 판(canvas) 위 글자 글꼴 (2026-11-28 Pretendard) — HTML 은 body 글꼴을 따름 */
