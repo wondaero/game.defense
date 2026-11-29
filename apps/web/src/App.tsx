@@ -49,6 +49,7 @@ import { ResultOverlay } from './ResultOverlay.tsx'
 import { usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
+import { Title } from './Title.tsx'
 import { unitLook, stageName, stageTheme } from './format.ts'
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
@@ -72,6 +73,8 @@ type Screen = 'select' | 'prepare' | 'play' | 'result' | 'bench'
  * 캐릭·권·최고 기록·별은 "계정"이라 여기 말고 api(지금은 localApi, 나중엔 서버)가 가짐
  */
 interface Save {
+  /** 최근에 연 탄 (지도를 열면 여기로 스크롤, 2026-11-30) */
+  lastStage?: number
   rosterSeed: string
   placementsByMap: Record<string, Placements>
   unlockAll: boolean
@@ -117,6 +120,15 @@ export function App() {
   const [view, setView] = useState<RosterView>({ filter: 'all', sort: 'score' })
   // 아래 고정 메뉴 (2026-11-27): 막사 · 스테이지 · 상점
   const [tab, setTab] = useState<Tab>('stages')
+  /** 타이틀 화면 (2026-11-29): 앱을 열면 먼저. [게임 시작]·[설정]으로 첫 화면, 첫 화면에서 뒤로 가기 = 타이틀 */
+  const [onTitle, setOnTitle] = useState(true)
+  const onTitleRef = useRef(true)
+  onTitleRef.current = onTitle
+  const leaveTitle = (to: Tab) => {
+    history.pushState({ main: true }, '')
+    setTab(to)
+    setOnTitle(false)
+  }
   // 개발자 모드 (메모리에만): [끄기]를 누르거나 새로고침·탭 닫기·앱 다시 열기로 꺼짐 (시간 제한 없음, 2026-11-29 사용자)
   const [devOn, setDevOn] = useState(false)
   const [devAsk, setDevAsk] = useState(false)
@@ -179,6 +191,9 @@ export function App() {
   }
   /** 화면 버튼으로 탄 고르기에 돌아가는 중 (history.back 뒤 popstate 에서 묻지 않고 이동) */
   const leavingRef = useRef(false)
+  /** 게임 종료 확인 뒤 뒤로 가는 중 (그 popstate 는 다시 묻지 않음) */
+  const exitingRef = useRef(false)
+  const askingExitRef = useRef(false)
   /** 이번 판에서 통과한 슬라임 수 (제목 줄 별). 루프가 바뀔 때만 알려 줌 */
   const [leaked, setLeaked] = useState(0)
   const leakedRef = useRef(0)
@@ -653,9 +668,36 @@ export function App() {
         // 바로 나가지 않음: 기록을 다시 채워 두고 물어봄
         history.pushState({ sub: true }, '')
         askToLeave()
+        return
       }
-      // 탄 고르기: 브라우저가 이전 페이지로 감
+      // 첫 화면(막사·스테이지·상점·설정)에서 뒤로 가기 = "게임을 종료할까요?" (2026-11-29 사용자)
+      // 보초 기록(guard)이 빠졌으니 다시 채워 두고 물어봄 → 종료면 보초 없이 한 칸 더 뒤로 (앱이면 닫힘, 웹이면 이전 페이지)
+      if (sc === 'select') {
+        if (exitingRef.current) return
+        // 첫 화면(막사·스테이지·상점·설정)에서 뒤로 = 타이틀로. 타이틀에서 뒤로 = 종료 확인
+        if (!onTitleRef.current) {
+          setOnTitle(true)
+          return
+        }
+        history.pushState({ guard: true }, '')
+        // 묻는 창이 이미 떠 있으면 또 띄우지 않음 (뒤로 가기를 여러 번 눌러도 창 하나)
+        if (askingExitRef.current) return
+        askingExitRef.current = true
+        void showConfirm({ title: '게임 종료', message: '게임을 종료할까요?', ok: '종료', cancel: '계속하기' }).then((yes) => {
+          askingExitRef.current = false
+          if (!yes) return
+          exitingRef.current = true
+          history.go(-2)
+          // 웹에서 더 돌아갈 곳이 없으면 창 닫기를 시도 (브라우저가 막을 수 있음)
+          setTimeout(() => {
+            exitingRef.current = false
+            window.close()
+          }, 300)
+        })
+      }
     }
+    // 첫 화면 보초 기록: 뒤로 가기를 한 번 받아서 물어보려고 (이미 있으면 그대로)
+    if (!history.state?.guard && !history.state?.sub) history.pushState({ guard: true }, '')
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -683,6 +725,7 @@ export function App() {
   const openStage = (n: number) => {
     enterSubScreen()
     setStageNo(n)
+    setSave((sv) => (sv.lastStage === n ? sv : { ...sv, lastStage: n }))
     simRef.current = null
     fxRef.current = []
     setSelectedId(null)
@@ -850,6 +893,20 @@ export function App() {
     )
 
   // ── 첫 화면: 아래 고정 메뉴로 막사 · 스테이지 · 상점 (2026-11-27) ──
+  if (screen === 'select' && onTitle)
+    return (
+      <Title
+        onStart={() => leaveTitle('stages')}
+        settings={
+          <>
+            <SoundSettings compact />
+            <ReplaySetting compact />
+            <InstallSection />
+          </>
+        }
+      />
+    )
+
   if (screen === 'select') {
     const shown = viewRoster(cfg, roster, view)
     return (
@@ -867,6 +924,7 @@ export function App() {
             bottomSpace={TABBAR_SPACE}
             hero={heroLook}
             claimed={account?.perfectBlocks ?? []}
+            focus={save.lastStage ?? null}
             onClaim={(block) =>
               void api
                 .barracks({ type: 'claimPerfect', block })
@@ -1298,7 +1356,16 @@ export function App() {
             {/* 명장면 다시 보기 켜기/끄기도 여기서 (2026-11-29, 설정과 같은 값) */}
             <ReplaySetting compact />
             <p className="dim">스테이지로 가면 지금 하던 판은 사라져요</p>
+            {/* 순서: 스테이지로(왼쪽) · 계속하기(오른쪽) — 결과 창과 같은 줄 순서 (2026-11-29 사용자) */}
             <div className="row pause-row">
+              <button
+                onClick={() => {
+                  setAskLeave(null)
+                  goSelect()
+                }}
+              >
+                스테이지로
+              </button>
               <button
                 className="primary inline"
                 onClick={() => {
@@ -1307,14 +1374,6 @@ export function App() {
                 }}
               >
                 계속하기
-              </button>
-              <button
-                onClick={() => {
-                  setAskLeave(null)
-                  goSelect()
-                }}
-              >
-                스테이지로
               </button>
             </div>
           </div>

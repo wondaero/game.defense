@@ -1608,3 +1608,34 @@ button.primary,
 /* 왕관 = 숫자 기준 (2026-11-29 사용자: 별 유무와 상관없이 숫자와 왕관 사이가 같게) */
 .stage-map .node .num { position: relative; }
 .stage-map .node .num .crown, .stage-map .node.boss .num .crown { position: absolute; top: auto; bottom: calc(100% - 3px); left: 50%; transform: translateX(-50%); }
+/* 길게 눌러도 글자 선택·복사 메뉴가 안 뜨게 (2026-11-29 사용자: 폰에서 버튼을 길게 누르면 "복사·모두 선택" 메뉴가 뜸) — 게임 화면 전체, 글을 써넣는 칸만 예외 */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg, canvas { -webkit-user-drag: none; }
+
+/* ══ 타이틀 화면 (2026-11-29): 슬라임 vs 병사 ══ */
+.title-screen { position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; overflow: hidden; padding: 0 16px calc(28px + env(safe-area-inset-bottom));
+  background: var(--bg); }
+.title-sky { position: absolute; inset: 0; pointer-events: none; }
+.title-cloud { position: absolute; width: 110px; height: 34px; border-radius: 20px; background: #fff; opacity: 0.9; box-shadow: 26px -14px 0 4px #fff, 58px -4px 0 0 #fff; }
+.title-cloud.c1 { top: 9%; left: 6%; animation: cloud-drift 26s linear infinite; }
+.title-cloud.c2 { top: 19%; left: 58%; transform: scale(0.7); animation: cloud-drift 34s linear infinite reverse; }
+@keyframes cloud-drift { from { translate: -20px 0; } 50% { translate: 30px 0; } to { translate: -20px 0; } }
+.title-logo { position: relative; z-index: 2; margin: calc(8dvh + env(safe-area-inset-top)) 0 0; text-align: center; line-height: 1; }
+.title-logo .tl-ko { display: block; font-size: clamp(40px, 13vw, 64px); font-weight: 900; letter-spacing: -1px; color: #fff;
+  -webkit-text-stroke: 6px #3f3123; paint-order: stroke fill; text-shadow: 0 6px 0 #3f3123; }
+.title-logo .tl-en { display: inline-block; margin-top: 10px; padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 900; letter-spacing: 0.3em; color: #fff; background: #3f3123; }
+.title-battle { position: relative; z-index: 1; width: 100%; max-width: 440px; flex: 1; min-height: 260px; margin: 8px 0; }
+.title-pic { position: absolute; display: block; animation: title-hop 1.3s ease-in-out infinite; }
+.title-pic img { position: absolute; inset: 0; width: 100%; height: 100%; }
+@keyframes title-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 40% { transform: translateY(-10px) scale(0.97, 1.03); } 60% { transform: translateY(0) scale(1.05, 0.95); } }
+.title-vs { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-8deg); font-size: clamp(38px, 12vw, 56px); font-weight: 900; font-style: italic; color: #ffd54f;
+  -webkit-text-stroke: 5px #3f3123; paint-order: stroke fill; text-shadow: 0 5px 0 #3f3123; animation: vs-pulse 1.6s ease-in-out infinite; }
+@keyframes vs-pulse { 0%, 100% { transform: translate(-50%, -50%) rotate(-8deg) scale(1); } 50% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.12); } }
+.title-buttons { position: relative; z-index: 2; width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 10px; }
+.title-buttons button { min-height: 54px; font-size: 18px; font-weight: 900; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; }
+.title-buttons .title-start { font-size: 20px; }
+.title-buttons .title-settings { background: rgba(255,255,255,0.92); }
+@media (prefers-reduced-motion: reduce) { .title-pic, .title-vs, .title-cloud { animation: none; } }
+.title-settings-modal .install-section { margin: 0 0 8px; text-align: left; }
+.title-settings-modal .install-section h3 { font-size: 14px; margin: 4px 0; }

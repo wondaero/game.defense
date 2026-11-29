@@ -61,8 +61,8 @@ const rand = (k: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null; /** 이미 연 10탄 묶음 선물 상자 */ claimed?: readonly number[]; onClaim?: (block: number) => void }) {
-  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero, claimed = [], onClaim } = props
+export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null; /** 이미 연 10탄 묶음 선물 상자 */ claimed?: readonly number[]; onClaim?: (block: number) => void; /** 최근에 연 탄 — 지도를 열면 이 탄이 가운데 (없으면 다음 할 탄) */ focus?: number | null }) {
+  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero, claimed = [], onClaim, focus } = props
   const boxRef = useRef<HTMLDivElement>(null)
   // 지도 폭 (2026-11-29): 넓은 화면일수록 길 양옆에 풍경을 더 많이 — 좁으면 덜 (가로 스크롤 없이)
   const [boxW, setBoxW] = useState(360)
@@ -81,15 +81,17 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
   /** 위에서 i번째 자리의 가로 위치 (가운데에서 px) */
   const nodeX = (i: number) => stageOffset(count - 1 - i)
 
-  // 처음 열면 다음 할 탄이 가운데 오게
+  // 지도를 열면 최근에 연 탄(없으면 다음 할 탄)이 가운데 오게 (2026-11-30 사용자: 막사 갔다 와도 하던 탄으로)
+  const target = focus && focus >= 1 && focus <= count ? focus : current
   useEffect(() => {
     const box = boxRef.current
     if (!box) return
     // 처음 자리 잡기는 바로 (부드러운 스크롤이면 화면을 열자마자 중간에 걸려 보임)
     box.style.scrollBehavior = 'auto'
-    box.scrollTop = Math.max(0, nodeY(pos(current)) - box.clientHeight / 2)
+    box.scrollTop = Math.max(0, nodeY(pos(target)) - box.clientHeight / 2)
     box.style.scrollBehavior = ''
-  }, [current])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target])
 
   // 얼음 맵의 눈 · 표지판 반짝임은 그 맵이 화면에 보일 때만 돌림 (2026-11-29, styles.css 의 [data-live])
   // — 지도엔 얼음 맵이 13개(눈송이 182개)인데 화면엔 한두 개만 보임. 안 보이는 것까지 돌면 가만히 있어도 CPU 를 씀
