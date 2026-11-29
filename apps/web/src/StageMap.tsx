@@ -4,6 +4,7 @@ import { LAST_NORMAL_STAGE, STAGES_PER_MAP, stageMapId } from '@def/defense'
 import { chapterTheme, stageName, stageShort } from './format.ts'
 import { watchOnScreen } from './onScreen.ts'
 import { sheetGrid, sheetUrl } from './sprites.ts'
+import { GRASS_PROPS, ICE_PROPS, Prop } from './Scenery.tsx'
 
 /**
  * 탄 고르기: 풀밭 위 구불구불한 길에 탄이 동그라미로 놓인 지도.
@@ -156,6 +157,28 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           )
         })}
 
+        {/* 풍경 (2026-11-29): 발판 길이 한쪽 끝으로 꺾인 탄마다, 반대편 빈자리에 소품 하나 (+ 가끔 작은 것 하나 더). 얼음 맵이면 얼음 소품 */}
+        {Array.from({ length: count }, (_, i) => {
+          const n = i + 1
+          const k = n - 1
+          const u = SWING_U[k % SWING_U.length]!
+          if (u !== U_MIN && u !== U_MAX) return null
+          const ice = chapterTheme(Math.floor((n - 1) / STAGES_PER_MAP)) === 'ice'
+          const pool = ice ? ICE_PROPS : GRASS_PROPS
+          const kind = pool[Math.floor(rand(n * 7 + 3) * pool.length)]!
+          // 반대편 끝 자리 (가운데에서 px) — 길이 왼쪽 끝이면 오른쪽, 오른쪽 끝이면 왼쪽
+          const far = (u === U_MIN ? U_MAX : U_MIN) - (U_MIN + U_MAX) / 2
+          const x = far * DX + (u === U_MIN ? 4 : -4)
+          const y = nodeY(pos(n)) + 12
+          const small = pool[Math.floor(rand(n * 13 + 5) * pool.length)]!
+          return (
+            <span key={`p${n}`} className="scenery-group">
+              <Prop kind={kind} x={`calc(50% + ${x.toFixed(1)}px)`} y={y} size={58} z={pos(n) + 1} flip={rand(n * 3) < 0.5} />
+              {rand(n * 17) < 0.55 && <Prop kind={small} x={`calc(50% + ${(x + (u === U_MIN ? -30 : 30)).toFixed(1)}px)`} y={y + 20} size={34} z={pos(n) + 2} flip={rand(n * 5) < 0.5} />}
+            </span>
+          )
+        })}
+
         {Array.from({ length: count }, (_, i) => {
           const n = i + 1
           const boss = n % 10 === 0
@@ -168,7 +191,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
             <button
               key={n}
               className={cls}
-              style={{ left: `calc(50% + ${nodeX(pos(n)).toFixed(1)}px)`, top: nodeY(pos(n)), zIndex: n === current ? count + 10 : pos(n) + 1 }}
+              style={{ left: `calc(50% + ${nodeX(pos(n)).toFixed(1)}px)`, top: nodeY(pos(n)), zIndex: pos(n) + 1 /* 아래(앞) 발판일수록 위에 — 지금 탄도 같은 규칙 (2026-11-29) */ }}
               disabled={locked}
               onClick={() => onOpen(n)}
               title={boss ? `${stageName(n)} · 우두머리` : stageName(n)}

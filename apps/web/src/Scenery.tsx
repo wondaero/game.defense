@@ -1,0 +1,240 @@
+/**
+ * 스테이지 지도 풍경 소품 (2026-11-29): 발판 길이 한쪽 끝으로 꺾인 곳의 반대편 빈자리에 놓음.
+ * 그림은 SVG 코드로 직접 (파일 없음). 64×64 칸, 발밑 = 아래 가운데. 테마: 풀밭 / 얼음 (그 맵 발판이 얼음이면)
+ */
+const O = '#3f3123'
+const SW = 1.6
+
+type Kind = 'tree' | 'pine' | 'bush' | 'rock' | 'pond' | 'tent' | 'mushroom' | 'fence' | 'flowerSlime' | 'snowPine' | 'snowman' | 'iceRock' | 'snowHouse' | 'penguin' | 'frozenPond' | 'muffSlime'
+export const GRASS_PROPS: Kind[] = ['tree', 'pine', 'bush', 'rock', 'pond', 'tent', 'mushroom', 'fence', 'flowerSlime']
+export const ICE_PROPS: Kind[] = ['snowPine', 'snowman', 'iceRock', 'snowHouse', 'penguin', 'frozenPond', 'muffSlime']
+
+/**
+ * 슬라임 몸 (2026-11-29 사용자: "슬라임들이 장식품을 쓰는" 아기자기한 풍경) — 게임 속 슬라임처럼 둥근 언덕 몸 + 눈 · 웃는 입 · 볼.
+ * cy = 몸 아래(땅), s = 크기 배율. 장식(모자 등)은 따로 위에 그림
+ */
+function slime(color: string, light: string, cy = 58, s = 1, eyes: 'open' | 'closed' = 'open') {
+  const y = (v: number) => cy - v * s
+  const x = (v: number) => 32 + v * s
+  return (
+    <>
+      <path d={`M${x(-20)},${cy} Q${x(-22)},${y(20)} ${x(0)},${y(24)} Q${x(22)},${y(20)} ${x(20)},${cy} Z`} fill={color} stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+      <ellipse cx={x(-10)} cy={y(14)} rx={4 * s} ry={2.4 * s} fill={light} />
+      {eyes === 'open' ? (
+        <>
+          <ellipse cx={x(-6)} cy={y(9)} rx={2.2 * s} ry={2.8 * s} fill={O} />
+          <ellipse cx={x(6)} cy={y(9)} rx={2.2 * s} ry={2.8 * s} fill={O} />
+          <circle cx={x(-5.2)} cy={y(10)} r={0.8 * s} fill="#fff" />
+          <circle cx={x(6.8)} cy={y(10)} r={0.8 * s} fill="#fff" />
+        </>
+      ) : (
+        <path d={`M${x(-8.5)},${y(9)} Q${x(-6)},${y(7)} ${x(-3.5)},${y(9)} M${x(3.5)},${y(9)} Q${x(6)},${y(7)} ${x(8.5)},${y(9)}`} stroke={O} strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      )}
+      <path d={`M${x(-3)},${y(5)} Q${x(0)},${y(2.5)} ${x(3)},${y(5)}`} stroke={O} strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      <ellipse cx={x(-13)} cy={y(5.5)} rx={2.6 * s} ry={1.5 * s} fill="#f48fb1" opacity="0.7" />
+      <ellipse cx={x(13)} cy={y(5.5)} rx={2.6 * s} ry={1.5 * s} fill="#f48fb1" opacity="0.7" />
+    </>
+  )
+}
+
+const shadow = (w = 22) => <ellipse cx="32" cy="60" rx={w} ry="3.5" fill="rgba(0,0,0,0.18)" />
+
+function art(kind: Kind) {
+  switch (kind) {
+    case 'tree':
+      return (
+        <>
+          {shadow(16)}
+          <rect x="28.5" y="40" width="7" height="20" rx="2" fill="#8d5a3b" stroke={O} strokeWidth={SW} />
+          <circle cx="32" cy="28" r="16" fill="#4caf50" stroke={O} strokeWidth={SW} />
+          <circle cx="22" cy="34" r="9" fill="#43a047" stroke={O} strokeWidth={SW} />
+          <circle cx="42" cy="34" r="9" fill="#43a047" stroke={O} strokeWidth={SW} />
+          <circle cx="26" cy="22" r="4" fill="#81c784" />
+          <circle cx="38" cy="30" r="2" fill="#e53935" />
+          <circle cx="27" cy="36" r="2" fill="#e53935" />
+        </>
+      )
+    case 'pine':
+      return (
+        <>
+          {shadow(13)}
+          <rect x="29" y="50" width="6" height="10" fill="#8d5a3b" stroke={O} strokeWidth={SW} />
+          <path d="M32,4 L48,30 L40,30 L52,50 L12,50 L24,30 L16,30 Z" fill="#2e7d32" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M32,10 L40,24" stroke="#66bb6a" strokeWidth="2.5" strokeLinecap="round" />
+        </>
+      )
+    case 'bush':
+      return (
+        <>
+          {shadow(20)}
+          <path d="M12,58 Q8,44 20,42 Q22,32 32,34 Q42,30 46,40 Q58,42 54,58 Z" fill="#66bb6a" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <circle cx="24" cy="48" r="2.2" fill="#fff59d" />
+          <circle cx="40" cy="45" r="2.2" fill="#f8bbd0" />
+          <circle cx="34" cy="52" r="2.2" fill="#fff" />
+        </>
+      )
+    case 'rock':
+      return (
+        <>
+          {shadow(18)}
+          <path d="M14,58 L18,42 L30,34 L44,38 L52,50 L50,58 Z" fill="#b0bec5" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M22,44 L30,38" stroke="#eceff1" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M40,50 Q46,52 48,56" stroke="#78909c" strokeWidth="1.6" fill="none" />
+        </>
+      )
+    case 'pond':
+      return (
+        <>
+          <ellipse cx="32" cy="50" rx="27" ry="11" fill="#4fc3f7" stroke={O} strokeWidth={SW} />
+          <ellipse cx="26" cy="47" rx="10" ry="3" fill="#b3e5fc" />
+          <ellipse cx="42" cy="53" rx="5" ry="2.4" fill="#66bb6a" stroke={O} strokeWidth="1.2" />
+          <path d="M12,40 L13,30 M15,41 L18,32 M50,42 L52,33" stroke="#558b2f" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )
+    case 'tent':
+      return (
+        <>
+          {shadow(22)}
+          <path d="M32,12 L56,58 L8,58 Z" fill="#ef9a9a" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M32,12 L40,58 L24,58 Z" fill="#c62828" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M32,12 L32,4 L42,7 L32,10" fill="#fdd835" stroke={O} strokeWidth="1.2" />
+        </>
+      )
+    case 'mushroom':
+      // 버섯 갓을 쓴 슬라임
+      return (
+        <>
+          {shadow(17)}
+          {slime('#a5d6a7', '#d7f0d8')}
+          <path d="M10,40 Q10,16 32,15 Q54,16 54,40 Q32,44 10,40 Z" fill="#e53935" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <circle cx="22" cy="27" r="3.6" fill="#fff" />
+          <circle cx="36" cy="22" r="3" fill="#fff" />
+          <circle cx="45" cy="32" r="2.4" fill="#fff" />
+          <circle cx="29" cy="35" r="2" fill="#fff" />
+        </>
+      )
+    case 'fence':
+      return (
+        <>
+          {shadow(24)}
+          {[10, 24, 38, 52].map((x) => (
+            <path key={x} d={`M${x - 4},58 L${x - 4},40 L${x},35 L${x + 4},40 L${x + 4},58 Z`} fill="#d7a86e" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          ))}
+          <rect x="6" y="44" width="52" height="5" fill="#c08a4e" stroke={O} strokeWidth="1.2" />
+        </>
+      )
+    case 'flowerSlime':
+      // 꽃 화관을 쓴 슬라임 (눈 감고 흐뭇)
+      return (
+        <>
+          {shadow(17)}
+          {slime('#f8bbd0', '#fde4ec', 58, 1, 'closed')}
+          {[
+            [14, 37, '#fff59d'],
+            [22, 34, '#ffffff'],
+            [32, 33, '#ff8a80'],
+            [42, 34, '#b39ddb'],
+            [50, 37, '#fff59d'],
+          ].map(([cx, cy, c]) => (
+            <g key={String(cx)}>
+              <circle cx={Number(cx)} cy={Number(cy)} r="4.2" fill={String(c)} stroke={O} strokeWidth="1.2" />
+              <circle cx={Number(cx)} cy={Number(cy)} r="1.5" fill="#ffb300" />
+            </g>
+          ))}
+        </>
+      )
+    case 'snowPine':
+      return (
+        <>
+          {shadow(13)}
+          <rect x="29" y="50" width="6" height="10" fill="#8d5a3b" stroke={O} strokeWidth={SW} />
+          <path d="M32,4 L48,30 L40,30 L52,50 L12,50 L24,30 L16,30 Z" fill="#2e7d5b" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M32,4 L40,17 Q32,20 24,17 Z M22,31 Q32,35 42,31 L40,30 L24,30 Z M14,50 Q32,44 50,50 L44,40 Q32,44 20,40 Z" fill="#fff" stroke={O} strokeWidth="1.2" strokeLinejoin="round" />
+        </>
+      )
+    case 'snowman':
+      // 눈사람 슬라임: 흰 슬라임이 눈사람 차림 — 당근 코 · 실크햇 · 빨간 목도리 (얼굴은 하나)
+      return (
+        <>
+          {shadow(18)}
+          {slime('#ffffff', '#e3f2fd')}
+          <path d="M31,50.2 L37.5,51.4 L31,52.4 Z" fill="#ff9800" stroke={O} strokeWidth="0.9" strokeLinejoin="round" />
+          <path d="M14,56.5 Q32,61 50,56.5" stroke="#e53935" strokeWidth="4" fill="none" strokeLinecap="round" />
+          <path d="M43,58 L45,63" stroke="#e53935" strokeWidth="4" strokeLinecap="round" />
+          <path d="M20,36 L44,36 L41,33.5 L41,20 L23,20 L23,33.5 Z" fill="#37474f" stroke={O} strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M23,30 L41,30" stroke="#e53935" strokeWidth="2.4" />
+        </>
+      )
+    case 'iceRock':
+      return (
+        <>
+          {shadow(18)}
+          <path d="M14,58 L16,38 L26,26 L36,30 L46,22 L52,40 L50,58 Z" fill="#b3e5fc" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M26,26 L30,44 L16,58 M46,22 L40,42 L50,58 M30,44 L40,42" stroke="#81d4fa" strokeWidth="1.4" fill="none" />
+          <path d="M22,36 L26,30 M44,30 L46,26" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+        </>
+      )
+    case 'snowHouse':
+      return (
+        <>
+          {shadow(24)}
+          <path d="M10,58 Q10,22 32,22 Q54,22 54,58 Z" fill="#f5fbff" stroke={O} strokeWidth={SW} />
+          <path d="M14,46 L50,46 M12,36 L52,36 M20,28 L44,28 M24,36 L24,46 M40,36 L40,46 M32,22 L32,28 M32,46 L32,58" stroke="#b3d4e6" strokeWidth="1.3" fill="none" />
+          <path d="M24,58 Q24,46 32,46 Q40,46 40,58 Z" fill="#455a64" stroke={O} strokeWidth={SW} />
+        </>
+      )
+    case 'penguin':
+      // 펭귄 모자 쓴 슬라임 (2026-11-29 사용자: 펭귄 대신) — 우리 슬라임 몸 + 펭귄 머리 모양 털모자
+      return (
+        <>
+          {shadow(17)}
+          <path d="M12,58 Q10,38 32,34 Q54,38 52,58 Z" fill="#9ad66f" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <ellipse cx="22" cy="44" rx="4" ry="2.4" fill="#c5e9a8" />
+          <ellipse cx="26" cy="49" rx="2.2" ry="2.8" fill={O} />
+          <ellipse cx="38" cy="49" rx="2.2" ry="2.8" fill={O} />
+          <circle cx="26.8" cy="48" r="0.8" fill="#fff" />
+          <circle cx="38.8" cy="48" r="0.8" fill="#fff" />
+          <path d="M29,53 Q32,55.5 35,53" stroke={O} strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          <ellipse cx="19" cy="52.5" rx="2.6" ry="1.5" fill="#f48fb1" opacity="0.7" />
+          <ellipse cx="45" cy="52.5" rx="2.6" ry="1.5" fill="#f48fb1" opacity="0.7" />
+          {/* 펭귄 모자: 검은 머리 + 흰 얼굴 + 주황 부리 + 눈, 아래 흰 털 테 */}
+          <path d="M14,40 Q14,14 32,13 Q50,14 50,40 Z" fill="#263238" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M22,38 Q21,22 32,21 Q43,22 42,38 Z" fill="#fff" />
+          <circle cx="28" cy="27" r="1.6" fill={O} />
+          <circle cx="36" cy="27" r="1.6" fill={O} />
+          <path d="M29.5,30 L34.5,30 L32,33.6 Z" fill="#ffa000" stroke={O} strokeWidth="0.9" strokeLinejoin="round" />
+          <rect x="12" y="37" width="40" height="6" rx="3" fill="#eceff1" stroke={O} strokeWidth="1.3" />
+        </>
+      )
+    case 'muffSlime':
+      // 털 귀마개 + 목도리 한 하늘색 슬라임
+      return (
+        <>
+          {shadow(17)}
+          {slime('#90caf9', '#d6ecfd')}
+          <path d="M12,40 Q14,24 32,22 Q50,24 52,40" stroke="#5d4037" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <circle cx="12" cy="42" r="6.5" fill="#ff8a80" stroke={O} strokeWidth={SW} />
+          <circle cx="52" cy="42" r="6.5" fill="#ff8a80" stroke={O} strokeWidth={SW} />
+          <circle cx="10.5" cy="40" r="2" fill="#ffccbc" />
+          <circle cx="50.5" cy="40" r="2" fill="#ffccbc" />
+        </>
+      )
+    case 'frozenPond':
+      return (
+        <>
+          <ellipse cx="32" cy="50" rx="27" ry="11" fill="#d6efff" stroke={O} strokeWidth={SW} />
+          <path d="M14,48 L26,52 L34,46 L48,51" stroke="#9fd3f2" strokeWidth="1.4" fill="none" />
+          <path d="M20,46 L28,44 M38,54 L46,53" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+        </>
+      )
+  }
+}
+
+/** 풍경 소품 하나 (x·y = 발밑 가운데, 지도 좌표 px) */
+export function Prop({ kind, x, y, size, z, flip }: { kind: Kind; x: string; y: number; size: number; z: number; flip?: boolean }) {
+  return (
+    <svg className="scenery" viewBox="0 0 64 64" width={size} height={size} style={{ left: x, top: y - size * 0.94, zIndex: z, transform: `translateX(-50%)${flip ? ' scaleX(-1)' : ''}` }} aria-hidden>
+      {art(kind)}
+    </svg>
+  )
+}

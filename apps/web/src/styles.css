@@ -1476,7 +1476,6 @@ button.primary,
 .stage-map { isolation: isolate; } /* 지도 안의 z-index(꼬리표·발판)가 아래 메뉴 위로 올라오지 않게 */
 /* 지금 탄 = 다른 발판보다 크게 + 위로 떠서 둥실 (2026-11-29 사용자) — 발판 겹침에서 항상 맨 위, 아래엔 그림자 */
 .stage-map .node.current, .stage-map .node.boss.current {
-  z-index: 500 !important;
   transform: translate(-50%, calc(-50% - 10px)) scale(1.18);
   animation: tile-float 2.4s ease-in-out infinite;
 }
@@ -1545,3 +1544,9 @@ button.primary,
 .stage-map .node.current:has(.stage-hero) .go-tag { left: 50%; top: -84px; transform: translateX(-50%); }
 .stage-map .node.current:has(.stage-hero) .go-tag::after { left: 50%; transform: translateX(-50%); }
 .stage-map .node.current:has(.stage-hero) .go-tag { top: -74px; } /* 머리에 바짝 */
+/* 스테이지 지도 풍경 소품 (2026-11-29, Scenery.tsx) */
+.stage-map .scenery { position: absolute; pointer-events: none; overflow: visible; }
+.stage-map .scenery-group { display: contents; }
+/* 지금 탄 발판: 크게·떠 있기·둥실·그림자 모두 뺌 → 다른 발판과 같은 자리·크기, 색만 초록 (2026-11-29 사용자) */
+.stage-map .node.current, .stage-map .node.boss.current { transform: translate(-50%, -50%); animation: none; }
+.stage-map .node.current::before { content: none; }
