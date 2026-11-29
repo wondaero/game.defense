@@ -36,7 +36,7 @@ export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
 export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '민첩', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
-export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal'
+export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse'
 
 /** 몬스터 종류의 기본값 (1탄 기준) */
 export interface MonsterBase {
@@ -145,6 +145,10 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   // 16. 차원이동 (spec 사다리 → 2026-11-29 사용자): 맞으면 5% 확률로 지금 칸에 입구, PORTAL_CELLS 칸 앞에 출구 블랙홀
   //     → 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로 / 마리당 1회
   portal: { name: '차원이동', icon: '◉', chanceBp: 500, cooldownMs: 0, durationMs: 0, uses: 1 },
+  // 17. 안전공간 (2026-11-30 spec): 맞으면 10% 확률로 지금 칸이 판 끝까지 안전칸 — 그 칸의 슬라임은 병사 사거리에서 빠지고 모든 피해·새 특수능력 안 받음 / 마리당 1회
+  safeZone: { name: '안전공간', icon: '⛨', chanceBp: 1000, cooldownMs: 0, durationMs: 0, uses: 1 },
+  // 18. 정화 (spec): 맞으면 3% 확률로 판 위 슬라임 모두의 스턴·빙결·잠·맹독·최면 풀림 + 표적 지워짐 / 마리당 1회
+  cleanse: { name: '정화', icon: '✧', chanceBp: 300, cooldownMs: 0, durationMs: 0, uses: 1 },
 }
 
 /** 판정 순서 (한 공격에 여러 능력이 있으면 이 순서로 굴림 → 결정성) */
@@ -165,6 +169,8 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
   'siren',
   'portal',
   'headset',
+  'safeZone',
+  'cleanse',
 ]
 /** 맞을 때 굴리지 않는 능력 (항상 켜져 있음) */
 export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset']
@@ -172,6 +178,8 @@ export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headse
 export const PORTAL_CELLS = 3
 /** 사이렌 속도 배율 */
 export const SIREN_SPEED_MUL = 4
+/** 안전공간: 한 판 최대 칸 수 (*임시*, 계속 남아서 쌓이면 너무 셈) */
+export const SAFE_ZONE_MAX = 2
 /** 왕(우두머리)은 갖지 않는 능력 */
 export const NOT_FOR_BOSS: readonly MonsterAbilityKind[] = ['split']
 
@@ -280,6 +288,10 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec):
       return '헤드셋을 써서 자장가에 안 걸림 (항상)'
     case 'siren':
       return `맞으면 ${pct} 확률로 사이렌을 켜고 ${sec(d.durationMs)} 동안 이동속도 ${SIREN_SPEED_MUL}배${tail}`
+    case 'safeZone':
+      return `맞으면 ${pct} 확률로 지금 칸이 판 끝까지 안전공간: 그 칸의 슬라임은 병사가 공격하지 않고 피해·새 특수능력도 안 받음 (한 판 최대 ${SAFE_ZONE_MAX}칸, 출발·도착 칸 제외)${tail}`
+    case 'cleanse':
+      return `맞으면 ${pct} 확률로 정화: 판 위 슬라임 모두의 스턴·빙결·잠·맹독·최면이 풀리고 표적도 지워짐${tail}`
     case 'portal':
       return `맞으면 ${pct} 확률로 차원이동 통로: 지금 칸에 입구, ${PORTAL_CELLS}칸 앞에 출구 — 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로${tail}`
   }

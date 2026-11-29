@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -57,8 +57,12 @@ export type Ability =
    * 사거리와 상관없이 그 슬라임만 공격. 표적이 있는 동안은 다시 발동 안 함 (쿨타임 = 표적이 없어질 때까지)
    */
   | { kind: 'mark'; chanceBp: number }
+  /**
+   * 흉내내기 (2026-11-30 spec 20, 처음 이름 주사위): 발동하면 쿨타임 없는 능력(RANDOM_POOL) 중 하나를 그 능력의 **가장 낮은 수치**로 씀 (따라 하기라서, 사용자)
+   */
+  | { kind: 'random'; chanceBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -80,6 +84,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   pierce: '관통',
   multishot: '멀티샷',
   mark: '표적',
+  random: '흉내내기',
 }
 
 /** 쿨타임 (0 = 없음). 장애물은 판당 1회라 따로 */
@@ -103,6 +108,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   pierce: 0,
   multishot: 0,
   mark: 0, // 표적이 없어질 때까지 (따로 처리)
+  random: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -131,7 +137,25 @@ export const ROLL_TABLE = {
   multishot: { chanceBp: [1000, 1500], count: [3, 4, 5] },
   /** spec 19: 5/10% */
   mark: { chanceBp: [500, 1000] },
+  /** spec 20: 3/5% */
+  random: { chanceBp: [300, 500] },
 } as const
+
+/** 흉내내기가 고르는 능력: 쿨타임 없는 발동형만 (2026-11-30 사용자) */
+export const RANDOM_POOL = ['splash', 'crit', 'poison', 'hypnosis', 'instakill', 'pierce', 'multishot'] as const satisfies readonly AbilityKind[]
+/** 흉내내기로 나온 능력 = 그 능력의 가장 낮은 수치 */
+export function lowestAbility(kind: (typeof RANDOM_POOL)[number]): Ability {
+  const t = ROLL_TABLE
+  const min = (xs: readonly number[]) => Math.min(...xs)
+  switch (kind) {
+    case 'poison':
+      return { kind, chanceBp: min(t.poison.chanceBp), pctBp: min(t.poison.pctBp) }
+    case 'multishot':
+      return { kind, chanceBp: min(t.multishot.chanceBp), count: min(t.multishot.count) }
+    default:
+      return { kind, chanceBp: min((t[kind] as { chanceBp: readonly number[] }).chanceBp) } as Ability
+  }
+}
 
 /** 광역공격 범위: 맞힌 자리 중심 (2 × 반경 + 1) 칸 정사각형 = 5×5 */
 export const SPLASH_RADIUS = 2
@@ -222,6 +246,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: pick(rng, t.multishot.chanceBp), count: pick(rng, t.multishot.count) }
     case 'mark':
       return { kind, chanceBp: pick(rng, t.mark.chanceBp) }
+    case 'random':
+      return { kind, chanceBp: pick(rng, t.random.chanceBp) }
   }
 }
 
@@ -281,5 +307,7 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 멀티샷: 사거리 안 슬라임을 최대 ${a.count}마리 함께 공격 (맞힌 대상 포함, 슬라임마다 명중 판정, 피해 = 공격력 − 방어력)`
     case 'mark':
       return `${pct(a.chanceBp)} 확률로 때린 슬라임에 표적: 그 슬라임이 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격 (표적이 있는 동안 다시 안 걸림)`
+    case 'random':
+      return `${pct(a.chanceBp)} 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나를 가장 낮은 수치로 씀`
   }
 }

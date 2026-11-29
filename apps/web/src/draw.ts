@@ -298,6 +298,23 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     portalSwirl(ctx, bx, by, d.now, true)
   }
 
+  // 안전공간 (2026-11-30): 칸에 반투명 초록 방패 돔 + 테두리
+  for (const at of d.sim?.safeZones ?? []) {
+    const c = map.path[at]!
+    const x = c.x * CELL_PX
+    const y = c.y * CELL_PX
+    const pulse = 0.85 + 0.15 * Math.sin(d.now / 400 + at)
+    ctx.fillStyle = `rgba(102,187,106,${0.28 * pulse})`
+    ctx.strokeStyle = `rgba(46,125,50,${0.9 * pulse})`
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.roundRect(x + 3, y + 3, CELL_PX - 6, CELL_PX - 6, 12)
+    ctx.fill()
+    ctx.stroke()
+    ctx.lineWidth = 1
+    drawGlyph(ctx, textGlyph('⛨', 'bold 18px ' + FONT, 18, '#ffffff', 'rgba(27,94,32,0.9)', 3, gres), x + CELL_PX - 12, y + 12)
+  }
+
   // 마우스 칸 (배치 중)
   if (d.hover && !d.sim && map.tiles[d.hover.y]?.[d.hover.x] === 'slot') {
     ctx.strokeStyle = '#fff'

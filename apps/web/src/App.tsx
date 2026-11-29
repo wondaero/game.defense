@@ -108,6 +108,8 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   headset: '#9fa8da',
   siren: '#ff5252',
   portal: '#ce93d8',
+  safeZone: '#a5d6a7',
+  cleanse: '#80deea',
 }
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
@@ -490,7 +492,7 @@ export function App() {
       }
       else if (ev.type === 'leak') sfx.leak()
       if (ev.type === 'proc') {
-        fxRef.current.push({ kind: 'text', born: now, life: 900, to: { ...monsterScreenPos(map, ev.dist, ev.monsterId), y: monsterScreenPos(map, ev.dist, ev.monsterId).y - 14 }, text: ABILITY_NAMES[ev.kind] + '!', color: '#ffeb3b' })
+        fxRef.current.push({ kind: 'text', born: now, life: 900, to: { ...monsterScreenPos(map, ev.dist, ev.monsterId), y: monsterScreenPos(map, ev.dist, ev.monsterId).y - 14 }, text: (ev.via ? `${ABILITY_NAMES[ev.via]} → ` : '') + ABILITY_NAMES[ev.kind] + '!', color: '#ffeb3b' })
         const p = unitPos(ev.unitId)
         if (p) fxRef.current.push({ kind: 'skill', born: now, life: 500, to: p, color: '#ffeb3b' })
         if (ev.kind === 'lullaby' && p) fxRef.current.push({ kind: 'notes', born: now, life: 2400, to: p })

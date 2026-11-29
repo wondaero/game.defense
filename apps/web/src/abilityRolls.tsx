@@ -78,6 +78,8 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       return { main: [chance(t.multishot.chanceBp), ' 확률로 사거리 안 슬라임 최대 ', o(t.multishot.count, a.count, String, '마리'), ' 함께 공격'], notes: [['맞힌 대상 포함'], ['출구에 가까운 순'], ['슬라임마다 명중 판정'], ['피해 = 공격력 − 방어력']] }
     case 'mark':
       return { main: [chance(t.mark.chanceBp), ' 확률로 때린 슬라임에 표적: 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격'], notes: [['표적이 있는 동안 다시 안 걸림']] }
+    case 'random':
+      return { main: [chance(t.random.chanceBp), ' 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나'], notes: [['나온 능력은 가장 낮은 수치'], ['쿨타임 없는 능력만']] }
   }
 }
 

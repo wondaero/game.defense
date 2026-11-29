@@ -4,6 +4,8 @@ import {
   FRENZY_MS,
   ICE_TILE_MS,
   LULLABY_MS,
+  lowestAbility,
+  RANDOM_POOL,
   LULLABY_WAKE_HITS,
   HYPNOSIS_CELLS,
   RESIST_POWER,
@@ -29,6 +31,7 @@ import {
   PASSIVE_MONSTER_ABILITIES,
   PORTAL_CELLS,
   SIREN_SPEED_MUL,
+  SAFE_ZONE_MAX,
   type MonsterAbilityKind,
   type MonsterId,
   type MonsterSpec,
@@ -137,7 +140,7 @@ export interface Obstacle {
 export type SimEvent =
   | { type: 'hit'; unitId: string; monsterId: number; dist: number; amount: number; crit: boolean; splash: boolean }
   | { type: 'miss'; unitId: string; monsterId: number; dist: number }
-  | { type: 'proc'; unitId: string; kind: AbilityKind; monsterId: number; dist: number }
+  | { type: 'proc'; unitId: string; kind: AbilityKind; monsterId: number; dist: number; via?: AbilityKind }
   | { type: 'thorn'; monsterId: number; dist: number; amount: number }
   | { type: 'poison'; monsterId: number; dist: number; amount: number }
   | { type: 'kill'; monsterId: number; monsterType: MonsterId; dist: number }
@@ -168,6 +171,8 @@ export interface WaveSim {
   obstacles: Obstacle[]
   /** 차원이동 통로: 길 칸 번호 from 에 닿으면 to 칸 가운데로 (판이 끝날 때까지) */
   portals: { from: number; to: number }[]
+  /** 안전공간 칸 (길 칸 번호, 판 끝까지) */
+  safeZones: number[]
   /** 아군 전체 레벨업 */
   levelBuffs: { stat: BuffStat; level: number; until: number }[]
   lives: number
@@ -241,6 +246,7 @@ export function createWave(
     units,
     obstacles: [],
     portals: [],
+    safeZones: [],
     levelBuffs: [],
     lives,
     killed: 0,
@@ -301,6 +307,8 @@ export const monsterArmor = (sim: WaveSim, m: Monster) => m.spec.armor + (sim.ti
 export const agilityChanceBp = (mine: number, theirs: number) => (mine + theirs <= 0 ? BP / 2 : Math.floor((mine * BP) / (mine + theirs)))
 
 export const isInvincible = (sim: WaveSim, m: Monster) => sim.tick < m.invincibleUntil
+/** 안전공간 칸에 있나 — 병사 사거리에서 빠지고 피해·새 특수능력 안 받음 (2026-11-30) */
+export const inSafeZone = (sim: WaveSim, m: Monster) => sim.safeZones.length > 0 && sim.safeZones.includes(pathIndexAt(sim.map, m.dist))
 
 /** 지금 몬스터 민첩 (민첩 빼앗기 반영). 명중·몬스터 기술 피하기·저항 모두 이 값 */
 export const monsterAgility = (sim: WaveSim, m: Monster) => m.spec.agility + (sim.tick < m.stolenUntil ? m.stolenAgi : 0)
@@ -322,6 +330,7 @@ function hurt(sim: WaveSim, m: Monster, dmg: number): boolean {
 
 /** 피해 주기. crit = 공격력×2 − 방어력. 무적이면 안 들어감. 잠든 몬스터는 LULLABY_WAKE_HITS 대 맞으면 깸 */
 function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean, splash: boolean) {
+  if (inSafeZone(sim, m)) return
   if (isInvincible(sim, m)) {
     sim.events.push({ type: 'block', unitId: u.inst.id, monsterId: m.id, dist: m.dist })
     return
@@ -487,6 +496,29 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
       case 'siren':
         m.sirenUntil = sim.tick + msToTicks(cfg, d.durationMs)
         break
+      case 'safeZone': {
+        const at = pathIndexAt(map, m.dist)
+        if (at <= 0 || at >= map.path.length - 1 || sim.safeZones.length >= SAFE_ZONE_MAX || sim.safeZones.includes(at)) fired = false
+        else sim.safeZones.push(at)
+        break
+      }
+      case 'cleanse': {
+        // 걸린 것이 하나도 없으면 안 씀
+        const has = sim.monsters.some((o) => o.hp > 0 && (sim.tick < o.stunnedUntil || sim.tick < o.iceUntil || sim.tick < o.sleepUntil || o.poisonDmg > 0 || o.hypnoLeft > 0)) || sim.units.some((x) => x.markId)
+        if (!has) {
+          fired = false
+          break
+        }
+        for (const o of sim.monsters) {
+          o.stunnedUntil = 0
+          o.iceUntil = 0
+          o.sleepUntil = 0
+          o.poisonDmg = 0
+          o.hypnoLeft = 0
+        }
+        for (const x of sim.units) x.markId = 0
+        break
+      }
       case 'portal': {
         // 지금 칸 → PORTAL_CELLS 칸 앞 (출구 칸 바로 앞까지만). 같은 입구가 이미 있거나 앞으로 못 가면 안 씀
         const from = pathIndexAt(map, m.dist)
@@ -605,7 +637,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       // 때린 몬스터가 있는 길 1칸의 몬스터 모두 멈춤. 스턴과 같은 규칙 (스턴 중·면역 중이면 안 걸림)
       const idx = pathIndexAt(map, target.dist)
       for (const m of sim.monsters) {
-        if (m.hp <= 0 || pathIndexAt(map, m.dist) !== idx || m.spec.immunities.includes('iceTile') || isInvincible(sim, m)) continue
+        if (m.hp <= 0 || pathIndexAt(map, m.dist) !== idx || m.spec.immunities.includes('iceTile') || isInvincible(sim, m) || inSafeZone(sim, m)) continue
         if (sim.tick < m.stunImmuneUntil || sim.tick < m.stunnedUntil || !lands(m)) continue
         m.stunnedUntil = m.iceUntil = sim.tick + msToTicks(cfg, ICE_TILE_MS)
         m.stunImmuneUntil = m.stunnedUntil + msToTicks(cfg, STUN_IMMUNE_MS)
@@ -616,7 +648,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       // 판 위 몬스터 모두 잠듦 (왕 포함, 저항 없음 — 면역만)
       for (const m of sim.monsters) {
         // 헤드셋 슬라임은 안 걸림 (2026-11-29)
-        if (m.hp <= 0 || m.spec.immunities.includes('lullaby') || m.spec.abilities.includes('headset') || isInvincible(sim, m)) continue // 저항 없음 (2026-11-29: 거의 안 자서 뺌)
+        if (m.hp <= 0 || m.spec.immunities.includes('lullaby') || m.spec.abilities.includes('headset') || isInvincible(sim, m) || inSafeZone(sim, m)) continue // 저항 없음 (2026-11-29: 거의 안 자서 뺌)
         m.sleepUntil = sim.tick + msToTicks(cfg, LULLABY_MS)
         m.sleepHits = 0
       }
@@ -641,7 +673,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       const st = unitStatsNow(sim, u)
       const weak = sim.tick < u.weakenedUntil
       const others = sim.monsters
-        .filter((m) => m !== target && m.hp > 0 && !m.spec.immunities.includes('multishot') && inRange(u.cell, cellOfMonster(sim, m), st.range, cfg.rangeShape))
+        .filter((m) => m !== target && m.hp > 0 && !inSafeZone(sim, m) && !m.spec.immunities.includes('multishot') && inRange(u.cell, cellOfMonster(sim, m), st.range, cfg.rangeShape))
         .sort((a, b) => b.dist - a.dist || a.id - b.id)
         .slice(0, Math.max(0, proc.count - 1))
       for (const m of others) {
@@ -662,6 +694,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       sim.levelBuffs.push({ stat: proc.stat, level: proc.level, until: sim.tick + msToTicks(cfg, TEAM_LEVEL_MS) })
       break
     case 'crit':
+    case 'random':
       break
   }
 }
@@ -725,7 +758,7 @@ export function stepWave(sim: WaveSim) {
   // 가시 장애물: 처음 밟는 순간 한 번만 최대 체력의 % (방어 무시). 그 몬스터는 다시 밟아도 안 깎임 (2026-11-27)
   for (const m of sim.monsters) {
     const o = obstacleAt(m)
-    if (o?.kind !== 'damage' || m.thornHit.includes(o.index)) continue
+    if (o?.kind !== 'damage' || m.thornHit.includes(o.index) || inSafeZone(sim, m)) continue
     m.thornHit.push(o.index)
     if (isInvincible(sim, m)) continue
     const dmg = Math.max(1, applyBp(m.maxHp, o.amountBp))
@@ -735,7 +768,7 @@ export function stepWave(sim: WaveSim) {
   // 1초마다: 맹독 (방어 무시, 무적이면 안 들어감)
   if (sim.tick % cfg.tickRate === 0) {
     for (const m of sim.monsters) {
-      if (isInvincible(sim, m)) continue
+      if (isInvincible(sim, m) || inSafeZone(sim, m)) continue
       if (m.poisonDmg > 0 && hurt(sim, m, m.poisonDmg)) sim.events.push({ type: 'poison', monsterId: m.id, dist: m.dist, amount: m.poisonDmg })
     }
   }
@@ -754,11 +787,12 @@ export function stepWave(sim: WaveSim) {
     if (u.markId) {
       const marked = sim.monsters.find((m) => m.id === u.markId && m.hp > 0) ?? null
       if (!marked) u.markId = 0
-      else if (ready) target = marked
+      // 표적이 안전공간에 들어가 있으면 이번엔 못 침 (표적은 그대로)
+      else if (ready && !inSafeZone(sim, marked)) target = marked
     }
     if (ready && !u.markId) {
       for (const m of sim.monsters) {
-        if (m.hp <= 0) continue
+        if (m.hp <= 0 || inSafeZone(sim, m)) continue
         if (!inRange(u.cell, cellOf(m), st.range, cfg.rangeShape)) continue
         if (!target || m.dist > target.dist) target = m
       }
@@ -771,8 +805,14 @@ export function stepWave(sim: WaveSim) {
 
     // 특수능력 (빗나가도 발동)
     const a = u.inst.ability
-    const proc = rollProc(sim, u) ? a : null
-    if (proc) sim.events.push({ type: 'proc', unitId: u.inst.id, kind: proc.kind, monsterId: target.id, dist: target.dist })
+    let proc = rollProc(sim, u) ? a : null
+    // 주사위: 쿨타임 없는 능력 중 하나를 가장 낮은 수치로 (2026-11-30 spec 20)
+    let via: AbilityKind | undefined
+    if (proc?.kind === 'random') {
+      via = 'random'
+      proc = lowestAbility(RANDOM_POOL[sim.rng.int(RANDOM_POOL.length)]!)
+    }
+    if (proc) sim.events.push({ type: 'proc', unitId: u.inst.id, kind: proc.kind, monsterId: target.id, dist: target.dist, ...(via ? { via } : {}) })
 
     const hitBp = agilityChanceBp(st.agility, monsterAgility(sim, target))
     const hit = sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp)

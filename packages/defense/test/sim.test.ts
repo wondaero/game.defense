@@ -285,7 +285,7 @@ describe('진행', () => {
     const ros = Array.from({ length: 6 }, (_, i) => unit(i, 12, 2, 2, 1))
     const p = greedyPlacements(cfg, map, ros)
     // 헤드셋은 발동하는 능력이 아니라(항상 자장가 면역) 따로 시험
-    for (const kind of MONSTER_ABILITY_KINDS.filter((k) => k !== 'headset')) {
+    for (const kind of MONSTER_ABILITY_KINDS.filter((k) => k !== 'headset' && k !== 'cleanse')) {
       const def = MONSTER_ABILITIES[kind] as { chanceBp: number }
       const saved = def.chanceBp
       def.chanceBp = 10_000
@@ -735,5 +735,70 @@ describe('2026-11-29 새 능력 (멀티샷 · 표적 · 헤드셋 · 사이렌 �
     const b = m.dist
     stepWave(sim)
     expect(m.dist - b).toBe(normal * 4)
+  })
+})
+
+describe('2026-11-30 안전공간 · 정화', () => {
+  const st0 = stageDef(1)
+  const map = maps[st0.mapId]!
+  const monType = st0.groups[0]!.monster
+  const stageWith = (abilities: MonsterAbilityKind[], count = 3) => ({ ...st0, monsters: { [monType]: { ...st0.monsters[monType]!, abilities, hp: 100_000 } }, groups: [{ monster: monType, count, delayMs: 0, intervalMs: 50 }] })
+  it('안전공간 칸의 슬라임은 피해를 안 받음', () => {
+    const slots: { x: number; y: number }[] = []
+    map.tiles.forEach((row, y) => row.forEach((t, x) => t === 'slot' && slots.push({ x, y })))
+    const near = slots.find((s) => map.path.slice(1, 4).some((c) => Math.abs(c.x - s.x) + Math.abs(c.y - s.y) <= 1))!
+    const unit: UnitInstance = { id: 'u', image: 'img1', atk: 30, range: 2, attackSpeed: 5, agility: 10, ability: null }
+    const sim = createWave(cfg, map, stageWith([], 1), [unit], { u: near }, 20)
+    for (let i = 1; i < map.path.length - 1; i++) sim.safeZones.push(i)
+    for (let t = 0; t < 300 && !sim.done; t++) {
+      stepWave(sim)
+      expect(sim.events.some((e) => e.type === 'hit' || e.type === 'miss')).toBe(false)
+    }
+  })
+  it('정화: 걸린 효과가 있을 때 발동하면 모두 풀림 (걸린 게 없으면 안 씀)', () => {
+    const slots: { x: number; y: number }[] = []
+    map.tiles.forEach((row, y) => row.forEach((t, x) => t === 'slot' && slots.push({ x, y })))
+    const near = slots.find((s) => map.path.slice(1, 4).some((c) => Math.abs(c.x - s.x) + Math.abs(c.y - s.y) <= 1))!
+    const unit: UnitInstance = { id: 'u', image: 'img1', atk: 1, range: 2, attackSpeed: 5, agility: 10, ability: { kind: 'poison', chanceBp: 1000, pctBp: 2000 } }
+    const def = MONSTER_ABILITIES.cleanse as { chanceBp: number }
+    const saved = def.chanceBp
+    def.chanceBp = 10_000
+    try {
+      const sim = createWave(makeConfig({ forceProc: true }), map, stageWith(['cleanse'], 2), [unit], { u: near }, 20)
+      let fired = false
+      for (let t = 0; t < 400 && !sim.done && !fired; t++) {
+        stepWave(sim)
+        if (sim.events.some((e) => e.type === 'mskill' && e.kind === 'cleanse')) {
+          fired = true
+          expect(sim.monsters.every((m) => m.poisonDmg === 0)).toBe(true)
+        }
+      }
+      expect(fired).toBe(true)
+    } finally {
+      def.chanceBp = saved
+    }
+  })
+})
+
+describe('2026-11-30 주사위', () => {
+  it('발동하면 쿨타임 없는 능력 중 하나가 가장 낮은 수치로 나옴', async () => {
+    const { RANDOM_POOL } = await import('../src/index.ts')
+    const st = stageDef(1)
+    const map = maps[st.mapId]!
+    const slots: { x: number; y: number }[] = []
+    map.tiles.forEach((row, y) => row.forEach((t, x) => t === 'slot' && slots.push({ x, y })))
+    const near = slots.find((s) => map.path.slice(1, 4).some((c) => Math.abs(c.x - s.x) + Math.abs(c.y - s.y) <= 1))!
+    const unit: UnitInstance = { id: 'u', image: 'img1', atk: 20, range: 2, attackSpeed: 5, agility: 10, ability: { kind: 'random', chanceBp: 500 } }
+    const sim = createWave(makeConfig({ forceProc: true }), map, st, [unit], { u: near }, 20)
+    const kinds = new Set<string>()
+    while (!sim.done) {
+      stepWave(sim)
+      for (const e of sim.events) if (e.type === 'proc') {
+        expect(e.via).toBe('random')
+        kinds.add(e.kind)
+      }
+    }
+    expect(kinds.size).toBeGreaterThan(1)
+    for (const k of kinds) expect((RANDOM_POOL as readonly string[]).includes(k)).toBe(true)
   })
 })
