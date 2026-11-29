@@ -833,6 +833,11 @@ export function App() {
   }
 
   const maxOpen = unlockAll ? Infinity : best + 1
+  // 지도 위 지금 탄에 서는 병사 = 막사에서 능력치 점수가 가장 높은 병사 (2026-11-29). 막사가 비면 흰색 기본 병사
+  const heroLook = useMemo(() => {
+    const top = viewRoster(cfg, roster, { filter: 'all', sort: 'score' })[0]
+    return top ? unitLook(cfg, top) : { body: 'unit_t1', tool: null }
+  }, [cfg, roster])
 
   if (screen === 'bench')
     return (
@@ -849,7 +854,7 @@ export function App() {
         {/* 제목 줄 없음 (2026-11-28): 지금 탭은 아래 메뉴가 알려 줌. 골드는 쓰는 곳(상점 탭 줄 · 막사)에서만 */}
         {/* 스테이지 (2026-11-28): 풀밭 지도가 화면을 가득 채움 (아래 메뉴·정보 알약은 그 위에 떠 있음).
             무한 버튼 대신 100탄 위로 지도가 이어짐: 무한 1, 무한 2 … (깬 탄 + 몇 개 미리 보기) */}
-        {tab === 'stages' && <StageMap count={Math.max(LAST_NORMAL_STAGE, best + INFINITE_PREVIEW)} best={best} stars={account?.stars ?? {}} maxOpen={maxOpen} onOpen={openStage} bottomSpace={TABBAR_SPACE} />}
+        {tab === 'stages' && <StageMap count={Math.max(LAST_NORMAL_STAGE, best + INFINITE_PREVIEW)} best={best} stars={account?.stars ?? {}} maxOpen={maxOpen} onOpen={openStage} bottomSpace={TABBAR_SPACE} hero={heroLook} />}
 
         {tab === 'barracks' && account && (
           <Barracks

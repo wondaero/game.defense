@@ -92,14 +92,24 @@ const SKIN = '#ffe0bd'
 /** 오른팔(공격하는 팔)의 회전: 도구도 같은 회전으로 그려서 손에 붙어 다님 */
 const armRot = (p) => `rotate(${-15 - (p.armUp ?? 0) * 120} 67 62)`
 
-/** 선글라스 (2026-11-29): 눈 위에 검은 렌즈 두 알 + 다리 + 반짝 줄. 총사령관만 씀 (사기 충전을 받는 병사는 판에서 금빛 기운으로 구분) */
+/**
+ * 선글라스 (2026-11-29, 사용자 참고 그림): 큼직한 둥근 검은 렌즈 두 알 — 위는 검정, 아래로 갈수록 짙은 갈색 그라데이션,
+ * 굵은 테 · 가는 코다리 · 작은 흰 반사광. 총사령관만 씀
+ */
 function shades(T) {
-  const lens = (cx) => `<rect x="${cx - 5.5}" y="46" width="11" height="8" rx="3" fill="${T('#212121')}" stroke="${OUT}" stroke-width="2"/>`
+  const FRAME = T('#e53935')
+  const lens = (cx) =>
+    `<path d="M${cx - 6.3},46.4 L${cx + 6.3},46.4 Q${cx + 6.6},55.2 ${cx},55.2 Q${cx - 6.6},55.2 ${cx - 6.3},46.4 Z" fill="url(#shadeLens)" stroke="${FRAME}" stroke-width="2" stroke-linejoin="round"/>`
   return (
-    path('M28,47 L35.5,49', 'none', { 'stroke-width': 2.2 }) +
-    lens(41) +
-    lens(52) +
-    path('M38,48.5 L40.5,47.8 M49,48.5 L51.5,47.8', 'none', { stroke: '#ffffff', 'stroke-width': 1.4, opacity: 0.85 })
+    `<defs><linearGradient id="shadeLens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T('#111111')}"/><stop offset="0.6" stop-color="${T('#2b211c')}"/><stop offset="1" stop-color="${T('#6d4c41')}"/></linearGradient></defs>` +
+    // 얼굴 가운데(x 48) 기준 좌우 대칭 (2026-11-29 사용자: 정가운데가 아님) — 다리도 양쪽
+    // 테는 빨강 (2026-11-29 사용자: 흰색 → 파랑 → 빨강) — 다리는 가는 검은 바깥선 위에
+    path('M35,47.2 L27,46 M61,47.2 L69,46', 'none', { 'stroke-width': 3.6 }) +
+    path('M35,47.2 L27,46 M61,47.2 L69,46', 'none', { stroke: FRAME, 'stroke-width': 2 }) +
+    lens(41.4) +
+    lens(54.6) +
+    path('M47.4,47.6 L48.6,47.6', 'none', { stroke: FRAME, 'stroke-width': 2.2 }) +
+    path('M37.6,49.4 Q38.4,48 40,47.8 M50.8,49.4 Q51.6,48 53.2,47.8', 'none', { stroke: '#ffffff', 'stroke-width': 1.3, opacity: 0.8 })
   )
 }
 

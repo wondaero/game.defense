@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { LAST_NORMAL_STAGE, STAGES_PER_MAP, stageMapId } from '@def/defense'
 import { chapterTheme, stageName, stageShort } from './format.ts'
 import { watchOnScreen } from './onScreen.ts'
+import { sheetGrid, sheetUrl } from './sprites.ts'
 
 /**
  * 탄 고르기: 풀밭 위 구불구불한 길에 탄이 동그라미로 놓인 지도.
@@ -11,10 +12,40 @@ import { watchOnScreen } from './onScreen.ts'
  * - 100탄 위로 무한 탄이 이어짐 (∞1, ∞2 …, 2026-11-28 무한 버튼 대신)
  * - 깬 탄 = 초록 + ✓, 다음 할 탄 = 금색으로 반짝, 우두머리 탄 = 크고 빨갛고 왕관, 못 여는 탄 = 회색 자물쇠
  */
-const STEP = 76 // 탄 사이 세로 간격 (px)
-const TOP = 56
-
-const nodeX = (i: number) => 50 + 30 * Math.sin(i * 0.8) // 가로 위치 (%)
+/**
+ * 2026-11-29 리뉴얼: 탄 = 비스듬한 입체 발판, 이어진 발판끼리 **모서리를 맞대고 붙음** (점선 길 없음, 사용자) → 세로가 짧아 스크롤도 줄어듦.
+ * 발판(네모 TILE px 를 눕힌 마름모)의 폭 W·높이 H 에서: 한 탄 올라갈 때마다 위로 H/2, 옆으로 W/2 (= 마름모 모서리끼리 닿음).
+ * 옆으로 몇 칸 가고 방향을 바꾸는지는 아래 SWINGS
+ */
+const TILE = 70
+const TILT = 58 // 눕힌 각도 (styles.css .tile 의 rotateX 와 같게)
+const TW = TILE * Math.SQRT2
+const TH = TW * Math.cos((TILT * Math.PI) / 180)
+const STEP = TH / 2 // 탄 사이 세로 간격 (px)
+const DX = TW / 2 // 탄 사이 가로 간격 (px)
+const TOP = 70
+/** k번째 탄(1탄 = 0)의 가로 위치: 가운데에서 몇 px (지그재그) */
+/**
+ * 2026-11-29 사용자 배치: 한 번 꺾일 때마다 가로로 3칸 · 4칸 폭을 번갈아 씀 (대칭이 아니라 이어지는 느낌).
+ * 옆으로 가는 칸 수 = 2 → 3 → 3 → 2 → 2 → 3 … (오른쪽 2칸, 왼쪽 3칸, 오른쪽 3칸, 왼쪽 2칸 → 처음 자리로) — 가로 4자리 안에서만 오감
+ * (3·4 를 그냥 번갈아 가면 한쪽으로 계속 밀려 나가서 이 순서로)
+ */
+const SWINGS = [2, 3, 3, 2]
+const SWING_U: number[] = (() => {
+  const out = [0]
+  let u = 0
+  let dir = 1
+  for (const len of SWINGS) {
+    for (let i = 0; i < len; i++) out.push((u += dir))
+    dir = -dir
+  }
+  out.pop() // 마지막은 처음 자리(0)와 같음 → 한 바퀴 = SWINGS 합
+  return out
+})()
+const U_MIN = Math.min(...SWING_U)
+const U_MAX = Math.max(...SWING_U)
+/** k번째 탄(1탄 = 0)의 가로 위치: 가운데에서 몇 px */
+const stageOffset = (k: number) => (SWING_U[((k % SWING_U.length) + SWING_U.length) % SWING_U.length]! - (U_MIN + U_MAX) / 2) * DX
 const nodeY = (i: number) => TOP + i * STEP
 
 /** 풀밭 꽃잎 색 (분홍·빨강·하양·보라·주황·하늘) */
@@ -27,13 +58,15 @@ const rand = (k: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number }) {
-  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0 } = props
+export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null }) {
+  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero } = props
   const boxRef = useRef<HTMLDivElement>(null)
   const current = Math.min(best + 1, count)
   const height = nodeY(count - 1) + TOP + bottomSpace
   /** n탄이 위에서 몇 번째 자리인가 (100탄 = 0) */
   const pos = (n: number) => count - n
+  /** 위에서 i번째 자리의 가로 위치 (가운데에서 px) */
+  const nodeX = (i: number) => stageOffset(count - 1 - i)
 
   // 처음 열면 다음 할 탄이 가운데 오게
   useEffect(() => {
@@ -53,16 +86,6 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
     return () => stops.forEach((stop) => stop())
   }, [chapterCount])
 
-  // 길: 탄 사이를 세로로 부드럽게 휘는 곡선
-  let d = `M ${nodeX(0)} ${nodeY(0) - TOP}`
-  for (let i = 0; i < count; i++) {
-    const [x0, y0] = i ? [nodeX(i - 1), nodeY(i - 1)] : [nodeX(0), nodeY(0) - TOP]
-    const [x1, y1] = [nodeX(i), nodeY(i)]
-    const my = (y0 + y1) / 2
-    d += ` C ${x0} ${my} ${x1} ${my} ${x1} ${y1}`
-  }
-  d += ` L ${nodeX(count - 1)} ${height}`
-
   const chapters = Math.ceil(count / STAGES_PER_MAP)
   return (
     <div className="stage-map" ref={boxRef}>
@@ -77,7 +100,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const top = topPos ? (nodeY(topPos - 1) + nodeY(topPos)) / 2 : 0
           const bottom = bottomPos === count - 1 ? height : (nodeY(bottomPos) + nodeY(bottomPos + 1)) / 2
           const id = stageMapId(first)
-          const left = nodeX(topPos) > 50
+          const left = nodeX(topPos) > 0
           return (
             <div key={c} className={`chapter ${chapterTheme(c)}`} style={{ top, height: bottom - top }}>
               {/* 얼음 맵: 눈송이가 천천히 내림 (2026-11-28, CSS 애니메이션 · 위치·속도는 매번 같게) */}
@@ -99,31 +122,20 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
                   ))}
                 </span>
               )}
-              <span className={`chapter-sign ${left ? 'left' : 'right'}`}>
-                {first > LAST_NORMAL_STAGE && <em className="inf">무한</em>}
-                맵 <b>{id.toUpperCase()}</b>
-                <small>{first > LAST_NORMAL_STAGE ? `∞${first - LAST_NORMAL_STAGE}~${last - LAST_NORMAL_STAGE}` : `${first}~${last}탄`}</small>
-              </span>
             </div>
           )
         })}
 
-        <svg className="stage-road" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" width="100%" height={height}>
-          <path d={d} className="road-edge" vectorEffect="non-scaling-stroke" />
-          <path d={d} className="road-fill" vectorEffect="non-scaling-stroke" />
-          <path d={d} className="road-dash" vectorEffect="non-scaling-stroke" />
-        </svg>
-
         {/* 풀밭 장식 (꽃·풀) */}
-        {Array.from({ length: Math.floor(count * 2) }, (_, k) => {
+        {Array.from({ length: Math.floor(count * 0.7) }, (_, k) => {
           // 장식이 놓인 자리의 탄 → 그 구간이 얼음이면 눈송이
           const y = rand(k + 999) * height
           const n = Math.min(count, Math.max(1, count - Math.round((y - TOP) / STEP)))
           const ice = chapterTheme(Math.floor((n - 1) / STAGES_PER_MAP)) === 'ice'
-          const xPct = 4 + rand(k) * 92
+          // 발판 길은 가운데 띠를 차지 → 장식은 양옆 가장자리에만 (2026-11-29)
+          const side = rand(k)
+          const xPct = side < 0.5 ? 3 + side * 24 : 85 + (side - 0.5) * 24
           const left = `${xPct}%`
-          // 탄 동그라미·별 위에 겹치지 않게: 근처 탄 자리 가까우면 건너뜀 (2026-11-28)
-          if ([n - 1, n, n + 1].some((m) => m >= 1 && m <= count && Math.abs(nodeX(pos(m)) - xPct) < 16 && Math.abs(nodeY(pos(m)) - y) < 42)) return null
           // 풀밭: 가끔(약 40%) 색 있는 꽃 — 꽃잎 5장 + 노란 꽃술 (2026-11-28)
           if (!ice && rand(k + 333) < 0.4) {
             const color = FLOWER_COLORS[Math.floor(rand(k + 444) * FLOWER_COLORS.length)]!
@@ -150,12 +162,13 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const cleared = n <= best
           const locked = n > maxOpen
           const inf = n > LAST_NORMAL_STAGE
-          const cls = ['node', inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
+          const ice = chapterTheme(Math.floor((n - 1) / STAGES_PER_MAP)) === 'ice'
+          const cls = ['node', ice && 'ice', inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
           return (
             <button
               key={n}
               className={cls}
-              style={{ left: `${nodeX(pos(n))}%`, top: nodeY(pos(n)) }}
+              style={{ left: `calc(50% + ${nodeX(pos(n)).toFixed(1)}px)`, top: nodeY(pos(n)), zIndex: n === current ? count + 10 : pos(n) + 1 }}
               disabled={locked}
               onClick={() => onOpen(n)}
               title={boss ? `${stageName(n)} · 우두머리` : stageName(n)}
@@ -164,7 +177,11 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
                   {/* 얼음 맵이면 얼음 왕관 */}
                   <Icon name={chapterTheme(Math.floor((n - 1) / STAGES_PER_MAP)) === 'ice' ? 'iceCrown' : 'crown'} />
                 </span>}
-              {n === current && !cleared && !locked && <span className="go-tag">도전!</span>}
+              {/* 입체 발판 (2026-11-29 리뉴얼): 비스듬히 본 두께 있는 판 — 모양은 CSS(.tile) */}
+              <span className="tile" aria-hidden />
+              {/* '도전!' 꼬리표는 뺌 (2026-11-29 사용자) — 떠 있는 발판 + 병사로 충분 */}
+              {/* 지금 탄 발판 위에 우리 병사가 서서 숨 쉼 (지나간 탄엔 없음) */}
+              {n === current && !cleared && !locked && hero && <StageHero body={hero.body} tool={hero.tool} />}
               <span className="num">{stageShort(n)}</span>
               {cleared && (
                 <span className="node-stars">
@@ -181,5 +198,23 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
         })}
       </div>
     </div>
+  )
+}
+
+/**
+ * 지도 위 병사 (2026-11-29): 스프라이트 시트의 "대기" 줄을 그대로 깔고 transform 으로 한 칸씩 넘김
+ * (배경 위치를 움직이면 프레임마다 다시 칠해서 — transform 은 GPU 가 옮기기만 함, 성능 규칙)
+ */
+function StageHero({ body, tool }: { body: string; tool: string | null }) {
+  const grid = sheetGrid(body) ?? { cols: 6, rows: 3 }
+  const layer = (id: string) => {
+    const url = sheetUrl(id)
+    return url ? <img src={url} alt="" draggable={false} style={{ width: `${grid.cols * 100}%`, height: `${grid.rows * 100}%`, ['--cols' as string]: grid.cols }} /> : null
+  }
+  return (
+    <span className="stage-hero" aria-hidden>
+      {layer(body)}
+      {tool && layer(tool)}
+    </span>
   )
 }

@@ -347,6 +347,13 @@ function gate(kind: string, gapMs: number): number | null {
 const jitter = (hz: number) => hz * (1 + (Math.random() - 0.5) * 0.12)
 
 export const sfx = {
+  /** 버튼 누름 (2026-11-29): 아주 짧고 가벼운 "톡" — 자주 들어도 거슬리지 않게 작게 */
+  tap() {
+    const t = gate('tap', 40)
+    if (t == null) return
+    tone(sfxBus, 'sine', 880, t, 0.05, 0.12, 620)
+    tone(sfxBus, 'triangle', 1760, t, 0.025, 0.04)
+  },
   /** 맞음: 짧고 둥근 "퍽" (높이를 조금씩 흔들어 반복돼도 덜 거슬리게) */
   hit() {
     const t = gate('hit', 70)

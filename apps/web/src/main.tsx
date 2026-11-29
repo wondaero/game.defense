@@ -8,6 +8,7 @@ import { SoundAsk } from './SoundAsk.tsx'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './styles.css'
 import { setupPwa } from './pwa.ts'
+import { sfx } from './sound.ts'
 
 setupPwa()
 
@@ -19,6 +20,15 @@ document.addEventListener(
     if (e.touches.length > 1) e.preventDefault()
   },
   { passive: false },
+)
+// 버튼 누름 소리 (2026-11-29): 화면의 모든 버튼(눌리는 것) — 효과음이 꺼져 있으면 sfx 가 알아서 안 냄. 판(canvas)·끌기 막대(range)는 제외
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    const b = (e.target as Element | null)?.closest?.('button, select, [role="switch"]')
+    if (b && !(b as HTMLButtonElement).disabled) sfx.tap()
+  },
+  { capture: true, passive: true },
 )
 // 두 번 탭 확대는 CSS touch-action: manipulation 으로 막음 (빠른 연속 탭을 막으면 '정보 7번 누르기' 같은 빠른 터치가 안 먹어서 JS 로는 안 막음)
 

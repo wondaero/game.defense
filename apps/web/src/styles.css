@@ -1332,3 +1332,216 @@ button.primary,
 .ab2.unique-ab .ab2-box { background: #fff3c4; border-color: #f0c94a; max-height: none; }
 .ab2.unique-ab + .ab2, .ab2.unique-ab + p { margin-top: 10px; }
 .result-sub { white-space: nowrap; } @media (max-width: 340px) { .result-sub { font-size: 14px; letter-spacing: -0.3px; } } /* 결과 한 줄 문구는 항상 한 줄 (2026-11-29) */
+
+/* ══ 스테이지 지도 리뉴얼 (2026-11-29 사용자: "투박해 보여") ══
+   - 굵은 테두리·두꺼운 아래 그림자(입체 판) → 얇은 테두리 + 부드러운 그림자, 평평하고 깔끔하게
+   - 풀밭: 단색 → 은은한 점무늬 / 얼음 구간: 흰 테두리 카드 → 위아래가 흐려지는 서리 띠 (풀밭과 자연스럽게 이어짐)
+   - 탄: 메달 색(★★★ 금 · ★★ 은 · ★ 동)은 그대로, 별은 네모 아래 바깥으로 / 잠긴 탄은 반투명 유리
+   - 맵 표지판: 갈색 나무판 → 흰 반투명 꼬리표 */
+.stage-map { background-color: #6aaa4e; background-image: radial-gradient(rgba(255,255,255,0.09) 1.3px, transparent 1.6px), linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0.06)); background-size: 22px 22px, 100% 100%; }
+.stage-map .chapter.ice::before {
+  inset: 0; border: none; border-radius: 0; box-shadow: none;
+  background:
+    radial-gradient(rgba(255,255,255,0.7) 1.2px, transparent 1.5px) 0 0 / 18px 18px,
+    linear-gradient(180deg, #e4f3fb, #cde6f4);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 34px, #000 calc(100% - 34px), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 34px, #000 calc(100% - 34px), transparent);
+}
+.chapter .snow { inset: 20px 0; border-radius: 0; }
+.stage-map .chapter-sign, .chapter.ice .chapter-sign {
+  top: 14px; padding: 4px 10px 5px; border: none; border-radius: 12px;
+  background: rgba(255,255,255,0.88); color: #4e3b28; text-shadow: none;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.14); font-size: 11px; gap: 1px;
+}
+.chapter.ice .chapter-sign { color: #2b6a96; background: rgba(255,255,255,0.92); }
+.stage-map .chapter-sign b { font-size: 17px; line-height: 1.05; }
+.stage-map .chapter-sign small { font-size: 10px; opacity: 0.75; }
+
+/* 탄 네모 */
+.stage-map .node {
+  width: 44px; height: 44px; border-radius: 14px; font-size: 16px; font-weight: 900;
+  background: #ffffff; color: #4e3b28; border: 2px solid rgba(255,255,255,0.9);
+  box-shadow: 0 3px 0 rgba(0,0,0,0.16), 0 6px 14px rgba(0,0,0,0.16); text-shadow: none;
+}
+.stage-map .node.boss { width: 52px; height: 52px; border-radius: 16px; font-size: 18px; }
+.stage-map .node.cleared { flex-direction: row; gap: 0; }
+.stage-map .node.cleared.g3 { background: linear-gradient(180deg, #ffe58a, #f6b600); color: #6b4700; border-color: #fff3c2; box-shadow: 0 3px 0 #c48a00, 0 6px 14px rgba(150,100,0,0.28); text-shadow: 0 1px 0 rgba(255,255,255,0.55); }
+.stage-map .node.cleared.g2 { background: linear-gradient(180deg, #ffffff, #cfd8de); color: #3d4f5a; border-color: #ffffff; box-shadow: 0 3px 0 #8ea0ac, 0 6px 14px rgba(40,60,70,0.22); text-shadow: 0 1px 0 #fff; }
+.stage-map .node.cleared.g1 { background: linear-gradient(180deg, #f6c39a, #d0814a); color: #fff; border-color: #fbe0cb; box-shadow: 0 3px 0 #9c5528, 0 6px 14px rgba(120,60,20,0.25); text-shadow: 0 1px 0 rgba(0,0,0,0.25); }
+.stage-map .node.locked, .stage-map .node:disabled { background: rgba(255,255,255,0.38); color: rgba(40,50,30,0.5); border: 2px solid rgba(255,255,255,0.55); box-shadow: none; opacity: 1; }
+.stage-map .node .badge.lock { right: -5px; bottom: -5px; width: 18px; height: 18px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.2); font-size: 10px; }
+.stage-map .node .badge.lock svg.icon { width: 11px; height: 11px; }
+.stage-map .node .crown { top: -17px; font-size: 18px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25)); }
+
+/* 별: 네모 아래 바깥, 작은 흰 알약 위 */
+.stage-map .node.cleared .node-stars, .stage-map .node.boss.cleared .node-stars, .stage-map .node-stars {
+  position: absolute; top: calc(100% + 4px); bottom: auto; left: 50%; transform: translateX(-50%);
+  flex-direction: row; gap: 0; padding: 1px 4px; border-radius: 8px;
+  background: rgba(255,255,255,0.92); box-shadow: 0 1px 4px rgba(0,0,0,0.15); font-size: 9.5px; line-height: 1.2;
+}
+.stage-map .node-stars i { color: #d9d2c3; text-shadow: none; }
+.stage-map .node-stars i.on { color: #f5a800; text-shadow: none; }
+
+/* 지금 도전할 탄: 초록 + 흰 테두리, 두꺼운 판 대신 부드러운 그림자 */
+.stage-map .node.current, .stage-map .node.boss.current {
+  width: 54px; height: 54px; border-radius: 17px; font-size: 20px;
+  background: linear-gradient(180deg, #7fdc62, #3fa833); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.25);
+  border: 3px solid #fff; box-shadow: 0 4px 0 #2b7f25, 0 8px 18px rgba(30,90,20,0.35);
+}
+.stage-map .node.boss.current { width: 60px; height: 60px; }
+.stage-map .node.current::after { border-radius: 21px; border-color: rgba(255,255,255,0.85); }
+.stage-map .go-tag { background: #ff7043; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+/* 잠긴 탄: 반투명이면 뒤 길(점선)이 비쳐서 → 밝은 단색 (2026-11-29) */
+.stage-map .node.locked, .stage-map .node:disabled { background: #f1f4ef; color: #a3ad9c; border-color: #fbfcfa; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+
+/* ══ 스테이지 지도 2단계 (2026-11-29 사용자 참고 그림: 비스듬한 입체 발판 + 지금 탄에 병사) ══
+   탄 = 투명한 버튼 안에 입체 발판(.tile: 네모를 눕혀 마름모로 + 두께는 같은 색 그림자를 겹쳐 쌓음) + 위에 숫자 */
+.stage-map .node, .stage-map .node.cleared, .stage-map .node.locked, .stage-map .node:disabled, .stage-map .node.current, .stage-map .node.boss.current, .stage-map .node.boss,
+.stage-map .node.cleared.g1, .stage-map .node.cleared.g2, .stage-map .node.cleared.g3, .stage-map .node.inf:not(.cleared):not(.current):not(.locked) {
+  width: 64px; height: 52px; background: none; border: none; box-shadow: none; border-radius: 0; animation: none; overflow: visible;
+  --top: #ffffff; --side: #b9b3a6; --ink: #4e3b28;
+  color: var(--ink);
+}
+.stage-map .node:hover:not(:disabled), .stage-map .node:active:not(:disabled) { background: none; box-shadow: none; }
+.stage-map .node .tile {
+  position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; border-radius: 8px; z-index: 0; pointer-events: none;
+  background: var(--top);
+  transform: translate(-50%, -62%) rotateX(58deg) rotateZ(45deg);
+  box-shadow: 1px 1px 0 var(--side), 2px 2px 0 var(--side), 3px 3px 0 var(--side), 4px 4px 0 var(--side), 5px 5px 0 var(--side), 6px 6px 0 var(--side), 7px 7px 0 var(--side), 9px 9px 8px rgba(0,0,0,0.25);
+  transition: transform 0.12s;
+}
+.stage-map .node.boss .tile { width: 48px; height: 48px; border-radius: 10px; }
+.stage-map .node:active:not(:disabled) .tile { transform: translate(-50%, -55%) rotateX(58deg) rotateZ(45deg); }
+.stage-map .node .num { position: relative; z-index: 1; transform: translateY(-6px); font-size: 15px; font-weight: 900; line-height: 1; }
+.stage-map .node.cleared .num, .stage-map .node.boss.cleared .num { transform: translateY(-6px); }
+.stage-map .node.cleared.g3 { --top: #ffd23a; --side: #c48a00; --ink: #6b4700; }
+.stage-map .node.cleared.g2 { --top: #eef2f4; --side: #8ea0ac; --ink: #3d4f5a; }
+.stage-map .node.cleared.g1 { --top: #eea56c; --side: #9c5528; --ink: #fff; }
+.stage-map .node.locked, .stage-map .node:disabled { --top: #d9ddd5; --side: #9aa294; --ink: #8a9383; }
+.stage-map .node.inf:not(.cleared):not(.current):not(.locked) { --top: #d7a8e8; --side: #7b3c96; --ink: #fff; }
+.stage-map .node.current, .stage-map .node.boss.current { --top: #79d65c; --side: #2f8a28; --ink: #fff; z-index: 3; }
+.stage-map .node.current .num { text-shadow: 0 1px 0 rgba(0,0,0,0.3); }
+.stage-map .node.cleared.g1 .num { text-shadow: 0 1px 0 rgba(0,0,0,0.25); }
+/* 지금 탄: 발판이 빛나며 숨쉬기 (빛 고리 대신) */
+.stage-map .node.current::after { content: ''; position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; border-radius: 12px; border: 3px solid rgba(255,255,255,0.9); inset: auto; transform: translate(-50%, -62%) rotateX(58deg) rotateZ(45deg) scale(1); animation: tile-ring 1.6s ease-out infinite; pointer-events: none; }
+@keyframes tile-ring { 0% { opacity: 0.9; transform: translate(-50%, -62%) rotateX(58deg) rotateZ(45deg) scale(0.85); } 100% { opacity: 0; transform: translate(-50%, -62%) rotateX(58deg) rotateZ(45deg) scale(1.35); } }
+/* 별: 발판 앞 아래 */
+.stage-map .node.cleared .node-stars, .stage-map .node.boss.cleared .node-stars, .stage-map .node-stars { top: calc(100% - 4px); z-index: 1; }
+.stage-map .node .badge.lock { right: 4px; bottom: 6px; z-index: 1; }
+.stage-map .node .crown { top: -22px; z-index: 2; }
+.stage-map .go-tag { top: -44px; z-index: 4; }
+.stage-map .node.boss.current .go-tag { top: -50px; }
+/* 지금 탄 위 병사: 시트의 대기 줄(첫 줄)을 transform 으로 한 칸씩 (6프레임 · 1초) */
+.stage-hero { position: absolute; left: 50%; bottom: 58%; width: 46px; height: 46px; transform: translateX(-50%); overflow: hidden; z-index: 2; pointer-events: none; }
+.stage-hero img { position: absolute; left: 0; top: 0; max-width: none; animation: hero-idle 1s steps(6) infinite; }
+@keyframes hero-idle { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .stage-hero img, .stage-map .node.current::after { animation: none; } }
+/* 병사가 서면 "도전!" 은 병사 머리 위로 */
+.stage-map .node.current:has(.stage-hero) .go-tag { top: -70px; }
+/* 길: 점선 → 발판 사이 디딤돌 (둥근 돌 + 흰 테두리) */
+.stage-road .road-edge { stroke: rgba(255,255,255,0.9); stroke-width: 9px; stroke-linecap: round; stroke-dasharray: 0.1 15; }
+.stage-road .road-dash { stroke: #c9b48f; stroke-width: 6px; stroke-linecap: round; stroke-dasharray: 0.1 15; }
+/* 2단계 손보기: 지금 탄 빛 고리는 판이 넓어 보여 뺌 (병사가 서 있어 충분) · 병사 조금 크게 · "도전!" 은 병사 오른쪽 위 */
+.stage-map .node.current::after { content: none; }
+.stage-hero { width: 54px; height: 54px; bottom: 52%; }
+.stage-map .node.current:has(.stage-hero) .go-tag { top: -46px; left: calc(50% + 34px); }
+.stage-map .node.current:has(.stage-hero) .go-tag::after { left: 8px; border-top-color: #ff7043; transform: none; }
+.stage-hero { bottom: 66%; } /* 숫자가 발에 가리지 않게 병사를 발판 뒤쪽에 */
+
+/* ══ 스테이지 지도 3차 (2026-11-29): 발판끼리 붙임 — 발판 50px, 숫자·별을 발판 윗면 안에 ══ */
+.stage-map .node, .stage-map .node.cleared, .stage-map .node.locked, .stage-map .node:disabled, .stage-map .node.current, .stage-map .node.boss.current, .stage-map .node.boss,
+.stage-map .node.cleared.g1, .stage-map .node.cleared.g2, .stage-map .node.cleared.g3, .stage-map .node.inf:not(.cleared):not(.current):not(.locked) {
+  width: 62px; height: 34px; flex-direction: column; gap: 1px;
+}
+.stage-map .node .tile, .stage-map .node.boss .tile { width: 50px; height: 50px; border-radius: 9px; transform: translate(-50%, -50%) rotateX(58deg) rotateZ(45deg); }
+.stage-map .node:active:not(:disabled) .tile { transform: translate(-50%, -44%) rotateX(58deg) rotateZ(45deg); }
+.stage-map .node .num, .stage-map .node.cleared .num, .stage-map .node.boss.cleared .num { transform: none; font-size: 13px; }
+.stage-map .node.cleared .node-stars, .stage-map .node.boss.cleared .node-stars, .stage-map .node-stars {
+  position: static; transform: none; background: none; box-shadow: none; padding: 0; font-size: 7.5px; line-height: 1; letter-spacing: -0.5px;
+}
+.stage-map .node.cleared.g3 .node-stars i:not(.on), .stage-map .node.cleared.g2 .node-stars i:not(.on) { color: rgba(0,0,0,0.18); }
+.stage-map .node.cleared.g1 .node-stars i:not(.on) { color: rgba(255,255,255,0.45); }
+.stage-map .node.cleared.g1 .node-stars i.on { color: #fff3b0; }
+.stage-map .node .badge.lock { right: 2px; bottom: -2px; width: 15px; height: 15px; }
+.stage-map .node .badge.lock svg.icon { width: 9px; height: 9px; }
+.stage-map .node .crown { top: -16px; font-size: 15px; }
+.stage-hero { bottom: 40%; }
+.stage-map .node.current:has(.stage-hero) .go-tag { top: -50px; }
+/* 맵 꼬리표: 작게, 발판 위로 */
+.stage-map .chapter-sign, .chapter.ice .chapter-sign { top: 6px; padding: 3px 7px 4px; font-size: 10px; z-index: 300; }
+.stage-map .chapter-sign b { font-size: 14px; }
+.stage-map .chapter-sign small { font-size: 9px; }
+.chapter-sign.left { left: 6px; } .chapter-sign.right { right: 6px; }
+.stage-map .node .badge.lock { display: none; } /* 잠긴 탄은 회색 돌판으로 충분 — 자물쇠가 줄줄이 붙어 어수선해서 뺌 */
+.stage-map { isolation: isolate; } /* 지도 안의 z-index(꼬리표·발판)가 아래 메뉴 위로 올라오지 않게 */
+/* 지금 탄 = 다른 발판보다 크게 + 위로 떠서 둥실 (2026-11-29 사용자) — 발판 겹침에서 항상 맨 위, 아래엔 그림자 */
+.stage-map .node.current, .stage-map .node.boss.current {
+  z-index: 500 !important;
+  transform: translate(-50%, calc(-50% - 10px)) scale(1.18);
+  animation: tile-float 2.4s ease-in-out infinite;
+}
+@keyframes tile-float {
+  0%, 100% { transform: translate(-50%, calc(-50% - 10px)) scale(1.18); }
+  50% { transform: translate(-50%, calc(-50% - 14px)) scale(1.18); }
+}
+.stage-map .node.current::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 54px; height: 20px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0,0,0,0.32), rgba(0,0,0,0));
+  transform: translate(-50%, 4px); z-index: -1; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { .stage-map .node.current, .stage-map .node.boss.current { animation: none; } }
+/* 발판 크게 (2026-11-29 사용자: 별이 안 보여서 — 280px 기준, 세로 스크롤은 괜찮음): 64px · 2칸마다 방향 바꿈 (StageMap.tsx TILE·RUN 과 같게) */
+.stage-map .node, .stage-map .node.cleared, .stage-map .node.locked, .stage-map .node:disabled, .stage-map .node.current, .stage-map .node.boss.current, .stage-map .node.boss,
+.stage-map .node.cleared.g1, .stage-map .node.cleared.g2, .stage-map .node.cleared.g3, .stage-map .node.inf:not(.cleared):not(.current):not(.locked) { width: 80px; height: 44px; gap: 2px; }
+.stage-map .node .tile, .stage-map .node.boss .tile { width: 64px; height: 64px; border-radius: 11px; }
+.stage-map .node .tile { box-shadow: 1px 1px 0 var(--side), 2px 2px 0 var(--side), 3px 3px 0 var(--side), 4px 4px 0 var(--side), 5px 5px 0 var(--side), 6px 6px 0 var(--side), 7px 7px 0 var(--side), 8px 8px 0 var(--side), 9px 9px 0 var(--side), 12px 12px 10px rgba(0,0,0,0.25); }
+.stage-map .node .num, .stage-map .node.cleared .num, .stage-map .node.boss.cleared .num { font-size: 17px; }
+.stage-map .node.cleared .node-stars, .stage-map .node.boss.cleared .node-stars, .stage-map .node-stars { font-size: 11px; letter-spacing: 0; }
+.stage-map .node .crown { top: -20px; font-size: 18px; }
+.stage-map .node.current::before { width: 70px; height: 26px; }
+.stage-hero { width: 60px; height: 60px; bottom: 45%; }
+.stage-map .node.current:has(.stage-hero) .go-tag { top: -56px; left: calc(50% + 34px); }
+.stage-map .chapter-sign, .chapter.ice .chapter-sign { padding: 2px 5px 3px; } .chapter-sign.left { left: 2px; } .chapter-sign.right { right: 2px; } /* 큰 발판과 안 겹치게 꼬리표 폭 줄임 */
+/* ══ 4차 (2026-11-29 사용자): 발판 더 크게(76px) · 맵 꼬리표 없앰 · 얼음 맵은 배경 대신 발판이 얼음 ══ */
+.stage-map .node, .stage-map .node.cleared, .stage-map .node.locked, .stage-map .node:disabled, .stage-map .node.current, .stage-map .node.boss.current, .stage-map .node.boss,
+.stage-map .node.cleared.g1, .stage-map .node.cleared.g2, .stage-map .node.cleared.g3, .stage-map .node.inf:not(.cleared):not(.current):not(.locked) { width: 96px; height: 52px; }
+.stage-map .node .tile, .stage-map .node.boss .tile { width: 76px; height: 76px; border-radius: 13px; }
+.stage-map .node .tile { box-shadow: 1px 1px 0 var(--side), 2px 2px 0 var(--side), 3px 3px 0 var(--side), 4px 4px 0 var(--side), 5px 5px 0 var(--side), 6px 6px 0 var(--side), 7px 7px 0 var(--side), 8px 8px 0 var(--side), 9px 9px 0 var(--side), 10px 10px 0 var(--side), 11px 11px 0 var(--side), 14px 14px 12px rgba(0,0,0,0.25); }
+.stage-map .node .num, .stage-map .node.cleared .num, .stage-map .node.boss.cleared .num { font-size: 20px; }
+.stage-map .node.cleared .node-stars, .stage-map .node.boss.cleared .node-stars, .stage-map .node-stars { font-size: 13px; }
+.stage-map .node .crown { top: -22px; font-size: 20px; }
+.stage-map .node.current::before { width: 84px; height: 30px; }
+.stage-hero { width: 68px; height: 68px; bottom: 45%; }
+.stage-map .node.current:has(.stage-hero) .go-tag { top: -62px; left: calc(50% + 40px); }
+.stage-map .chapter-sign { display: none; }
+/* 얼음 맵 배경(서리 띠 · 눈 내림)은 없앰 → 풀밭 한 가지 */
+.stage-map .chapter.ice::before, .chapter .snow { display: none; }
+/* 얼음 맵 발판: 얼음 판 — 하늘색 반투명 윗면 + 흰 서리 테두리 + 빛 반사, 두께도 얼음색. 깬 탄은 메달 색 위에 서리만 */
+.stage-map .node.ice .tile { box-shadow: inset 0 0 0 3px rgba(255,255,255,0.75), inset 10px 10px 16px rgba(255,255,255,0.55), 1px 1px 0 var(--side), 2px 2px 0 var(--side), 3px 3px 0 var(--side), 4px 4px 0 var(--side), 5px 5px 0 var(--side), 6px 6px 0 var(--side), 7px 7px 0 var(--side), 8px 8px 0 var(--side), 9px 9px 0 var(--side), 10px 10px 0 var(--side), 11px 11px 0 var(--side), 14px 14px 12px rgba(0,0,0,0.22); }
+.stage-map .node.ice.locked, .stage-map .node.ice:disabled { --top: #cfe8f6; --side: #7fb2d3; --ink: #6d97b3; }
+.stage-map .node.ice.locked .tile, .stage-map .node.ice:disabled .tile { background: linear-gradient(135deg, #f2faff 0%, #cfe8f6 45%, #a9d3ec 100%); }
+.stage-map .node.ice.current { --top: #8fe0c8; --side: #2f8f7a; }
+.stage-map .node.ice.cleared .tile { background-image: linear-gradient(135deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 40%); }
+/* 5차 (2026-11-29 사용자 배치: 가로 5자리를 4칸씩 오가는 지그재그) → 280px 에 맞춰 발판 62px */
+.stage-map .node, .stage-map .node.cleared, .stage-map .node.locked, .stage-map .node:disabled, .stage-map .node.current, .stage-map .node.boss.current, .stage-map .node.boss,
+.stage-map .node.cleared.g1, .stage-map .node.cleared.g2, .stage-map .node.cleared.g3, .stage-map .node.inf:not(.cleared):not(.current):not(.locked) { width: 80px; height: 44px; }
+.stage-map .node .tile, .stage-map .node.boss .tile { width: 62px; height: 62px; border-radius: 11px; }
+.stage-map .node .num, .stage-map .node.cleared .num, .stage-map .node.boss.cleared .num { font-size: 17px; }
+.stage-map .node.cleared .node-stars, .stage-map .node.boss.cleared .node-stars, .stage-map .node-stars { font-size: 11px; }
+.stage-map .node .crown { top: -20px; font-size: 18px; }
+.stage-map .node.current::before { width: 70px; height: 26px; }
+.stage-hero { width: 60px; height: 60px; }
+.stage-map .node.current:has(.stage-hero) .go-tag { top: -56px; left: calc(50% + 32px); }
+/* 6차 (2026-11-29): 가로 4자리 안에서 3칸·4칸 폭을 번갈아 → 발판 70px */
+.stage-map .node, .stage-map .node.cleared, .stage-map .node.locked, .stage-map .node:disabled, .stage-map .node.current, .stage-map .node.boss.current, .stage-map .node.boss,
+.stage-map .node.cleared.g1, .stage-map .node.cleared.g2, .stage-map .node.cleared.g3, .stage-map .node.inf:not(.cleared):not(.current):not(.locked) { width: 88px; height: 48px; }
+.stage-map .node .tile, .stage-map .node.boss .tile { width: 70px; height: 70px; border-radius: 12px; }
+.stage-map .node .num, .stage-map .node.cleared .num, .stage-map .node.boss.cleared .num { font-size: 19px; }
+.stage-map .node.cleared .node-stars, .stage-map .node.boss.cleared .node-stars, .stage-map .node-stars { font-size: 12px; }
+.stage-map .node.current::before { width: 78px; height: 28px; }
+.stage-hero { width: 64px; height: 64px; }
+.stage-map .node.current:has(.stage-hero) .go-tag { top: -60px; left: calc(50% + 36px); }
+/* "도전!" = 병사 머리 바로 위 가운데 (2026-11-29 사용자) */
+.stage-map .node.current:has(.stage-hero) .go-tag { left: 50%; top: -84px; transform: translateX(-50%); }
+.stage-map .node.current:has(.stage-hero) .go-tag::after { left: 50%; transform: translateX(-50%); }
+.stage-map .node.current:has(.stage-hero) .go-tag { top: -74px; } /* 머리에 바짝 */

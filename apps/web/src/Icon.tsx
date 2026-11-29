@@ -30,36 +30,38 @@ const ICONS = {
       <path d="M16 18 L20 22 M8 18 L4 22" stroke="#8d5a3b" strokeWidth={1.8} strokeLinecap="round" />
     </>
   ),
-  /** 스테이지 (풀밭 위 꼬부랑 S자 길, 2026-11-28 칼 대신) */
-  road: () => (
-    <>
-      {/* 풀밭 + 꼬부랑 길: 아래(가까운 쪽)는 굵고 위(먼 쪽)로 갈수록 가늘게 → 멀리 이어지는 느낌. 길 끝은 테두리에서 잘림 (2026-11-28, 2026-11-29 절취선으로) */}
-      <defs>
-        <clipPath id="road-tile">
-          <rect x="1.5" y="1.5" width="21" height="21" rx="5" />
-        </clipPath>
-        <linearGradient id="road-grass" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#a6dd84" />
-          <stop offset="1" stopColor="#7cc35a" />
-        </linearGradient>
-      </defs>
-      <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="url(#road-grass)" />
-      <g clipPath="url(#road-tile)">
-        {/* 길 = 스테이지 지도와 같은 절취선(흰 테두리 + 갈색 짧은 선, 끝 둥글게), 먼 쪽일수록 가늘고 촘촘 (2026-11-29) */}
-        <path d="M9.5 26 C9.5 21.5 4.2 21 5.2 17.2 C5.8 15.2 9 14.6 12 14.2" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth={2.5} strokeLinecap="round" strokeDasharray="1.8 2.7" />
-        <path d="M12 14.2 C15.5 13.7 18.6 12.6 18 10.2 C17.5 8.4 13.5 8.6 11.2 7.4" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth={2.2} strokeLinecap="round" strokeDasharray="1.6 2.4" />
-        <path d="M11.2 7.4 C9.4 6.4 9.6 4.4 11.8 3 C13 2.2 14 1 14.4 -1" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth={1.9} strokeLinecap="round" strokeDasharray="1.4 2.1" />
-        <path d="M9.5 26 C9.5 21.5 4.2 21 5.2 17.2 C5.8 15.2 9 14.6 12 14.2" fill="none" stroke="#7a5a38" strokeWidth={1.3} strokeLinecap="round" strokeDasharray="1.8 2.7" />
-        <path d="M12 14.2 C15.5 13.7 18.6 12.6 18 10.2 C17.5 8.4 13.5 8.6 11.2 7.4" fill="none" stroke="#7a5a38" strokeWidth={1.1} strokeLinecap="round" strokeDasharray="1.6 2.4" />
-        <path d="M11.2 7.4 C9.4 6.4 9.6 4.4 11.8 3 C13 2.2 14 1 14.4 -1" fill="none" stroke="#7a5a38" strokeWidth={0.9} strokeLinecap="round" strokeDasharray="1.4 2.1" />
-        {/* 풀 몇 포기 + 작은 꽃 */}
-        <path d="M17.5 19.5 l.6-1.6 .6 1.6 M19.3 19.8 l.5-1.3 .5 1.3 M4.5 9.5 l.5-1.3 .5 1.3" fill="none" stroke="#4e9a35" strokeWidth={0.8} strokeLinecap="round" />
-        <circle cx="5.2" cy="4.8" r="1" fill="#ff8fb1" />
-        <circle cx="19.6" cy="5.6" r="0.8" fill="#fff" />
-      </g>
-      <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="none" stroke={O} strokeWidth={W} />
-    </>
-  ),
+  /** 스테이지 (2026-11-29 지도 리뉴얼에 맞춤): 풀밭 위에 비스듬한 입체 발판이 지그재그로 쌓여 올라감 — 동·금·은 발판 + 맨 위 초록(지금 탄) */
+  road: () => {
+    // 발판 하나: 윗면 마름모 + 두께(옆면). 아래쪽 발판이 앞이라 위 → 아래 순서로 그림
+    const tile = (cx: number, cy: number, top: string, side: string) => {
+      const w = 4.4
+      const h = 2.4
+      const t = 1.5
+      return (
+        <g key={`${cx}-${cy}`}>
+          <path d={`M${cx - w},${cy} L${cx},${cy + h} L${cx + w},${cy} L${cx + w},${cy + t} L${cx},${cy + h + t} L${cx - w},${cy + t} Z`} fill={side} stroke={O} strokeWidth={0.9} strokeLinejoin="round" />
+          <path d={`M${cx - w},${cy} L${cx},${cy - h} L${cx + w},${cy} L${cx},${cy + h} Z`} fill={top} stroke={O} strokeWidth={0.9} strokeLinejoin="round" />
+        </g>
+      )
+    }
+    return (
+      <>
+        <defs>
+          <linearGradient id="road-grass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#a6dd84" />
+            <stop offset="1" stopColor="#7cc35a" />
+          </linearGradient>
+        </defs>
+        <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="url(#road-grass)" />
+        {tile(9.2, 7.2, '#7fdc62', '#2f8a28')}
+        {tile(13.6, 9.6, '#eef2f4', '#8ea0ac')}
+        {tile(9.2, 12, '#ffd23a', '#c48a00')}
+        {tile(13.6, 14.4, '#eea56c', '#9c5528')}
+        {tile(9.2, 16.8, '#eea56c', '#9c5528')}
+        <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="none" stroke={O} strokeWidth={W} />
+      </>
+    )
+  },
   /** 상점 (수레) */
   cart: () => (
     <>
