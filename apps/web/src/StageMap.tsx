@@ -86,10 +86,40 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
   useEffect(() => {
     const box = boxRef.current
     if (!box) return
-    // 처음 자리 잡기는 바로 (부드러운 스크롤이면 화면을 열자마자 중간에 걸려 보임)
+    // 2026-11-30 사용자: 지도를 열면 바닥(1탄)에서 그 탄까지 쭉 올라가는 연출. 화면을 만지면 바로 멈춤.
+    // 스크롤 위치만 바꾸는 일이라 가벼움 (지도 화면 CPU 1% 안팎), 동작 줄이기 설정이면 바로 그 자리로
     box.style.scrollBehavior = 'auto'
-    box.scrollTop = Math.max(0, nodeY(pos(target)) - box.clientHeight / 2)
-    box.style.scrollBehavior = ''
+    const to = Math.max(0, nodeY(pos(target)) - box.clientHeight / 2)
+    const from = box.scrollHeight - box.clientHeight
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce || from - to < 120) {
+      box.scrollTop = to
+      box.style.scrollBehavior = ''
+      return
+    }
+    box.scrollTop = from
+    const dur = Math.min(2000, 800 + (from - to) * 0.45)
+    const t0 = performance.now()
+    let raf = 0
+    const stop = () => {
+      cancelAnimationFrame(raf)
+      box.style.scrollBehavior = ''
+      box.removeEventListener('pointerdown', stop)
+      box.removeEventListener('wheel', stop)
+      box.removeEventListener('touchstart', stop)
+    }
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / dur)
+      const e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2 // 천천히 출발 → 빨라졌다 → 천천히 멈춤
+      box.scrollTop = from + (to - from) * e
+      if (k < 1) raf = requestAnimationFrame(step)
+      else stop()
+    }
+    box.addEventListener('pointerdown', stop, { passive: true })
+    box.addEventListener('wheel', stop, { passive: true })
+    box.addEventListener('touchstart', stop, { passive: true })
+    raf = requestAnimationFrame(step)
+    return stop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target])
 

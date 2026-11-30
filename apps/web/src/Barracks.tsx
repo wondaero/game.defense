@@ -70,6 +70,8 @@ export function Barracks(props: {
   onView: (v: RosterView) => void
   /** 개발자 모드면 병사 창에 [개발자: 직접 바꾸기] (2026-11-29) */
   dev?: boolean
+  /** 설정 > 능력 설명의 티켓 설명 열기 (2026-11-30) */
+  onOpenGuide?: () => void
 }) {
   const { cfg, account } = props
   const { units, tickets } = account
@@ -226,7 +228,7 @@ export function Barracks(props: {
         ))}
       </ul>
 
-      {popup && <BarracksPopup popup={popup} cfg={cfg} units={units} tickets={tickets} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
+      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
           }} setPopup={setPopup} />}
@@ -444,6 +446,8 @@ function DrawnMany({ units, bonus, cfg, onClose }: { units: UnitInstance[]; bonu
 
 function BarracksPopup(props: {
   popup: NonNullable<Popup>
+  /** 설정 > 능력 설명의 티켓 설명 열기 */
+  onOpenGuide?: () => void
   cfg: DefenseConfig
   units: UnitInstance[]
   tickets: Account['tickets']
@@ -483,7 +487,7 @@ function BarracksPopup(props: {
                 <span className="a-main">
                   <Icon name={TICKET_ICON[g]} /> 능력치 · {GRADE_SHORT[g]}
                 </span>
-                <span className="a-sub">{STAT_TICKET_KEEP[g] ? `${STAT_TICKET_KEEP[g]}개 남기고 ${4 - STAT_TICKET_KEEP[g]}개 새로` : '4개 모두 새로 뽑기'}</span>
+                <span className="a-sub">{STAT_TICKET_KEEP[g] ? `${STAT_TICKET_KEEP[g]}개 유지하고 ${4 - STAT_TICKET_KEEP[g]}개 변경` : '4개 모두 변경'}</span>
                 {props.tickets[g] > 0 && <b className="badge">{badgeText(props.tickets[g])}</b>}
               </button>
             ))}
@@ -493,7 +497,7 @@ function BarracksPopup(props: {
                 <span className="a-main">
                   <Icon name="sparkle" /> 특수능력 변경
                 </span>
-                <span className="a-sub">종류·수치 새로 뽑기</span>
+                <span className="a-sub">무작위로 능력 변경</span>
                 {props.tickets.ability > 0 && <b className="badge">{badgeText(props.tickets.ability)}</b>}
               </button>
             ) : (
@@ -501,11 +505,18 @@ function BarracksPopup(props: {
                 <span className="a-main">
                   <Icon name="gift" /> 특수능력 부여
                 </span>
-                <span className="a-sub">무작위로 하나 붙이기</span>
+                <span className="a-sub">무작위로 능력 부여</span>
                 {props.tickets.abilityGrant > 0 && <b className="badge">{badgeText(props.tickets.abilityGrant)}</b>}
               </button>
             )}
           </div>
+          {/* 안내 한 줄 (2026-11-30 사용자): 바로 적용된다는 것 + 자세한 설명 링크 (설정 > 능력 설명 > 티켓) */}
+          <p className="ud-note">
+            누르면 바로 적용돼요 ·{' '}
+            <button className="link" onClick={() => props.onOpenGuide?.()}>
+              자세한 설명 ›
+            </button>
+          </p>
           {/* 개발자 모드: 티켓 없이 능력치·특수능력을 직접 (2026-11-29) */}
           {props.dev && (
             <button className="dev-edit-btn" onClick={() => props.setPopup({ kind: 'devEdit', unit: u })}>

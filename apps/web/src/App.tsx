@@ -142,6 +142,8 @@ export function App() {
   const [devAsk, setDevAsk] = useState(false)
   const visibleTabs = TABS.filter((t) => t.id !== 'dev' || devOn)
   const [shopTab, setShopTab] = useState<'shop' | 'trade'>('shop')
+  /** 설정 탭을 특정 페이지·자리로 열기 (병사 창 "자세히" 링크 → 능력 설명의 티켓 설명, 2026-11-30) */
+  const [settingsOpen, setSettingsOpen] = useState<{ view: 'guide'; anchor?: string } | null>(null)
   /** 상점 줄 자세히 창 (누른 티켓) */
   const [shopInfo, setShopInfo] = useState<TicketKind | null>(null)
   /** 개발자 탭: 스프라이트 모아 보기 펼침 */
@@ -1013,6 +1015,10 @@ export function App() {
 
         {tab === 'barracks' && account && (
           <Barracks
+            onOpenGuide={() => {
+              setSettingsOpen({ view: 'guide', anchor: 'guide-tickets' })
+              setTab('settings')
+            }}
             cfg={cfg}
             account={account}
             api={api}
@@ -1129,7 +1135,7 @@ export function App() {
         )}
 
         {/* 설정 (2026-11-28): 소리 · 도감 메뉴. 나중에 계정 등 */}
-        {tab === 'settings' && <SettingsPage cfg={cfg} onSecret={() => setDevAsk(true)} />}
+        {tab === 'settings' && <SettingsPage cfg={cfg} onSecret={() => setDevAsk(true)} open={settingsOpen} onOpened={() => setSettingsOpen(null)} />}
 
         {/* 개발자 메뉴: 이스터에그 + 코드로 켬 (devOn, 아래 DEV_* 설명) */}
         {tab === 'dev' && devOn && (
@@ -1964,8 +1970,17 @@ function DevCodeModal({ onClose, onOk }: { onClose: () => void; onOk: () => void
  * 설정 탭 (2026-11-28): 소리(배경음·효과음 켜기/끄기 + 크기) · 도감 메뉴.
  * 도감은 메뉴를 누르면 들어가는 아래 화면 (← 설정 으로 돌아옴)
  */
-function SettingsPage({ cfg, onSecret }: { cfg: DefenseConfig; onSecret: () => void }) {
-  const [view, setView] = useState<'main' | 'codex' | 'guide' | 'prob' | 'lite'>('main')
+function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; onSecret: () => void; open?: { view: 'guide'; anchor?: string } | null; onOpened?: () => void }) {
+  const [view, setView] = useState<'main' | 'codex' | 'guide' | 'prob' | 'lite'>(open?.view ?? 'main')
+  // 다른 화면에서 "자세히" 로 들어왔으면 그 페이지 · 그 자리로 (2026-11-30)
+  useEffect(() => {
+    if (!open) return
+    setView(open.view)
+    const id = open.anchor
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+    onOpened?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
   // "정보" 제목을 1.5초 간격 안으로 이어서 DEV_TAPS 번 누르면 개발자 코드 창 (이스터에그, 겉으론 아무 반응 없음)
   const taps = useRef<number[]>([])
   const tapInfo = () => {
@@ -2153,6 +2168,27 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
           {STAT_TIERS.map((t) => (
             <li key={t.tier}>
               <b className={`tl-dot t${t.tier}`} /> {t.name} <span className="dim">{t.min}점 ~</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      {/* 티켓 설명 (2026-11-30): 병사 창 변경 버튼 아래 "자세히" 링크가 여기로 옴 */}
+      <section id="guide-tickets">
+        <h3>티켓으로 병사 바꾸기</h3>
+        <p className="dim" style={{ margin: '0 0 8px' }}>
+          막사에서 병사를 누르고 버튼을 누르면 바로 적용돼요 (상급·최상급은 남길 능력치를 고른 뒤). 되돌릴 수 없어요
+        </p>
+        <ul className="guide-list">
+          {(['statNormal', 'statHigh', 'statTop', 'ability', 'abilityGrant'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!).map((it) => (
+            <li key={it.kind}>
+              <b>
+                <Icon name={it.icon} /> {TICKET_NAMES[it.kind]}
+              </b>
+              <ul>
+                {it.detail.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>
