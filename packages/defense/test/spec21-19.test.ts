@@ -42,3 +42,25 @@ describe('spec 병사 21 사거리 오류 · 슬라임 19 자가정화 (2026-11-
     for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(5 * 20)
   })
 })
+
+describe('spec 슬라임 20 바나나 껍질 (2026-11-30)', () => {
+  it('밟으면 3칸 동안 1.3배 — 바나나 칸을 지나면 더 빨리 도착', async () => {
+    const { BANANA_CELLS } = await import('../src/index.ts')
+    const st0 = stageDef(1)
+    const map = parseMap(MAP_DEFS.find((m) => m.id === st0.mapId)!)
+    const mon = st0.groups[0]!.monster
+    const st = { ...st0, groups: [{ monster: mon, count: 1, delayMs: 0, intervalMs: 0 }] }
+    const run = (bananas: number[]) => {
+      const sim = createWave(makeConfig({ maxDeploy: 1 }), map, st, [], {}, 20, 1)
+      sim.bananas = bananas
+      while (!sim.done) stepWave(sim)
+      return sim.tick
+    }
+    const plain = run([])
+    const one = run([3])
+    // 3칸을 1.3배로 → 약 0.7칸 몫 빨라짐
+    expect(one).toBeLessThan(plain)
+    expect(plain - one).toBeGreaterThan(0)
+    expect(BANANA_CELLS).toBe(3)
+  })
+})

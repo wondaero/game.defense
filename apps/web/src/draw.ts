@@ -307,7 +307,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
 
   // 바닥: 풀밭 + 부드러운 길 (배치 중에만 배치 칸 네모·길 방향 화살표). 맵마다 한 번 그려 둔 그림을 씀
   const mode: GroundMode = d.sim ? 'play' : 'prepare'
-  ctx.drawImage(groundImage(map, mode, CELL_PX, d.res, d.theme), 0, 0, map.width * CELL_PX, map.height * CELL_PX)
+  // 바닥 + 판 둘레 덤불 숲(여백 PAD 까지, 2026-11-30)
+  ctx.drawImage(groundImage(map, mode, CELL_PX, d.res, d.theme, PAD), -PAD, -PAD, map.width * CELL_PX + PAD * 2, map.height * CELL_PX + PAD * 2)
   drawFinishFlag(ctx, map, CELL_PX, d.now)
   drawBlackHole(ctx, map, CELL_PX, d.now)
 
@@ -381,16 +382,92 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.stroke()
       }
     } else {
-      ctx.fillStyle = 'rgba(30,136,229,0.55)'
-      ctx.strokeStyle = 'rgba(187,222,251,0.9)'
+      // 늪 (2026-11-30 사용자: 파란 웅덩이는 빙판 같아 오히려 빨라질 듯 → 끈적한 진흙탕 + 달팽이 "느림" 표지판)
+      const R = CELL_PX * 0.36
+      ctx.fillStyle = '#5d4037'
+      ctx.beginPath()
+      ctx.ellipse(cx, cy + 2, R, R * 0.66, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#795548'
+      ctx.beginPath()
+      ctx.ellipse(cx, cy + 1, R * 0.82, R * 0.5, 0, 0, Math.PI * 2)
+      ctx.fill()
+      // 끈적한 거품 방울 (천천히 부풀었다 꺼짐)
+      for (let k = 0; k < 3; k++) {
+        const t = (d.now / 1600 + k / 3) % 1
+        const bx = cx + (k - 1) * R * 0.45
+        const by = cy + (k === 1 ? -R * 0.12 : R * 0.12)
+        ctx.globalAlpha = 1 - t * 0.6
+        ctx.strokeStyle = '#a1887f'
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.arc(bx, by, 2 + t * 3.5, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.globalAlpha = 1
+      // 주의 표지판: 노란 마름모에 달팽이 (칸 오른쪽 위)
+      const sx = cx + R * 0.72
+      const sy = cy - R * 0.72
+      const sz = CELL_PX * 0.15
+      ctx.strokeStyle = '#4e342e'
       ctx.lineWidth = 2
       ctx.beginPath()
-      ctx.ellipse(cx, cy, CELL_PX * 0.36, CELL_PX * 0.24, 0, 0, Math.PI * 2)
+      ctx.moveTo(sx, sy + sz)
+      ctx.lineTo(sx, sy + sz * 2.3)
+      ctx.stroke()
+      ctx.fillStyle = '#fdd835'
+      ctx.strokeStyle = '#3e2723'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(sx, sy - sz)
+      ctx.lineTo(sx + sz, sy)
+      ctx.lineTo(sx, sy + sz)
+      ctx.lineTo(sx - sz, sy)
+      ctx.closePath()
       ctx.fill()
+      ctx.stroke()
+      // 달팽이: 껍데기 동그라미 + 몸
+      ctx.strokeStyle = '#212121'
+      ctx.lineWidth = 1.3
+      ctx.beginPath()
+      ctx.arc(sx + sz * 0.08, sy - sz * 0.05, sz * 0.32, 0, Math.PI * 2)
+      ctx.moveTo(sx - sz * 0.5, sy + sz * 0.32)
+      ctx.lineTo(sx + sz * 0.45, sy + sz * 0.32)
+      ctx.moveTo(sx - sz * 0.45, sy + sz * 0.32)
+      ctx.lineTo(sx - sz * 0.5, sy - sz * 0.1)
       ctx.stroke()
     }
     ctx.lineWidth = 1
   }
+
+  // 바나나 껍질 (2026-11-30 슬라임 20): 길 칸에 노란 껍질 세 갈래
+  for (const bi of d.sim?.bananas ?? []) {
+    const c = map.path[bi]!
+    const bx = (c.x + 0.5) * CELL_PX
+    const by = (c.y + 0.55) * CELL_PX
+    const L = CELL_PX * 0.2
+    ctx.fillStyle = 'rgba(0,0,0,0.15)'
+    ctx.beginPath()
+    ctx.ellipse(bx, by + L * 0.55, L * 1.2, L * 0.35, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = '#6d4c00'
+    ctx.lineWidth = 1.5
+    for (const a of [-2.3, -0.85, 0.75]) {
+      ctx.fillStyle = '#ffd54f'
+      ctx.beginPath()
+      ctx.ellipse(bx + Math.cos(a) * L * 0.55, by + Math.sin(a) * L * 0.35, L * 0.62, L * 0.24, a, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#fff59d'
+    ctx.beginPath()
+    ctx.arc(bx, by, L * 0.3, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#5d4037'
+    ctx.fillRect(bx - 1.5, by - L * 0.55, 3, L * 0.3)
+  }
+  ctx.lineWidth = 1
 
   // 차원이동 통로 (2026-11-29): 입구·출구 칸에 보라 소용돌이, 입구 → 출구 점선
   for (const pt of d.sim?.portals ?? []) {

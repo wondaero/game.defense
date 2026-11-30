@@ -115,6 +115,7 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   safeZone: '#a5d6a7',
   cleanse: '#80deea',
   selfCleanse: '#b2ebf2',
+  banana: '#fff176',
 }
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`

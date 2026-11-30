@@ -55,6 +55,18 @@ const SKINS = {
     slotFill: 'rgba(255,255,255,0.10)',
     slotLine: 'rgba(255,255,255,0.45)',
     arrow: 'rgba(110,75,40,0.55)',
+    // 2026-11-30 블록 맵: 솟은 풀밭 · 꺼진 흙길 · 둘레 덤불
+    plateau: '#7cc25a',
+    plateauDark: '#5ea544',
+    plateauEdge: '#3f7d2e',
+    cliff: '#9a6b45',
+    cliffDark: '#6e4a2f',
+    floor: '#e6c88f',
+    floorDark: '#cfa86c',
+    bush: '#4c8f3a',
+    bushLight: '#6fb552',
+    bushDark: '#2f6326',
+    margin: '#5c9e45',
   },
   ice: {
     top: '#f1f9fd',
@@ -67,13 +79,24 @@ const SKINS = {
     slotFill: 'rgba(60,120,170,0.08)',
     slotLine: 'rgba(60,120,170,0.45)',
     arrow: 'rgba(60,100,135,0.55)',
+    plateau: '#f4fbff',
+    plateauDark: '#dcedf7',
+    plateauEdge: '#8fb6cf',
+    cliff: '#9cc3dc',
+    cliffDark: '#6f9ab8',
+    floor: '#c9e3f1',
+    floorDark: '#a9cde3',
+    bush: '#3f7f6a',
+    bushLight: '#eaf6fd',
+    bushDark: '#2c5c4d',
+    margin: '#d6eaf5',
   },
 } as const
 
 /** scale = 판 좌표 1px 을 화면 픽셀 몇 개로 그릴지 (보이는 크기 × 기기 배율). groundScale 로 단계에 맞춰 씀 */
-export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale: number, theme: StageTheme = 'grass'): HTMLCanvasElement {
+export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale: number, theme: StageTheme = 'grass', margin = 0): HTMLCanvasElement {
   scale = groundScale(scale)
-  const key = `${map.id}|${mode}|${cell}|${scale}|${theme}`
+  const key = `${map.id}|${mode}|${cell}|${scale}|${theme}|${margin}`
   const S = SKINS[theme]
   const ice = theme === 'ice'
   const hit = cache.get(key)
@@ -90,27 +113,130 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
   const H = map.height * cell
   const cv = document.createElement('canvas')
   watchCanvas(cv)
-  cv.width = Math.round(W * scale)
-  cv.height = Math.round(H * scale)
+  cv.width = Math.round((W + margin * 2) * scale)
+  cv.height = Math.round((H + margin * 2) * scale)
   const ctx = cv.getContext('2d')!
   ctx.scale(scale, scale)
+  // 판 바깥 여백: 덤불 숲 테두리 (2026-11-30) — 그다음 판 좌표로 옮겨 그림
+  if (margin > 0) drawForest(ctx, map, cell, margin, S)
+  ctx.translate(margin, margin)
 
-  // 풀밭: 둥근 판 + 위에서 아래로 살짝 어두워지는 초록
+  // ── 블록 맵 (2026-11-30 사용자 참고 그림): 길이 아닌 칸은 솟은 풀밭 블록, 길은 한 단 꺼진 흙바닥 ──
   const r = cell * 0.35
   ctx.save()
   ctx.beginPath()
   ctx.roundRect(0, 0, W, H, r)
   ctx.clip()
-  const gr = ctx.createLinearGradient(0, 0, 0, H)
-  gr.addColorStop(0, S.top)
-  gr.addColorStop(1, S.bottom)
-  ctx.fillStyle = gr
+  const isPath = (x: number, y: number) => x < 0 || y < 0 || x >= map.width || y >= map.height || map.tiles[y]![x] === 'path'
+  const raised = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && map.tiles[y]![x] !== 'path'
+  // 1) 바닥(꺼진 흙길): 판 전체를 흙으로 깔고 얼룩
+  ctx.fillStyle = S.floor
   ctx.fillRect(0, 0, W, H)
-
-  // 풀 무늬 (칸마다 조금씩): 밝은 점·풀잎·작은 꽃
+  for (const [i, c] of map.path.entries()) {
+    for (let k = 0; k < 3; k++) {
+      ctx.fillStyle = S.floorDark
+      ctx.globalAlpha = 0.35
+      ctx.beginPath()
+      ctx.ellipse((c.x + 0.15 + hash(c.x, c.y, 60 + k) * 0.7) * cell, (c.y + 0.3 + hash(c.x, c.y, 70 + k) * 0.6) * cell, 3 + hash(c.x, c.y, 80 + k) * 4, 1.6 + hash(c.x, c.y, 90 + k) * 1.6, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+    if (hash(c.x, c.y, 50 + i) < 0.5) {
+      ctx.fillStyle = S.pebble
+      ctx.beginPath()
+      ctx.ellipse((c.x + 0.3 + hash(c.x, c.y, 51) * 0.4) * cell, (c.y + 0.35 + hash(c.x, c.y, 52) * 0.4) * cell, 2.6, 1.8, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  // 2) 블록 옆·아래 그림자 (길 쪽으로 살짝)
+  const CLIFF = cell * 0.16
+  for (let y = 0; y < map.height; y++)
+    for (let x = 0; x < map.width; x++) {
+      if (!raised(x, y)) continue
+      ctx.fillStyle = 'rgba(0,0,0,0.16)'
+      if (isPath(x, y + 1)) ctx.fillRect(x * cell, (y + 1) * cell, cell, CLIFF + cell * 0.08)
+      if (isPath(x + 1, y)) ctx.fillRect((x + 1) * cell, y * cell + cell * 0.1, cell * 0.07, cell)
+      if (isPath(x - 1, y)) ctx.fillRect(x * cell - cell * 0.07, y * cell + cell * 0.1, cell * 0.07, cell)
+    }
+  // 3) 블록 앞면(흙 절벽): 아래가 길인 칸은 아래로 CLIFF 만큼 단면
+  for (let y = 0; y < map.height; y++)
+    for (let x = 0; x < map.width; x++) {
+      if (!raised(x, y) || !isPath(x, y + 1)) continue
+      const left = isPath(x - 1, y)
+      const right = isPath(x + 1, y)
+      const x0 = x * cell
+      const y0 = (y + 1) * cell
+      const gr = ctx.createLinearGradient(0, y0, 0, y0 + CLIFF)
+      gr.addColorStop(0, S.cliff)
+      gr.addColorStop(1, S.cliffDark)
+      ctx.fillStyle = gr
+      ctx.beginPath()
+      ctx.roundRect(x0, y0 - cell * 0.2, cell, CLIFF + cell * 0.2, [0, 0, right ? cell * 0.16 : 0, left ? cell * 0.16 : 0])
+      ctx.fill()
+      // 흙 결
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)'
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      for (let k = 0; k < 3; k++) {
+        const sx = x0 + (0.15 + k * 0.3 + hash(x, y, 120 + k) * 0.1) * cell
+        ctx.moveTo(sx, y0 + CLIFF * 0.3)
+        ctx.lineTo(sx + cell * 0.08, y0 + CLIFF * 0.75)
+      }
+      ctx.stroke()
+    }
+  // 4) 블록 윗면 (풀밭): 바깥 모서리만 둥글게 — 이웃 블록끼리는 이어져 한 덩어리
+  const R = cell * 0.18
+  for (let y = 0; y < map.height; y++)
+    for (let x = 0; x < map.width; x++) {
+      if (!raised(x, y)) continue
+      const up = isPath(x, y - 1)
+      const dn = isPath(x, y + 1)
+      const lf = isPath(x - 1, y)
+      const rt = isPath(x + 1, y)
+      ctx.fillStyle = S.plateau
+      ctx.beginPath()
+      ctx.roundRect(x * cell - (lf ? 0 : 0.5), y * cell - (up ? 0 : 0.5), cell + (lf ? 0 : 0.5) + (rt ? 0 : 0.5), cell + (up ? 0 : 0.5) + (dn ? 0 : 0.5), [up && lf ? R : 0, up && rt ? R : 0, dn && rt ? R : 0, dn && lf ? R : 0])
+      ctx.fill()
+    }
+  // 윗면 가장자리: 길과 닿는 변에 진한 테두리 + 안쪽 밝은 줄
+  for (let y = 0; y < map.height; y++)
+    for (let x = 0; x < map.width; x++) {
+      if (!raised(x, y)) continue
+      const x0 = x * cell
+      const y0 = y * cell
+      ctx.lineCap = 'round'
+      const edge = (ax: number, ay: number, bx: number, by: number, light: boolean) => {
+        ctx.strokeStyle = S.plateauEdge
+        ctx.lineWidth = 2.4
+        ctx.beginPath()
+        ctx.moveTo(ax, ay)
+        ctx.lineTo(bx, by)
+        ctx.stroke()
+        if (light) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.moveTo(ax, ay + 3)
+          ctx.lineTo(bx, by + 3)
+          ctx.stroke()
+        }
+      }
+      const i = R * 0.9
+      if (isPath(x, y - 1)) edge(x0 + (isPath(x - 1, y) ? i : 0), y0 + 1, x0 + cell - (isPath(x + 1, y) ? i : 0), y0 + 1, true)
+      if (isPath(x, y + 1)) edge(x0 + (isPath(x - 1, y) ? i : 0), y0 + cell - 1, x0 + cell - (isPath(x + 1, y) ? i : 0), y0 + cell - 1, false)
+      if (isPath(x - 1, y)) edge(x0 + 1, y0 + (isPath(x, y - 1) ? i : 0), x0 + 1, y0 + cell - (isPath(x, y + 1) ? i : 0), false)
+      if (isPath(x + 1, y)) edge(x0 + cell - 1, y0 + (isPath(x, y - 1) ? i : 0), x0 + cell - 1, y0 + cell - (isPath(x, y + 1) ? i : 0), false)
+    }
+  // 5) 윗면 무늬 (풀잎·꽃 / 눈 결·얼음 결정) + 배치 못 하는 칸(block)엔 덤불·나무
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
-      if (map.tiles[y]![x] === 'path') continue
+      if (!raised(x, y)) continue
+      ctx.fillStyle = S.plateauDark
+      ctx.globalAlpha = 0.5
+      ctx.beginPath()
+      ctx.ellipse((x + 0.3 + hash(x, y, 7) * 0.4) * cell, (y + 0.3 + hash(x, y, 8) * 0.4) * cell, cell * 0.16, cell * 0.08, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.globalAlpha = 1
       for (let k = 0; k < 3; k++) {
         const px = (x + 0.15 + hash(x, y, k) * 0.7) * cell
         const py = (y + 0.15 + hash(x, y, k + 9) * 0.7) * cell
@@ -118,7 +244,6 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
         ctx.lineWidth = 1.6
         ctx.beginPath()
         if (ice) {
-          // 눈 더미 결: 짧은 곡선 + 반짝 점
           ctx.arc(px, py + 2, 4, Math.PI * 1.1, Math.PI * 1.9)
           ctx.stroke()
           ctx.fillStyle = 'rgba(255,255,255,0.95)'
@@ -133,60 +258,40 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
         ctx.lineTo(px + 3, py - 2)
         ctx.stroke()
       }
-      if (ice && hash(x, y, 31) < 0.22) {
-        // 얼음 결정 (작은 눈송이)
-        const px = (x + 0.2 + hash(x, y, 32) * 0.6) * cell
-        const py = (y + 0.2 + hash(x, y, 33) * 0.6) * cell
-        ctx.strokeStyle = 'rgba(100,170,215,0.85)'
-        ctx.lineWidth = 1.3
-        ctx.beginPath()
-        for (let a = 0; a < 3; a++) {
-          const ang = (a * Math.PI) / 3
-          ctx.moveTo(px - Math.cos(ang) * 4, py - Math.sin(ang) * 4)
-          ctx.lineTo(px + Math.cos(ang) * 4, py + Math.sin(ang) * 4)
-        }
-        ctx.stroke()
-      } else if (hash(x, y, 31) < 0.22) {
+      if (map.tiles[y]![x] === 'block') {
+        drawBush(ctx, (x + 0.5) * cell, (y + 0.58) * cell, cell * 0.34, S, ice, hash(x, y, 200))
+        continue
+      }
+      if (!ice && hash(x, y, 31) < 0.22) {
         const px = (x + 0.2 + hash(x, y, 32) * 0.6) * cell
         const py = (y + 0.2 + hash(x, y, 33) * 0.6) * cell
         ctx.fillStyle = ['#fff59d', '#f8bbd0', '#ffffff'][Math.floor(hash(x, y, 34) * 3)]!
-        for (let a = 0; a < 5; a++) {
+        for (let a2 = 0; a2 < 5; a2++) {
           ctx.beginPath()
-          ctx.arc(px + Math.cos((a * Math.PI * 2) / 5) * 2.4, py + Math.sin((a * Math.PI * 2) / 5) * 2.4, 1.8, 0, Math.PI * 2)
+          ctx.arc(px + Math.cos((a2 * Math.PI * 2) / 5) * 2.4, py + Math.sin((a2 * Math.PI * 2) / 5) * 2.4, 1.8, 0, Math.PI * 2)
           ctx.fill()
         }
         ctx.fillStyle = '#ffb300'
         ctx.beginPath()
         ctx.arc(px, py, 1.4, 0, Math.PI * 2)
         ctx.fill()
+      } else if (ice && hash(x, y, 31) < 0.22) {
+        const px = (x + 0.2 + hash(x, y, 32) * 0.6) * cell
+        const py = (y + 0.2 + hash(x, y, 33) * 0.6) * cell
+        ctx.strokeStyle = 'rgba(100,170,215,0.85)'
+        ctx.lineWidth = 1.3
+        ctx.beginPath()
+        for (let a2 = 0; a2 < 3; a2++) {
+          const ang = (a2 * Math.PI) / 3
+          ctx.moveTo(px - Math.cos(ang) * 4, py - Math.sin(ang) * 4)
+          ctx.lineTo(px + Math.cos(ang) * 4, py + Math.sin(ang) * 4)
+        }
+        ctx.stroke()
       }
     }
   }
-
-  // 길: 입구 가장자리 → 출구 칸 가운데까지 굵고 둥근 선 (테두리 → 흙 → 가운데 밝은 줄)
-  const pts: { x: number; y: number }[] = []
-  for (let dist = 0; dist <= map.length; dist += 250) pts.push(positionAt(map, dist))
-  pts.push(positionAt(map, map.length))
-  const road = (width: number, color: string) => {
-    ctx.strokeStyle = color
-    ctx.lineWidth = width
-    ctx.lineJoin = 'round'
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    pts.forEach((p, i) => (i ? ctx.lineTo(p.x * cell, p.y * cell) : ctx.moveTo(p.x * cell, p.y * cell)))
-    ctx.stroke()
-  }
-  road(cell * 0.86, S.roadEdge)
-  road(cell * 0.74, S.roadFill)
-  road(cell * 0.3, S.roadLine)
-  // 길 위 작은 돌멩이
-  for (const [i, c] of map.path.entries()) {
-    if (hash(c.x, c.y, 50 + i) > 0.55) continue
-    ctx.fillStyle = S.pebble
-    ctx.beginPath()
-    ctx.ellipse((c.x + 0.3 + hash(c.x, c.y, 51) * 0.4) * cell, (c.y + 0.3 + hash(c.x, c.y, 52) * 0.4) * cell, 2.6, 1.8, 0, 0, Math.PI * 2)
-    ctx.fill()
-  }
+  // (예전 부드러운 길 선은 뺌 — 길은 블록 사이 꺼진 흙바닥으로 보임)
+  void positionAt
 
   if (mode === 'prepare') {
     // 배치 칸 네모 (둥근 모서리, 반투명)
@@ -197,9 +302,11 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
         ctx.strokeStyle = S.slotLine
         ctx.lineWidth = 1.5
         ctx.beginPath()
-        ctx.roundRect(x * cell + 4, y * cell + 4, cell - 8, cell - 8, 7)
+        ctx.setLineDash([5, 4])
+        ctx.roundRect(x * cell + 6, y * cell + 6, cell - 12, cell - 12, 8)
         ctx.fill()
         ctx.stroke()
+        ctx.setLineDash([])
       }
     }
     // 길 방향 화살표 (두 칸마다)
@@ -295,6 +402,86 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
     cache.delete(oldest)
   }
   return cv
+}
+
+type Skin = (typeof SKINS)[keyof typeof SKINS]
+/** 덤불 하나 (동글동글 3덩이) · 얼음이면 눈 덮인 전나무 */
+function drawBush(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, S: Skin, ice: boolean, h: number) {
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'
+  ctx.beginPath()
+  ctx.ellipse(x, y + r * 0.75, r * 1.1, r * 0.32, 0, 0, Math.PI * 2)
+  ctx.fill()
+  if (ice) {
+    // 눈 덮인 전나무
+    ctx.fillStyle = '#6d4c41'
+    ctx.fillRect(x - r * 0.12, y + r * 0.2, r * 0.24, r * 0.5)
+    for (let k = 0; k < 3; k++) {
+      const ty = y - r * 0.9 + k * r * 0.45
+      const w = r * (0.55 + k * 0.28)
+      ctx.fillStyle = S.bush
+      ctx.beginPath()
+      ctx.moveTo(x, ty - r * 0.35)
+      ctx.lineTo(x + w, ty + r * 0.45)
+      ctx.lineTo(x - w, ty + r * 0.45)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = S.bushLight
+      ctx.beginPath()
+      ctx.moveTo(x, ty - r * 0.35)
+      ctx.lineTo(x + w * 0.55, ty + r * 0.05)
+      ctx.lineTo(x - w * 0.55, ty + r * 0.05)
+      ctx.closePath()
+      ctx.fill()
+    }
+    return
+  }
+  const blobs = [
+    [-0.45, 0.15, 0.62],
+    [0.45, 0.12, 0.6],
+    [0, -0.25, 0.72],
+  ] as const
+  for (const [dx, dy, rr] of blobs) {
+    ctx.fillStyle = S.bushDark
+    ctx.beginPath()
+    ctx.arc(x + dx * r, y + dy * r + r * 0.08, rr * r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  for (const [dx, dy, rr] of blobs) {
+    ctx.fillStyle = S.bush
+    ctx.beginPath()
+    ctx.arc(x + dx * r, y + dy * r, rr * r * 0.92, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = S.bushLight
+    ctx.beginPath()
+    ctx.arc(x + dx * r - rr * r * 0.25, y + dy * r - rr * r * 0.3, rr * r * 0.35, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  if (h < 0.35) {
+    // 빨간 열매 몇 개
+    ctx.fillStyle = '#e53935'
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath()
+      ctx.arc(x + (k - 1) * r * 0.4, y - r * 0.05 + (k % 2) * r * 0.2, r * 0.08, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+}
+
+/** 판 바깥 여백의 덤불 숲 (판 둘레를 빙 둘러 덤불이 겹겹이) */
+function drawForest(ctx: CanvasRenderingContext2D, map: GameMap, cell: number, m: number, S: Skin) {
+  const W = map.width * cell + m * 2
+  const H = map.height * cell + m * 2
+  ctx.fillStyle = S.margin
+  ctx.beginPath()
+  ctx.roundRect(0, 0, W, H, cell * 0.4)
+  ctx.fill()
+  const ice = S === SKINS.ice
+  const step = cell * 0.55
+  const spots: [number, number][] = []
+  for (let x = m * 0.4; x < W; x += step) spots.push([x, m * 0.45], [x, H - m * 0.45])
+  for (let y = m * 0.4 + step; y < H - step; y += step) spots.push([m * 0.45, y], [W - m * 0.45, y])
+  spots.sort((a, b) => a[1] - b[1])
+  for (const [i, [x, y]] of spots.entries()) drawBush(ctx, x + (hash(i, 3, 300) - 0.5) * 6, y + (hash(i, 4, 301) - 0.5) * 6, m * (0.42 + hash(i, 5, 302) * 0.12), S, ice, hash(i, 6, 303))
 }
 
 /**

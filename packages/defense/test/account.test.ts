@@ -86,8 +86,8 @@ describe('계정 (서버가 돌릴 규칙)', () => {
   })
 
   it('탄 보상 골드: 별 3·2·1·실패 = 100·80·50·5%, 이미 깬 탄은 1/10', () => {
-    expect([3, 2, 1, 0].map((k) => stageGold(50, k))).toEqual([180, 144, 90, 9])
-    expect([3, 2, 1, 0].map((k) => stageGold(50, k, true))).toEqual([18, 14, 9, 0])
+    expect([3, 2, 1, 0].map((k) => stageGold(50, k))).toEqual([240, 192, 120, 12])
+    expect([3, 2, 1, 0].map((k) => stageGold(50, k, true))).toEqual([24, 19, 12, 1])
   })
 
   it('탄 판정: 화면에서 한 칸씩 돌린 결과와 다시 돌린 결과가 같음, 열리지 않은 탄은 거절', () => {

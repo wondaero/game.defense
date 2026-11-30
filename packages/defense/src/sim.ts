@@ -31,6 +31,9 @@ import {
   PASSIVE_MONSTER_ABILITIES,
   PORTAL_CELLS,
   SIREN_SPEED_MUL,
+  BANANA_CELLS,
+  BANANA_SPEED_BP,
+  BANANA_MAX,
   SAFE_ZONE_MAX,
   type MonsterAbilityKind,
   type MonsterId,
@@ -90,6 +93,9 @@ export interface Monster {
   isClone: boolean
   /** 사이렌: 이 틱까지 이동속도 SIREN_SPEED_MUL 배 */
   sirenUntil: number
+  /** 바나나: 1.5배로 더 갈 수 있는 거리 (0 = 없음) · 마지막으로 밟은 바나나 칸 (그 칸에 있는 동안 다시 안 걸림) */
+  bananaLeft: number
+  bananaCell: number
   /** 능력별 다음 발동 가능 틱 (쿨타임) */
   abilityReadyAt: Partial<Record<MonsterAbilityKind, number>>
   /** 능력별 쓴 횟수 (마리당 횟수 제한) */
@@ -171,6 +177,8 @@ export interface WaveSim {
   obstacles: Obstacle[]
   /** 차원이동 통로: 길 칸 번호 from 에 닿으면 to 칸 가운데로 (판이 끝날 때까지) */
   portals: { from: number; to: number }[]
+  /** 바나나 껍질이 놓인 길 칸 (판 끝까지) */
+  bananas: number[]
   /** 안전공간 칸 (길 칸 번호, 판 끝까지) */
   safeZones: number[]
   /** 아군 전체 레벨업 */
@@ -246,6 +254,7 @@ export function createWave(
     units,
     obstacles: [],
     portals: [],
+    bananas: [],
     safeZones: [],
     levelBuffs: [],
     lives,
@@ -386,6 +395,8 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
     stolenUntil: 0,
     isClone: false,
     sirenUntil: 0,
+    bananaLeft: 0,
+    bananaCell: -1,
     abilityReadyAt: {},
     abilityUsed: {},
   }
@@ -457,7 +468,7 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
       }
       case 'scatter': {
         const free = freeSlots(sim)
-        if (!free.length) fired = false
+        if (!free.length || sim.bananas.length >= BANANA_MAX) fired = false
         else if (dodges(sim, u, m)) dodgedIds.push(u.inst.id)
         else {
           u.cell = free[sim.rng.int(free.length)]!
@@ -535,6 +546,14 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
           o.hypnoLeft = 0
         }
         for (const x of sim.units) x.markId = 0
+        break
+      }
+      case 'banana': {
+        // 길의 빈 칸 중 무작위 (출발·도착 칸 · 바나나 · 장애물 칸 제외, 2026-11-30 사용자). 빈 칸이 없으면 안 씀
+        const free: number[] = []
+        for (let i = 1; i < map.path.length - 1; i++) if (!sim.bananas.includes(i) && !sim.obstacles.some((o) => o.index === i)) free.push(i)
+        if (!free.length) fired = false
+        else sim.bananas.push(free[sim.rng.int(free.length)]!)
         break
       }
       case 'portal': {
@@ -743,7 +762,9 @@ export function stepWave(sim: WaveSim) {
     if (sim.tick < m.stunnedUntil || sim.tick < m.sleepUntil) continue
     const o = obstacleAt(m)
     const slow = o?.kind === 'slow' ? o.amountBp : 0
-    const speed = sim.tick < m.sirenUntil ? m.speed * SIREN_SPEED_MUL : sim.tick < m.hasteUntil ? m.speed * 2 : m.speed
+    const base = sim.tick < m.sirenUntil ? m.speed * SIREN_SPEED_MUL : sim.tick < m.hasteUntil ? m.speed * 2 : m.speed
+    // 바나나: 밟은 뒤 3칸 동안 1.5배 (질주·사이렌과 곱함)
+    const speed = m.bananaLeft > 0 ? applyBp(base, BANANA_SPEED_BP) : base
     const step = Math.max(1, speed - applyBp(speed, slow))
     if (m.hypnoLeft > 0) {
       // 최면: 뒤로 걸어감 → 다 가면 다시 앞으로
@@ -753,6 +774,15 @@ export function stepWave(sim: WaveSim) {
       continue
     }
     m.dist += step
+    if (m.bananaLeft > 0) m.bananaLeft = Math.max(0, m.bananaLeft - step)
+    if (sim.bananas.length) {
+      const ci = pathIndexAt(map, m.dist)
+      if (ci !== m.bananaCell && sim.bananas.includes(ci)) {
+        // 새 바나나를 밟음 → 전 효과는 없어지고 새로 3칸
+        m.bananaLeft = BANANA_CELLS * CELL
+        m.bananaCell = ci
+      } else if (!sim.bananas.includes(ci)) m.bananaCell = -1
+    }
     // 차원이동 통로: 입구 칸에 들어서면 출구 칸 가운데로 (앞으로 걸을 때만, 출구가 늘 앞이라 되돌아오지 않음)
     if (sim.portals.length) {
       const at = pathIndexAt(map, m.dist)
