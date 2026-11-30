@@ -479,13 +479,11 @@ function BarracksPopup(props: {
           <div className="ud-actions four">
             {STAT_GRADES.map((g) => (
               <button key={g} className={`act stat grade-${g}`} disabled={props.tickets[g] < 1} onClick={() => (STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
+                {/* 문구 (2026-11-30 사용자: 더 분명하게): 윗줄 = 어떤 티켓, 아랫줄 = 무엇이 바뀌나 */}
                 <span className="a-main">
-                  <Icon name={TICKET_ICON[g]} /> 능력치 변경
+                  <Icon name={TICKET_ICON[g]} /> 능력치 · {GRADE_SHORT[g]}
                 </span>
-                <span className="a-sub">
-                  {GRADE_SHORT[g]}
-                  {STAT_TICKET_KEEP[g] ? ` · ${STAT_TICKET_KEEP[g]}개 유지` : ' · 모두 다시'}
-                </span>
+                <span className="a-sub">{STAT_TICKET_KEEP[g] ? `${STAT_TICKET_KEEP[g]}개 남기고 ${4 - STAT_TICKET_KEEP[g]}개 새로` : '4개 모두 새로 뽑기'}</span>
                 {props.tickets[g] > 0 && <b className="badge">{badgeText(props.tickets[g])}</b>}
               </button>
             ))}
@@ -495,7 +493,7 @@ function BarracksPopup(props: {
                 <span className="a-main">
                   <Icon name="sparkle" /> 특수능력 변경
                 </span>
-                <span className="a-sub">종류·수치 다시</span>
+                <span className="a-sub">종류·수치 새로 뽑기</span>
                 {props.tickets.ability > 0 && <b className="badge">{badgeText(props.tickets.ability)}</b>}
               </button>
             ) : (
@@ -503,7 +501,7 @@ function BarracksPopup(props: {
                 <span className="a-main">
                   <Icon name="gift" /> 특수능력 부여
                 </span>
-                <span className="a-sub">하나 붙이기</span>
+                <span className="a-sub">무작위로 하나 붙이기</span>
                 {props.tickets.abilityGrant > 0 && <b className="badge">{badgeText(props.tickets.abilityGrant)}</b>}
               </button>
             )}

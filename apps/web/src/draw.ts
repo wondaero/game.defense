@@ -593,8 +593,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     }
     const atkAt = d.anim.unitAttackAt.get(u.id)
     const atkT = atkAt === undefined ? Infinity : d.anim.clock - atkAt
-    const motion = frozen ? 'frozen' : atkT < motionDuration(look.body, 'attack') ? 'attack' : 'idle'
-    const t = motion === 'attack' ? atkT : d.anim.clock + idx * 377
+    // 배치 화면(판이 안 돎)은 항상 기본 모습 — 직전 판의 공격 기록이 남아 공격 자세로 멈춰 있던 것 (2026-11-30)
+    const motion = !d.sim ? 'idle' : frozen ? 'frozen' : atkT < motionDuration(look.body, 'attack') ? 'attack' : 'idle'
+    // 배치 화면(판이 아직 안 돎)은 모두 기본 모습(첫 프레임) — 병사마다 다른 순간에 멈춰 있지 않게 (2026-11-30)
+    const t = !d.sim ? 0 : motion === 'attack' ? atkT : d.anim.clock + idx * 377
     idx++
     // 몸(헬멧 색 = 능력치 등급) + 손 도구(특수능력). 얼었을 땐 도구를 얼음 뒤에
     const foot = cy + CELL_PX * 0.42
@@ -630,7 +632,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   }
 
   // 죽는 몬스터 (die 모션 한 번)
-  for (const c of d.anim.corpses) {
+  // 배치 화면에선 안 그림 (직전 판에 쓰러진 슬라임이 출발지 등에 남아 보이던 것, 2026-11-30)
+  for (const c of d.sim ? d.anim.corpses : []) {
     const size = monsterSize(c.size)
     drawSprite(ctx, facing(c.sprite, c.flip), 'die', d.anim.clock - c.at, c.x, c.y + size * 0.42, size, c.flip)
   }

@@ -787,6 +787,8 @@ export function App() {
     setSave((sv) => (sv.lastStage === n ? sv : { ...sv, lastStage: n }))
     simRef.current = null
     fxRef.current = []
+    // 직전 판의 애니메이션 기록(쓰러진 슬라임 · 공격 시각 등)도 비움 (2026-11-30)
+    animRef.current = newAnimState()
     setSelectedId(null)
     setResult(null)
     setScreen('prepare')
