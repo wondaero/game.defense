@@ -167,6 +167,8 @@ const TIERS = [
 ]
 
 /** 특수능력 도구 (손 기준 좌표: 손 = 0,0 / 위쪽 = 음수). 오른팔과 같이 돌아감 */
+/** 금화 한 닢 (금수저 둘레) */
+const coin = (cx, cy, r, T) => circ(cx, cy, r, T('#ffca28'), { 'stroke-width': 1.8 }) + circ(cx, cy, r * 0.62, 'none', { stroke: T('#f9a825'), 'stroke-width': 1.2 }) + ell(cx - r * 0.3, cy - r * 0.35, r * 0.28, r * 0.18, '#fffde7', { 'stroke-width': 0, opacity: 0.9 })
 const TOOLS = {
   stun: { name: '뿅망치 — 스턴', draw: (T) => path('M0,2 L8,-20', 'none', { stroke: T('#ffca28'), 'stroke-width': 4 }) + `<rect x="0" y="-31" width="18" height="11" rx="4" transform="rotate(20 9 -25)" fill="${T('#e53935')}" stroke="${OUT}" stroke-width="${SW}"/>` },
   splash: { name: '폭탄 — 광역공격', draw: (T) => circ(4, -7, 8, T('#37474f')) + path('M8,-14 Q10,-20 15,-21', 'none', { stroke: T('#8d6e63'), 'stroke-width': 2 }) + star(16, -23, 4, T('#ffeb3b')) + circ(1, -10, 2, '#ffffff', { 'stroke-width': 0, opacity: 0.6 }) },
@@ -194,7 +196,18 @@ const TOOLS = {
   // 2026-11-30 spec 20 (사용자: 물음표 지팡이): 보라 지팡이 끝에 금빛 "?" 고리 + 반짝이
   random: { name: '물음표 지팡이 — 흉내내기', draw: (T) => path('M0,5 L6,-18', 'none', { stroke: T('#7e57c2'), 'stroke-width': 3.5 }) + path('M1,-22 Q-1,-36 10,-37 Q20,-37 19,-28 Q18,-22 10,-20 L8,-16', 'none', { stroke: OUT, 'stroke-width': 6.5 }) + path('M1,-22 Q-1,-36 10,-37 Q20,-37 19,-28 Q18,-22 10,-20 L8,-16', 'none', { stroke: T('#ffca28'), 'stroke-width': 3.6 }) + star(22, -40, 3.2, T('#fff59d')) },
   // 2026-11-30 spec 22: 금수저 (손에 든 금빛 숟가락)
-  goldSpoon: { name: '금수저 — 금수저', draw: (T) => path('M0,4 L6,-14', 'none', { stroke: OUT, 'stroke-width': 5.5 }) + path('M0,4 L6,-14', 'none', { stroke: T('#ffca28'), 'stroke-width': 3 }) + ell(9, -24, 6.5, 9, T('#ffca28'), { transform: 'rotate(18 9 -24)' }) + ell(7.5, -26, 2.2, 4, '#fff8e1', { 'stroke-width': 0, opacity: 0.85, transform: 'rotate(18 7.5 -26)' }) + star(18, -34, 3, T('#fff59d')) },
+  // 2026-12-01 사용자: 숟가락이 커서 봉처럼 보임 → 손에 든 돈 보따리 (입구에 작은 금수저가 꽂힘) + 아래 금화 두 닢 (사용자 "돈 보따리")
+  goldSpoon: { name: '돈 보따리 — 금수저', draw: (T) => `<g transform="translate(5 7) scale(0.92)">` +
+    // 꽂힌 금수저 (보따리 뒤)
+    path('M12,-20 L17,-33', 'none', { stroke: OUT, 'stroke-width': 4 }) + path('M12,-20 L17,-33', 'none', { stroke: T('#ffca28'), 'stroke-width': 2 }) + ell(18.2, -36, 2.8, 3.8, T('#ffca28'), { transform: 'rotate(22 18.2 -36)', 'stroke-width': 1.6 }) +
+    // 보따리 몸통 + 묶은 목 + 위로 벌어진 천
+    path('M2,-3 Q-5,-6 -3,-15 Q0,-22 6,-23 L14,-23 Q20,-22 23,-15 Q25,-6 18,-3 Z', T('#a1887f')) +
+    path('M5,-23 L3,-30 Q7,-27 10,-31 Q13,-27 17,-30 L15,-23 Z', T('#a1887f')) +
+    path('M4,-23 Q10,-20.5 16,-23', 'none', { stroke: T('#ffca28'), 'stroke-width': 2.4 }) +
+    // 금화 무늬
+    circ(10, -12, 5, T('#ffca28'), { 'stroke-width': 1.6 }) + path('M10,-15.5 L10,-8.5 M8,-14 Q12,-14 11.8,-12 Q8,-12 8.2,-10 Q12,-10 12,-10', 'none', { stroke: T('#b26a00'), 'stroke-width': 1.2 }) +
+    // 아래에 떨어진 금화 두 닢 · 반짝
+    coin(-6, -6, 3.4, T) + coin(2, 0, 2.8, T) + star(25, -26, 2.6, T('#fff59d')) + '</g>' },
   // 2026-12-01 spec 23: 위험 표지판 (노란 삼각형 + 느낌표) — 판 위 위험지역 칸에도 같은 표지판
   danger: { name: '위험 표지판 — 위험지역', draw: (T) => path('M0,5 L5,-16', 'none', { stroke: T('#8d6e63'), 'stroke-width': 3.2 }) + path('M6,-40 L20,-15 L-8,-15 Z', T('#fdd835'), { 'stroke-linejoin': 'round' }) + path('M6,-33 L6,-24', 'none', { stroke: '#212121', 'stroke-width': 2.8, 'stroke-linecap': 'round' }) + circ(6, -19.5, 1.7, '#212121', { 'stroke-width': 0 }) },
   mark: { name: '과녁 깃발 — 표적', draw: (T) => path('M0,5 L5,-18', 'none', { stroke: T('#6d4c41'), 'stroke-width': 3 }) + circ(7, -26, 10, T('#ffffff')) + circ(7, -26, 6.6, T('#e53935'), { 'stroke-width': 1.4 }) + circ(7, -26, 3.2, T('#ffffff'), { 'stroke-width': 1.2 }) + circ(7, -26, 1.2, T('#e53935'), { 'stroke-width': 0 }) },
