@@ -1674,3 +1674,5 @@ img, svg, canvas { -webkit-user-drag: none; }
 .prepare-view .face-rainbow > .rb-bg > i, .play-view .face-rainbow > .rb-bg > i { animation: none !important; }
 /* 배치 화면 아래 버튼 줄: 뒤에서 판이 계속 다시 그려져서 흐림(blur)을 매번 다시 계산 → 흐림 빼고 거의 불투명 바탕 (2026-11-30 성능) */
 .prep-bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,253,245,0.97); }
+/* 색종이 한 번만 (2026-11-30 가볍게) */
+.confetti i { animation-iteration-count: 1; }

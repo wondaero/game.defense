@@ -57,6 +57,9 @@ const failed = new Set<string>()
 const tries = new Map<string, { n: number; at: number }>()
 /** 그리려고 했는데 시트가 없던 첫 시각 (오래 기다리면 대신 그림) */
 const waitingSince = new Map<string, number>()
+/** 시트가 새로 준비되거나 비워질 때마다 +1 — 배치 화면이 "그림이 바뀌었으니 다시 그려야 함"을 알게 (2026-11-30) */
+let version = 0
+export const spriteVersion = () => version
 /** 이번 탄에서 쓰는 시트 (stageSprites 가 정함) — 여기 든 것은 안 버림 */
 let keep = new Set<string>()
 /** 한 번에 한 장씩 바꿈 (여러 장을 한꺼번에 바꾸면 그 순간 화면이 멈칫) */
@@ -198,6 +201,7 @@ function request(file: string): Promise<void> {
       })
       sheets.set(file, { ...r, used: performance.now() })
       tries.delete(file)
+      version++
       trimSheets()
     } catch {
       // 잠깐 뒤 다시 시도, 여러 번 실패하면 그만 → 그리는 쪽이 동그라미로 대신 그림 (spriteMissing)
@@ -271,6 +275,7 @@ if (typeof document !== 'undefined')
 
 // 캔버스가 통째로 지워지면(canvasMem 감시) 시트를 모두 버리고 다시 준비 — 지워진 시트는 그려도 아무것도 안 나옴
 onCanvasWipe(() => {
+  version++
   sheets.clear()
   tinted.clear()
   waitingSince.clear()

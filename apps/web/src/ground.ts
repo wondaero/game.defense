@@ -16,7 +16,7 @@ export type GroundMode = 'play' | 'prepare'
  * 예전엔 지우지 않고 계속 쌓았는데, "명장면 다시 보기" 확대 중엔 배율이 매 프레임 달라 프레임마다 새 그림(장당 4~17MB)이 생겨
  * 한 판에 수백 MB 씩 쌓였음 → 휴대폰이 느려지던 원인. 지금은 배율을 0.25 단계로 맞추고(groundScale), 부르는 쪽도 확대 중엔 "최대 확대" 한 가지 배율만 씀
  */
-const GROUND_KEEP = 3
+const GROUND_KEEP = 2 // 2026-11-30 3 → 2 (배치용·진행용 한 장씩이면 충분)
 /** 바닥 그림 배율 상한 (판 좌표 1px 당 화면 픽셀). 이보다 크게 확대하면 그림을 늘려 씀 */
 const GROUND_MAX_SCALE = 4
 const cache = new Map<string, HTMLCanvasElement>()

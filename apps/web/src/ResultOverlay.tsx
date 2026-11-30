@@ -9,7 +9,8 @@ import { stageName } from './format.ts'
 const CONFETTI_COLORS = ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#2979ff', '#d500f9', '#ffffff']
 
 /** 색종이 조각 위치·색은 매번 같게 (화면이 다시 그려져도 안 튀게) */
-const confetti = Array.from({ length: 46 }, (_, i) => {
+// 2026-11-30 가볍게 (사용자): 46 → 24개, 한 번만 떨어짐
+const confetti = Array.from({ length: 24 }, (_, i) => {
   const r = (k: number) => (((i + 1) * 9301 + k * 49297) % 233280) / 233280
   return {
     left: r(1) * 100,

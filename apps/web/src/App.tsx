@@ -43,7 +43,7 @@ import {
   type WaveSim,
 } from '@def/defense'
 import { CELL_PX, draw, monsterScreenPos, monsterSprite, newAnimState, PAD, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
-import { motionDuration, spriteCacheStats, stageSprites, spritesReady } from './sprites.ts'
+import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
@@ -306,6 +306,8 @@ export function App() {
     let timeAt = 0
     // 개발자 모드 성능 표시: 1초마다 프레임 수 · 한 프레임 계산 시간 평균
     let perfFrames = 0
+    /** 배치 화면에서 마지막으로 그렸을 때의 재료 (같으면 안 그림) */
+    let prepDrawn: { placements: unknown; sel: unknown; hover: unknown; stage: number; w: string; sv: number; at: number } | null = null
     let perfCost = 0
     let perfAt = last
     const loop = (realNow: number) => {
@@ -409,6 +411,14 @@ export function App() {
         setLeaked(shown.leaked)
       }
       fxRef.current = fxRef.current.filter((f) => now - f.born < f.life)
+      // 배치 화면은 움직임을 멈추고, 바뀐 게 있을 때만 다시 그림 (2026-11-30 사용자: 자원 1번).
+      // 바뀌는 것 = 배치 · 고른 병사 · 마우스 칸 · 탄 · 화면 폭 · 그림 준비 상태. 혹시 몰라 1초마다 한 번은 그림
+      if (L.screen === 'prepare') {
+        const sv = spriteVersion()
+        const p = prepDrawn
+        if (p && p.placements === L.placements && p.sel === L.selectedId && p.hover === L.hover && p.stage === L.stageNo && p.w === wantWidth && p.sv === sv && realNow - p.at < 1000) return
+        prepDrawn = { placements: L.placements, sel: L.selectedId, hover: L.hover, stage: L.stageNo, w: wantWidth, sv, at: realNow }
+      } else prepDrawn = null
       // (now = 화면 시간: 연출 중엔 느리게)
       // 판은 논리 크기(W×H)로 그리고, 화면이 좁으면 CSS(max-width:100%)로 줄어든다.
       // 실제 표시 폭 × dpr 로 비트맵을 다시 잡아서 줄어들어도 흐려지지 않게.
@@ -446,7 +456,9 @@ export function App() {
       const s = L.screen === 'prepare' ? null : simRef.current
       const anim = animRef.current
       // 애니메이션 시계: 진행 중엔 게임 시간(일시정지·배속 따라감), 준비 화면은 실제 시간
-      anim.clock = s ? (s.tick - 1 + (s.done ? 1 : Math.min(1, accRef.current / tickMs))) * tickMs + clockOffRef.current : now
+      // 배치 화면은 시계를 0 에 고정 → 블랙홀·숨쉬기·깃발 등이 멈춘 모습
+      const still = L.screen === 'prepare'
+      anim.clock = s ? (s.tick - 1 + (s.done ? 1 : Math.min(1, accRef.current / tickMs))) * tickMs + clockOffRef.current : still ? 0 : now
       anim.corpses = anim.corpses.filter((c) => anim.clock - c.at < motionDuration(c.sprite, 'die') + 100)
       draw(ctx, {
         anim,
@@ -459,7 +471,7 @@ export function App() {
         selectedId: L.selectedId,
         hover: L.screen === 'prepare' ? L.hover : null,
         fx: fxRef.current,
-        now,
+        now: still ? 0 : now,
         theme: stageTheme(L.stageNo),
         // 미리 그려 두는 그림(바닥·글자)의 해상도. 확대 연출 중엔 "최대 확대" 한 가지로 고정
         // — 확대 배율을 그대로 쓰면 프레임마다 값이 달라 바닥 그림을 프레임마다 새로 만들게 됨 (예전에 메모리가 쌓이던 원인)
