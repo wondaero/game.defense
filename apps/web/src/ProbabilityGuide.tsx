@@ -11,6 +11,7 @@ import {
   REPLAY_TICKET_DIV,
   STAR_GOLD_BP,
   STAR_TICKET_BP,
+  LUCKY_GOLD_BP,
   STAT_TICKET_ABILITY_BP,
   STAT_TIERS,
   statTier,
@@ -127,10 +128,11 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
           <li>
             골드 = 기본 골드 × 별 배율
             <ul>
-              <li>기본 골드 = 2 × (10 + 탄 번호), 예) 50탄 120</li>
+              <li>기본 골드 = 3 × (10 + 탄 번호), 예) 50탄 180</li>
               <li>{stars.map((s, i) => `${s} ${pct(STAR_GOLD_BP[i]!)}`).reverse().join(' · ')}</li>
               <li>리클리어(이미 깬 탄)는 1/{REPLAY_GOLD_DIV}</li>
               <li>우두머리 탄을 처음 깨면 +{BOSS_FIRST_CLEAR_GOLD}</li>
+              <li>깨면 {pct(LUCKY_GOLD_BP)} 확률로 골드 2배 (우두머리 +{BOSS_FIRST_CLEAR_GOLD} 은 그대로)</li>
             </ul>
           </li>
           <li>

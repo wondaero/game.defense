@@ -68,26 +68,26 @@ describe('계정 (서버가 돌릴 규칙)', () => {
       firstGold = j.value.reward.gold
       if (j.value.reward.ticket) tickets++
     }
-    expect(firstGold).toBe(stageGold(1, 3))
-    // 1탄은 ★★★ → 15% (300번 중 약 45)
-    expect(tickets).toBeGreaterThan(25)
-    expect(tickets).toBeLessThan(70)
+    expect([stageGold(1, 3), stageGold(1, 3) * 2]).toContain(firstGold) // 5% 는 골드 2배
+    // 1탄은 ★★★ → 30% (300번 중 약 90)
+    expect(tickets).toBeGreaterThan(60)
+    expect(tickets).toBeLessThan(125)
     const again = { ...acc, best: 1, stars: { 1: 3 } }
     let againTickets = 0
     for (let i = 0; i < 3000; i++) {
       const j = judgeStage(cfg, again, { stageNo: 1, placements, seed: 7 }, new Rng(createRngState(i)))
       if (!j.ok) throw new Error()
-      expect(j.value.reward.gold).toBe(stageGold(1, 3, true))
+      expect(j.value.reward.gold).toBe(stageGold(1, 3, true) * (j.value.reward.luckyGold ? 2 : 1))
       if (j.value.reward.ticket) againTickets++
     }
-    // 다시 깬 탄 ★★★: 1.5% (3000번 중 약 45)
-    expect(againTickets).toBeGreaterThan(20)
-    expect(againTickets).toBeLessThan(75)
+    // 다시 깬 탄 ★★★: 3% (3000번 중 약 90)
+    expect(againTickets).toBeGreaterThan(55)
+    expect(againTickets).toBeLessThan(130)
   })
 
   it('탄 보상 골드: 별 3·2·1·실패 = 100·80·50·5%, 이미 깬 탄은 1/10', () => {
-    expect([3, 2, 1, 0].map((k) => stageGold(50, k))).toEqual([120, 96, 60, 6])
-    expect([3, 2, 1, 0].map((k) => stageGold(50, k, true))).toEqual([12, 9, 6, 0])
+    expect([3, 2, 1, 0].map((k) => stageGold(50, k))).toEqual([180, 144, 90, 9])
+    expect([3, 2, 1, 0].map((k) => stageGold(50, k, true))).toEqual([18, 14, 9, 0])
   })
 
   it('탄 판정: 화면에서 한 칸씩 돌린 결과와 다시 돌린 결과가 같음, 열리지 않은 탄은 거절', () => {

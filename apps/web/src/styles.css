@@ -1641,3 +1641,9 @@ img, svg, canvas { -webkit-user-drag: none; }
 .title-settings-modal .install-section h3 { font-size: 14px; margin: 4px 0; }
 /* 타이틀 배경 = 풀밭 (2026-11-30 사용자): 스테이지 지도와 같은 초록 + 은은한 점무늬 */
 .title-screen { background-color: #6aaa4e; background-image: radial-gradient(rgba(255,255,255,0.09) 1.3px, transparent 1.6px), linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0.08)); background-size: 22px 22px, 100% 100%; }
+
+/* 슬라임 기술 동그라미 안 글자: 잉크 기준 가운데 (2026-11-30, Icon.tsx inkOffset) */
+.mon-ab-glyph { display: block; line-height: 1; }
+
+/* 골드 2배 행운 뱃지 (2026-11-30) */
+.result-reward .rg-badges i.lucky-gold { background: linear-gradient(90deg, #ffb300, #ff6f00); }

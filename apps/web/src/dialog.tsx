@@ -3,6 +3,7 @@
  * 어디서든 `await showAlert('…')`, `if (await showConfirm({ … })) …` 로 부름. 창은 main.tsx 의 <DialogHost /> 가 그림
  */
 import { useEffect, useState } from 'react'
+import { useBackClose } from './backClose.ts'
 
 interface Req {
   title?: string
@@ -40,11 +41,13 @@ export function DialogHost() {
     }
   }, [])
   const cur = list[0]
-  if (!cur) return null
   const close = (v: boolean) => {
-    cur.resolve(v)
+    cur?.resolve(v)
     setList((l) => l.slice(1))
   }
+  // 뒤로 가기 = 취소 (취소 버튼이 없는 알림은 확인)
+  useBackClose(!!cur, () => close(!cur?.cancel))
+  if (!cur) return null
   return (
     <div className="modal-backdrop dialog-back" onClick={() => cur.cancel && close(false)}>
       <div className="modal dialog" role="alertdialog" onClick={(e) => e.stopPropagation()}>

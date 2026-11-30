@@ -1,6 +1,7 @@
 import { showAlert } from './dialog.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { useState, type ReactNode } from 'react'
+import { useBackClose } from './backClose.ts'
 import {
   MERGE_COST,
   STAT_KEY_NAMES,
@@ -74,6 +75,7 @@ export function Barracks(props: {
   const { units, tickets } = account
   const [mode, setMode] = useState<Mode>(null)
   const [popup, setPopup] = useState<Popup>(null)
+  useBackClose(!!popup, () => setPopup(null))
   const [busy, setBusy] = useState(false)
   const shown = viewRoster(cfg, units, props.view)
 
@@ -343,6 +345,7 @@ export function UnitDetail({ u, cfg, keep }: { u: UnitInstance; cfg: DefenseConf
 /** 합성 확인 창: 넣는 병사 목록 · 누르면 그 위에 병사 자세히 창이 겹쳐 뜸 (2026-11-29) */
 function MergeConfirm({ units: list, target, cfg, onClose, onMerge }: { units: UnitInstance[]; target: TicketKind; cfg: DefenseConfig; onClose: () => void; onMerge: () => void }) {
   const [pick, setPick] = useState<UnitInstance | null>(null)
+  useBackClose(!!pick, () => setPick(null))
   // 아까운 병사(파랑 이상 · 특수능력 있음)가 섞였으면 한 번 더 알려 줌
   const precious = list.filter((u) => statTier(cfg, u).tier >= 4 || u.ability)
   const n = list.length / MERGE_COST[target]
@@ -413,6 +416,7 @@ function DrawnMany({ units, bonus, cfg, onClose }: { units: UnitInstance[]; bonu
   const [view, setView] = useState<RosterView>({ filter: 'all', sort: 'score' })
   // 목록에서 누른 병사 → 그 위에 자세히 창이 겹쳐 뜸 (2026-11-29)
   const [pick, setPick] = useState<UnitInstance | null>(null)
+  useBackClose(!!pick, () => setPick(null))
   const list = viewRoster(cfg, units, view)
   return (
     <>

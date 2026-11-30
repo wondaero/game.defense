@@ -349,10 +349,44 @@ export function Icon({ name, size = '1.15em', className = '', title }: { name: I
 }
 
 /** 슬라임 능력 표시: 능력 색 동그라미 + 흰 기호 (도감·배치·자세히 창 공통, 2026-11-28) */
+/**
+ * 글자 잉크를 동그라미 정가운데로 (2026-11-30 사용자): 기호(✧ ↯ ★ ! 등)는 글꼴마다 그림이 글자 칸 안에서 치우쳐 있어
+ * flex 가운데 정렬만으론 어긋남 → 캔버스로 실제 잉크 범위를 한 번 재서(글자마다 기억) 그만큼 옮김 (단위 em)
+ */
+const inkCache = new Map<string, { dx: number; dy: number }>()
+let inkCtx: CanvasRenderingContext2D | null = null
+function inkOffset(ch: string): { dx: number; dy: number } {
+  const hit = inkCache.get(ch)
+  if (hit) return hit
+  let out = { dx: 0, dy: 0 }
+  try {
+    inkCtx ??= document.createElement('canvas').getContext('2d')
+    if (inkCtx) {
+      const family = getComputedStyle(document.body).fontFamily || 'sans-serif'
+      inkCtx.font = `900 100px ${family}`
+      inkCtx.textBaseline = 'alphabetic'
+      inkCtx.textAlign = 'left'
+      const m = inkCtx.measureText(ch)
+      const inkX = (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2
+      const inkY = (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2
+      const boxY = (m.fontBoundingBoxDescent - m.fontBoundingBoxAscent) / 2
+      if (Number.isFinite(inkX) && Number.isFinite(inkY) && Number.isFinite(boxY)) out = { dx: (m.width / 2 - inkX) / 100, dy: (boxY - inkY) / 100 }
+    }
+  } catch {
+    /* 못 재면 그대로 */
+  }
+  inkCache.set(ch, out)
+  return out
+}
+
 export function MonAbIcon({ kind, size = 18 }: { kind: MonsterAbilityKind; size?: number }) {
+  const ch = MONSTER_ABILITIES[kind].icon
+  const o = inkOffset(ch)
   return (
     <span className="mon-ab-icon" style={{ width: size, height: size, fontSize: size * 0.6, background: MON_AB_COLOR[kind] }} title={MONSTER_ABILITIES[kind].name}>
-      {MONSTER_ABILITIES[kind].icon}
+      <span className="mon-ab-glyph" style={{ transform: `translate(${o.dx.toFixed(3)}em, ${o.dy.toFixed(3)}em)` }}>
+        {ch}
+      </span>
     </span>
   )
 }

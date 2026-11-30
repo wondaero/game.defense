@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useBackClose } from './backClose.ts'
 import { Icon } from './Icon.tsx'
 
 /**
@@ -7,6 +8,7 @@ import { Icon } from './Icon.tsx'
  */
 export function Title({ onStart, settings }: { onStart: () => void; settings: ReactNode }) {
   const [open, setOpen] = useState(false)
+  useBackClose(open, () => setOpen(false))
   return (
     <div className="title-screen">
       {/* 배경 그림은 나중에 사용자가 입힘 (2026-11-29) — 지금은 바탕색만 */}

@@ -1,4 +1,5 @@
 import { showAlert, showConfirm } from './dialog.tsx'
+import { handleBackClose, useBackClose } from './backClose.ts'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -195,6 +196,22 @@ export function App() {
       infoPauseRef.current = null
     }
   }
+  // 팝업이 열렸을 때 뒤로 가기 = 그 팝업만 닫기 (2026-11-30 사용자, backClose.ts)
+  useBackClose(!!monsterInfo, closeInfo)
+  useBackClose(!!unitInfo, closeInfo)
+  useBackClose(!!shopInfo, () => setShopInfo(null))
+  useBackClose(askAuto, () => setAskAuto(false))
+  useBackClose(askClear, () => setAskClear(false))
+  useBackClose(devAsk, () => setDevAsk(false))
+  useBackClose(showSprites, () => setShowSprites(false))
+  /** 안전장치 (2026-11-30): 화면이 바뀌거나 다른 탄에 들어가면 열려 있던 팝업을 모두 닫음 */
+  const closeAllPopups = () => {
+    closeInfo()
+    setShopInfo(null)
+    setAskAuto(false)
+    setAskClear(false)
+    setDevAsk(false)
+  }
   /** 화면 버튼으로 탄 고르기에 돌아가는 중 (history.back 뒤 popstate 에서 묻지 않고 이동) */
   const leavingRef = useRef(false)
   /** 게임 종료 확인 뒤 뒤로 가는 중 (그 popstate 는 다시 묻지 않음) */
@@ -248,6 +265,8 @@ export function App() {
   const finaleRef = useRef<{ start: number; endTick: number; x: number; y: number; tailFrom: number | null } | null>(null)
   /** 판을 다시 만들 재료 (엔진이 결정적 → 같은 재료·씨앗이면 같은 판). 연출 때 1초 앞으로 되감는 데 씀 */
   const replayRef = useRef<Parameters<typeof createWave> | null>(null)
+  /** 마지막으로 연출을 보여 준 틱 (같은 순간을 두 번 보여 주지 않게) */
+  const finaleDoneTickRef = useRef(-1)
   /** 화면 시간(효과·애니메이션용): 연출 중엔 느리게 흐름 */
   const vNowRef = useRef(performance.now())
   /** 연출 중 느리게 흐른 시간만큼 애니메이션 시계에 더함 */
@@ -325,6 +344,12 @@ export function App() {
           clockOffRef.current += dt * FINALE_SLOW
         }
         if (finT >= 1) {
+          // 화면을 눌러 건너뛴 경우 되감은 판이 아직 그 순간 전 → 그 순간까지 바로 돌려 둠 (2026-11-30 버그: 안 돌려 두면 다시 그 순간이 와서 연출이 또 시작 → 누를 때마다 무한 반복)
+          while (sim.tick < fin.endTick && !sim.done) {
+            stepWave(sim)
+            collectFx(sim, now)
+          }
+          finaleDoneTickRef.current = fin.endTick
           finaleRef.current = null
           accRef.current = 0
           if (sim.done) finishStage(sim)
@@ -337,7 +362,8 @@ export function App() {
           collectFx(sim, now)
           // 결정적 순간이면: 같은 재료로 판을 새로 만들어 1초 전까지 돌려 둠 → 그 1초를 느리게 다시
           // (판 하나를 처음부터 다시 계산해도 2~5ms — npm run perf 로 잼. 따로 상태를 복사해 둘 필요 없음)
-          const f = getSoundPrefs().replay ? finaleSpot(sim) : null
+          // 이미 보여 준 순간(같은 틱)은 다시 안 함
+          const f = getSoundPrefs().replay && sim.tick > finaleDoneTickRef.current ? finaleSpot(sim) : null
           if (f && replayRef.current) {
             const endTick = sim.tick
             const fresh = createWave(...replayRef.current)
@@ -674,10 +700,13 @@ export function App() {
 
   useEffect(() => {
     const onPop = () => {
+      // 팝업이 열려 있으면 그 팝업만 닫고 끝 (화면은 그대로)
+      if (handleBackClose()) return
       const sc = live.current.screen
       if (leavingRef.current || sc === 'prepare' || sc === 'result' || sc === 'bench') {
         leavingRef.current = false
         setAskLeave(null)
+        closeAllPopups()
         live.current.screen = 'select'
         setScreen('select')
         return
@@ -730,6 +759,7 @@ export function App() {
   }
 
   const openStage = (n: number) => {
+    closeAllPopups()
     enterSubScreen()
     setStageNo(n)
     setSave((sv) => (sv.lastStage === n ? sv : { ...sv, lastStage: n }))
@@ -757,6 +787,7 @@ export function App() {
     animRef.current = newAnimState()
     accRef.current = 0
     finaleRef.current = null
+    finaleDoneTickRef.current = -1
     clockOffRef.current = 0
     fxRef.current = []
     leakedRef.current = 0
@@ -1676,6 +1707,7 @@ const SHOP_ITEMS: { kind: TicketKind; icon: IconName; desc: string; detail: stri
 function DevSnapshots({ api }: { api: GameApi }) {
   const [list, setList] = useState<DevSnapshot[]>(() => api.dev?.snapshots() ?? [])
   const [ask, setAsk] = useState<DevSnapshot | null>(null)
+  useBackClose(!!ask, () => setAsk(null))
   if (!api.dev) return null
   const fmt = (iso: string) => {
     const d = new Date(iso)
@@ -1745,6 +1777,7 @@ function DevSnapshots({ api }: { api: GameApi }) {
 function DevCodeModal({ onClose, onOk }: { onClose: () => void; onOk: () => void }) {
   const [v, setV] = useState('')
   const [bad, setBad] = useState(false)
+  useBackClose(true, onClose)
   const submit = () => {
     if (devCodeOk(v)) onOk()
     else {

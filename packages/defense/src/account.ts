@@ -221,12 +221,13 @@ export interface StageReport {
  * 탄 보상 (2026-11-28 사용자 결정):
  * - 골드 = 기본 × 별 배율(★★★ 100% · ★★ 80% · ★ 50% · 실패 5%)
  * - 이미 깬 탄이면 그 1/10 (★★★ 다시 깸 10% · 실패 0.5%)
- * - 기본 = 2 × (10 + 탄 번호) (*임시*, 예전 "처음 깸" 금액과 같게) → 50탄 처음 ★★★ 120
+ * - 기본 = 3 × (10 + 탄 번호) (2026-11-30 사용자: 1.5배 — 예전 2 ×) → 50탄 처음 ★★★ 180
+ * - 깨면 LUCKY_GOLD_BP(5%) 확률로 골드 2배 (우두머리 +100 은 고정, 2배 안 됨)
  * - 처음 깬 탄은 + 낮은 확률로 권 1장 (어느 탄이든 같은 확률). 내림 (작은 탄의 실패는 0 일 수 있음)
  */
 export const CURRENCY_NAME = '골드'
 /** 기본 골드 = 처음 ★★★ 로 깼을 때 */
-export const stageBaseGold = (n: number) => 2 * (10 + n)
+export const stageBaseGold = (n: number) => 3 * (10 + n)
 /** 별 개수별 골드 배율 (basis point): [실패, ★, ★★, ★★★] */
 export const STAR_GOLD_BP: readonly number[] = [500, 5000, 8000, 10_000]
 /** 이미 깬 탄을 다시 할 때 나누는 수 */
@@ -234,8 +235,10 @@ export const REPLAY_GOLD_DIV = 10
 /** 별 · 처음 여부에 따른 골드 (내림) */
 export const stageGold = (n: number, stars = 3, replay = false) =>
   Math.floor((stageBaseGold(n) * STAR_GOLD_BP[Math.max(0, Math.min(3, stars))]!) / 10_000 / (replay ? REPLAY_GOLD_DIV : 1))
-/** 처음 깬 탄에서 권이 나올 확률 — 별 개수별 (basis point): [실패, ★ 5%, ★★ 10%, ★★★ 15%] (2026-11-28) */
-export const STAR_TICKET_BP: readonly number[] = [0, 500, 1000, 1500]
+/** 처음 깬 탄에서 권이 나올 확률 — 별 개수별 (basis point): [실패, ★ 10%, ★★ 20%, ★★★ 30%] (2026-11-30 사용자: 2배, 예전 5/10/15%) */
+export const STAR_TICKET_BP: readonly number[] = [0, 1000, 2000, 3000]
+/** 깨면 이 확률로 탄 골드 2배 (2026-11-30 사용자, 우두머리 +100 은 그대로) */
+export const LUCKY_GOLD_BP = 500
 /** 우두머리 탄(10·20·30…)을 처음 깨면 골드 추가 (별 상관없이, 2026-11-28) */
 export const BOSS_FIRST_CLEAR_GOLD = 100
 /** 다시 깬 탄의 권 확률 = 처음의 1/이만큼 (2026-11-28) */
@@ -258,6 +261,8 @@ export interface StageReward {
   /** 티켓이 나온 까닭: luck = 별 확률 · boss = 우두머리 탄 첫 클리어 확정 (2026-11-29) */
   ticketReason: 'luck' | 'boss' | null
   firstClear: boolean
+  /** 골드 2배 행운 (2026-11-30) */
+  luckyGold?: boolean
 }
 
 /** ⚠ 시험용 스위치 (2026-11-29): true 면 탄을 깰 때마다 능력치 변경 티켓(최상급) 확정. 난수는 그대로 굴려서 끄면 원래 흐름 */
@@ -296,7 +301,9 @@ function rollStageReward(acc: Account, n: number, cleared: boolean, stars: numbe
   // ⚠ 시험용 (2026-11-29 사용자): 깨면 무조건 최상급 티켓 — 시험 끝나면 false 로 되돌릴 것
   if (TEST_FORCE_TOP_TICKET) ticket = 'statTop'
   const bossBonus = firstClear && n % 10 === 0 ? BOSS_FIRST_CLEAR_GOLD : 0
-  return { gold: stageGold(n, stars, replay) + bossBonus, bossBonus, ticket, ticketReason, firstClear }
+  // 골드 2배 행운 (5%, 2026-11-30 사용자) — 탄 골드만 2배, 우두머리 +100 은 고정
+  const luckyGold = rng.int(10_000) < LUCKY_GOLD_BP
+  return { gold: stageGold(n, stars, replay) * (luckyGold ? 2 : 1) + bossBonus, bossBonus, ticket, ticketReason, firstClear, luckyGold }
 }
 
 export type StageJudgement = WaveResult & { bossLeaked: boolean; newBest: boolean; reward: StageReward }
