@@ -62,6 +62,8 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       return { main: [chance(t.frenzy.chanceBp), ` 확률로 ${sec(FRENZY_MS)}초 동안 공속 2배 · 민첩 2배`], notes: [['쿨타임 ', o(t.frenzy.cooldownMs, a.cooldownMs, sec, '초')]] }
     case 'hawkeye':
       return { main: ['사거리 +', o(t.hawkeye.plus, a.plus, String)], notes: [['항상'], ['봉인되면 원래 사거리']] }
+    case 'goldSpoon':
+      return { main: ['출전해서 깨면 탄 골드 × ', o(t.goldSpoon.mulBp, a.mulBp, (m) => `${m / 10000}`)], notes: [['전투 효과 없음'], ['금수저가 여럿이면 가장 높은 것 하나'], ['우두머리 +100 은 그대로']] }
     case 'squareRange':
       return { main: ['사거리 모양이 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7 …)'], notes: [['항상'], ['레벨업·사기 충전으로 오른 사거리도 네모'], ['봉인되면 원래 모양']] }
     case 'hypnosis':
@@ -154,6 +156,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: 0, plus: t.hawkeye.plus[0] }
     case 'squareRange':
       return { kind, chanceBp: 0 }
+    case 'goldSpoon':
+      return { kind, chanceBp: 0, mulBp: t.goldSpoon.mulBp[0] }
     case 'multishot':
       return { kind, chanceBp: t.multishot.chanceBp[0], count: t.multishot.count[0] }
     default:

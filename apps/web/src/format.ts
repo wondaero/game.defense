@@ -8,11 +8,13 @@ export const stageShort = (n: number) => (n > LAST_NORMAL_STAGE ? `∞${n - LAST
 
 /**
  * 판·지도 스킨 (2026-11-29 바꿈, 사용자): **1~50탄 풀밭 · 51~100탄 얼음** (예전엔 4탄마다 번갈아서 지도가 줄무늬처럼 보였음).
- * 무한 탄(101~)은 새 테마가 생기기 전까지 얼음 *임시*. 겉모습만 (규칙·체력 보정과 무관). 지도(StageMap)와 판(ground.ts)이 같이 씀
+ * 무한 탄(101~)은 우주 (2026-11-30). 겉모습만 (규칙·체력 보정과 무관). 지도(StageMap)와 판(ground.ts)이 같이 씀
  */
-export type StageTheme = 'grass' | 'ice'
+export type StageTheme = 'grass' | 'ice' | 'space'
 export const ICE_FROM = 51
-export const stageTheme = (n: number): StageTheme => (n >= ICE_FROM ? 'ice' : 'grass')
+/** 무한 탄(101~)은 우주 (2026-11-30 사용자) */
+export const SPACE_FROM = LAST_NORMAL_STAGE + 1
+export const stageTheme = (n: number): StageTheme => (n >= SPACE_FROM ? 'space' : n >= ICE_FROM ? 'ice' : 'grass')
 /** 맵 구간(4탄) 테마 = 그 구간 첫 탄 기준 */
 export const chapterTheme = (chapter: number): StageTheme => stageTheme(chapter * STAGES_PER_MAP + 1)
 

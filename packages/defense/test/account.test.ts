@@ -172,3 +172,15 @@ describe('탄 보상 보너스 티켓 (2026-11-29)', () => {
     expect(applyBarracks(cfg, got.account, { type: 'claimPerfect', block: 0 }, rng()).ok).toBe(false)
   })
 })
+
+describe('2026-11-30 티켓 확률 탄마다 +0.1% · 무한 골드 2배', () => {
+  it('3탄 ★★★ 30.3% · 100탄 40% · 무한은 100탄과 같음, 무한 골드 2배', async () => {
+    const { stageTicketBp, stageBaseGold } = await import('../src/index.ts')
+    expect(stageTicketBp(3, 3)).toBe(3030)
+    expect(stageTicketBp(100, 1)).toBe(2000)
+    expect(stageTicketBp(150, 3)).toBe(stageTicketBp(100, 3))
+    expect(stageTicketBp(50, 0)).toBe(0)
+    expect(stageBaseGold(101)).toBe(6 * 111 * 2)
+    expect(stageBaseGold(100)).toBe(6 * 110)
+  })
+})

@@ -4,6 +4,7 @@ import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.t
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   attackCellCount,
+  MORALE_BONUS,
   smartPlace,
   RESIST_POWER,
   STAT_TIERS,
@@ -43,7 +44,7 @@ import {
   type UnitInstance,
   type WaveSim,
 } from '@def/defense'
-import { CELL_PX, draw, monsterScreenPos, monsterSprite, newAnimState, PAD, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
+import { CELL_PX, draw, monsterScreenPos, monsterSprite, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
@@ -890,16 +891,28 @@ export function App() {
     const board = document.querySelector<HTMLElement>('.board')
     const aside = document.querySelector<HTMLElement>('main > aside')
     if (!board || !aside) return
+    const head = document.querySelector<HTMLElement>('header.play-head')
+    const root = document.documentElement
     const update = () => {
       const b = board.getBoundingClientRect()
       const stacked = aside.getBoundingClientRect().left < b.right - 1
-      document.documentElement.style.setProperty('--board-h', stacked ? `${Math.floor(b.height)}px` : '0px')
+      root.style.setProperty('--board-h', stacked ? `${Math.floor(b.height)}px` : '0px')
+      // 키가 낮은 화면(펼친 폴드 · 가로 화면 등, 2026-11-30 사용자): 위에 고정된 제목·판 아래로 남는 높이가 TIGHT_MIN_PX 보다 작으면
+      // 고정을 풀고 화면 전체가 같이 스크롤 → 아래 목록이 조그만 틈에 갇히지 않음
+      const fixed = (head?.offsetHeight ?? 0) + board.offsetHeight
+      // 배치 화면은 판을 보면서 놓아야 해서 고정 유지 (2026-11-30 사용자) — 진행·결과 화면만
+      root.classList.toggle('tight-view', live.current.screen !== 'prepare' && stacked && window.innerHeight - fixed < TIGHT_MIN_PX)
     }
     update()
     const ro = new ResizeObserver(update)
     ro.observe(board)
     ro.observe(aside)
-    return () => ro.disconnect()
+    window.addEventListener('resize', update)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', update)
+      root.classList.remove('tight-view')
+    }
   }, [screen])
 
   /** 판에서 캐릭을 고르면 아래 목록에서 그 캐릭이 보이게 스크롤 (2026-11-28) */
@@ -1012,7 +1025,7 @@ export function App() {
             무한 버튼 대신 100탄 위로 지도가 이어짐: 무한 1, 무한 2 … (깬 탄 + 몇 개 미리 보기) */}
         {tab === 'stages' && (
           <StageMap
-            count={Math.max(LAST_NORMAL_STAGE, best + INFINITE_PREVIEW)}
+            count={Math.max(LAST_NORMAL_STAGE + INFINITE_SHOWN, best + INFINITE_PREVIEW)}
             best={best}
             stars={account?.stars ?? {}}
             maxOpen={maxOpen}
@@ -1541,7 +1554,7 @@ export function App() {
               </h3>
               <MonsterChips summary={summary} onPick={(spec, count) => openInfo(() => setMonsterInfo({ spec, count }))} />
               <h3>
-                출전 병사 {placedCount}명 <span className="dim">· 눌러서 보기 · 판에서 누르면 사거리</span>
+                출전 병사 {placedCount}명 <span className="dim">· 눌러서 보기 · 맵을 누르면 사거리</span>
               </h3>
               <ul className="unit-chips">
                 {roster
@@ -1596,7 +1609,7 @@ export function App() {
             )}
             <ul className="roster">
               {prepList.map((u) => (
-                <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
+                <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={!!placements[u.id] && prepMorale(cfg, roster, placements, u, placements[u.id]!)} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
               ))}
             </ul>
             <p className="hint">병사를 고른 뒤 초록 칸을 누르면 배치 · 판 위 병사를 고르고 다른 칸을 누르면 이동·자리 바꾸기. 배치는 맵마다 기억됨</p>
@@ -1608,12 +1621,22 @@ export function App() {
       {/* 배치 화면 아래 떠 있는 버튼 2개 (2026-11-28) */}
       {screen === 'prepare' && (
         <div className="prep-bar">
+          {/* [막사] [스테이지] [게임 시작] (2026-11-30 사용자) */}
+          <button
+            className="back-btn big"
+            onClick={() => {
+              setTab('barracks')
+              goSelect()
+            }}
+          >
+            막사
+          </button>
           <button className="back-btn big" onClick={goSelect}>
-            <Icon name="back" size="1em" />
             스테이지
           </button>
           <button className="primary" disabled={placedCount === 0} onClick={startStage}>
-            ▶ {stageName(stageNo)} 게임 시작
+            {/* 그냥 "게임 시작" (2026-11-30 사용자) — 탄 번호는 위 출연 슬라임 제목에 있음 */}
+            ▶ 게임 시작
           </button>
         </div>
       )}
@@ -1707,6 +1730,8 @@ const FINALE_SLOW = 1 / 3
  * - 판 위 효과는 FX_MAX 개까지 (넘으면 오래된 것부터 버림 — 전체 공격이 연달아 터질 때 등, 어차피 겹쳐서 안 보임)
  */
 const MIN_FRAME_MS = 9
+/** 고정된 제목·판 아래로 이만큼(px)도 안 남으면 고정을 풀고 전체 스크롤 (*임시*) */
+const TIGHT_MIN_PX = 200
 const RESULT_FRAME_MS = 60
 /** 배치 화면 그리기 간격 (초당 약 30번, 2026-11-30) */
 const PREPARE_FRAME_MS = 31
@@ -1739,6 +1764,8 @@ try {
 const TABBAR_SPACE = 80
 /** 지도에서 깬 탄 위로 미리 보여 주는 무한 탄 수 (잠긴 채) */
 const INFINITE_PREVIEW = 3
+/** 지도에 늘 보이는 무한 탄 수 (2026-11-30 사용자: 무한 100개) — 잠금은 진행대로 */
+const INFINITE_SHOWN = 100
 const TABS: { id: Tab; icon: IconName; label: string }[] = [
   { id: 'barracks', icon: 'tent', label: '막사' },
   { id: 'stages', icon: 'road', label: '스테이지' },
@@ -2437,14 +2464,14 @@ function Settings({ cfg, onChange }: { cfg: DefenseConfig; onChange: (p: Partial
 }
 
 /** 배치 화면 목록 한 줄 (2026-11-30 성능: memo — 바뀐 줄만 다시 그림) */
-const PrepRow = memo(function PrepRow({ u, cfg, map, place, selected, onToggle, onRemove }: { u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
+const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, selected, onToggle, onRemove }: { u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; /** 이 자리에서 사기 충전을 받나 (사거리 +1) */ morale: boolean; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
   return (
     <UnitRow
       u={u}
       cfg={cfg}
       stacked
       // 배치한 캐릭: 사거리 안에 들어오는 길 칸 수 (자리 고를 때 참고, 2026-11-28)
-      note={place ? `공격 칸 ${attackCellCount(cfg, map, place, u)}` : undefined}
+      note={place ? `공격 칸 ${attackCellCount(cfg, map, place, u, morale ? MORALE_BONUS : 0)}` : undefined}
       selected={selected}
       placed={!!place}
       onClick={() => onToggle(u.id)}

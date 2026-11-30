@@ -8,7 +8,8 @@ import { IMAGES, type UnitInstance } from './roster.ts'
  * - n탄 몬스터 체력 = "n탄 기준 덱이 겨우 깨는(2마리까지 통과) 최대 체력" (scripts/calibrate.ts)
  */
 export const REFERENCE_SIZE = 10
-export const REFERENCE_MAX_STAGE = 70
+/** 2026-11-30 사용자: 70 → 50 — 50탄 = 무지개 10명(특수능력 없이)이 겨우 깸 (맵 테마가 바뀌는 곳) */
+export const REFERENCE_MAX_STAGE = 50
 /**
  * "겨우 깬다" = 깸 (2마리까지 통과, 별 1개 이상). 2026-11-27 몬스터 수 규칙으로 바뀜 (예전: 목숨 20 중 절반)
  * → 기준 덱은 별 1개로 겨우 깨고, 별 2~3개는 더 좋은 덱·배치·특수능력의 몫
@@ -17,22 +18,25 @@ export function referencePasses(r: { cleared: boolean }): boolean {
   return r.cleared
 }
 
-/** 합계 범위 [1탄, 최고 탄] */
 /**
- * 2026-11-28: 끝(70탄) = 전부 최고(총사령관)가 아니라 "보통 무지개 10명" 평균 (공격 27 · 공속 4.6 · 민첩 9.5 · 사거리 2)
- * → 무지개 10명(특수능력 없이)이 70탄을 겨우 깸. 71~100탄은 특수능력 상급이 3탄마다 1명씩 더 필요 (scripts/calibrate.ts)
+ * 2026-11-30 사용자: **1~20탄은 흰색 병사 5~10명으로 깰 수 있게** — 1탄 = 보통 흰색 5명 → 20탄 = 보통 흰색 10명 (인원만 늘어남).
+ * 21탄부터 50탄까지 합계가 고르게 올라 50탄 = 보통 무지개 10명.
+ * 보통 흰색 = 공격 15 · 사거리 1 · 공속 2 · 민첩 7 (점수 약 22, 흰색 0~34)
  */
+export const WHITE_UNTIL = 20
+const WHITE = { atk: 15, attackSpeed: 2, agility: 7 }
+/** 21~50탄 합계 범위 [20탄 = 흰색 10명, 50탄 = 보통 무지개 10명] (끝 = 공격 27 · 공속 4.6 · 민첩 9.5 · 사거리 2) */
 const TOTALS = {
-  atk: [10 * REFERENCE_SIZE, 27 * REFERENCE_SIZE],
-  attackSpeed: [1 * REFERENCE_SIZE, 46],
-  agility: [5 * REFERENCE_SIZE, 95],
+  atk: [WHITE.atk * REFERENCE_SIZE, 27 * REFERENCE_SIZE],
+  attackSpeed: [WHITE.attackSpeed * REFERENCE_SIZE, 46],
+  agility: [WHITE.agility * REFERENCE_SIZE, 95],
   range2: [0, REFERENCE_SIZE],
 } as const
 
-/** 1탄 a → 최고 탄 b 사이를 정수로 고르게 (반올림) */
+/** 20탄 a → 최고 탄 b 사이를 정수로 고르게 (반올림) */
 function lerp(a: number, b: number, n: number): number {
-  const k = Math.min(Math.max(n, 1), REFERENCE_MAX_STAGE) - 1
-  const span = REFERENCE_MAX_STAGE - 1
+  const k = Math.min(Math.max(n, WHITE_UNTIL), REFERENCE_MAX_STAGE) - WHITE_UNTIL
+  const span = REFERENCE_MAX_STAGE - WHITE_UNTIL
   return a + Math.floor(((b - a) * k * 2 + span) / (span * 2))
 }
 
@@ -40,6 +44,11 @@ function lerp(a: number, b: number, n: number): number {
 const share = (total: number, i: number, offset: number) => Math.floor(total / REFERENCE_SIZE) + ((i + offset) % REFERENCE_SIZE < total % REFERENCE_SIZE ? 1 : 0)
 
 export function referenceDeck(n: number): UnitInstance[] {
+  // 1~20탄: 보통 흰색 5명 → 10명
+  if (n <= WHITE_UNTIL) {
+    const count = 5 + Math.round((5 * (Math.max(1, n) - 1)) / (WHITE_UNTIL - 1))
+    return Array.from({ length: count }, (_, i) => ({ id: `ref${i + 1}`, image: IMAGES[i % IMAGES.length]!, atk: WHITE.atk, range: 1, attackSpeed: WHITE.attackSpeed, agility: WHITE.agility, ability: null }))
+  }
   const atk = lerp(...TOTALS.atk, n)
   const attackSpeed = lerp(...TOTALS.attackSpeed, n)
   const agility = lerp(...TOTALS.agility, n)
@@ -59,7 +68,7 @@ export function referenceDeck(n: number): UnitInstance[] {
 export function referenceSummary(n: number): string {
   const d = referenceDeck(n)
   const avg = (f: (u: UnitInstance) => number) => (d.reduce((s, u) => s + f(u), 0) / d.length).toFixed(1)
-  return `공격 ${avg((u) => u.atk)} · 사거리2 ${d.filter((u) => u.range === 2).length}명 · 공속 ${avg((u) => u.attackSpeed)} · 민첩 ${avg((u) => u.agility)}`
+  return `${d.length}명 · 공격 ${avg((u) => u.atk)} · 사거리2 ${d.filter((u) => u.range === 2).length}명 · 공속 ${avg((u) => u.attackSpeed)} · 민첩 ${avg((u) => u.agility)}`
 }
 
 /** 71~100탄 목표 덱 (2026-11-28 사용자: 100탄 = 무지개 10명 모두 특수능력 상급이어야 깸) */
@@ -68,8 +77,10 @@ export const TOP_TARGET_STAGE = 100
 /**
  * 특수능력 상급 = 그 종류에서 뽑힐 수 있는 가장 좋은 값. kindIndex 로 종류를 골라 덱마다 고르게 섞음 (보정·시험용)
  */
+/** 보정 덱에 넣는 특수능력 종류: 금수저는 전투 효과가 없어 뺌 (넣으면 51~100탄 체력이 낮게 잡힘, 2026-11-30) */
+const COMBAT_KINDS = ABILITY_KINDS.filter((k) => k !== 'goldSpoon')
 export function topAbility(kindIndex: number): Ability {
-  const kind = ABILITY_KINDS[((kindIndex % ABILITY_KINDS.length) + ABILITY_KINDS.length) % ABILITY_KINDS.length]!
+  const kind = COMBAT_KINDS[((kindIndex % COMBAT_KINDS.length) + COMBAT_KINDS.length) % COMBAT_KINDS.length]!
   const t = ROLL_TABLE
   const max = (xs: readonly number[]) => Math.max(...xs)
   switch (kind) {

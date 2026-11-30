@@ -227,7 +227,8 @@ export interface StageReport {
  */
 export const CURRENCY_NAME = '골드'
 /** 기본 골드 = 처음 ★★★ 로 깼을 때 */
-export const stageBaseGold = (n: number) => 6 * (10 + n)
+/** 2026-11-30 사용자: 무한 탄(101~)은 2배 */
+export const stageBaseGold = (n: number) => 6 * (10 + n) * (n > LAST_NORMAL_STAGE ? 2 : 1)
 /** 별 개수별 골드 배율 (basis point): [실패, ★, ★★, ★★★] */
 export const STAR_GOLD_BP: readonly number[] = [500, 5000, 8000, 10_000]
 /** 이미 깬 탄을 다시 할 때 나누는 수 */
@@ -237,6 +238,9 @@ export const stageGold = (n: number, stars = 3, replay = false) =>
   Math.floor((stageBaseGold(n) * STAR_GOLD_BP[Math.max(0, Math.min(3, stars))]!) / 10_000 / (replay ? REPLAY_GOLD_DIV : 1))
 /** 처음 깬 탄에서 권이 나올 확률 — 별 개수별 (basis point): [실패, ★ 10%, ★★ 20%, ★★★ 30%] (2026-11-30 사용자: 2배, 예전 5/10/15%) */
 export const STAR_TICKET_BP: readonly number[] = [0, 1000, 2000, 3000]
+/** 탄마다 티켓 확률 + 0.1% (2026-11-30 사용자) — 100탄까지(+10%), 무한은 100탄과 같음. 리클리어는 이것까지 1/10 */
+export const TICKET_BP_PER_STAGE = 10
+export const stageTicketBp = (n: number, stars: number) => (stars > 0 ? STAR_TICKET_BP[Math.min(3, stars)]! + Math.min(n, LAST_NORMAL_STAGE) * TICKET_BP_PER_STAGE : 0)
 /** 깨면 이 확률로 탄 골드 2배 (2026-11-30 사용자, 보스 +100 은 그대로) */
 export const LUCKY_GOLD_BP = 500
 /** 보스 탄(10·20·30…)을 처음 깨면 골드 추가 (별 상관없이, 2026-11-28) */
@@ -263,6 +267,8 @@ export interface StageReward {
   firstClear: boolean
   /** 골드 2배 행운 (2026-11-30) */
   luckyGold?: boolean
+  /** 금수저 배율 (0 = 없음) — 결과 창 뱃지 */
+  spoonBp?: number
 }
 
 /** ⚠ 시험용 스위치 (2026-11-29): true 면 탄을 깰 때마다 능력치 변경 티켓(최상급) 확정. 난수는 그대로 굴려서 끄면 원래 흐름 */
@@ -281,14 +287,15 @@ function rollTicketKind(rng: Rng): TicketKind {
 /** 10탄 묶음 모두 ★★★ 보너스: 묶음 크기 */
 export const PERFECT_BLOCK = 10
 
-function rollStageReward(acc: Account, n: number, cleared: boolean, stars: number, rng: Rng): StageReward {
+/** spoonBp = 출전한 금수저 중 가장 높은 골드 배율 (10000 = 없음) */
+function rollStageReward(acc: Account, n: number, cleared: boolean, stars: number, rng: Rng, spoonBp = 10_000): StageReward {
   const replay = acc.stars[n]! > 0
   if (!cleared) return { gold: stageGold(n, 0, replay), bossBonus: 0, ticket: null, ticketReason: null, firstClear: false }
   const firstClear = !replay
   // 권: 별에 따라 처음 ★ 5% · ★★ 10% · ★★★ 15%, 다시 깬 탄은 1/10 — 어떤 권인지 비율은 같음 (2026-11-28)
   let ticket: TicketKind | null = null
   let ticketReason: StageReward['ticketReason'] = null
-  if (rng.int(firstClear ? 10_000 : 10_000 * REPLAY_TICKET_DIV) < STAR_TICKET_BP[Math.max(0, Math.min(3, stars))]!) {
+  if (rng.int(firstClear ? 10_000 : 10_000 * REPLAY_TICKET_DIV) < stageTicketBp(n, stars)) {
     ticket = rollTicketKind(rng)
     ticketReason = 'luck'
   }
@@ -303,7 +310,9 @@ function rollStageReward(acc: Account, n: number, cleared: boolean, stars: numbe
   const bossBonus = firstClear && n % 10 === 0 ? BOSS_FIRST_CLEAR_GOLD : 0
   // 골드 2배 행운 (5%, 2026-11-30 사용자) — 탄 골드만 2배, 보스 +100 은 고정
   const luckyGold = rng.int(10_000) < LUCKY_GOLD_BP
-  return { gold: stageGold(n, stars, replay) * (luckyGold ? 2 : 1) + bossBonus, bossBonus, ticket, ticketReason, firstClear, luckyGold }
+  // 금수저: 탄 골드만 × 배율 (보스 +100 은 그대로, 티켓 확률엔 영향 없음)
+  const gold = Math.floor((stageGold(n, stars, replay) * (luckyGold ? 2 : 1) * spoonBp) / 10_000)
+  return { gold: gold + bossBonus, bossBonus, ticket, ticketReason, firstClear, luckyGold, spoonBp: spoonBp > 10_000 ? spoonBp : 0 }
 }
 
 export type StageJudgement = WaveResult & { bossLeaked: boolean; newBest: boolean; reward: StageReward }
@@ -332,7 +341,13 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
   const sim = createWave(cfg, map, stage, acc.units, rep.placements, cfg.startLives, rep.seed)
   const r = runWave(sim)
   const n = rep.stageNo
-  const reward = rollStageReward(acc, n, r.cleared, r.stars, rng)
+  // 출전한 금수저 중 가장 높은 배율 (2026-11-30 spec 22)
+  let spoonBp = 10_000
+  for (const id of ids) {
+    const a = acc.units.find((u) => u.id === id)?.ability
+    if (a?.kind === 'goldSpoon' && a.mulBp > spoonBp) spoonBp = a.mulBp
+  }
+  const reward = rollStageReward(acc, n, r.cleared, r.stars, rng, spoonBp)
   const next: Account = r.cleared
     ? {
         ...acc,

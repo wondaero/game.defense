@@ -7,8 +7,9 @@ import type { Placements } from './sim.ts'
  * 공격 칸 수 (2026-11-28): 이 자리에 선 캐릭의 사거리 안에 들어오는 길 칸 수.
  * 사거리는 특수능력(호크아이 등)까지 더한 값 · 설정의 사거리 모양(마름모/네모)을 따름
  */
-export function attackCellCount(cfg: DefenseConfig, map: GameMap, cell: Cell, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'ability'>): number {
-  const r = baseStats(cfg, unit).range
+/** plus = 사거리에 더할 값 (배치 자리에서 사기 충전을 받으면 +1, 2026-11-30) */
+export function attackCellCount(cfg: DefenseConfig, map: GameMap, cell: Cell, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'ability'>, plus = 0): number {
+  const r = baseStats(cfg, unit).range + plus
   return map.path.reduce((n, c) => n + (inRange(cell, c, r, cfg.rangeShape) ? 1 : 0), 0)
 }
 

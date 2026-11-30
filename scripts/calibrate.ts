@@ -6,7 +6,7 @@
  *   겨우 깨는(2마리까지 통과) 최대 배율.
  *   0.5% 정밀도 이진 탐색.
  * 71~100탄 (2026-11-28): 무지개 덱 여러 개 × 판 씨앗 여러 개로, 깨는 비율이 절반이 되는 배율.
- *   덱 = 무작위 무지개 10명, 그중 k = (n − 70) / 3 명(반올림, 최대 10)이 특수능력 상급 → 100탄 = 10명 모두 상급.
+ *   덱 = 무작위 무지개 10명, 그중 k = (n − 50) × 10 / 50 명(반올림)이 특수능력 상급 → 100탄 = 10명 모두 상급 (2026-11-30 기준 50탄으로).
  * 엔진이 결정적이라 같은 규칙이면 항상 같은 표가 나온다.
  */
 import { writeFileSync } from 'node:fs'
@@ -73,10 +73,12 @@ for (let n = 1; n <= REFERENCE_MAX_STAGE; n++) {
 // ── 71~100탄: 무지개 + 특수능력 상급 k명 ──
 const rainbow: UnitInstance[] = []
 for (let sd = 1; rainbow.length < 60 && sd < 4000; sd++) for (const u of rollRoster(cfg, createRngState(`cal-rb-${sd}`)).units) if (statScore(cfg, { ...u, ability: null }) >= 88) rainbow.push({ ...u, ability: null, id: `c${rainbow.length}` })
+/** 51~100탄 덱의 상급 특수능력 인원: 51탄 0명 → 100탄 10명 고르게 (2026-11-30 사용자: 100탄 = 무지개 10명 모두 능력) */
+const topK = (n: number) => Math.min(10, Math.round(((n - REFERENCE_MAX_STAGE) * 10) / (TOP_TARGET_STAGE - REFERENCE_MAX_STAGE)))
 const DECKS = 5
 const SEEDS = 3
 function topDecks(n: number): UnitInstance[][] {
-  const k = Math.min(10, Math.round((n - REFERENCE_MAX_STAGE) / 3))
+  const k = topK(n)
   return Array.from({ length: DECKS }, (_, d) => rainbow.slice(d * 10, d * 10 + 10).map((u, i) => (i < k ? { ...u, ability: topAbility(d * 7 + i * 3) } : u)))
 }
 function passRate(n: number, hpBp: number): number {
@@ -106,7 +108,7 @@ function calibrateTop(n: number): number {
 for (let n = REFERENCE_MAX_STAGE + 1; n <= TOP_TARGET_STAGE; n++) {
   const bp = calibrateTop(n)
   table.push(bp)
-  console.log(`${String(n).padStart(3)}탄  체력 ${(bp / 100).toFixed(1).padStart(8)}%   무지개 + 상급 ${Math.min(10, Math.round((n - REFERENCE_MAX_STAGE) / 3))}명 (절반이 깸)`)
+  console.log(`${String(n).padStart(3)}탄  체력 ${(bp / 100).toFixed(1).padStart(8)}%   무지개 + 상급 ${topK(n)}명 (절반이 깸)`)
 }
 
 const out = fileURLToPath(new URL('../packages/defense/src/stageHp.ts', import.meta.url))
@@ -115,7 +117,7 @@ for (let i = 0; i < table.length; i += 10) rows.push('  ' + table.slice(i, i + 1
 writeFileSync(
   out,
   `// npm run calibrate 가 만든 파일 (직접 고치지 말 것). ${new Date().toISOString().slice(0, 10)}
-// n탄 몬스터 체력 배율 (basis point, 10000 = 기본 체력). 1~70탄: 기준 덱이 겨우 깸 / 71~100탄: 무지개 + 상급 k명 덱의 절반이 깸
+// n탄 몬스터 체력 배율 (basis point, 10000 = 기본 체력). 1~50탄: 기준 덱이 겨우 깸 / 51~100탄: 무지개 + 상급 k명 덱의 절반이 깸
 export const STAGE_HP_BP: readonly number[] = [
 ${rows.join('\n')}
 ]

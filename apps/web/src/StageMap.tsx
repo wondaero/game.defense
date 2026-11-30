@@ -1,10 +1,12 @@
 import { Icon } from './Icon.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { LAST_NORMAL_STAGE, STAGES_PER_MAP, stageMapId } from '@def/defense'
-import { chapterTheme, ICE_FROM, stageName, stageShort, stageTheme } from './format.ts'
+import { chapterTheme, ICE_FROM, SPACE_FROM, stageName, stageShort, stageTheme, type StageTheme } from './format.ts'
 import { watchOnScreen } from './onScreen.ts'
 import { sheetGrid, sheetUrl } from './sprites.ts'
-import { GRASS_PROPS, ICE_PROPS, Prop } from './Scenery.tsx'
+import { GRASS_PROPS, ICE_PROPS, Prop, SPACE_PROPS } from './Scenery.tsx'
+
+const PROPS_OF: Record<StageTheme, typeof GRASS_PROPS> = { grass: GRASS_PROPS, ice: ICE_PROPS, space: SPACE_PROPS }
 
 /**
  * 탄 고르기: 풀밭 위 구불구불한 길에 탄이 동그라미로 놓인 지도.
@@ -127,7 +129,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
   // — 지도엔 얼음 맵이 13개(눈송이 182개)인데 화면엔 한두 개만 보임. 안 보이는 것까지 돌면 가만히 있어도 CPU 를 씀
   const chapterCount = Math.ceil(count / STAGES_PER_MAP)
   useEffect(() => {
-    const stops = Array.from(boxRef.current?.querySelectorAll('.chapter.ice') ?? [], watchOnScreen)
+    const stops = Array.from(boxRef.current?.querySelectorAll('.chapter.ice, .chapter.space') ?? [], watchOnScreen)
     return () => stops.forEach((stop) => stop())
   }, [chapterCount])
 
@@ -167,6 +169,25 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
                   ))}
                 </span>
               )}
+              {/* 우주 맵 (2026-11-30): 큰 별 몇 개가 반짝 (보일 때만, opacity·transform 만) */}
+              {chapterTheme(c) === 'space' && (
+                <span className="twinkle" aria-hidden>
+                  {Array.from({ length: 6 }, (_, k) => (
+                    <i
+                      key={k}
+                      style={{
+                        left: `${3 + rand(c * 41 + k) * 94}%`,
+                        top: `${5 + rand(c * 23 + k + 4) * 90}%`,
+                        animationDuration: `${1.6 + rand(c * 19 + k) * 2.4}s`,
+                        animationDelay: `${-rand(c * 11 + k + 2) * 4}s`,
+                        fontSize: `${8 + Math.floor(rand(c * 9 + k + 1) * 9)}px`,
+                      }}
+                    >
+                      ✦
+                    </i>
+                  ))}
+                </span>
+              )}
             </div>
           )
         })}
@@ -176,12 +197,19 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           // 장식이 놓인 자리의 탄 → 그 구간이 얼음이면 눈송이
           const y = rand(k + 999) * height
           const n = Math.min(count, Math.max(1, count - Math.round((y - TOP) / STEP)))
-          const ice = stageTheme(n) === 'ice'
+          const theme = stageTheme(n)
+          const ice = theme === 'ice'
           // 발판 길은 가운데 띠를 차지 → 장식은 양옆 가장자리에만 (2026-11-29)
           const side = rand(k)
           const xPct = side < 0.5 ? 3 + side * 24 : 85 + (side - 0.5) * 24
           const left = `${xPct}%`
           // 풀밭: 가끔(약 40%) 색 있는 꽃 — 꽃잎 5장 + 노란 꽃술 (2026-11-28)
+          if (theme === 'space')
+            return (
+              <span key={k} className="deco space" style={{ left, top: y }}>
+                {rand(k + 77) < 0.4 ? '✦' : rand(k + 77) < 0.7 ? '✧' : '•'}
+              </span>
+            )
           if (!ice && rand(k + 333) < 0.4) {
             const color = FLOWER_COLORS[Math.floor(rand(k + 444) * FLOWER_COLORS.length)]!
             const size = 13 + Math.floor(rand(k + 555) * 7)
@@ -203,6 +231,8 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
 
         {/* 설원 (2026-11-29): 51탄부터 위는 화면 폭 전체 눈밭 — 풀밭에서 120px 에 걸쳐 서서히 바뀜 */}
         {count >= ICE_FROM && <div className="snowfield" style={{ top: 0, height: nodeY(pos(ICE_FROM)) + 40 }} aria-hidden />}
+        {/* 우주 (101탄~ 무한, 2026-11-30): 눈밭 위로 깜깜한 밤하늘 + 별 · 성운 — 눈밭에서 160px 에 걸쳐 어두워짐 */}
+        {count >= SPACE_FROM && <div className="spacefield" style={{ top: 0, height: nodeY(pos(SPACE_FROM)) + 60 }} aria-hidden />}
 
         {/* 길 양옆 넓은 풍경 (2026-11-29): 길 바깥 빈 땅을 SIDE_COL 폭 칸으로 나눠, 두 탄마다 칸마다 일부에만 소품.
             화면이 넓을수록 칸이 많아져 풍경이 많아지고, 좁으면(280px) 칸이 없어 안 나옴. 위치는 탄 번호·칸 번호로 정해져 매번 같음 */}
@@ -213,8 +243,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           if (!cols) return null
           const out = []
           for (let n = 1; n <= count; n += 3) {
-            const ice = stageTheme(n) === 'ice'
-            const pool = ice ? ICE_PROPS : GRASS_PROPS
+            const pool = PROPS_OF[stageTheme(n)]
             for (let side = -1; side <= 1; side += 2) {
               for (let c = 0; c < cols; c++) {
                 const r = rand(n * 101 + c * 17 + (side > 0 ? 7 : 0))
@@ -244,8 +273,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const k = n - 1
           const u = SWING_U[k % SWING_U.length]!
           if (u !== U_MIN && u !== U_MAX) return null
-          const ice = stageTheme(n) === 'ice'
-          const pool = ice ? ICE_PROPS : GRASS_PROPS
+          const pool = PROPS_OF[stageTheme(n)]
           const kind = pool[Math.floor(rand(n * 7 + 3) * pool.length)]!
           // 반대편 끝 자리 (가운데에서 px) — 길이 왼쪽 끝이면 오른쪽, 오른쪽 끝이면 왼쪽
           const far = (u === U_MIN ? U_MAX : U_MIN) - (U_MIN + U_MAX) / 2
@@ -284,8 +312,8 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const cleared = n <= best
           const locked = n > maxOpen
           const inf = n > LAST_NORMAL_STAGE
-          const ice = stageTheme(n) === 'ice'
-          const cls = ['node', ice && 'ice', inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
+          const theme = stageTheme(n)
+          const cls = ['node', theme !== 'grass' && theme, inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
           return (
             <button
               key={n}

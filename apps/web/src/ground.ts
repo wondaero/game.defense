@@ -6,6 +6,7 @@ import { canvasMb, freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
 /**
  * 판 바닥 그림 (풀밭 또는 얼음 + 부드러운 길 + 입구·출구). 맵·스킨마다 한 번 그려 두고 재사용.
  * 스킨 (2026-11-28): grass = 풀밭·흙길·꽃 / ice = 눈밭·얼음 길·눈송이·얼음 결정
+ * space (2026-11-30, 무한 101탄~): 보랏빛 달 표면 블록(구덩이) · 별가루 깔린 어두운 길 · 수정·소행성 · 판 둘레는 별 뜬 밤하늘
  * - 'play'   : 진행 중. 네모 칸 없이 풀밭 위에 길만
  * - 'prepare': 배치 중. 배치 칸을 네모로 보여 줌 + 길 방향 화살표
  */
@@ -91,7 +92,31 @@ const SKINS = {
     bushDark: '#2c5c4d',
     margin: '#d6eaf5',
   },
+  space: {
+    top: '#2a2560',
+    bottom: '#1a1645',
+    blade: 'rgba(40,34,95,0.6)',
+    roadEdge: '#2c2862',
+    roadFill: '#24204f',
+    roadLine: 'rgba(255,255,255,0.12)',
+    pebble: 'rgba(255,250,220,0.9)',
+    slotFill: 'rgba(160,200,255,0.10)',
+    slotLine: 'rgba(170,215,255,0.65)',
+    arrow: 'rgba(170,215,255,0.65)',
+    plateau: '#837fbf',
+    plateauDark: '#67639f',
+    plateauEdge: '#2c2862',
+    cliff: '#4a4590',
+    cliffDark: '#2a2660',
+    floor: '#262152',
+    floorDark: '#15123a',
+    bush: '#b388ff',
+    bushLight: '#ede7ff',
+    bushDark: '#6a3fb5',
+    margin: '#100d2c',
+  },
 } as const
+type Theme = keyof typeof SKINS
 
 /** scale = 판 좌표 1px 을 화면 픽셀 몇 개로 그릴지 (보이는 크기 × 기기 배율). groundScale 로 단계에 맞춰 씀 */
 export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale: number, theme: StageTheme = 'grass', margin = 0): HTMLCanvasElement {
@@ -99,6 +124,7 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
   const key = `${map.id}|${mode}|${cell}|${scale}|${theme}|${margin}`
   const S = SKINS[theme]
   const ice = theme === 'ice'
+  const space = theme === 'space'
   const hit = cache.get(key)
   if (hit) {
     // 최근에 쓴 것을 맨 뒤로 (Map 은 넣은 순서 → 맨 앞이 가장 오래 안 쓴 것)
@@ -118,7 +144,7 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
   const ctx = cv.getContext('2d')!
   ctx.scale(scale, scale)
   // 판 바깥 여백: 덤불 숲 테두리 (2026-11-30) — 그다음 판 좌표로 옮겨 그림
-  if (margin > 0) drawForest(ctx, map, cell, margin, S)
+  if (margin > 0) drawForest(ctx, map, cell, margin, S, theme)
   ctx.translate(margin, margin)
 
   // ── 블록 맵 (2026-11-30 사용자 참고 그림): 길이 아닌 칸은 솟은 풀밭 블록, 길은 한 단 꺼진 흙바닥 ──
@@ -243,6 +269,19 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
         ctx.strokeStyle = S.blade
         ctx.lineWidth = 1.6
         ctx.beginPath()
+        if (space) {
+          // 달 구덩이: 어두운 둥근 홈 + 아래쪽 밝은 테
+          if (k > 0) continue
+          ctx.fillStyle = 'rgba(40,34,95,0.45)'
+          ctx.ellipse(px, py, 4.2, 2.8, 0, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.strokeStyle = 'rgba(220,215,255,0.55)'
+          ctx.lineWidth = 1.1
+          ctx.beginPath()
+          ctx.ellipse(px, py + 0.6, 4.2, 2.8, 0, Math.PI * 0.15, Math.PI * 0.85)
+          ctx.stroke()
+          continue
+        }
         if (ice) {
           ctx.arc(px, py + 2, 4, Math.PI * 1.1, Math.PI * 1.9)
           ctx.stroke()
@@ -259,10 +298,23 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
         ctx.stroke()
       }
       if (map.tiles[y]![x] === 'block') {
-        drawBush(ctx, (x + 0.5) * cell, (y + 0.58) * cell, cell * 0.34, S, ice, hash(x, y, 200))
+        drawBush(ctx, (x + 0.5) * cell, (y + 0.58) * cell, cell * 0.34, S, theme, hash(x, y, 200))
         continue
       }
-      if (!ice && hash(x, y, 31) < 0.22) {
+      if (space && hash(x, y, 31) < 0.22) {
+        // 반짝이는 작은 별 (네 갈래)
+        const px = (x + 0.2 + hash(x, y, 32) * 0.6) * cell
+        const py = (y + 0.2 + hash(x, y, 33) * 0.6) * cell
+        const r2 = 3.2 + hash(x, y, 34) * 1.6
+        ctx.fillStyle = hash(x, y, 35) < 0.5 ? '#fff59d' : '#e1f5fe'
+        ctx.beginPath()
+        ctx.moveTo(px, py - r2)
+        ctx.quadraticCurveTo(px, py, px + r2, py)
+        ctx.quadraticCurveTo(px, py, px, py + r2)
+        ctx.quadraticCurveTo(px, py, px - r2, py)
+        ctx.quadraticCurveTo(px, py, px, py - r2)
+        ctx.fill()
+      } else if (!ice && !space && hash(x, y, 31) < 0.22) {
         const px = (x + 0.2 + hash(x, y, 32) * 0.6) * cell
         const py = (y + 0.2 + hash(x, y, 33) * 0.6) * cell
         ctx.fillStyle = ['#fff59d', '#f8bbd0', '#ffffff'][Math.floor(hash(x, y, 34) * 3)]!
@@ -404,14 +456,75 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
   return cv
 }
 
-type Skin = (typeof SKINS)[keyof typeof SKINS]
-/** 덤불 하나 (동글동글 3덩이) · 얼음이면 눈 덮인 전나무 */
-function drawBush(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, S: Skin, ice: boolean, h: number) {
+type Skin = (typeof SKINS)[Theme]
+/** 덤불 하나 (동글동글 3덩이) · 얼음이면 눈 덮인 전나무 · 우주면 수정 또는 소행성 */
+function drawBush(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, S: Skin, theme: Theme, h: number) {
   ctx.fillStyle = 'rgba(0,0,0,0.18)'
   ctx.beginPath()
   ctx.ellipse(x, y + r * 0.75, r * 1.1, r * 0.32, 0, 0, Math.PI * 2)
   ctx.fill()
-  if (ice) {
+  if (theme === 'space') {
+    if (h < 0.5) {
+      // 수정 세 개 (보라 · 하늘 · 분홍)
+      const shards: [number, number, number, string][] = [
+        [-0.45, 0.75, 0.3, '#80deea'],
+        [0.45, 0.8, 0.28, '#ea80fc'],
+        [0, 1.15, 0.34, S.bush],
+      ]
+      for (const [dx, hh, w, col] of shards) {
+        const bx = x + dx * r
+        const by = y + r * 0.7
+        ctx.fillStyle = col
+        ctx.strokeStyle = 'rgba(30,20,70,0.8)'
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.moveTo(bx - w * r, by)
+        ctx.lineTo(bx - w * r, by - hh * r * 0.7)
+        ctx.lineTo(bx, by - hh * r)
+        ctx.lineTo(bx + w * r, by - hh * r * 0.7)
+        ctx.lineTo(bx + w * r, by)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'
+        ctx.beginPath()
+        ctx.moveTo(bx - w * r * 0.5, by - r * 0.1)
+        ctx.lineTo(bx - w * r * 0.5, by - hh * r * 0.65)
+        ctx.lineTo(bx, by - hh * r * 0.9)
+        ctx.lineTo(bx - w * r * 0.1, by - r * 0.1)
+        ctx.closePath()
+        ctx.fill()
+      }
+      return
+    }
+    // 소행성 (울퉁불퉁 돌 + 구덩이 둘)
+    ctx.fillStyle = '#6f6aa6'
+    ctx.strokeStyle = 'rgba(30,20,70,0.8)'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2
+      const rr = r * (0.78 + ((h * 97 + k * 0.37) % 1) * 0.25)
+      const px = x + Math.cos(a) * rr
+      const py = y + Math.sin(a) * rr * 0.85
+      if (k) ctx.lineTo(px, py)
+      else ctx.moveTo(px, py)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#4b4680'
+    ctx.beginPath()
+    ctx.arc(x - r * 0.25, y - r * 0.1, r * 0.2, 0, Math.PI * 2)
+    ctx.arc(x + r * 0.3, y + r * 0.25, r * 0.13, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'
+    ctx.beginPath()
+    ctx.arc(x - r * 0.35, y - r * 0.45, r * 0.12, 0, Math.PI * 2)
+    ctx.fill()
+    return
+  }
+  if (theme === 'ice') {
     // 눈 덮인 전나무
     ctx.fillStyle = '#6d4c41'
     ctx.fillRect(x - r * 0.12, y + r * 0.2, r * 0.24, r * 0.5)
@@ -467,21 +580,34 @@ function drawBush(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   }
 }
 
-/** 판 바깥 여백의 덤불 숲 (판 둘레를 빙 둘러 덤불이 겹겹이) */
-function drawForest(ctx: CanvasRenderingContext2D, map: GameMap, cell: number, m: number, S: Skin) {
+/** 판 바깥 여백의 덤불 숲 (판 둘레를 빙 둘러 덤불이 겹겹이) · 우주면 별 뜬 밤하늘에 수정·소행성 */
+function drawForest(ctx: CanvasRenderingContext2D, map: GameMap, cell: number, m: number, S: Skin, theme: Theme) {
   const W = map.width * cell + m * 2
   const H = map.height * cell + m * 2
   ctx.fillStyle = S.margin
   ctx.beginPath()
   ctx.roundRect(0, 0, W, H, cell * 0.4)
   ctx.fill()
-  const ice = S === SKINS.ice
+  if (theme === 'space') {
+    // 별 (크기·밝기 여러 가지)
+    const n = Math.round((W * H) / (cell * cell)) * 3
+    for (let i = 0; i < n; i++) {
+      const sx = hash(i, 1, 400) * W
+      const sy = hash(i, 2, 401) * H
+      ctx.globalAlpha = 0.4 + hash(i, 3, 402) * 0.6
+      ctx.fillStyle = hash(i, 4, 403) < 0.2 ? '#b3e5fc' : hash(i, 4, 403) < 0.35 ? '#fff59d' : '#ffffff'
+      ctx.beginPath()
+      ctx.arc(sx, sy, 0.6 + hash(i, 5, 404) * 1.1, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+  }
   const step = cell * 0.55
   const spots: [number, number][] = []
   for (let x = m * 0.4; x < W; x += step) spots.push([x, m * 0.45], [x, H - m * 0.45])
   for (let y = m * 0.4 + step; y < H - step; y += step) spots.push([m * 0.45, y], [W - m * 0.45, y])
   spots.sort((a, b) => a[1] - b[1])
-  for (const [i, [x, y]] of spots.entries()) drawBush(ctx, x + (hash(i, 3, 300) - 0.5) * 6, y + (hash(i, 4, 301) - 0.5) * 6, m * (0.42 + hash(i, 5, 302) * 0.12), S, ice, hash(i, 6, 303))
+  for (const [i, [x, y]] of spots.entries()) drawBush(ctx, x + (hash(i, 3, 300) - 0.5) * 6, y + (hash(i, 4, 301) - 0.5) * 6, m * (0.42 + hash(i, 5, 302) * 0.12), S, theme, hash(i, 6, 303))
 }
 
 /**

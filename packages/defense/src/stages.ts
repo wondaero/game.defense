@@ -239,8 +239,8 @@ export interface StageDef {
 }
 
 export const LAST_NORMAL_STAGE = 100
-/** 71탄부터 체력이 탄마다 오르는 비율 (+3%) */
-export const HP_GROWTH_AFTER_BP = 10_300
+/** 무한 탄(101~)부터 체력이 탄마다 오르는 비율 — 2026-11-30 사용자: ×1.1 (예전 +3%) */
+export const HP_GROWTH_AFTER_BP = 11_000
 /** 체력 배율 상한 (정수 범위 안전) */
 const HP_BP_CAP = 1e13
 
@@ -251,7 +251,7 @@ const HP_BP_CAP = 1e13
  * 체력이 낮게 잡혀 71탄부터 너무 쉬웠음 — 2026-11-27 수정)
  */
 export function stageHpBp(n: number): number {
-  // 표(1~100탄, npm run calibrate)에 있으면 그대로. 그 뒤(무한 탄)는 마지막 10탄 평균에서 3%씩
+  // 표(1~100탄, npm run calibrate)에 있으면 그대로. 그 뒤(무한 탄)는 마지막 10탄 평균에서 탄마다 ×1.1
   const last = STAGE_HP_BP.length
   if (n <= last || !last) return STAGE_HP_BP[Math.min(n, last) - 1] ?? 10_000
   const tail = STAGE_HP_BP.slice(last - 10, last - 1)

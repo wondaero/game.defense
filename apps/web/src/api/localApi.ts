@@ -1,4 +1,5 @@
 import {
+  ABILITY_KINDS,
   applyBarracks,
   createRngState,
   judgeStage,
@@ -69,7 +70,9 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
         const a = JSON.parse(raw) as Partial<Account>
         // 새로 생긴 티켓 종류(특수능력 부여 등)는 0 으로 채움
         const zero = Object.fromEntries(Object.keys(newAccount().tickets).map((k) => [k, 0])) as Account['tickets']
-        return { ...newAccount(), ...a, tickets: { ...zero, ...(a.tickets ?? newAccount().tickets) } }
+        // 없어진 특수능력(예: 금수저, 2026-11-30 뺌)을 가진 병사는 특수능력 없음으로
+        const units = (a.units ?? []).map((u) => (u.ability && !ABILITY_KINDS.includes(u.ability.kind) ? { ...u, ability: null } : u))
+        return { ...newAccount(), ...a, units, tickets: { ...zero, ...(a.tickets ?? newAccount().tickets) } }
       }
     } catch {
       /* 깨진 저장은 새로 */

@@ -330,7 +330,7 @@ describe('진행', () => {
     }
   })
 
-  it('탄 체력 표: 1~70탄 모두 기준 덱이 겨우 깸 (npm run calibrate 결과와 맞는지)', () => {
+  it('탄 체력 표: 1~50탄 모두 기준 덱이 겨우 깸 (npm run calibrate 결과와 맞는지)', () => {
     // 2026-11-28: 표는 100탄까지 (71~100 = 무지개 + 특수능력 상급 목표)
     expect(STAGE_HP_BP.length).toBe(TOP_TARGET_STAGE)
     for (let n = 1; n <= REFERENCE_MAX_STAGE; n++) {
@@ -340,11 +340,11 @@ describe('진행', () => {
       const r = runWave(createWave(cfg, map, st, deck, autoPlace(cfg, map, deck), cfg.startLives))
       expect(referencePasses(r), `${n}탄 — 규칙을 바꿨으면 npm run calibrate`).toBe(true)
     }
-    // 101탄부터(무한): 91~99탄 평균(보스 탄은 100탄 값) 바탕으로 탄마다 +3% (정수)
+    // 101탄부터(무한): 91~99탄 평균(보스 탄은 100탄 값) 바탕으로 탄마다 ×1.1 (정수, 2026-11-30)
     const tail = STAGE_HP_BP.slice(90, 99)
     const normalBase = Math.floor(tail.reduce((a, b) => a + b, 0) / tail.length)
     expect(stageHpBp(100)).toBe(STAGE_HP_BP[99])
-    expect(stageHpBp(101)).toBe(Math.floor((normalBase * 10300) / 10000))
+    expect(stageHpBp(101)).toBe(Math.floor((normalBase * 11000) / 10000))
     expect(stageHpBp(80)).toBeLessThan(stageHpBp(79)) // 보스 탄은 일반 탄보다 배율 낮음 (보스가 단단하니까)
     expect(stageHpBp(150)).toBeGreaterThan(stageHpBp(100))
   })

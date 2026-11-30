@@ -1,13 +1,15 @@
 /**
  * 스테이지 지도 풍경 소품 (2026-11-29): 발판 길이 한쪽 끝으로 꺾인 곳의 반대편 빈자리에 놓음.
- * 그림은 SVG 코드로 직접 (파일 없음). 64×64 칸, 발밑 = 아래 가운데. 테마: 풀밭 / 얼음 (그 맵 발판이 얼음이면)
+ * 그림은 SVG 코드로 직접 (파일 없음). 64×64 칸, 발밑 = 아래 가운데. 테마: 풀밭 / 얼음 / 우주 (그 탄의 테마)
  */
 const O = '#3f3123'
 const SW = 1.6
 
-type Kind = 'tree' | 'pine' | 'bush' | 'rock' | 'pond' | 'tent' | 'mushroom' | 'fence' | 'flowerSlime' | 'snowPine' | 'snowman' | 'iceRock' | 'snowHouse' | 'penguin' | 'frozenPond' | 'muffSlime'
+type Kind = 'tree' | 'pine' | 'bush' | 'rock' | 'pond' | 'tent' | 'mushroom' | 'fence' | 'flowerSlime' | 'snowPine' | 'snowman' | 'iceRock' | 'snowHouse' | 'penguin' | 'frozenPond' | 'muffSlime' | 'planet' | 'rocket' | 'ufoSlime' | 'astroSlime' | 'crater' | 'satellite' | 'alienSlime' | 'crystal'
 export const GRASS_PROPS: Kind[] = ['tree', 'pine', 'bush', 'rock', 'pond', 'tent', 'mushroom', 'fence', 'flowerSlime']
 export const ICE_PROPS: Kind[] = ['snowPine', 'snowman', 'iceRock', 'snowHouse', 'penguin', 'frozenPond', 'muffSlime']
+/** 우주 (무한 101탄~, 2026-11-30) */
+export const SPACE_PROPS: Kind[] = ['planet', 'rocket', 'ufoSlime', 'astroSlime', 'crater', 'satellite', 'alienSlime', 'crystal']
 
 /**
  * 슬라임 몸 (2026-11-29 사용자: "슬라임들이 장식품을 쓰는" 아기자기한 풍경) — 게임 속 슬라임처럼 둥근 언덕 몸 + 눈 · 웃는 입 · 볼.
@@ -217,6 +219,115 @@ function art(kind: Kind) {
           <circle cx="52" cy="42" r="6.5" fill="#ff8a80" stroke={O} strokeWidth={SW} />
           <circle cx="10.5" cy="40" r="2" fill="#ffccbc" />
           <circle cx="50.5" cy="40" r="2" fill="#ffccbc" />
+        </>
+      )
+    case 'planet':
+      // 고리 행성 (떠 있음 — 그림자 없음)
+      return (
+        <>
+          <path d="M6,40 Q32,26 58,34" stroke="#ffcc80" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.55" />
+          <circle cx="32" cy="34" r="15" fill="#ff8a65" stroke={O} strokeWidth={SW} />
+          <path d="M19,28 Q32,32 45,27 M18,37 Q32,41 46,36" stroke="#e64a19" strokeWidth="2.4" fill="none" opacity="0.6" />
+          <circle cx="26" cy="27" r="3.6" fill="#ffccbc" opacity="0.8" />
+          <path d="M6,40 Q32,48 58,34" stroke="#ffcc80" strokeWidth="4" fill="none" strokeLinecap="round" />
+          <path d="M6,40 Q32,48 58,34" stroke={O} strokeWidth="1" fill="none" opacity="0.5" />
+          <circle cx="54" cy="14" r="1.6" fill="#fff" />
+          <circle cx="10" cy="20" r="1.2" fill="#fff" />
+        </>
+      )
+    case 'rocket':
+      return (
+        <>
+          {shadow(14)}
+          <path d="M26,50 Q22,58 30,62 L34,62 Q42,58 38,50 Z" fill="#ffb300" opacity="0.9" />
+          <path d="M28,50 Q27,56 32,59 Q37,56 36,50 Z" fill="#fff59d" />
+          <path d="M22,48 L14,56 L16,44 L24,38 Z M42,48 L50,56 L48,44 L40,38 Z" fill="#e53935" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M32,4 Q44,16 42,50 L22,50 Q20,16 32,4 Z" fill="#eceff1" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M32,4 Q38,9 40,15 L24,15 Q26,9 32,4 Z" fill="#e53935" stroke={O} strokeWidth="1.2" strokeLinejoin="round" />
+          <circle cx="32" cy="27" r="6" fill="#4fc3f7" stroke={O} strokeWidth={SW} />
+          <circle cx="30" cy="25" r="2" fill="#e1f5fe" />
+        </>
+      )
+    case 'ufoSlime':
+      // UFO 를 탄 슬라임 (유리 뚜껑 안에 초록 슬라임, 아래로 빛)
+      return (
+        <>
+          <path d="M22,44 L14,62 L50,62 L42,44 Z" fill="#b2ff59" opacity="0.28" />
+          <path d="M18,34 Q18,12 32,12 Q46,12 46,34 Z" fill="#b3e5fc" opacity="0.55" stroke={O} strokeWidth={SW} />
+          <path d="M22,34 Q22,22 32,21 Q42,22 42,34 Z" fill="#76d275" stroke={O} strokeWidth="1.2" />
+          <ellipse cx="28.5" cy="28" rx="1.4" ry="1.8" fill={O} />
+          <ellipse cx="35.5" cy="28" rx="1.4" ry="1.8" fill={O} />
+          <path d="M30,31.5 Q32,33 34,31.5" stroke={O} strokeWidth="1.1" fill="none" strokeLinecap="round" />
+          <path d="M23,17 Q26,14 29,15" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          <ellipse cx="32" cy="38" rx="27" ry="8" fill="#90a4ae" stroke={O} strokeWidth={SW} />
+          <ellipse cx="32" cy="36" rx="22" ry="4" fill="#cfd8dc" />
+          {[14, 25, 39, 50].map((x) => (
+            <circle key={x} cx={x} cy="40" r="2" fill={x % 2 ? '#ffeb3b' : '#ff80ab'} stroke={O} strokeWidth="0.8" />
+          ))}
+        </>
+      )
+    case 'astroSlime':
+      // 우주복 헬멧(유리 공)을 쓴 슬라임
+      return (
+        <>
+          {shadow(18)}
+          {slime('#ce93d8', '#f3e5f5')}
+          <circle cx="32" cy="44" r="21" fill="#e1f5fe" opacity="0.3" stroke="#eceff1" strokeWidth="2.4" />
+          <path d="M18,36 Q20,28 28,25" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.9" />
+          <path d="M32,23 L32,14" stroke="#eceff1" strokeWidth="2" />
+          <circle cx="32" cy="13" r="3" fill="#ff5252" stroke={O} strokeWidth="1.2" />
+        </>
+      )
+    case 'crater':
+      return (
+        <>
+          <ellipse cx="32" cy="50" rx="26" ry="10" fill="#c5c1ec" stroke={O} strokeWidth={SW} />
+          <ellipse cx="32" cy="51" rx="17" ry="6" fill="#7470ad" />
+          <path d="M17,53 Q32,59 47,53" stroke="#e8e6ff" strokeWidth="2" fill="none" />
+          <circle cx="52" cy="44" r="3" fill="#c5c1ec" stroke={O} strokeWidth="1" />
+          <circle cx="12" cy="42" r="2" fill="#c5c1ec" stroke={O} strokeWidth="1" />
+        </>
+      )
+    case 'satellite':
+      return (
+        <>
+          <rect x="4" y="24" width="18" height="12" fill="#1e88e5" stroke={O} strokeWidth={SW} />
+          <rect x="42" y="24" width="18" height="12" fill="#1e88e5" stroke={O} strokeWidth={SW} />
+          <path d="M10,24 L10,36 M16,24 L16,36 M48,24 L48,36 M54,24 L54,36 M4,30 L22,30 M42,30 L60,30" stroke="#90caf9" strokeWidth="1" />
+          <path d="M22,30 L42,30" stroke={O} strokeWidth="2" />
+          <rect x="25" y="22" width="14" height="16" rx="3" fill="#ffd54f" stroke={O} strokeWidth={SW} />
+          <path d="M32,22 L32,14" stroke={O} strokeWidth="1.6" />
+          <path d="M26,14 Q32,8 38,14" stroke={O} strokeWidth="1.6" fill="#eceff1" />
+        </>
+      )
+    case 'alienSlime':
+      // 더듬이 달린 외계 슬라임 (눈 셋)
+      return (
+        <>
+          {shadow(17)}
+          <path d="M12,58 Q10,36 32,32 Q54,36 52,58 Z" fill="#69f0ae" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M24,34 Q20,24 16,20 M40,34 Q44,24 48,20" stroke={O} strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          <circle cx="16" cy="19" r="3.4" fill="#ff80ab" stroke={O} strokeWidth="1.2" />
+          <circle cx="48" cy="19" r="3.4" fill="#ff80ab" stroke={O} strokeWidth="1.2" />
+          <ellipse cx="22" cy="42" rx="4" ry="2.4" fill="#b9f6ca" />
+          {[24, 32, 40].map((x, i) => (
+            <g key={x}>
+              <circle cx={x} cy={i === 1 ? 44 : 47} r="3.2" fill="#fff" stroke={O} strokeWidth="1" />
+              <circle cx={x + 0.6} cy={i === 1 ? 44.4 : 47.4} r="1.5" fill={O} />
+            </g>
+          ))}
+          <path d="M28,53 Q32,56 36,53" stroke={O} strokeWidth="1.5" fill="none" strokeLinecap="round" />
+        </>
+      )
+    case 'crystal':
+      return (
+        <>
+          {shadow(16)}
+          <path d="M20,58 L16,38 L22,30 L28,40 L26,58 Z" fill="#b388ff" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M40,58 L42,34 L48,28 L52,40 L48,58 Z" fill="#80deea" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M26,58 L28,22 L34,12 L40,22 L40,58 Z" fill="#ea80fc" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M31,22 L34,16 L34,50" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.8" />
+          <path d="M44,34 L47,30" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
         </>
       )
     case 'frozenPond':

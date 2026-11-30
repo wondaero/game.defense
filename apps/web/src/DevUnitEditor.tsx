@@ -49,6 +49,8 @@ function fieldsOf(kind: AbilityKind, a: Ability): Field[] {
       return [{ label: '사거리', key: 'plus', opts: t.hawkeye!.plus!, fmt: (v) => `+${v}` }]
     case 'squareRange':
       return []
+    case 'goldSpoon':
+      return [{ label: '배율', key: 'mulBp', opts: t.goldSpoon!.mulBp!, fmt: (v) => `×${Number(v) / 10000}` }]
     case 'multishot':
       return [...chance('multishot'), { label: '마릿수', key: 'count', opts: t.multishot!.count!, fmt: (v) => `${v}마리` }]
     default:

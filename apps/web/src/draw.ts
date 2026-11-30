@@ -214,7 +214,7 @@ export function drawSirenLamp(ctx: CanvasRenderingContext2D, x: number, baseY: n
 }
 
 /** 배치 중: 이 자리에 선 병사가 사기 충전을 받나 (총사령관 자신은 늘 · 옮기는 병사의 옛 자리는 빼고) */
-function prepMorale(cfg: DefenseConfig, roster: readonly UnitInstance[], placements: Placements, unit: UnitInstance, at: Cell): boolean {
+export function prepMorale(cfg: DefenseConfig, roster: readonly UnitInstance[], placements: Placements, unit: UnitInstance, at: Cell): boolean {
   if (isCommander(cfg, unit)) return true
   for (const u of roster) {
     if (u.id === unit.id) continue
