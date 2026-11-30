@@ -18,8 +18,12 @@ export interface SoundPrefs {
   replay: boolean
   /** 진동 (2026-11-30): 슬라임이 도착지에 들어오면. 안드로이드만 됨 (아이폰·컴퓨터는 브라우저가 진동을 지원하지 않음) */
   vibrate: boolean
+  /** 최적화 모드 (2026-11-30 사용자): 켜면 꾸밈 효과를 줄여 가볍게 — 자세한 목록은 설정 > 정보 > 최적화 모드 (LITE_ITEMS) */
+  lite: boolean
 }
-export const DEFAULT_SOUND: SoundPrefs = { bgm: true, sfx: true, bgmVol: 40, sfxVol: 80, replay: true, vibrate: true }
+export const DEFAULT_SOUND: SoundPrefs = { bgm: true, sfx: true, bgmVol: 40, sfxVol: 80, replay: true, vibrate: true, lite: false }
+/** 최적화 모드인가 (그리기·연출 쪽에서 매번 부름 — 값만 읽음) */
+export const isLite = () => prefs.lite
 
 /** 이 기기에서 진동이 되나 (안드로이드 크롬 등). 아이폰 Safari·설치 앱은 navigator.vibrate 가 없음 */
 export const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && /Android/i.test(navigator.userAgent)
@@ -65,10 +69,12 @@ function applyVolumes() {
   sfxBus.gain.setTargetAtTime((prefs.sfxVol / 100) * SFX_MAX, t, 0.03)
 }
 let prefs = loadPrefs()
+if (typeof document !== 'undefined') document.documentElement.classList.toggle('lite', prefs.lite)
 export const getSoundPrefs = () => prefs
 export function setSoundPrefs(p: Partial<SoundPrefs>) {
   prefs = { ...prefs, ...p }
   localStorage.setItem(PREF_KEY, JSON.stringify(prefs))
+  if (typeof document !== 'undefined') document.documentElement.classList.toggle('lite', prefs.lite)
   applyVolumes()
   if (!prefs.bgm) bgm.stop()
   else if (ctx) bgm.start()

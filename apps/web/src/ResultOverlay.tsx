@@ -1,3 +1,4 @@
+import { isLite } from './sound.ts'
 import { Icon } from './Icon.tsx'
 import { stageName } from './format.ts'
 
@@ -40,7 +41,7 @@ export function ResultOverlay(props: {
   const { cleared, stars, stage, detail } = props
   return (
     <div className={`result-overlay ${cleared ? 'win' : 'lose'}`}>
-      {cleared && (
+      {cleared && !isLite() && (
         <div className="confetti" aria-hidden>
           {confetti.map((c, i) => (
             <i

@@ -48,7 +48,7 @@ import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
 import { setPlaying, usePwa } from './pwa.ts'
-import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs, canVibrate, vibrate } from './sound.ts'
+import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
 import { unitLook, stageName, stageTheme } from './format.ts'
@@ -318,7 +318,8 @@ export function App() {
       if (L.screen !== 'result') resultSince = 0
       else if (!resultSince) resultSince = realNow
       // 배치 화면은 초당 30번 (2026-11-30: 판이 가만히 있고 블랙홀·숨쉬기 같은 느린 움직임뿐이라 60번이면 칠하기만 두 배)
-      const minGap = resultSince && realNow - resultSince > RESULT_SETTLE_MS ? RESULT_FRAME_MS : L.screen === 'prepare' ? PREPARE_FRAME_MS : MIN_FRAME_MS
+      // 최적화 모드: 진행 중에도 초당 30번
+      const minGap = resultSince && realNow - resultSince > RESULT_SETTLE_MS ? RESULT_FRAME_MS : L.screen === 'prepare' || isLite() ? PREPARE_FRAME_MS : MIN_FRAME_MS
       if (realNow - last < minGap) return
       const dt = Math.min(250, realNow - last)
       last = realNow
@@ -372,7 +373,7 @@ export function App() {
           // 결정적 순간이면: 같은 재료로 판을 새로 만들어 1초 전까지 돌려 둠 → 그 1초를 느리게 다시
           // (판 하나를 처음부터 다시 계산해도 2~5ms — npm run perf 로 잼. 따로 상태를 복사해 둘 필요 없음)
           // 이미 보여 준 순간(같은 틱)은 다시 안 함
-          const f = getSoundPrefs().replay && sim.tick > finaleDoneTickRef.current ? finaleSpot(sim) : null
+          const f = getSoundPrefs().replay && !isLite() && sim.tick > finaleDoneTickRef.current ? finaleSpot(sim) : null
           if (f && replayRef.current) {
             const endTick = sim.tick
             const fresh = createWave(...replayRef.current)
@@ -1962,7 +1963,7 @@ function DevCodeModal({ onClose, onOk }: { onClose: () => void; onOk: () => void
  * 도감은 메뉴를 누르면 들어가는 아래 화면 (← 설정 으로 돌아옴)
  */
 function SettingsPage({ cfg, onSecret }: { cfg: DefenseConfig; onSecret: () => void }) {
-  const [view, setView] = useState<'main' | 'codex' | 'guide' | 'prob'>('main')
+  const [view, setView] = useState<'main' | 'codex' | 'guide' | 'prob' | 'lite'>('main')
   // "정보" 제목을 1.5초 간격 안으로 이어서 DEV_TAPS 번 누르면 개발자 코드 창 (이스터에그, 겉으론 아무 반응 없음)
   const taps = useRef<number[]>([])
   const tapInfo = () => {
@@ -1994,6 +1995,16 @@ function SettingsPage({ cfg, onSecret }: { cfg: DefenseConfig; onSecret: () => v
         <Suspense fallback={<p className="dim">불러오는 중…</p>}>
           <ProbabilityGuide cfg={cfg} />
         </Suspense>
+      </>
+    )
+  if (view === 'lite')
+    return (
+      <>
+        <div className="settings-sub-head">
+          <BackButton label="설정" onClick={() => setView('main')} />
+          <b>최적화 모드</b>
+        </div>
+        <LiteGuide />
       </>
     )
   if (view === 'codex')
@@ -2031,6 +2042,14 @@ function SettingsPage({ cfg, onSecret }: { cfg: DefenseConfig; onSecret: () => v
           <small className="dim">능력치 계산 · 등급</small>
           <i>›</i>
         </button>
+        {/* 최적화 모드 설명 (2026-11-30) */}
+        <button onClick={() => setView('lite')}>
+          <span>
+            <Icon name="gear" /> 최적화 모드
+          </span>
+          <small className="dim">무엇이 줄어드나</small>
+          <i>›</i>
+        </button>
         {/* 확률 안내 (2026-11-29): 뽑기·합성·보상 확률 공지 */}
         <button onClick={() => setView('prob')}>
           <span>
@@ -2041,6 +2060,32 @@ function SettingsPage({ cfg, onSecret }: { cfg: DefenseConfig; onSecret: () => v
         </button>
       </section>
     </>
+  )
+}
+
+/** 최적화 모드 설명 페이지 (2026-11-30 사용자: 설정엔 짧게, 여기에 자세히) */
+function LiteGuide() {
+  return (
+    <section className="guide-page lite-guide">
+      <p>폰이 뜨거워지거나 화면이 버벅일 때 켜 보세요. 게임 규칙과 결과는 똑같고, 보이는 꾸밈만 줄어요. 끄면 원래대로예요.</p>
+      <h3>켜면 줄어드는 것</h3>
+      <ul className="guide-list">
+        <li><b>명장면 다시 보기</b> — 마지막 순간 확대·슬로우 연출을 하지 않고 바로 결과</li>
+        <li><b>화면 흔들림</b> — 2배 데미지 때 판이 흔들리지 않음</li>
+        <li><b>맞을 때 꾸밈 효과</b> — 팡 터지는 불똥 · 특수능력 발동 고리 · 자장가 음표를 그리지 않음</li>
+        <li><b>맹독 방울</b> — 위로 올라가는 보라 방울을 빼고 몸 색으로만 표시</li>
+        <li><b>결과 색종이</b> — 클리어 때 색종이가 떨어지지 않음</li>
+        <li><b>흐르는 무지개</b> — 막사의 무지개 병사 틀이 흐르지 않고 멈춘 무지개</li>
+        <li><b>그리는 횟수</b> — 게임 중 판을 1초에 60번 → 30번</li>
+      </ul>
+      <h3>최적화 모드에서도 그대로인 것</h3>
+      <ul className="guide-list">
+        <li>체력 막대 · 슬라임 기술 표시 · 피해 숫자 · 빗나감 · 기술 이름</li>
+        <li>사거리 표시 · 얼음 · 스턴 · 최면 · 잠 같은 상태 표시</li>
+        <li>경광등 · 기술 소품 · 바나나 · 장애물 같은 판 위 물건</li>
+        <li>소리 (소리는 위의 소리 설정에서 따로)</li>
+      </ul>
+    </section>
   )
 }
 
@@ -2114,6 +2159,31 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
   )
 }
 
+/** 최적화 모드 켜기/끄기 (2026-11-30): 설정엔 짧게, 자세한 건 정보 > 최적화 모드 */
+function LiteSetting() {
+  const [on, setOn] = useState(() => getSoundPrefs().lite)
+  return (
+    <div className="sound-row">
+      <div className="sound-line">
+        <span className="sound-name">최적화 모드</span>
+        <button
+          role="switch"
+          aria-checked={on}
+          className={`switch ${on ? 'on' : ''}`}
+          onClick={() => {
+            setSoundPrefs({ lite: !on })
+            setOn(!on)
+          }}
+        >
+          <i />
+          <span className="sr">{on ? '켜짐' : '꺼짐'}</span>
+        </button>
+      </div>
+      <p className="dim setting-note">폰이 뜨겁거나 느릴 때 켜세요. 꾸밈 효과를 줄여 가벼워져요 (정보 › 최적화 모드)</p>
+    </div>
+  )
+}
+
 /** 진동 켜기/끄기 (2026-11-30). 진동이 안 되는 기기(아이폰·컴퓨터)는 흐리게 + 안내 */
 function VibrateSetting({ compact }: { compact?: boolean } = {}) {
   const ok = canVibrate()
@@ -2168,6 +2238,7 @@ function ReplaySetting({ compact }: { compact?: boolean } = {}) {
         {!compact && <p className="dim setting-note">보스 처치 · 마지막 처치 · 마지막 통과를 확대해서 천천히 보여 줘요</p>}
       </div>
       {!compact && <VibrateSetting />}
+      {!compact && <LiteSetting />}
     </section>
   )
 }

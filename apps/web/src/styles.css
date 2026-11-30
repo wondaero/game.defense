@@ -1676,3 +1676,8 @@ img, svg, canvas { -webkit-user-drag: none; }
 .prep-bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,253,245,0.97); }
 /* 색종이 한 번만 (2026-11-30 가볍게) */
 .confetti i { animation-iteration-count: 1; }
+
+/* 최적화 모드 (2026-11-30): 흐르는 무지개 틀 멈춤 */
+html.lite .face-rainbow > .rb-bg > i { animation: none !important; }
+.lite-guide h3 { margin: 16px 0 6px; }
+.lite-guide > p:first-child { margin-top: 0; }

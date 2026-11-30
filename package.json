@@ -18,7 +18,8 @@
     "perf:browser": "node --experimental-websocket scripts/perf-browser.mjs",
     "maps": "node scripts/import-maps.mjs",
     "check-maps": "vite-node scripts/check-maps.ts",
-    "rank-maps": "vite-node scripts/rank-maps.ts"
+    "rank-maps": "vite-node scripts/rank-maps.ts",
+    "sim:progress": "vite-node scripts/sim-progress.ts"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",

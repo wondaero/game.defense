@@ -1,3 +1,4 @@
+import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, MORALE_RADIUS, moraleAt, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
@@ -288,7 +289,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   ctx.save()
   ctx.translate(PAD, PAD)
   // 2배 데미지: 판이 살짝 흔들림
-  if (d.anim.shakeUntil && d.now < d.anim.shakeUntil) ctx.translate(Math.sin(d.now * 0.9) * 3, Math.cos(d.now * 1.3) * 2)
+  if (!isLite() && d.anim.shakeUntil && d.now < d.anim.shakeUntil) ctx.translate(Math.sin(d.now * 0.9) * 3, Math.cos(d.now * 1.3) * 2)
 
   // 글자 그림 해상도 (0.5 단계)
   const gres = glyphRes(d.res)
@@ -758,8 +759,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         }
         ctx.globalAlpha = 1
       }
-      if (m.poisonDmg > 0) {
-        // 맹독: 위로 올라가는 보라 방울 (몸 색은 위에서 그라데이션, 발밑 타원은 없앰)
+      if (m.poisonDmg > 0 && !isLite()) {
+        // 맹독: 위로 올라가는 보라 방울 (최적화 모드면 몸 색만) (몸 색은 위에서 그라데이션, 발밑 타원은 없앰)
         const ph = (d.anim.clock / 600 + m.id * 0.37) % 1
         ctx.fillStyle = 'rgba(186,104,200,0.85)'
         for (let k = 0; k < 3; k++) {
@@ -832,7 +833,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   }
 
   // 효과
+  const lite = isLite()
   for (const f of d.fx) {
+    // 최적화 모드: 꾸밈 효과(팡 · 발동 고리 · 자장가 음표)는 안 그림
+    if (lite && (f.kind === 'burst' || f.kind === 'skill' || f.kind === 'notes')) continue
     const k = (d.now - f.born) / f.life
     if (k < 0 || k > 1) continue
     ctx.globalAlpha = 1 - k
