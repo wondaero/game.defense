@@ -1758,3 +1758,10 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .unit-detail .ud-used svg.icon { flex: none; width: 15px; height: 15px; margin-top: 2px; }
 .unit-detail .ud-used b { font-weight: 800; }
 .unit-detail .ud-used.none { background: #f4f1ea; color: #8a8273; }
+.unit-detail .ud-used-k { flex: none; white-space: nowrap; }
+.unit-detail .ud-used-v { display: flex; flex-wrap: wrap; gap: 0 4px; min-width: 0; }
+.unit-detail .ud-used-v b { white-space: nowrap; }
+.unit-detail .ud-used-v b + b::before { content: '·'; margin-right: 4px; font-weight: 400; opacity: 0.6; }
+/* 상점 자세히: 최대로 사기 (2026-12-01 사용자) — 구매 버튼 아래 보조 버튼 */
+.shop-info button.si-max { width: 100%; margin-top: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; font-weight: 800; color: var(--gold-text); }
+.shop-info button.si-max small { font-weight: 700; opacity: 0.8; display: inline-flex; align-items: center; gap: 2px; }

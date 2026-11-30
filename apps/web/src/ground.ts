@@ -615,6 +615,8 @@ function drawForest(ctx: CanvasRenderingContext2D, map: GameMap, cell: number, m
  * 반짝이 알갱이가 빙글빙글 빨려 들어감. 고리 뒤쪽 절반은 구멍 뒤에, 앞쪽 절반은 구멍 앞에 그려 입체감.
  * 매 프레임 그림 → 그라데이션 3개 · 호 24개 · 점 7개 정도로 가볍게 (성능 규칙)
  */
+/** 가운데 구멍 세로 비율 (가로로 긴 타원) */
+const HOLE_Y = 0.72
 const HOLE_COLORS = ['#ff80ab', '#ea80fc', '#b388ff', '#8c9eff', '#b388ff', '#ea80fc']
 export function drawBlackHole(ctx: CanvasRenderingContext2D, map: GameMap, cell: number, now: number) {
   const c = map.path[0]!
@@ -658,19 +660,24 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, map: GameMap, cell:
   // 2) 고리 뒤쪽 절반 (구멍 뒤)
   ring(false)
 
-  // 3) 깜깜한 구멍 + 얇게 빛나는 테두리
-  const core = ctx.createRadialGradient(0, -R * 0.05, 0, 0, -R * 0.05, R * 0.46)
+  // 3) 깜깜한 구멍 (2026-12-01 사용자: 정원 → 가로로 긴 타원, 가장자리는 연하게 번지게) + 아주 옅은 테두리 빛
+  ctx.save()
+  ctx.translate(0, -R * 0.05)
+  ctx.scale(1, HOLE_Y)
+  const core = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.52)
   core.addColorStop(0, '#000000')
-  core.addColorStop(0.82, '#07021a')
-  core.addColorStop(1, 'rgba(40,10,80,0)')
+  core.addColorStop(0.5, '#05010f')
+  core.addColorStop(0.75, 'rgba(20,4,45,0.75)')
+  core.addColorStop(1, 'rgba(60,20,110,0)')
   ctx.fillStyle = core
   ctx.beginPath()
-  ctx.arc(0, -R * 0.05, R * 0.46, 0, Math.PI * 2)
+  ctx.arc(0, 0, R * 0.52, 0, Math.PI * 2)
   ctx.fill()
-  ctx.strokeStyle = 'rgba(255,230,255,0.85)'
-  ctx.lineWidth = cell * 0.018
+  ctx.restore()
+  ctx.strokeStyle = 'rgba(255,230,255,0.3)'
+  ctx.lineWidth = cell * 0.012
   ctx.beginPath()
-  ctx.arc(0, -R * 0.05, R * 0.36, 0, Math.PI * 2)
+  ctx.ellipse(0, -R * 0.05, R * 0.38, R * 0.38 * HOLE_Y, 0, 0, Math.PI * 2)
   ctx.stroke()
 
   // 4) 고리 앞쪽 절반 (구멍 앞)

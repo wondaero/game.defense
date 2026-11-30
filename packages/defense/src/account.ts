@@ -64,7 +64,8 @@ export type BarracksAction =
   /** 합성: 만들 권(target)을 고르고 그 필요 인원의 배수만큼 (2026-11-28) */
   | { type: 'merge'; unitIds: string[]; target: TicketKind }
   /** 상점에서 골드로 권 사기 (2026-11-28) */
-  | { type: 'buy'; kind: TicketKind }
+  /** count = 한 번에 몇 장 (없으면 1). 상점 "최대로 사기" (2026-12-01 사용자) */
+  | { type: 'buy'; kind: TicketKind; count?: number }
   /** 10탄 묶음(block 0 = 1~10탄)을 모두 ★★★ 로 깬 선물 상자 열기 (2026-11-29) */
   | { type: 'claimPerfect'; block: number }
 
@@ -87,7 +88,7 @@ export type BarracksOutcome =
   | { type: 'drawnMany'; units: UnitInstance[]; bonus: number }
   | { type: 'changed'; before: UnitInstance; after: UnitInstance; used: TicketKind; gainedAbility: boolean }
   | { type: 'merged'; count: number; target: TicketKind; rewards: TicketKind[] }
-  | { type: 'bought'; kind: TicketKind; price: number }
+  | { type: 'bought'; kind: TicketKind; price: number; count: number }
   | { type: 'perfectClaimed'; ticket: TicketKind; from: number; to: number }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
@@ -178,13 +179,16 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       }
     }
     case 'buy': {
-      const price = SHOP_PRICES[action.kind]
-      if (price === undefined) return fail('파는 물건이 아니에요.')
+      const one = SHOP_PRICES[action.kind]
+      if (one === undefined) return fail('파는 물건이 아니에요.')
+      const count = action.count ?? 1
+      if (!Number.isInteger(count) || count < 1 || count > 9999) return fail('살 장수가 잘못됐어요.')
+      const price = one * count
       if ((acc.gold ?? 0) < price) return fail(`골드가 모자라요 (${price} 골드 필요).`)
       return {
         ok: true,
-        account: { ...acc, gold: acc.gold - price, tickets: { ...acc.tickets, [action.kind]: acc.tickets[action.kind] + 1 } },
-        value: { type: 'bought', kind: action.kind, price },
+        account: { ...acc, gold: acc.gold - price, tickets: { ...acc.tickets, [action.kind]: acc.tickets[action.kind] + count } },
+        value: { type: 'bought', kind: action.kind, price, count },
       }
     }
     case 'merge': {

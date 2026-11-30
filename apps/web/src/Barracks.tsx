@@ -337,7 +337,20 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
       </ul>
       {stages !== undefined && (
         <p className={`ud-used ${stages ? '' : 'none'}`}>
-          <Icon name="swords" /> {stages ? <>출전 중: <b>{stages}</b></> : '배치된 스테이지 없음'}
+          <Icon name="swords" />
+          {stages ? (
+            <>
+              <span className="ud-used-k">출전 중</span>
+              {/* 묶음마다 줄바꿈 안 되게, 넘치면 묶음 사이에서만 줄바꿈 */}
+              <span className="ud-used-v">
+                {stages.split(' · ').map((s, i) => (
+                  <b key={i}>{s}</b>
+                ))}
+              </span>
+            </>
+          ) : (
+            '배치된 스테이지 없음'
+          )}
         </p>
       )}
       {/* 총사령관 고유 능력 (2026-11-29): 뽑는 특수능력과 별개 */}

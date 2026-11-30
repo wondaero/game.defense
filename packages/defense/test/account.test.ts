@@ -57,8 +57,10 @@ describe('계정 (서버가 돌릴 규칙)', () => {
   it('탄 보상: 권 확률은 별(★★★ 15% · ★★ 10% · ★ 5%), 다시 깨면 1/10', () => {
     const st = stageDef(1)
     const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
-    const placements = autoPlace(cfg, map, units.slice(0, cfg.maxDeploy))
-    const acc = newAccount(units)
+    // 금수저(골드 배율)는 빼고 봄 — 뽑기 결과에 따라 들어 있을 수 있음 (금수저는 따로 시험)
+    const plain = units.map((u) => (u.ability?.kind === 'goldSpoon' ? { ...u, ability: null } : u))
+    const placements = autoPlace(cfg, map, plain.slice(0, cfg.maxDeploy))
+    const acc = newAccount(plain)
     let tickets = 0
     let firstGold = 0
     for (let i = 0; i < 300; i++) {

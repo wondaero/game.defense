@@ -662,6 +662,61 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     ctx.lineWidth = 1
   }
 
+  // 위험지역 (2026-12-01 spec 23): 칸에 붉은 경고 바닥(테두리가 천천히 깜빡) + 노란 삼각 표지판(느낌표). 그 칸의 슬라임은 무조건 맞음
+  for (const di of d.sim?.dangers ?? []) {
+    const c = map.path[di]!
+    const x0 = c.x * CELL_PX + 5
+    const y0 = c.y * CELL_PX + 5
+    const w = CELL_PX - 10
+    const blink = 0.55 + 0.45 * Math.sin(d.now / 260)
+    ctx.fillStyle = 'rgba(229,57,53,0.18)'
+    ctx.beginPath()
+    ctx.roundRect(x0, y0, w, w, 8)
+    ctx.fill()
+    ctx.globalAlpha = blink
+    ctx.strokeStyle = '#e53935'
+    ctx.lineWidth = 2.5
+    ctx.setLineDash([7, 5])
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.globalAlpha = 1
+    // 표지판: 칸 가운데 위쪽에 기둥 + 노란 삼각형 + 느낌표
+    const sx = (c.x + 0.5) * CELL_PX
+    const sy = (c.y + 0.42) * CELL_PX
+    const sz = CELL_PX * 0.2
+    ctx.strokeStyle = '#5d4037'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(sx, sy)
+    ctx.lineTo(sx, sy + sz * 1.6)
+    ctx.stroke()
+    ctx.fillStyle = '#fdd835'
+    ctx.strokeStyle = '#3e2723'
+    ctx.lineWidth = 1.8
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.moveTo(sx, sy - sz)
+    ctx.lineTo(sx + sz * 1.05, sy + sz * 0.75)
+    ctx.lineTo(sx - sz * 1.05, sy + sz * 0.75)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.strokeStyle = '#212121'
+    ctx.lineWidth = 2.4
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(sx, sy - sz * 0.45)
+    ctx.lineTo(sx, sy + sz * 0.2)
+    ctx.stroke()
+    ctx.fillStyle = '#212121'
+    ctx.beginPath()
+    ctx.arc(sx, sy + sz * 0.48, 1.6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.lineCap = 'butt'
+    ctx.lineJoin = 'miter'
+  }
+  ctx.lineWidth = 1
+
   // 바나나 껍질 (2026-11-30 슬라임 20): 길 칸에 노란 껍질 세 갈래
   for (const bi of d.sim?.bananas ?? []) {
     const c = map.path[bi]!

@@ -1,6 +1,7 @@
 import {
   ABILITY_COOLDOWN_MS,
   AGI_COPY_MS,
+  DANGER_MAX,
   FRENZY_MS,
   HYPNOSIS_CELLS,
   ICE_TILE_MS,
@@ -82,6 +83,8 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       return { main: [chance(t.multishot.chanceBp), ' 확률로 사거리 안 슬라임 최대 ', o(t.multishot.count, a.count, String, '마리'), ' 함께 공격'], notes: [['맞힌 대상 포함'], ['출구에 가까운 순'], ['슬라임마다 명중 판정'], ['피해 = 공격력 − 방어력']] }
     case 'mark':
       return { main: [chance(t.mark.chanceBp), ' 확률로 때린 슬라임에 표적: 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격'], notes: [['표적이 있는 동안 다시 안 걸림']] }
+    case 'danger':
+      return { main: [chance(t.danger.chanceBp), ' 확률로 길 무작위 빈칸에 위험지역 1칸: 그 칸의 슬라임은 모든 병사의 공격이 무조건 명중'], notes: [['판 끝까지'], ['판당 1회'], [`판 전체 최대 ${DANGER_MAX}칸`], ['특수능력 저항은 그대로']] }
     case 'random':
       return { main: [chance(t.random.chanceBp), ' 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나'], notes: [['나온 능력은 가장 낮은 수치'], ['쿨타임 없는 능력만']] }
   }

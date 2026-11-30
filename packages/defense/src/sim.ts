@@ -1,5 +1,6 @@
 import {
   ABILITY_COOLDOWN_MS,
+  DANGER_MAX,
   AGI_COPY_MS,
   FRENZY_MS,
   ICE_TILE_MS,
@@ -117,6 +118,8 @@ export interface SimUnit {
   abilityReadyAt: number
   /** 장애물 추가는 판당 1회 */
   obstacleUsed: boolean
+  /** 위험지역을 이미 놓았나 (판당 1회) */
+  dangerUsed: boolean
   /** 이 틱까지 얼어서 공격 못 함 */
   frozenUntil: number
   /** 이 틱까지 봉인 — 특수능력 발동 안 됨, 강화 효과 꺼짐 (몬스터 "봉인") */
@@ -175,6 +178,8 @@ export interface WaveSim {
   monsters: Monster[]
   units: SimUnit[]
   obstacles: Obstacle[]
+  /** 위험지역 칸 (길 칸 번호, spec 23) — 그 칸 슬라임은 모든 병사 공격이 무조건 명중. 최대 DANGER_MAX */
+  dangers: number[]
   /** 차원이동 통로: 길 칸 번호 from 에 닿으면 to 칸 가운데로 (판이 끝날 때까지) */
   portals: { from: number; to: number }[]
   /** 바나나 껍질이 놓인 길 칸 (판 끝까지) */
@@ -239,7 +244,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, obstacleUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, obstacleUsed: false, dangerUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   return {
     cfg,
@@ -253,6 +258,7 @@ export function createWave(
     monsters: [],
     units,
     obstacles: [],
+    dangers: [],
     portals: [],
     bananas: [],
     safeZones: [],
@@ -318,6 +324,9 @@ export const agilityChanceBp = (mine: number, theirs: number) => (mine + theirs 
 export const isInvincible = (sim: WaveSim, m: Monster) => sim.tick < m.invincibleUntil
 /** 안전공간 칸에 있나 — 병사 사거리에서 빠지고 피해·새 특수능력 안 받음 (2026-11-30) */
 export const inSafeZone = (sim: WaveSim, m: Monster) => sim.safeZones.length > 0 && sim.safeZones.includes(pathIndexAt(sim.map, m.dist))
+
+/** 위험지역 칸에 있나 — 모든 병사 공격이 무조건 명중 (spec 23). 명중 난수는 그대로 한 번 씀 (결과 흐름 유지) */
+export const inDanger = (sim: WaveSim, m: Monster) => sim.dangers.length > 0 && sim.dangers.includes(pathIndexAt(sim.map, m.dist))
 
 /** 지금 몬스터 민첩 (민첩 빼앗기 반영). 명중·몬스터 기술 피하기·저항 모두 이 값 */
 export const monsterAgility = (sim: WaveSim, m: Monster) => m.spec.agility + (sim.tick < m.stolenUntil ? m.stolenAgi : 0)
@@ -590,6 +599,7 @@ function rollProc(sim: WaveSim, u: SimUnit): boolean {
   const a = u.inst.ability
   if (!a || sim.tick < u.abilityReadyAt || sim.tick < u.sealedUntil || a.chanceBp <= 0) return false
   if (a.kind === 'obstacle' && u.obstacleUsed) return false
+  if (a.kind === 'danger' && (u.dangerUsed || sim.dangers.length >= DANGER_MAX)) return false
   // 표적: 찍어 둔 슬라임이 살아 있는 동안은 다시 안 걸림
   if (a.kind === 'mark' && u.markId && sim.monsters.some((m) => m.id === u.markId && m.hp > 0)) return false
   // 시험용 확률 100% 여도 난수는 똑같이 한 번 씀 (켜고 끄는 것 말고는 결과 흐름이 같게)
@@ -642,6 +652,14 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         sim.obstacles.push({ index, kind: proc.obstacle, amountBp: proc.amountBp, ownerId: u.inst.id })
       }
       u.obstacleUsed = true
+      break
+    }
+    case 'danger': {
+      // 길 무작위 빈칸 1칸 (출발·도착 칸 제외, 위험지역끼리만 안 겹침 — 가시·늪·바나나와는 겹쳐도 됨)
+      const free: number[] = []
+      for (let i = 1; i < map.path.length - 1; i++) if (!sim.dangers.includes(i)) free.push(i)
+      if (free.length && sim.dangers.length < DANGER_MAX) sim.dangers.push(free[sim.rng.int(free.length)]!)
+      u.dangerUsed = true
       break
     }
     case 'allAttack':
@@ -701,7 +719,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (!line.has(c.y * 1000 + c.x)) continue
         // 슬라임마다 명중 판정 (평타와 같은 규칙, 약화 중이면 절반)
         const hitBp = agilityChanceBp(st.agility, monsterAgility(sim, m))
-        if (sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp)) damage(sim, u, m, atk, false, true)
+        if (sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp) || inDanger(sim, m)) damage(sim, u, m, atk, false, true)
       }
       break
     }
@@ -715,7 +733,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         .slice(0, Math.max(0, proc.count - 1))
       for (const m of others) {
         const hitBp = agilityChanceBp(st.agility, monsterAgility(sim, m))
-        if (sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp)) damage(sim, u, m, atk, false, true)
+        if (sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp) || inDanger(sim, m)) damage(sim, u, m, atk, false, true)
         else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: m.id, dist: m.dist })
       }
       break
@@ -863,7 +881,7 @@ export function stepWave(sim: WaveSim) {
     if (proc) sim.events.push({ type: 'proc', unitId: u.inst.id, kind: proc.kind, monsterId: target.id, dist: target.dist, ...(via ? { via } : {}) })
 
     const hitBp = agilityChanceBp(st.agility, monsterAgility(sim, target))
-    const hit = sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp)
+    const hit = sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp) || inDanger(sim, target)
     if (hit) damage(sim, u, target, st.atk, proc?.kind === 'crit', false)
     else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
 

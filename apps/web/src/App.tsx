@@ -992,13 +992,17 @@ export function App() {
     (id: string) => {
       const maps = new Set(Object.entries(save.placementsByMap).filter(([, p]) => p[id]).map(([m]) => m))
       if (!maps.size) return ''
-      const out: string[] = []
+      // 이어진 묶음은 하나로 (1~4 · 5~8 · 9~12 → 1~12탄, 2026-12-01 사용자: 길어서 줄이 넘침). 1~100 과 무한은 따로
+      const runs: [number, number][] = []
       for (let n = 1; n <= LAST_NORMAL_STAGE + INFINITE_SHOWN; n += STAGES_PER_MAP) {
         if (!maps.has(stageMapId(n))) continue
         const last = n + STAGES_PER_MAP - 1
-        out.push(n > LAST_NORMAL_STAGE ? `무한 ${n - LAST_NORMAL_STAGE}~${last - LAST_NORMAL_STAGE}탄` : `${n}~${last}탄`)
+        const prev = runs.at(-1)
+        if (prev && prev[1] === n - 1 && n !== LAST_NORMAL_STAGE + 1) prev[1] = last
+        else runs.push([n, last])
       }
-      return out.join(' · ')
+      const L = LAST_NORMAL_STAGE
+      return runs.map(([a, b]) => (a > L ? `무한 ${a - L}~${b - L}탄` : `${a}~${b}탄`)).join(' · ')
     },
     [save.placementsByMap],
   )
@@ -1174,6 +1178,31 @@ export function App() {
                         >
                           <Icon name="coin" /> {price} 골드로 구매하기
                         </button>
+                        {/* 최대로 사기 (2026-12-01 사용자): 가진 골드로 살 수 있는 만큼 한 번에 — 확인 창을 한 번 거침 */}
+                        {Math.floor(gold / price) >= 2 && (
+                          <button
+                            className="si-max"
+                            onClick={() => {
+                              const n = Math.floor(gold / price)
+                              void showConfirm({
+                                title: '최대로 사기',
+                                message: `${TICKET_NAMES[it.kind].replace(/\u00a0/g, ' ')} ${n}장을 살까요?\n${n * price} 골드를 써요 (남는 골드 ${gold - n * price}).`,
+                                ok: `${n}장 사기`,
+                              }).then((y) => {
+                                if (!y) return
+                                void api
+                                  .barracks({ type: 'buy', kind: it.kind, count: n })
+                                  .then(({ account: a }) => setAccount(a))
+                                  .catch((err: unknown) => void showAlert(err instanceof Error ? err.message : String(err)))
+                              })
+                            }}
+                          >
+                            최대로 사기 · {Math.floor(gold / price)}장
+                            <small>
+                              <Icon name="coin" /> {Math.floor(gold / price) * price}
+                            </small>
+                          </button>
+                        )}
                         {gold < price && <p className="dim si-short">골드가 {price - gold} 모자라요.</p>}
                       </div>
                     </div>

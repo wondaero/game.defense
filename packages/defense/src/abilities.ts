@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -65,8 +65,13 @@ export type Ability =
   | { kind: 'random'; chanceBp: number }
   /** 금수저 (2026-11-30 spec 22): 전투 효과 없음. 출전해서 깨면 탄 골드만 × mulBp (여럿이면 가장 높은 것 하나, 티켓 확률은 그대로 — 사용자) */
   | { kind: 'goldSpoon'; chanceBp: 0; mulBp: number }
+  /**
+   * 위험지역 (2026-12-01 spec 23): 공격할 때 확률로 길 무작위 빈칸 1칸에 위험 표지판 → 판 끝까지 그 칸의 슬라임은 **모든 병사의 공격이 무조건 명중**
+   * (평타 · 관통 · 멀티샷 추가 대상, 약화 중이어도). 병사당 판에 1번, **판 전체 최대 DANGER_MAX 칸**(여럿이어도 안 쌓임). 특수능력 저항은 그대로, 왕도 적용
+   */
+  | { kind: 'danger'; chanceBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -87,6 +92,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   agiCopy: '민첩 복사',
   pierce: '관통',
   multishot: '멀티샷',
+  danger: '위험지역',
   mark: '표적',
   random: '흉내내기',
   squareRange: '사거리 오류',
@@ -113,6 +119,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   agiCopy: 10_000,
   pierce: 0,
   multishot: 0,
+  danger: 0,
   mark: 0, // 표적이 없어질 때까지 (따로 처리)
   random: 0,
   squareRange: 0,
@@ -149,7 +156,11 @@ export const ROLL_TABLE = {
   random: { chanceBp: [300, 500] },
   /** spec 22 금수저: 골드 배율 1.2/1.3/1.4/1.5 */
   goldSpoon: { mulBp: [12_000, 13_000, 14_000, 15_000] },
+  /** spec 23 위험지역: 10% 고정, 1칸 고정 (원안 1/2칸 → 시뮬레이션 보고 2026-12-01 사용자 A안) */
+  danger: { chanceBp: [1000] },
 } as const
+/** 위험지역: 판 전체 최대 칸 수 (*임시* 2, 2026-12-01) — 여럿이 가져도 길이 위험지역으로 덮이지 않게 */
+export const DANGER_MAX = 2
 
 /** 흉내내기가 고르는 능력: 쿨타임 없는 발동형만 (2026-11-30 사용자) */
 export const RANDOM_POOL = ['splash', 'crit', 'poison', 'hypnosis', 'instakill', 'pierce', 'multishot'] as const satisfies readonly AbilityKind[]
@@ -256,6 +267,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: pick(rng, t.multishot.chanceBp), count: pick(rng, t.multishot.count) }
     case 'mark':
       return { kind, chanceBp: pick(rng, t.mark.chanceBp) }
+    case 'danger':
+      return { kind, chanceBp: pick(rng, t.danger.chanceBp) }
     case 'random':
       return { kind, chanceBp: pick(rng, t.random.chanceBp) }
     case 'squareRange':
@@ -325,6 +338,8 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나를 가장 낮은 수치로 씀`
     case 'squareRange':
       return `사거리 모양이 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7 · 4 = 9×9 · 5 = 11×11, 항상). 레벨업·사기 충전으로 오른 사거리도 네모 (봉인되면 원래 마름모)`
+    case 'danger':
+      return `${pct(a.chanceBp)} 확률로 길 무작위 빈칸에 위험지역 1칸: 판 끝까지 그 칸의 슬라임은 모든 병사의 공격이 무조건 명중 (판당 1회, 판 전체 최대 ${DANGER_MAX}칸)`
     case 'goldSpoon':
       return `전투 효과 없음. 출전해서 탄을 깨면 탄 골드 × ${a.mulBp / 10000} (금수저가 여럿이면 가장 높은 것 하나)`
   }
