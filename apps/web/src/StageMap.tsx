@@ -268,6 +268,8 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
 
               {/* 입체 발판 (2026-11-29 리뉴얼): 비스듬히 본 두께 있는 판 — 모양은 CSS(.tile) */}
               <span className="tile" aria-hidden />
+              {/* 누르는 자리 = 발판 윗면 마름모 (2026-11-30 버그: 버튼 네모가 옆 발판과 겹쳐 40탄을 눌러도 앞쪽 39탄이 눌림). 이웃 마름모와 꼭짓점만 닿아 겹치지 않음 */}
+              <span className="hit" style={{ width: TW, height: TH }} aria-hidden />
               {/* '도전!' 꼬리표는 뺌 (2026-11-29 사용자) — 떠 있는 발판 + 병사로 충분 */}
               {/* 지금 탄 발판 위에 우리 병사가 서서 숨 쉼 (지나간 탄엔 없음) */}
               {n === current && !cleared && !locked && hero && <StageHero body={hero.body} tool={hero.tool} />}
