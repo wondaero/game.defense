@@ -87,6 +87,8 @@ export function topAbility(kindIndex: number): Ability {
       return { kind, chanceBp: max(t.frenzy.chanceBp), cooldownMs: Math.min(...t.frenzy.cooldownMs) }
     case 'hawkeye':
       return { kind, chanceBp: 0, plus: max(t.hawkeye.plus) }
+    case 'squareRange':
+      return { kind, chanceBp: 0 }
     case 'multishot':
       return { kind, chanceBp: max(t.multishot.chanceBp), count: max(t.multishot.count) }
     default:

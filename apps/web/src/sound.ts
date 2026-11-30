@@ -16,8 +16,22 @@ export interface SoundPrefs {
   sfxVol: number
   /** 결정적 순간 다시 보기(확대·슬로우) — 소리는 아니지만 기기 설정이라 같이 저장 (2026-11-29) */
   replay: boolean
+  /** 진동 (2026-11-30): 슬라임이 도착지에 들어오면. 안드로이드만 됨 (아이폰·컴퓨터는 브라우저가 진동을 지원하지 않음) */
+  vibrate: boolean
 }
-export const DEFAULT_SOUND: SoundPrefs = { bgm: true, sfx: true, bgmVol: 40, sfxVol: 80, replay: true }
+export const DEFAULT_SOUND: SoundPrefs = { bgm: true, sfx: true, bgmVol: 40, sfxVol: 80, replay: true, vibrate: true }
+
+/** 이 기기에서 진동이 되나 (안드로이드 크롬 등). 아이폰 Safari·설치 앱은 navigator.vibrate 가 없음 */
+export const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && /Android/i.test(navigator.userAgent)
+/** 진동 (설정이 켜져 있고 되는 기기에서만). pattern = ms 또는 [울림, 쉼, 울림 …] */
+export function vibrate(pattern: number | number[]) {
+  if (!prefs.vibrate || !canVibrate()) return
+  try {
+    navigator.vibrate(pattern)
+  } catch {
+    /* 막힌 기기는 그냥 넘어감 */
+  }
+}
 /** 처음 들어온 기기 = 소리 설정 저장값이 없음 (2026-11-29) → 소리 꺼 두고 "소리 켤까요?" 창 */
 let firstVisit = false
 function loadPrefs(): SoundPrefs {

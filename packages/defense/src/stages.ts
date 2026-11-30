@@ -36,7 +36,7 @@ export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
 export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '민첩', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
-export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse'
+export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse'
 
 /** 몬스터 종류의 기본값 (1탄 기준) */
 export interface MonsterBase {
@@ -149,6 +149,8 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   safeZone: { name: '안전공간', icon: '⛨', chanceBp: 1000, cooldownMs: 0, durationMs: 0, uses: 1 },
   // 18. 정화 (spec): 맞으면 3% 확률로 판 위 슬라임 모두의 스턴·빙결·잠·맹독·최면 풀림 + 표적 지워짐 / 마리당 1회
   cleanse: { name: '정화', icon: '✧', chanceBp: 300, cooldownMs: 0, durationMs: 0, uses: 1 },
+  // 19. 털어내기 (spec, 이름 *임시*): 맞으면 10% 확률로 자기에게 걸린 스턴·빙결·잠·맹독·최면·표적을 풂 / 쿨타임 5초 (2026-11-30 시뮬레이션 보고 결정)
+  selfCleanse: { name: '털어내기', icon: '↯', chanceBp: 1000, cooldownMs: 5000, durationMs: 0, uses: 0 },
 }
 
 /** 판정 순서 (한 공격에 여러 능력이 있으면 이 순서로 굴림 → 결정성) */
@@ -171,6 +173,7 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
   'headset',
   'safeZone',
   'cleanse',
+  'selfCleanse',
 ]
 /** 맞을 때 굴리지 않는 능력 (항상 켜져 있음) */
 export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset']
@@ -292,6 +295,8 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec):
       return `맞으면 ${pct} 확률로 지금 칸이 판 끝까지 안전공간: 그 칸의 슬라임은 병사가 공격하지 않고 피해·새 특수능력도 안 받음 (한 판 최대 ${SAFE_ZONE_MAX}칸, 출발·도착 칸 제외)${tail}`
     case 'cleanse':
       return `맞으면 ${pct} 확률로 정화: 판 위 슬라임 모두의 스턴·빙결·잠·맹독·최면이 풀리고 표적도 지워짐${tail}`
+    case 'selfCleanse':
+      return `맞으면 ${pct} 확률로 털어내기: 자기에게 걸린 스턴·빙결·잠·맹독·최면·표적이 풀림 (걸린 게 없으면 안 씀)${tail}`
     case 'portal':
       return `맞으면 ${pct} 확률로 차원이동 통로: 지금 칸에 입구, ${PORTAL_CELLS}칸 앞에 출구 — 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로${tail}`
   }

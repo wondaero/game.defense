@@ -285,7 +285,7 @@ describe('진행', () => {
     const ros = Array.from({ length: 6 }, (_, i) => unit(i, 12, 2, 2, 1))
     const p = greedyPlacements(cfg, map, ros)
     // 헤드셋은 발동하는 능력이 아니라(항상 자장가 면역) 따로 시험
-    for (const kind of MONSTER_ABILITY_KINDS.filter((k) => k !== 'headset' && k !== 'cleanse')) {
+    for (const kind of MONSTER_ABILITY_KINDS.filter((k) => k !== 'headset' && k !== 'cleanse' && k !== 'selfCleanse')) {
       const def = MONSTER_ABILITIES[kind] as { chanceBp: number }
       const saved = def.chanceBp
       def.chanceBp = 10_000

@@ -47,6 +47,8 @@ function fieldsOf(kind: AbilityKind, a: Ability): Field[] {
       return [...chance('frenzy'), { label: '쿨타임', key: 'cooldownMs', opts: t.frenzy!.cooldownMs!, fmt: sec }]
     case 'hawkeye':
       return [{ label: '사거리', key: 'plus', opts: t.hawkeye!.plus!, fmt: (v) => `+${v}` }]
+    case 'squareRange':
+      return []
     case 'multishot':
       return [...chance('multishot'), { label: '마릿수', key: 'count', opts: t.multishot!.count!, fmt: (v) => `${v}마리` }]
     default:

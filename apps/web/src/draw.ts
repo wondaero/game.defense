@@ -1,4 +1,4 @@
-import { baseStats, inRange, isCommander, MORALE_RADIUS, moraleAt, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, inRange, unitReaches, isCommander, MORALE_RADIUS, moraleAt, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -124,31 +124,48 @@ export async function warmBoardText(extra: readonly string[] = []) {
   }
 }
 
-/** 차원이동 소용돌이 (입구는 빨려 들어가는 쪽, 출구는 반대로 돎) */
-function portalSwirl(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, out: boolean) {
-  const R = CELL_PX * 0.32
+/**
+ * 차원이동 입구·출구 (2026-11-30 사용자 안): 바닥에 눕힌 고리 4개.
+ * 맨 아래 고리는 바닥에 고정, 나머지 3개가 입구는 위에서 아래로 내려가며 빨려 들어가고(아래에 닿으며 흐려짐),
+ * 출구는 바닥에서 위로 올라가며 흐려짐 — 계속 반복. 색은 보라
+ */
+export function portalSwirl(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, out: boolean) {
+  const rx = CELL_PX * 0.3
+  const ry = rx * 0.34
+  const H = CELL_PX * 0.5 // 고리가 오가는 높이
+  const baseY = y + CELL_PX * 0.12
   ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(1, 0.62)
-  const g = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R)
-  g.addColorStop(0, out ? 'rgba(255,255,255,0.95)' : 'rgba(20,0,40,0.95)')
-  g.addColorStop(0.5, 'rgba(142,36,170,0.75)')
+  // 바닥 빛 (고정 고리 아래 은은하게)
+  const g = ctx.createRadialGradient(x, baseY, 0, x, baseY, rx * 1.2)
+  g.addColorStop(0, out ? 'rgba(234,128,252,0.55)' : 'rgba(74,20,140,0.6)')
   g.addColorStop(1, 'rgba(142,36,170,0)')
   ctx.fillStyle = g
   ctx.beginPath()
-  ctx.arc(0, 0, R, 0, Math.PI * 2)
+  ctx.ellipse(x, baseY, rx * 1.2, ry * 1.6, 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.rotate(((out ? 1 : -1) * now) / 500)
-  ctx.strokeStyle = 'rgba(234,128,252,0.9)'
-  ctx.lineWidth = 2.5
-  ctx.lineCap = 'round'
+  // 고정 고리 (바닥)
+  ctx.lineWidth = 3
+  ctx.strokeStyle = 'rgba(206,147,216,0.95)'
+  ctx.beginPath()
+  ctx.ellipse(x, baseY, rx, ry, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  // 움직이는 고리 3개
   for (let k = 0; k < 3; k++) {
-    ctx.rotate((Math.PI * 2) / 3)
+    const t = (now / 1300 + k / 3) % 1 // 0 → 1
+    // 입구: 위(t=0) → 바닥(t=1) / 출구: 바닥(t=0) → 위(t=1)
+    const h = out ? t * H : (1 - t) * H
+    const fade = out ? 1 - t : t < 0.15 ? t / 0.15 : 1 - Math.max(0, (t - 0.8) / 0.2)
+    const scale = out ? 1 - t * 0.25 : 0.75 + t * 0.25
+    ctx.globalAlpha = Math.max(0, fade) * 0.95
+    ctx.lineWidth = 2.4
+    ctx.strokeStyle = k % 2 ? '#ea80fc' : '#b388ff'
     ctx.beginPath()
-    ctx.arc(0, 0, R * 0.62, 0, 1.6)
+    ctx.ellipse(x, baseY - h, rx * scale, ry * scale, 0, 0, Math.PI * 2)
     ctx.stroke()
   }
+  ctx.globalAlpha = 1
   ctx.restore()
+  ctx.lineWidth = 1
 }
 
 /** 몬스터마다 길 옆으로 살짝 흩어 그리기 (화면용, 계산엔 영향 없음) */
@@ -198,7 +215,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   // 사거리 미리 보기 (2026-11-28): 풀밭·얼음 어디서나 튀는 진한 분홍 — 공격 닿는 길 칸은 진하게 채우고 테두리, 범위 바깥선은 굵게, 천천히 숨쉬기
   if (rangeOrigin && selected) {
     const r = baseStats(cfg, selected).range
-    const inR = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && inRange(rangeOrigin, { x, y }, r, cfg.rangeShape)
+    const inR = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && unitReaches(cfg, selected.ability, rangeOrigin, { x, y }, r)
     const pulse = 0.85 + 0.15 * Math.sin(d.now / 260)
     const PINK = '255,45,149'
     for (let y = 0; y < map.height; y++) {

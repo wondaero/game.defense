@@ -1,5 +1,6 @@
 import { rollAbility, type Ability } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
+import { inRange, type Cell } from './map.ts'
 import { Rng, type RngState } from './rng.ts'
 
 /** 기본 능력치 4개(공격력·사거리·공격 간격·민첩)는 각각 따로 뽑는다 (2026-11-26) */
@@ -63,6 +64,14 @@ export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'ran
   if (a && a.kind === 'hawkeye') range += a.plus
   void cfg
   return { atk, range, attackSpeed, agility }
+}
+
+/** 사거리 오류(네모)의 최대 반경: 7×7 (2026-11-30 *임시* — 레벨업·사기 충전으로 판 전체를 덮지 않게, 그 위로 오른 사거리는 마름모로) */
+export const SQUARE_RANGE_MAX = 3
+/** 병사가 from 에서 to 칸을 칠 수 있나 (사거리 오류면 네모, 봉인 중이면 원래 모양) */
+export function unitReaches(cfg: DefenseConfig, ability: UnitInstance['ability'] | undefined, from: Cell, to: Cell, range: number, sealed = false): boolean {
+  if (!sealed && ability?.kind === 'squareRange' && inRange(from, to, Math.min(range, SQUARE_RANGE_MAX), 'square')) return true
+  return inRange(from, to, range, cfg.rangeShape)
 }
 
 export function statScore(cfg: DefenseConfig, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility'> & { ability?: UnitInstance['ability'] }): number {

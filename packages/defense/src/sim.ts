@@ -21,7 +21,7 @@ import {
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
 import { Rng, seedFromString } from './rng.ts'
-import { baseStats, statScore, type UnitInstance } from './roster.ts'
+import { baseStats, statScore, unitReaches, type UnitInstance } from './roster.ts'
 import {
   BLINK_CELLS,
   FREEZE_IMMUNE_MS,
@@ -404,6 +404,9 @@ function freeSlots(sim: WaveSim): Cell[] {
  * MONSTER_ABILITY_KINDS 순서로, 쿨타임·마리당 횟수가 남은 것만 확률을 굴린다.
  * 효과를 낼 대상이 없으면(얼릴 캐릭 없음 등) 쿨타임·횟수를 쓰지 않는다.
  */
+/** 병사 u 가 지금 to 칸을 칠 수 있나 (사거리 오류면 네모, 봉인 중이면 원래 모양) */
+const reaches = (sim: WaveSim, u: SimUnit, to: Cell, range: number) => unitReaches(sim.cfg, u.inst.ability, u.cell, to, range, sim.tick < u.sealedUntil)
+
 function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
   const { cfg, map } = sim
   for (const kind of MONSTER_ABILITY_KINDS) {
@@ -500,6 +503,21 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         const at = pathIndexAt(map, m.dist)
         if (at <= 0 || at >= map.path.length - 1 || sim.safeZones.length >= SAFE_ZONE_MAX || sim.safeZones.includes(at)) fired = false
         else sim.safeZones.push(at)
+        break
+      }
+      case 'selfCleanse': {
+        // 자기에게 걸린 것만: 스턴·빙결·잠·맹독·최면(뒤로 가기)·표적. 걸린 게 없으면 안 씀 (쿨타임도 안 씀)
+        const has = sim.tick < m.stunnedUntil || sim.tick < m.iceUntil || sim.tick < m.sleepUntil || m.poisonDmg > 0 || m.hypnoLeft > 0 || sim.units.some((x) => x.markId === m.id)
+        if (!has) {
+          fired = false
+          break
+        }
+        m.stunnedUntil = 0
+        m.iceUntil = 0
+        m.sleepUntil = 0
+        m.poisonDmg = 0
+        m.hypnoLeft = 0
+        for (const x of sim.units) if (x.markId === m.id) x.markId = 0
         break
       }
       case 'cleanse': {
@@ -673,7 +691,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       const st = unitStatsNow(sim, u)
       const weak = sim.tick < u.weakenedUntil
       const others = sim.monsters
-        .filter((m) => m !== target && m.hp > 0 && !inSafeZone(sim, m) && !m.spec.immunities.includes('multishot') && inRange(u.cell, cellOfMonster(sim, m), st.range, cfg.rangeShape))
+        .filter((m) => m !== target && m.hp > 0 && !inSafeZone(sim, m) && !m.spec.immunities.includes('multishot') && reaches(sim, u, cellOfMonster(sim, m), st.range))
         .sort((a, b) => b.dist - a.dist || a.id - b.id)
         .slice(0, Math.max(0, proc.count - 1))
       for (const m of others) {
@@ -793,7 +811,7 @@ export function stepWave(sim: WaveSim) {
     if (ready && !u.markId) {
       for (const m of sim.monsters) {
         if (m.hp <= 0 || inSafeZone(sim, m)) continue
-        if (!inRange(u.cell, cellOf(m), st.range, cfg.rangeShape)) continue
+        if (!reaches(sim, u, cellOf(m), st.range)) continue
         if (!target || m.dist > target.dist) target = m
       }
     }

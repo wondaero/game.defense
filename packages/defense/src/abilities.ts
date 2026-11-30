@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -32,6 +32,8 @@ export type Ability =
   | { kind: 'frenzy'; chanceBp: number; cooldownMs: number }
   /** 호크아이: 원래 사거리 + plus (1/2/3), 항상. 발동 없음 (chanceBp 0) */
   | { kind: 'hawkeye'; chanceBp: 0; plus: number }
+  /** 사거리 오류: 사거리 모양이 마름모 → 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7), 항상. 네모는 SQUARE_RANGE_MAX 까지 (2026-11-30 spec 21) */
+  | { kind: 'squareRange'; chanceBp: 0 }
   /** 최면: 때린 몬스터가 HYPNOSIS_CELLS 칸 뒤로 걸어갔다가 다시 옴. 몬스터당 한 번 (2026-11-27 spec 12) */
   | { kind: 'hypnosis'; chanceBp: number }
   /** 즉사: 때린 몬스터가 바로 죽음. 왕(우두머리)에겐 안 통함 (2026-11-28 spec 13) */
@@ -62,7 +64,7 @@ export type Ability =
    */
   | { kind: 'random'; chanceBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -85,6 +87,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   multishot: '멀티샷',
   mark: '표적',
   random: '흉내내기',
+  squareRange: '사거리 오류',
 }
 
 /** 쿨타임 (0 = 없음). 장애물은 판당 1회라 따로 */
@@ -109,6 +112,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   multishot: 0,
   mark: 0, // 표적이 없어질 때까지 (따로 처리)
   random: 0,
+  squareRange: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -248,6 +252,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: pick(rng, t.mark.chanceBp) }
     case 'random':
       return { kind, chanceBp: pick(rng, t.random.chanceBp) }
+    case 'squareRange':
+      return { kind, chanceBp: 0 }
   }
 }
 
@@ -309,5 +315,7 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 때린 슬라임에 표적: 그 슬라임이 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격 (표적이 있는 동안 다시 안 걸림)`
     case 'random':
       return `${pct(a.chanceBp)} 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나를 가장 낮은 수치로 씀`
+    case 'squareRange':
+      return `사거리 모양이 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7, 항상). 레벨업·사기 충전으로 사거리가 더 오르면 그만큼은 다른 병사처럼 마름모로 (봉인되면 원래 마름모)`
   }
 }

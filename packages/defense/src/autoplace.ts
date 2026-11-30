@@ -1,6 +1,6 @@
 import type { DefenseConfig } from './config.ts'
 import { inRange, type Cell, type GameMap } from './map.ts'
-import { baseStats, statScore, type UnitInstance } from './roster.ts'
+import { baseStats, unitReaches, statScore, type UnitInstance } from './roster.ts'
 import type { Placements } from './sim.ts'
 
 /**
@@ -40,7 +40,7 @@ export function autoPlace(cfg: DefenseConfig, map: GameMap, roster: readonly Uni
     if (!best) break
     used.add(`${best.x},${best.y}`)
     p[u.id] = best
-    map.path.forEach((c, i) => inRange(best, c, baseStats(cfg, u).range, cfg.rangeShape) && cover[i]!++)
+    map.path.forEach((c, i) => unitReaches(cfg, u.ability, best, c, baseStats(cfg, u).range) && cover[i]!++)
   }
   return p
 }

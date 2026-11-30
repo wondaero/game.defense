@@ -81,6 +81,7 @@ export const MON_AB_COLOR: Readonly<Record<MonsterAbilityKind, string>> = {
   portal: '#6a1b9a',
   safeZone: '#2e7d32',
   cleanse: '#00acc1',
+  selfCleanse: '#26c6da',
 }
 
 /** 판(canvas) 위 글자 글꼴 (2026-11-28 Pretendard) — HTML 은 body 글꼴을 따름 */

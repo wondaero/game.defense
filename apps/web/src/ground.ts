@@ -294,51 +294,86 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
   return cv
 }
 
-/** 입구 블랙홀: 보라 소용돌이가 빙글빙글 돌고 가운데는 깜깜. 몬스터가 여기서 커지며 나옴 (draw.ts) */
+/**
+ * 입구 블랙홀 (2026-11-30 다시 그림): 비스듬히 누운 빛 고리(강착 원반)가 돌고, 가운데는 깜깜한 구멍 + 얇게 빛나는 테두리,
+ * 반짝이 알갱이가 빙글빙글 빨려 들어감. 고리 뒤쪽 절반은 구멍 뒤에, 앞쪽 절반은 구멍 앞에 그려 입체감.
+ * 매 프레임 그림 → 그라데이션 3개 · 호 24개 · 점 7개 정도로 가볍게 (성능 규칙)
+ */
+const HOLE_COLORS = ['#ff80ab', '#ea80fc', '#b388ff', '#8c9eff', '#b388ff', '#ea80fc']
 export function drawBlackHole(ctx: CanvasRenderingContext2D, map: GameMap, cell: number, now: number) {
   const c = map.path[0]!
   const x = (c.x + 0.5) * cell
   const y = (c.y + 0.5) * cell
-  const R = cell * 0.4
+  const R = cell * 0.42
+  const TILT = 0.42 // 고리를 눕힌 정도 (세로 납작)
+  const spin = now / 900
   ctx.save()
   ctx.translate(x, y)
-  ctx.scale(1, 0.78)
-  // 바깥 빛무리
-  const glow = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 1.15)
-  glow.addColorStop(0, 'rgba(124,77,255,0.9)')
-  glow.addColorStop(0.6, 'rgba(74,20,140,0.55)')
-  glow.addColorStop(1, 'rgba(74,20,140,0)')
-  ctx.fillStyle = glow
+
+  // 1) 은은한 바깥 빛무리
+  const halo = ctx.createRadialGradient(0, 0, R * 0.25, 0, 0, R * 1.25)
+  halo.addColorStop(0, 'rgba(179,136,255,0.55)')
+  halo.addColorStop(0.55, 'rgba(124,77,255,0.22)')
+  halo.addColorStop(1, 'rgba(124,77,255,0)')
+  ctx.fillStyle = halo
   ctx.beginPath()
-  ctx.arc(0, 0, R * 1.15, 0, Math.PI * 2)
+  ctx.ellipse(0, 0, R * 1.25, R * 1.0, 0, 0, Math.PI * 2)
   ctx.fill()
-  // 소용돌이 팔 4개 (빨려 들어가는 방향으로 회전)
-  ctx.rotate(-now / 700)
-  ctx.lineCap = 'round'
-  for (let k = 0; k < 4; k++) {
-    ctx.rotate(Math.PI / 2)
-    ctx.strokeStyle = k % 2 ? 'rgba(179,136,255,0.95)' : 'rgba(234,128,252,0.85)'
-    ctx.lineWidth = cell * 0.05
-    ctx.beginPath()
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16
-      const r = R * (0.95 - t * 0.7)
-      const a = t * 2.4
-      const px = Math.cos(a) * r
-      const py = Math.sin(a) * r
-      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)
+
+  // 고리 한 바퀴를 조각으로 (색이 돌며 흐름). front = 앞쪽 절반만
+  const ring = (front: boolean) => {
+    // 반 바퀴(앞 = 아래쪽 0~π, 뒤 = 위쪽 π~2π)를 빈틈 없이 조각으로
+    const N = 9
+    ctx.lineCap = 'butt'
+    for (let i = 0; i < N; i++) {
+      const a0 = (front ? 0 : Math.PI) + (i / N) * Math.PI
+      const a1 = a0 + Math.PI / N + 0.03
+      const col = HOLE_COLORS[(i + Math.floor(spin * 2)) % HOLE_COLORS.length]!
+      const glint = 0.65 + 0.35 * Math.sin(a0 * 2 + spin * 3)
+      ctx.globalAlpha = glint
+      ctx.strokeStyle = col
+      ctx.lineWidth = cell * (front ? 0.085 : 0.06)
+      ctx.beginPath()
+      ctx.ellipse(0, 0, R * 0.92, R * 0.92 * TILT, 0, a0, a1)
+      ctx.stroke()
     }
-    ctx.stroke()
+    ctx.globalAlpha = 1
   }
-  // 가운데 깜깜한 구멍
-  const core = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.42)
-  core.addColorStop(0, '#000')
-  core.addColorStop(0.75, '#0b0420')
-  core.addColorStop(1, 'rgba(11,4,32,0)')
+  // 2) 고리 뒤쪽 절반 (구멍 뒤)
+  ring(false)
+
+  // 3) 깜깜한 구멍 + 얇게 빛나는 테두리
+  const core = ctx.createRadialGradient(0, -R * 0.05, 0, 0, -R * 0.05, R * 0.46)
+  core.addColorStop(0, '#000000')
+  core.addColorStop(0.82, '#07021a')
+  core.addColorStop(1, 'rgba(40,10,80,0)')
   ctx.fillStyle = core
   ctx.beginPath()
-  ctx.arc(0, 0, R * 0.42, 0, Math.PI * 2)
+  ctx.arc(0, -R * 0.05, R * 0.46, 0, Math.PI * 2)
   ctx.fill()
+  ctx.strokeStyle = 'rgba(255,230,255,0.85)'
+  ctx.lineWidth = cell * 0.018
+  ctx.beginPath()
+  ctx.arc(0, -R * 0.05, R * 0.36, 0, Math.PI * 2)
+  ctx.stroke()
+
+  // 4) 고리 앞쪽 절반 (구멍 앞)
+  ring(true)
+
+  // 5) 빨려 들어가는 반짝이 알갱이 (바깥 → 가운데, 돌면서 작아지고 흐려짐)
+  for (let k = 0; k < 7; k++) {
+    const t = (now / 1400 + k / 7) % 1
+    const ang = k * 2.4 + t * 5
+    const r = R * (1.15 - t * 0.95)
+    const px = Math.cos(ang) * r
+    const py = Math.sin(ang) * r * TILT
+    ctx.globalAlpha = Math.min(1, (1 - t) * 1.6) * 0.9
+    ctx.fillStyle = k % 2 ? '#ffffff' : '#f8bbd0'
+    ctx.beginPath()
+    ctx.arc(px, py, cell * 0.022 * (1 - t * 0.6), 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
   ctx.restore()
   ctx.lineWidth = 1
 }

@@ -1,3 +1,4 @@
+import { showToast } from './toast.ts'
 import { showAlert, showConfirm } from './dialog.tsx'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -47,7 +48,7 @@ import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
 import { usePwa } from './pwa.ts'
-import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs } from './sound.ts'
+import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs, canVibrate, vibrate } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
 import { unitLook, stageName, stageTheme } from './format.ts'
@@ -110,6 +111,7 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   portal: '#ce93d8',
   safeZone: '#a5d6a7',
   cleanse: '#80deea',
+  selfCleanse: '#b2ebf2',
 }
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
@@ -569,6 +571,8 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
         if (crit) anim.shakeUntil = now + travel + 160
       } else if (ev.type === 'leak') {
+        // 진동 (2026-11-30): 들어올 때마다 짧게, 실패(3마리째 · 왕 통과)면 길게 두 번
+        vibrate(ev.lives <= 0 ? [180, 80, 260] : 70)
         const e = map.path.at(-1)!
         fxRef.current.push({ kind: 'leak', born: now, life: 500, to: { x: (e.x + 0.5) * CELL_PX, y: (e.y + 0.5) * CELL_PX } })
       } else if (ev.type === 'resist') {
@@ -688,13 +692,23 @@ export function App() {
         void showConfirm({ title: '게임 종료', message: '게임을 종료할까요?', ok: '종료', cancel: '계속하기' }).then((yes) => {
           askingExitRef.current = false
           if (!yes) return
+          // 종료 (2026-11-30 고침): 웹 앱은 스스로 꺼질 수 없음 — 예전엔 두 칸 뒤로(go -2) 갔는데 앱을 처음 연 경우엔 갈 곳이 없어 아무 일도 없었음.
+          // → 보초 기록을 빼서 첫 기록으로 돌아감(한 칸) + 창 닫기 시도. 안 닫히면(대부분) 다음 뒤로 가기가 진짜 종료가 되도록 두고 안내
           exitingRef.current = true
-          history.go(-2)
-          // 웹에서 더 돌아갈 곳이 없으면 창 닫기를 시도 (브라우저가 막을 수 있음)
+          history.go(-1)
           setTimeout(() => {
             exitingRef.current = false
             window.close()
-          }, 300)
+            setTimeout(() => {
+              if (document.visibilityState !== 'visible') return
+              showToast('뒤로 가기를 한 번 더 누르면 종료돼요')
+              // 그냥 계속하면(화면을 누르면) 다시 보초를 세워 종료 확인이 돌아오게
+              const rearm = () => {
+                if (!history.state?.guard) history.pushState({ guard: true }, '')
+              }
+              window.addEventListener('pointerdown', rearm, { once: true, capture: true })
+            }, 150)
+          }, 250)
         })
       }
     }
@@ -1942,6 +1956,34 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
   )
 }
 
+/** 진동 켜기/끄기 (2026-11-30). 진동이 안 되는 기기(아이폰·컴퓨터)는 흐리게 + 안내 */
+function VibrateSetting({ compact }: { compact?: boolean } = {}) {
+  const ok = canVibrate()
+  const [on, setOn] = useState(() => getSoundPrefs().vibrate)
+  return (
+    <div className="sound-row">
+      <div className="sound-line">
+        <span className="sound-name">진동</span>
+        <button
+          role="switch"
+          aria-checked={ok && on}
+          disabled={!ok}
+          className={`switch ${ok && on ? 'on' : ''}`}
+          onClick={() => {
+            setSoundPrefs({ vibrate: !on })
+            setOn(!on)
+            if (!on) vibrate(60)
+          }}
+        >
+          <i />
+          <span className="sr">{ok && on ? '켜짐' : '꺼짐'}</span>
+        </button>
+      </div>
+      {!ok ? <p className="dim setting-note">이 기기에서는 진동을 지원하지 않아요. (아이폰·컴퓨터)</p> : !compact && <p className="dim setting-note">슬라임이 도착지에 들어오면 진동이 울려요</p>}
+    </div>
+  )
+}
+
 /** 화면 설정: 결정적 순간 다시 보기 켜기/끄기 (기본 켜짐) */
 /** compact = 일시정지 창 안 (2026-11-29): 제목·설명 없이 한 줄 */
 function ReplaySetting({ compact }: { compact?: boolean } = {}) {
@@ -1967,6 +2009,7 @@ function ReplaySetting({ compact }: { compact?: boolean } = {}) {
         </div>
         {!compact && <p className="dim setting-note">우두머리 처치 · 마지막 처치 · 마지막 통과를 확대해서 천천히 보여 줘요</p>}
       </div>
+      {!compact && <VibrateSetting />}
     </section>
   )
 }
