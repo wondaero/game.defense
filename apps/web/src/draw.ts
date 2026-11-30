@@ -168,6 +168,56 @@ export function portalSwirl(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.lineWidth = 1
 }
 
+/**
+ * 슬라임 헤드셋 (2026-11-30): 머리 위를 넘는 띠 + 양쪽 귀덮개 + 바라보는 쪽 마이크.
+ * 슬라임 몸(그림 96 칸 기준 폭 77 · 꼭대기 발밑에서 52 위)에 맞춘 비율. 매 프레임 선 몇 개라 가벼움
+ */
+export function drawHeadset(ctx: CanvasRenderingContext2D, x: number, foot: number, size: number, flip: boolean) {
+  const S = size
+  const dir = flip ? -1 : 1
+  ctx.save()
+  ctx.lineCap = 'round'
+  // 띠
+  ctx.strokeStyle = '#263238'
+  ctx.lineWidth = Math.max(2.5, S * 0.07)
+  ctx.beginPath()
+  ctx.moveTo(x - S * 0.4, foot - S * 0.36)
+  ctx.bezierCurveTo(x - S * 0.42, foot - S * 0.74, x + S * 0.42, foot - S * 0.74, x + S * 0.4, foot - S * 0.36)
+  ctx.stroke()
+  ctx.strokeStyle = '#78909c'
+  ctx.lineWidth = Math.max(1, S * 0.025)
+  ctx.stroke()
+  // 귀덮개
+  for (const sx of [-1, 1]) {
+    const cx = x + sx * S * 0.41
+    const cy = foot - S * 0.32
+    ctx.fillStyle = '#37474f'
+    ctx.strokeStyle = '#1c1f22'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.roundRect(cx - S * 0.07, cy - S * 0.11, S * 0.14, S * 0.22, S * 0.06)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#00e5ff'
+    ctx.beginPath()
+    ctx.roundRect(cx - S * 0.035 + sx * S * 0.015, cy - S * 0.06, S * 0.05, S * 0.12, S * 0.025)
+    ctx.fill()
+  }
+  // 마이크 (바라보는 쪽 귀덮개에서 입 쪽으로)
+  ctx.strokeStyle = '#263238'
+  ctx.lineWidth = Math.max(1.5, S * 0.035)
+  ctx.beginPath()
+  ctx.moveTo(x + dir * S * 0.41, foot - S * 0.24)
+  ctx.quadraticCurveTo(x + dir * S * 0.4, foot - S * 0.1, x + dir * S * 0.22, foot - S * 0.13)
+  ctx.stroke()
+  ctx.fillStyle = '#263238'
+  ctx.beginPath()
+  ctx.arc(x + dir * S * 0.2, foot - S * 0.13, S * 0.04, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+  ctx.lineWidth = 1
+}
+
 /** 몬스터마다 길 옆으로 살짝 흩어 그리기 (화면용, 계산엔 영향 없음) */
 const jitter = (id: number) => ({ x: (((id * 37) % 9) - 4) * 0.035, y: (((id * 53) % 9) - 4) * 0.035 })
 
@@ -541,6 +591,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       // 맹독 (2026-11-28): 몸 위쪽부터 보라로 물듦 (아래는 원래 색), 뽀글 방울은 아래에서
       const spriteId = facing(monsterSprite(m.spec), flip)
       const drawn = m.poisonDmg > 0 ? drawSpriteTinted(ctx, spriteId, motion, mt, p.x, foot, size, flip, POISON_TINT) : drawSprite(ctx, spriteId, motion, mt, p.x, foot, size, flip)
+      // 헤드셋 슬라임 (2026-11-30): 자장가 면역이 눈에 보이게 머리에 헤드셋
+      if (t.abilities.includes('headset')) drawHeadset(ctx, p.x, foot, size, flip)
       if (d.sim.tick < m.iceUntil) {
         // 빙결: 반투명 얼음 덩어리 + 반짝 줄
         const w = size * 0.8

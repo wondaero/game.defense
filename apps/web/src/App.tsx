@@ -1,4 +1,3 @@
-import { showToast } from './toast.ts'
 import { showAlert, showConfirm } from './dialog.tsx'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -65,6 +64,9 @@ const SpriteGallery = lazy(() => import('./SpriteGallery.tsx').then((m) => ({ de
 
 const MAPS = MAP_DEFS.map(parseMap)
 const mapById = (id: string) => MAPS.find((m) => m.id === id)!
+
+/** 타이틀에 온 뒤 이 시간 동안은 뒤로 가기를 받아 둠 (마구 눌러도 타이틀에서 멈춤, 2026-11-30) */
+const TITLE_HOLD_MS = 900
 
 /** 화면: 탄 고르기 → 탄 준비(출연 몬스터 보고 배치) → 진행 → 결과 */
 type Screen = 'select' | 'prepare' | 'play' | 'result' | 'bench'
@@ -196,8 +198,18 @@ export function App() {
   /** 화면 버튼으로 탄 고르기에 돌아가는 중 (history.back 뒤 popstate 에서 묻지 않고 이동) */
   const leavingRef = useRef(false)
   /** 게임 종료 확인 뒤 뒤로 가는 중 (그 popstate 는 다시 묻지 않음) */
-  const exitingRef = useRef(false)
-  const askingExitRef = useRef(false)
+  /** 타이틀 보초 (2026-11-30): 타이틀에 온 시각 · 우리가 부른 뒤로 가기(보초 빼기)는 무시 */
+  const titleAtRef = useRef(0)
+  const skipPopRef = useRef(false)
+  const holdTitle = () => {
+    titleAtRef.current = Date.now()
+    if (!history.state?.guard) history.pushState({ guard: true }, '')
+    setTimeout(() => {
+      if (!onTitleRef.current || !history.state?.guard) return
+      skipPopRef.current = true
+      history.back()
+    }, TITLE_HOLD_MS)
+  }
   /** 이번 판에서 통과한 슬라임 수 (제목 줄 별). 루프가 바뀔 때만 알려 줌 */
   const [leaked, setLeaked] = useState(0)
   const leakedRef = useRef(0)
@@ -676,44 +688,23 @@ export function App() {
         askToLeave()
         return
       }
-      // 첫 화면(막사·스테이지·상점·설정)에서 뒤로 가기 = "게임을 종료할까요?" (2026-11-29 사용자)
-      // 보초 기록(guard)이 빠졌으니 다시 채워 두고 물어봄 → 종료면 보초 없이 한 칸 더 뒤로 (앱이면 닫힘, 웹이면 이전 페이지)
+      // 첫 화면(막사·스테이지·상점·설정)에서 뒤로 = 타이틀, 타이틀에서 뒤로 = 바로 종료 (2026-11-30 사용자: 묻는 창 뺌 — [종료] 버튼으로는 웹 앱이 안 꺼져서)
+      // 뒤로 가기를 마구 눌러도 반드시 타이틀을 거치게: 타이틀에 온 뒤 TITLE_HOLD_MS 동안은 보초 기록으로 뒤로 가기를 받아 둠,
+      // 그 뒤엔 보초를 조용히 빼서 다음 뒤로 가기 한 번에 앱이 꺼지게 (안드로이드 설치 앱은 닫힘, 웹은 이전 페이지)
       if (sc === 'select') {
-        if (exitingRef.current) return
-        // 첫 화면(막사·스테이지·상점·설정)에서 뒤로 = 타이틀로. 타이틀에서 뒤로 = 종료 확인
-        if (!onTitleRef.current) {
-          setOnTitle(true)
+        if (skipPopRef.current) {
+          skipPopRef.current = false
           return
         }
-        history.pushState({ guard: true }, '')
-        // 묻는 창이 이미 떠 있으면 또 띄우지 않음 (뒤로 가기를 여러 번 눌러도 창 하나)
-        if (askingExitRef.current) return
-        askingExitRef.current = true
-        void showConfirm({ title: '게임 종료', message: '게임을 종료할까요?', ok: '종료', cancel: '계속하기' }).then((yes) => {
-          askingExitRef.current = false
-          if (!yes) return
-          // 종료 (2026-11-30 고침): 웹 앱은 스스로 꺼질 수 없음 — 예전엔 두 칸 뒤로(go -2) 갔는데 앱을 처음 연 경우엔 갈 곳이 없어 아무 일도 없었음.
-          // → 보초 기록을 빼서 첫 기록으로 돌아감(한 칸) + 창 닫기 시도. 안 닫히면(대부분) 다음 뒤로 가기가 진짜 종료가 되도록 두고 안내
-          exitingRef.current = true
-          history.go(-1)
-          setTimeout(() => {
-            exitingRef.current = false
-            window.close()
-            setTimeout(() => {
-              if (document.visibilityState !== 'visible') return
-              showToast('뒤로 가기를 한 번 더 누르면 종료돼요')
-              // 그냥 계속하면(화면을 누르면) 다시 보초를 세워 종료 확인이 돌아오게
-              const rearm = () => {
-                if (!history.state?.guard) history.pushState({ guard: true }, '')
-              }
-              window.addEventListener('pointerdown', rearm, { once: true, capture: true })
-            }, 150)
-          }, 250)
-        })
+        if (!onTitleRef.current) {
+          setOnTitle(true)
+          holdTitle()
+          return
+        }
+        // 타이틀에 막 왔는데 또 누름 → 다시 붙잡아 둠
+        if (Date.now() - titleAtRef.current < TITLE_HOLD_MS) history.pushState({ guard: true }, '')
       }
     }
-    // 첫 화면 보초 기록: 뒤로 가기를 한 번 받아서 물어보려고 (이미 있으면 그대로)
-    if (!history.state?.guard && !history.state?.sub) history.pushState({ guard: true }, '')
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
     // eslint-disable-next-line react-hooks/exhaustive-deps

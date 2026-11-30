@@ -1,25 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { createWave, makeConfig, MAP_DEFS, parseMap, stageDef, stepWave, unitReaches, SQUARE_RANGE_MAX, type Ability, type UnitInstance } from '../src/index.ts'
+import { createWave, makeConfig, MAP_DEFS, parseMap, stageDef, stepWave, unitReaches, type Ability, type UnitInstance } from '../src/index.ts'
 
 const cfg = makeConfig({})
 const sq: Ability = { kind: 'squareRange', chanceBp: 0 }
 
-describe('spec 병사 21 사거리 오류 · 슬라임 19 털어내기 (2026-11-30)', () => {
-  it('사거리 오류: 1 = 3×3 · 2 = 5×5 · 3 = 7×7, 봉인되면 마름모, 더 오른 사거리는 마름모', () => {
+describe('spec 병사 21 사거리 오류 · 슬라임 19 자가정화 (2026-11-30)', () => {
+  it('사거리 오류: 1 = 3×3 · 2 = 5×5 · 3 = 7×7 · 4 = 9×9 · 5 = 11×11, 봉인되면 마름모', () => {
     const o = { x: 3, y: 3 }
     expect(unitReaches(cfg, null, o, { x: 4, y: 4 }, 1)).toBe(false) // 원래 마름모엔 대각선 없음
     expect(unitReaches(cfg, sq, o, { x: 4, y: 4 }, 1)).toBe(true)
     expect(unitReaches(cfg, sq, o, { x: 5, y: 5 }, 2)).toBe(true)
     expect(unitReaches(cfg, sq, o, { x: 6, y: 6 }, 3)).toBe(true)
     expect(unitReaches(cfg, sq, o, { x: 4, y: 4 }, 1, true)).toBe(false) // 봉인
-    expect(SQUARE_RANGE_MAX).toBe(3)
-    // 사거리 5 (버프): 네모는 7×7 까지, 대각 (4,4) 떨어진 칸은 마름모 5 로도 못 닿음
-    expect(unitReaches(cfg, sq, o, { x: 7, y: 7 }, 5)).toBe(false)
-    // 곧은 방향 5칸은 마름모로 닿음
-    expect(unitReaches(cfg, sq, { x: 0, y: 0 }, { x: 5, y: 0 }, 5)).toBe(true)
+    expect(unitReaches(cfg, sq, o, { x: 7, y: 7 }, 4)).toBe(true) // 9×9
+    // 사거리 5 (버프) = 11×11: 대각 5칸도 닿음
+    expect(unitReaches(cfg, sq, { x: 0, y: 0 }, { x: 5, y: 5 }, 5)).toBe(true)
+    expect(unitReaches(cfg, sq, { x: 0, y: 0 }, { x: 6, y: 0 }, 5)).toBe(false)
   })
 
-  it('털어내기: 스턴을 걸어도 가끔 스스로 풀고, 쿨타임 5초 안엔 다시 안 씀', () => {
+  it('자가정화: 스턴을 걸어도 가끔 스스로 풀고, 쿨타임 5초 안엔 다시 안 씀', () => {
     const st0 = stageDef(12)
     const map = parseMap(MAP_DEFS.find((m) => m.id === st0.mapId)!)
     const mon = st0.groups[0]!.monster

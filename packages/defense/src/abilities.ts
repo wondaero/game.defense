@@ -32,7 +32,7 @@ export type Ability =
   | { kind: 'frenzy'; chanceBp: number; cooldownMs: number }
   /** 호크아이: 원래 사거리 + plus (1/2/3), 항상. 발동 없음 (chanceBp 0) */
   | { kind: 'hawkeye'; chanceBp: 0; plus: number }
-  /** 사거리 오류: 사거리 모양이 마름모 → 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7), 항상. 네모는 SQUARE_RANGE_MAX 까지 (2026-11-30 spec 21) */
+  /** 사거리 오류: 사거리 모양이 마름모 → 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7 · 4 = 9×9 · 5 = 11×11), 항상. 레벨업·사기 충전으로 오른 사거리도 네모 (2026-11-30 spec 21) */
   | { kind: 'squareRange'; chanceBp: 0 }
   /** 최면: 때린 몬스터가 HYPNOSIS_CELLS 칸 뒤로 걸어갔다가 다시 옴. 몬스터당 한 번 (2026-11-27 spec 12) */
   | { kind: 'hypnosis'; chanceBp: number }
@@ -316,6 +316,6 @@ export function abilityDesc(a: Ability): string {
     case 'random':
       return `${pct(a.chanceBp)} 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나를 가장 낮은 수치로 씀`
     case 'squareRange':
-      return `사거리 모양이 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7, 항상). 레벨업·사기 충전으로 사거리가 더 오르면 그만큼은 다른 병사처럼 마름모로 (봉인되면 원래 마름모)`
+      return `사거리 모양이 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7 · 4 = 9×9 · 5 = 11×11, 항상). 레벨업·사기 충전으로 오른 사거리도 네모 (봉인되면 원래 마름모)`
   }
 }

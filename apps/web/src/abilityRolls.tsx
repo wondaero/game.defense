@@ -63,7 +63,7 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'hawkeye':
       return { main: ['사거리 +', o(t.hawkeye.plus, a.plus, String)], notes: [['항상'], ['봉인되면 원래 사거리']] }
     case 'squareRange':
-      return { main: ['사거리 모양이 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7)'], notes: [['항상'], ['더 오른 사거리는 마름모로'], ['봉인되면 원래 모양']] }
+      return { main: ['사거리 모양이 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7 …)'], notes: [['항상'], ['레벨업·사기 충전으로 오른 사거리도 네모'], ['봉인되면 원래 모양']] }
     case 'hypnosis':
       return { main: [chance(t.hypnosis.chanceBp), ` 확률로 때린 슬라임이 ${HYPNOSIS_CELLS}칸 뒤로 갔다가 다시 옴`], notes: [['슬라임당 한 번']] }
     case 'instakill':
