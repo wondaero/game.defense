@@ -31,6 +31,38 @@ document.fonts?.addEventListener?.('loadingdone', clearGlyphs)
 /** 필요한 해상도(판 좌표 1px = 화면 픽셀 몇 개) → 0.5 단계로 올림, 1 ~ 5. 단계가 적어야 같은 글자를 여러 벌 만들지 않음 */
 export const glyphRes = (want: number) => Math.min(5, Math.max(1, Math.ceil(want * 2 - 0.001) / 2))
 
+/** 캐시에서 꺼내며 맨 뒤로 옮김 (오래 안 쓴 것부터 버리게 — 2026-11-30 예전엔 만든 순서대로 버려 "빗나감"·숫자 같은 단골도 밀려났음) */
+function touch(key: string): Glyph | undefined {
+  const g = cache.get(key)
+  if (g) {
+    cache.delete(key)
+    cache.set(key, g)
+  }
+  return g
+}
+
+/** 슬라임 기술 동그라미 (색 동그라미 + 흰 테두리 + 흰 기호) — 매 프레임 글자로 그리던 것을 한 번만 (2026-11-30 성능) */
+export function badgeGlyph(icon: string, color: string, r: number, font: string, res: number): Glyph {
+  const key = `b|${icon}|${color}|${r}|${font}|${res}`
+  const hit = touch(key)
+  if (hit) return hit
+  const s = r * 2 + 2
+  return make(key, s, s, res, (c) => {
+    c.fillStyle = color
+    c.beginPath()
+    c.arc(s / 2, s / 2, r, 0, Math.PI * 2)
+    c.fill()
+    c.strokeStyle = '#fff'
+    c.lineWidth = 1.2
+    c.stroke()
+    c.fillStyle = '#fff'
+    c.font = font
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(icon, s / 2, s / 2 + 0.5)
+  })
+}
+
 function make(key: string, w: number, h: number, res: number, paint: (c: CanvasRenderingContext2D) => void): Glyph {
   const cv = document.createElement('canvas')
   watchCanvas(cv)
@@ -58,7 +90,7 @@ function make(key: string, w: number, h: number, res: number, paint: (c: CanvasR
  */
 export function textGlyph(text: string, font: string, px: number, fill: string, stroke: string | null, lineWidth: number, res: number): Glyph {
   const key = `t|${text}|${font}|${fill}|${stroke}|${lineWidth}|${res}`
-  const hit = cache.get(key)
+  const hit = touch(key)
   if (hit) return hit
   measureCtx ??= document.createElement('canvas').getContext('2d')!
   measureCtx.font = font

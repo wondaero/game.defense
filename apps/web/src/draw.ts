@@ -1,14 +1,17 @@
+import { freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
 import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, MORALE_RADIUS, moraleAt, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
 import { drawSprite, drawSpriteTinted, motionDuration, spriteMissing, type SpriteTint, spriteWaitMs } from './sprites.ts'
-import { drawGlyph, glowGlyph, glyphRes, textGlyph, warmText } from './glyphs.ts'
+import { drawGlyph, glowGlyph, glyphRes, textGlyph, warmText, badgeGlyph } from './glyphs.ts'
 import { drawBlackHole, drawFinishFlag, groundImage, type GroundMode } from './ground.ts'
 import type { StageTheme } from './format.ts'
 
 export const CELL_PX = 60
+/** 슬라임 기술 동그라미 기호 글꼴 */
+const BADGE_FONT = 'bold 7px ' + FONT
 /** 판 둘레 여백 (가장자리 몬스터·입구 밖 몬스터가 잘리지 않게) */
 export const PAD = 28
 /** 캐릭 그림 크기 = 칸 × 이 값. 원래 크기 그대로 — 도구·모션이 칸 밖으로 넘쳐도 자르지 않음(넘침 허용, 2026-11-27) */
@@ -210,6 +213,71 @@ export function drawSirenLamp(ctx: CanvasRenderingContext2D, x: number, baseY: n
   ctx.lineWidth = 1
 }
 
+/** 사거리 미리 보기 그림 (최근 2장만, 2026-11-30 성능) */
+const rangeCache = new Map<string, HTMLCanvasElement>()
+onCanvasWipe(() => rangeCache.clear())
+function rangeOverlay(map: GameMap, cfg: DefenseConfig, ability: UnitInstance['ability'], origin: Cell, r: number, res: number): HTMLCanvasElement {
+  const key = `${map.id}|${origin.x},${origin.y}|${r}|${ability?.kind === 'squareRange' ? 'sq' : ''}|${cfg.rangeShape}|${res}`
+  const hit = rangeCache.get(key)
+  if (hit) return hit
+  const cv = document.createElement('canvas')
+  watchCanvas(cv)
+  cv.width = Math.round(map.width * CELL_PX * res)
+  cv.height = Math.round(map.height * CELL_PX * res)
+  const ctx = cv.getContext('2d')!
+  ctx.scale(res, res)
+  const inR = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && unitReaches(cfg, ability, origin, { x, y }, r)
+  const PINK = '255,45,149'
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      if (!inR(x, y)) continue
+      const path = map.tiles[y]![x] === 'path'
+      ctx.fillStyle = `rgba(${PINK},${path ? 0.4 : 0.14})`
+      ctx.beginPath()
+      ctx.roundRect(x * CELL_PX + 2, y * CELL_PX + 2, CELL_PX - 4, CELL_PX - 4, 8)
+      ctx.fill()
+      if (path) {
+        // 공격이 실제로 닿는 길 칸: 흰 테두리 + 분홍 테두리 (어떤 바탕에서도 보이게 두 겹)
+        ctx.lineWidth = 4
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)'
+        ctx.stroke()
+        ctx.lineWidth = 2
+        ctx.strokeStyle = `rgba(${PINK},1)`
+        ctx.stroke()
+      }
+    }
+  }
+  // 범위 바깥선: 이웃 칸이 범위 밖인 변만 굵게 (흰 + 분홍 두 겹)
+  ctx.lineCap = 'round'
+  for (const [w, col] of [
+    [5, 'rgba(255,255,255,0.95)'],
+    [2.5, `rgba(${PINK},1)`],
+  ] as const) {
+    ctx.lineWidth = w
+    ctx.strokeStyle = col
+    ctx.beginPath()
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        if (!inR(x, y)) continue
+        const X = x * CELL_PX
+        const Y = y * CELL_PX
+        if (!inR(x, y - 1)) (ctx.moveTo(X, Y), ctx.lineTo(X + CELL_PX, Y))
+        if (!inR(x, y + 1)) (ctx.moveTo(X, Y + CELL_PX), ctx.lineTo(X + CELL_PX, Y + CELL_PX))
+        if (!inR(x - 1, y)) (ctx.moveTo(X, Y), ctx.lineTo(X, Y + CELL_PX))
+        if (!inR(x + 1, y)) (ctx.moveTo(X + CELL_PX, Y), ctx.lineTo(X + CELL_PX, Y + CELL_PX))
+      }
+    }
+    ctx.stroke()
+  }
+  rangeCache.set(key, cv)
+  while (rangeCache.size > 2) {
+    const oldest = rangeCache.keys().next().value as string
+    freeCanvas(rangeCache.get(oldest)!)
+    rangeCache.delete(oldest)
+  }
+  return cv
+}
+
 /** 슬라임 기술 소품을 겹쳐 그리는 기술 (그림은 art.mjs MON_AB_PROPS → 시트 mab_<기술>) */
 export const MON_AB_PROPS = ['invincible', 'scatter', 'freeze'] as const
 /** 천사 고리를 올릴 높이 (몸 크기 비율): 보스 왕 모자(투구 위면 더) · 투구·깃털 모자 */
@@ -315,53 +383,13 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
 
   // 사거리 미리 보기 (2026-11-28): 풀밭·얼음 어디서나 튀는 진한 분홍 — 공격 닿는 길 칸은 진하게 채우고 테두리, 범위 바깥선은 굵게, 천천히 숨쉬기
   if (rangeOrigin && selected) {
-    const r = baseStats(cfg, selected).range
-    const inR = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && unitReaches(cfg, selected.ability, rangeOrigin, { x, y }, r)
+    // 2026-11-30 성능: 칸마다 따로 그리던 것을 한 장으로 그려 두고(자리·사거리가 바뀔 때만 새로) 숨쉬기는 투명도로
     const pulse = 0.85 + 0.15 * Math.sin(d.now / 260)
-    const PINK = '255,45,149'
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
-        if (!inR(x, y)) continue
-        const path = map.tiles[y]![x] === 'path'
-        ctx.fillStyle = `rgba(${PINK},${(path ? 0.4 : 0.14) * pulse})`
-        ctx.beginPath()
-        ctx.roundRect(x * CELL_PX + 2, y * CELL_PX + 2, CELL_PX - 4, CELL_PX - 4, 8)
-        ctx.fill()
-        if (path) {
-          // 공격이 실제로 닿는 길 칸: 흰 테두리 + 분홍 테두리 (어떤 바탕에서도 보이게 두 겹)
-          ctx.lineWidth = 4
-          ctx.strokeStyle = 'rgba(255,255,255,0.9)'
-          ctx.stroke()
-          ctx.lineWidth = 2
-          ctx.strokeStyle = `rgba(${PINK},1)`
-          ctx.stroke()
-        }
-      }
-    }
-    // 범위 바깥선: 이웃 칸이 범위 밖인 변만 굵게 (흰 + 분홍 두 겹)
-    ctx.lineCap = 'round'
-    for (const [w, col] of [
-      [5, 'rgba(255,255,255,0.95)'],
-      [2.5, `rgba(${PINK},1)`],
-    ] as const) {
-      ctx.lineWidth = w
-      ctx.strokeStyle = col
-      ctx.beginPath()
-      for (let y = 0; y < map.height; y++) {
-        for (let x = 0; x < map.width; x++) {
-          if (!inR(x, y)) continue
-          const X = x * CELL_PX
-          const Y = y * CELL_PX
-          if (!inR(x, y - 1)) (ctx.moveTo(X, Y), ctx.lineTo(X + CELL_PX, Y))
-          if (!inR(x, y + 1)) (ctx.moveTo(X, Y + CELL_PX), ctx.lineTo(X + CELL_PX, Y + CELL_PX))
-          if (!inR(x - 1, y)) (ctx.moveTo(X, Y), ctx.lineTo(X, Y + CELL_PX))
-          if (!inR(x + 1, y)) (ctx.moveTo(X + CELL_PX, Y), ctx.lineTo(X + CELL_PX, Y + CELL_PX))
-        }
-      }
-      ctx.stroke()
-    }
-    ctx.lineCap = 'butt'
-    ctx.lineWidth = 1
+    const r = baseStats(cfg, selected).range
+    const ov = rangeOverlay(map, cfg, selected.ability, rangeOrigin, r, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2)))
+    ctx.globalAlpha = pulse
+    ctx.drawImage(ov, 0, 0, map.width * CELL_PX, map.height * CELL_PX)
+    ctx.globalAlpha = 1
   }
 
   // 장애물: 가시(갈색 뾰족) · 늪(파란 웅덩이)
@@ -618,8 +646,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     }
     if (sealed) {
       // 봉인: 사슬 자물쇠 (특수능력·닌자·장군 효과 꺼짐)
-      ctx.font = '16px serif'
-      ctx.fillText('🔒', cx + CELL_PX * 0.32, cy - CELL_PX * 0.32)
+      // 그려 둔 그림으로 (그림 글자는 매 프레임 그리면 특히 무거움, 2026-11-30)
+      drawGlyph(ctx, textGlyph('🔒', '16px serif', 16, '#000', null, 0, gres), cx + CELL_PX * 0.32, cy - CELL_PX * 0.36)
     }
     if (agiStolen) {
       // 몬스터에게 민첩을 빼앗김: 민첩 1
@@ -813,24 +841,12 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.fillRect(p.x - bw / 2, top, (bw * Math.max(0, m.hp)) / m.maxHp, 4)
       if (t.abilities.length) {
         // 능력 표시 = 도감과 같은 색 동그라미 + 흰 기호 (2026-11-28), 체력 막대 오른쪽에 나란히
+        // 2026-11-30 성능: 동그라미를 기술마다 한 번 그려 둔 그림으로 (예전엔 매 프레임 글자를 그림)
         const r = 5.5
-        ctx.font = 'bold 7px ' + FONT
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        t.abilities.forEach((a, i) => {
-          const cx = p.x + bw / 2 + 3 + r + i * (r * 2 + 1)
-          const cy = top + 2
-          ctx.fillStyle = MON_AB_COLOR[a]
-          ctx.beginPath()
-          ctx.arc(cx, cy, r, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.strokeStyle = '#fff'
-          ctx.lineWidth = 1.2
-          ctx.stroke()
-          ctx.lineWidth = 1
-          ctx.fillStyle = '#fff'
-          ctx.fillText(MONSTER_ABILITIES[a].icon, cx, cy + 0.5)
-        })
+        for (let i = 0; i < t.abilities.length; i++) {
+          const a = t.abilities[i]!
+          drawGlyph(ctx, badgeGlyph(MONSTER_ABILITIES[a].icon, MON_AB_COLOR[a], r, BADGE_FONT, gres), p.x + bw / 2 + 3 + r + i * (r * 2 + 1), top + 2)
+        }
       }
     }
   }

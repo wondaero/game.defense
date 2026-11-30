@@ -1684,3 +1684,6 @@ html.lite .face-rainbow > .rb-bg > i { animation: none !important; }
 /* 병사 창 변경 버튼 아래 안내 한 줄 (2026-11-30) */
 .modal .ud-note, .ud-note { margin: 14px 0 0; text-align: center; font-size: 12.5px; color: var(--muted, #8a7a66); }
 .ud-note .link { padding: 0; border: none; background: none; font: inherit; color: #2e7d32; font-weight: 700; text-decoration: underline; cursor: pointer; }
+/* 2026-11-30 성능: 뒤를 흐리게(blur) 하면 스크롤할 때마다 뒤 화면을 다시 흐리게 칠함 → 불투명 배경으로 */
+.tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,253,245,0.98); }
+.barracks-page .barracks-sticky { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(238,246,226); }

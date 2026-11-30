@@ -1,7 +1,7 @@
 import { showAlert, showConfirm } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   attackCellCount,
   smartPlace,
@@ -34,6 +34,7 @@ import {
   stageSummary,
   stepWave,
   type Cell,
+  type GameMap,
   type DefenseConfig,
   type StageDef,
   type MonsterAbilityKind,
@@ -171,7 +172,8 @@ export function App() {
   const loadTokenRef = useRef(0)
   const [result, setResult] = useState<{ cleared: boolean; text: string; stars: number; reward?: StageReward } | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [hover, setHover] = useState<Cell | null>(null)
+  /** 판 위 마우스 칸 (2026-11-30 성능: 상태였을 땐 칸을 옮길 때마다 App 전체 + 목록 100줄을 다시 그림 → ref, 그리기 루프만 읽음) */
+  const hoverRef = useRef<Cell | null>(null)
   const [speed, setSpeed] = useState(1)
   const [paused, setPaused] = useState(false)
   /** 진행 중 뒤로 가기를 눌렀을 때 묻는 창 (wasPaused = 창을 띄우기 전 일시정지였나) */
@@ -279,8 +281,8 @@ export function App() {
   const vNowRef = useRef(performance.now())
   /** 연출 중 느리게 흐른 시간만큼 애니메이션 시계에 더함 */
   const clockOffRef = useRef(0)
-  const live = useRef({ cfg, map, roster, placements, selectedId, hover, speed, paused, screen, stageNo })
-  live.current = { cfg, map, roster, placements, selectedId, hover, speed, paused, screen, stageNo }
+  const live = useRef({ cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo })
+  live.current = { cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo }
 
   // 그리기 + 진행 루프 (판이 보이는 화면에서만)
   const showBoard = screen !== 'select' && screen !== 'bench'
@@ -310,6 +312,8 @@ export function App() {
     let perfFrames = 0
     /** 배치 화면에서 마지막으로 그렸을 때의 재료 (같으면 안 그림) */
     let prepDrawn: { placements: unknown; sel: unknown; hover: unknown; stage: number; w: string; sv: number; at: number } | null = null
+    /** 결과 화면에서 멈춘 뒤 마지막으로 그렸을 때의 재료 */
+    let resultDrawn: { w: string; sv: number; at: number } | null = null
     let perfCost = 0
     let perfAt = last
     const loop = (realNow: number) => {
@@ -419,13 +423,21 @@ export function App() {
       if (L.screen === 'prepare') {
         const sv = spriteVersion()
         const p = prepDrawn
-        if (p && p.placements === L.placements && p.sel === L.selectedId && p.hover === L.hover && p.stage === L.stageNo && p.w === wantWidth && p.sv === sv && realNow - p.at < 1000) return
-        prepDrawn = { placements: L.placements, sel: L.selectedId, hover: L.hover, stage: L.stageNo, w: wantWidth, sv, at: realNow }
+        if (p && p.placements === L.placements && p.sel === L.selectedId && p.hover === hoverRef.current && p.stage === L.stageNo && p.w === wantWidth && p.sv === sv && realNow - p.at < 1000) return
+        prepDrawn = { placements: L.placements, sel: L.selectedId, hover: hoverRef.current, stage: L.stageNo, w: wantWidth, sv, at: realNow }
       } else prepDrawn = null
+      // 결과 화면 (2026-11-30 성능): 쓰러지는 모습이 끝나면(RESULT_SETTLE_MS) 판은 결과 창 뒤에 멈춘 그림 → 폭·그림 준비가 바뀔 때만 (혹시 몰라 1초마다 한 번)
+      if (resultSince && realNow - resultSince > RESULT_SETTLE_MS) {
+        const sv = spriteVersion()
+        const r = resultDrawn
+        if (r && r.w === wantWidth && r.sv === sv && realNow - r.at < 1000) return
+        resultDrawn = { w: wantWidth, sv, at: realNow }
+      } else resultDrawn = null
       // (now = 화면 시간: 연출 중엔 느리게)
       // 판은 논리 크기(W×H)로 그리고, 화면이 좁으면 CSS(max-width:100%)로 줄어든다.
       // 실제 표시 폭 × dpr 로 비트맵을 다시 잡아서 줄어들어도 흐려지지 않게.
-      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1)
+      // 진행·결과 화면은 dpr 2 까지 (2026-11-30 성능: 3 이면 칠할 픽셀이 2.25배 — 움직이는 판에선 차이가 안 보임). 배치 화면은 멈춰 있어 3 까지
+      const dpr = Math.min(L.screen === 'prepare' ? MAX_DPR : PLAY_MAX_DPR, window.devicePixelRatio || 1)
       const W = L.map.width * CELL_PX + PAD * 2
       const H = L.map.height * CELL_PX + PAD * 2
       // 배치 화면은 판을 작게(화면 높이의 약 42%) → 아래 캐릭 목록이 더 보이게 (2026-11-28)
@@ -472,7 +484,7 @@ export function App() {
         sim: s,
         alpha: s && !s.done ? Math.min(1, accRef.current / tickMs) : 1,
         selectedId: L.selectedId,
-        hover: L.screen === 'prepare' ? L.hover : null,
+        hover: L.screen === 'prepare' ? hoverRef.current : null,
         fx: fxRef.current,
         now: still ? 0 : now,
         theme: stageTheme(L.stageNo),
@@ -956,6 +968,12 @@ export function App() {
   }
 
   const maxOpen = unlockAll ? Infinity : best + 1
+  // 배치 화면 목록 (2026-11-30 성능): 정렬은 재료가 바뀔 때만, 배치 화면이 아니면 안 함 · 줄 버튼은 늘 같은 함수
+  const prepList = useMemo(() => (screen === 'prepare' ? viewRoster(cfg, roster, view) : []), [screen, cfg, roster, view])
+  const removeRef = useRef(removeUnit)
+  removeRef.current = removeUnit
+  const onRemove = useCallback((id: string) => removeRef.current(id), [])
+  const toggleSel = useCallback((id: string) => setSelectedId((cur) => (cur === id ? null : id)), [])
   // 지도 위 지금 탄에 서는 병사 = 막사에서 능력치 점수가 가장 높은 병사 (2026-11-29). 막사가 비면 흰색 기본 병사
   const heroLook = useMemo(() => {
     const top = viewRoster(cfg, roster, { filter: 'all', sort: 'score' })[0]
@@ -984,7 +1002,6 @@ export function App() {
     )
 
   if (screen === 'select') {
-    const shown = viewRoster(cfg, roster, view)
     return (
       <div className={`app with-tabbar ${tab === 'stages' ? 'stages-view' : ''}`}>
         {/* 제목 줄 없음 (2026-11-28): 지금 탭은 아래 메뉴가 알려 줌. 골드는 쓰는 곳(상점 탭 줄 · 막사)에서만 */}
@@ -1481,9 +1498,12 @@ export function App() {
             onClick={(e) => onCellClick(cellFromEvent(e))}
             onMouseMove={(e) => {
               const c = cellFromEvent(e)
-              if (c.x !== hover?.x || c.y !== hover?.y) setHover(c)
+              const h = hoverRef.current
+              if (c.x !== h?.x || c.y !== h?.y) hoverRef.current = c
             }}
-            onMouseLeave={() => setHover(null)}
+            onMouseLeave={() => {
+              hoverRef.current = null
+            }}
           />
           {screen === 'play' && (
             <div className="controls">
@@ -1572,33 +1592,9 @@ export function App() {
               </p>
             )}
             <ul className="roster">
-              {viewRoster(cfg, roster, view).map((u) => {
-                const placed = !!placements[u.id]
-                return (
-                  <UnitRow
-                    key={u.id}
-                    u={u}
-                    cfg={cfg}
-                    stacked
-                    // 배치한 캐릭: 사거리 안에 들어오는 길 칸 수 (자리 고를 때 참고, 2026-11-28)
-                    note={placements[u.id] ? `공격 칸 ${attackCellCount(cfg, map, placements[u.id]!, u)}` : undefined}
-                    selected={selectedId === u.id}
-                    placed={placed}
-                    onClick={() => setSelectedId(selectedId === u.id ? null : u.id)}
-                  >
-                    {screen === 'prepare' && placed && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          removeUnit(u.id)
-                        }}
-                      >
-                        빼기
-                      </button>
-                    )}
-                  </UnitRow>
-                )
-              })}
+              {prepList.map((u) => (
+                <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
+              ))}
             </ul>
             <p className="hint">병사를 고른 뒤 초록 칸을 누르면 배치 · 판 위 병사를 고르고 다른 칸을 누르면 이동·자리 바꾸기. 배치는 맵마다 기억됨</p>
           </section>
@@ -1703,7 +1699,7 @@ const FINALE_SLOW = 1 / 3
 /**
  * 그리기 횟수 제한 (2026-11-29, 발열·배터리):
  * - 프레임 간격이 MIN_FRAME_MS(9ms) 보다 짧으면 그 프레임은 건너뜀 → 120Hz·144Hz 화면은 절반(60·72번)만 그림. 60Hz·90Hz 는 그대로
- * - 결과 화면은 RESULT_SETTLE_MS 뒤부터 RESULT_FRAME_MS 간격(초당 약 15번)으로 — 판이 결과 창 뒤에 깔려 있을 뿐이라
+ * - 결과 화면은 RESULT_SETTLE_MS 뒤부터 멈춘 그림 (폭·그림 준비가 바뀔 때만 다시, 2026-11-30) — 판이 결과 창 뒤에 깔려 있을 뿐이라
  * - 기기 배율(dpr)은 MAX_DPR 까지만 (3 을 넘겨 그려도 눈으로는 같고 픽셀 수만 늘어남)
  * - 판 위 효과는 FX_MAX 개까지 (넘으면 오래된 것부터 버림 — 전체 공격이 연달아 터질 때 등, 어차피 겹쳐서 안 보임)
  */
@@ -1713,6 +1709,8 @@ const RESULT_FRAME_MS = 60
 const PREPARE_FRAME_MS = 31
 const RESULT_SETTLE_MS = 1500
 const MAX_DPR = 3
+/** 진행·결과 화면의 dpr 상한 (2026-11-30) */
+const PLAY_MAX_DPR = 2
 const FX_MAX = 260
 /** 게임 시작을 누른 뒤 그림 준비를 기다리는 최대 시간 */
 const SPRITE_WAIT_MS = 3000
@@ -2198,7 +2196,7 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
 }
 
 /** 최적화 모드 켜기/끄기 (2026-11-30): 설정엔 짧게, 자세한 건 정보 > 최적화 모드 */
-function LiteSetting() {
+function LiteSetting({ compact }: { compact?: boolean } = {}) {
   const [on, setOn] = useState(() => getSoundPrefs().lite)
   return (
     <div className="sound-row">
@@ -2217,7 +2215,7 @@ function LiteSetting() {
           <span className="sr">{on ? '켜짐' : '꺼짐'}</span>
         </button>
       </div>
-      <p className="dim setting-note">폰이 뜨겁거나 느릴 때 켜세요. 꾸밈 효과를 줄여 가벼워져요 (정보 › 최적화 모드)</p>
+      {!compact && <p className="dim setting-note">폰이 뜨겁거나 느릴 때 켜세요. 꾸밈 효과를 줄여 가벼워져요 (정보 › 최적화 모드)</p>}
     </div>
   )
 }
@@ -2276,7 +2274,8 @@ function ReplaySetting({ compact }: { compact?: boolean } = {}) {
         {!compact && <p className="dim setting-note">보스 처치 · 마지막 처치 · 마지막 통과를 확대해서 천천히 보여 줘요</p>}
       </div>
       {!compact && <VibrateSetting />}
-      {!compact && <LiteSetting />}
+      {/* 일시정지 창에서도 최적화 모드 (2026-11-30 사용자) — 판 도중에 켜도 바로 적용 */}
+      <LiteSetting compact={compact} />
     </section>
   )
 }
@@ -2433,3 +2432,30 @@ function Settings({ cfg, onChange }: { cfg: DefenseConfig; onChange: (p: Partial
     </div>
   )
 }
+
+/** 배치 화면 목록 한 줄 (2026-11-30 성능: memo — 바뀐 줄만 다시 그림) */
+const PrepRow = memo(function PrepRow({ u, cfg, map, place, selected, onToggle, onRemove }: { u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
+  return (
+    <UnitRow
+      u={u}
+      cfg={cfg}
+      stacked
+      // 배치한 캐릭: 사거리 안에 들어오는 길 칸 수 (자리 고를 때 참고, 2026-11-28)
+      note={place ? `공격 칸 ${attackCellCount(cfg, map, place, u)}` : undefined}
+      selected={selected}
+      placed={!!place}
+      onClick={() => onToggle(u.id)}
+    >
+      {place && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation()
+            onRemove(u.id)
+          }}
+        >
+          빼기
+        </button>
+      )}
+    </UnitRow>
+  )
+})

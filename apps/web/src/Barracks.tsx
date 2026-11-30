@@ -1,6 +1,6 @@
 import { showAlert } from './dialog.tsx'
 import { Icon, type IconName } from './Icon.tsx'
-import { useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
 import {
   MERGE_COST,
@@ -79,7 +79,8 @@ export function Barracks(props: {
   const [popup, setPopup] = useState<Popup>(null)
   useBackClose(!!popup, () => setPopup(null))
   const [busy, setBusy] = useState(false)
-  const shown = viewRoster(cfg, units, props.view)
+  // 2026-11-30 성능: 창·바쁨 상태가 바뀔 때마다 100명을 다시 정렬하지 않게
+  const shown = useMemo(() => viewRoster(cfg, units, props.view), [cfg, units, props.view])
 
   /** 요청 보내기 → 새 계정 받기. 안 되면 이유를 알림 */
   const send = async (action: BarracksAction): Promise<BarracksOutcome | null> => {
@@ -108,11 +109,16 @@ export function Barracks(props: {
   }
 
   /** 캐릭 누르기: 합성 중이면 고르기, 아니면 자세히 창 */
+  const clickRef = useRef<(u: UnitInstance) => void>(() => {})
+  /** 늘 같은 함수 (UnitRow memo 가 통하게) — 안에서는 최신 onUnitClick 을 부름 */
+  const onPick = useCallback((u: UnitInstance) => clickRef.current(u), [])
   const onUnitClick = (u: UnitInstance) => {
     // 빠르게 연달아 눌러도 빠짐없이 (이전 상태 기준으로 갱신)
     if (mode?.kind === 'merge') setMode((m) => (m?.kind === 'merge' ? { ...m, ids: m.ids.includes(u.id) ? m.ids.filter((x) => x !== u.id) : [...m.ids, u.id] } : m))
     else setPopup({ kind: 'unit', unitId: u.id })
   }
+
+  clickRef.current = onUnitClick
 
   const doStat = async (grade: StatGrade, unit: UnitInstance, keep: StatKey[]) => {
     const o = await send({ type: 'rerollStats', unitId: unit.id, grade, keep })
@@ -224,7 +230,7 @@ export function Barracks(props: {
         </p>}
       <ul className="roster picking">
         {shown.map((u) => (
-          <UnitRow key={u.id} u={u} cfg={cfg} selected={mergeIds.includes(u.id)} onClick={() => onUnitClick(u)} />
+          <UnitRow key={u.id} u={u} cfg={cfg} selected={mergeIds.includes(u.id)} onPick={onPick} />
         ))}
       </ul>
 
@@ -419,7 +425,7 @@ function DrawnMany({ units, bonus, cfg, onClose }: { units: UnitInstance[]; bonu
   // 목록에서 누른 병사 → 그 위에 자세히 창이 겹쳐 뜸 (2026-11-29)
   const [pick, setPick] = useState<UnitInstance | null>(null)
   useBackClose(!!pick, () => setPick(null))
-  const list = viewRoster(cfg, units, view)
+  const list = useMemo(() => viewRoster(cfg, units, view), [cfg, units, view])
   return (
     <>
       <Modal title={`${units.length}명이 왔어요!`} onClose={onClose}>
@@ -429,7 +435,7 @@ function DrawnMany({ units, bonus, cfg, onClose }: { units: UnitInstance[]; bonu
         </div>
         <ul className="roster drawn-list">
           {list.map((u) => (
-            <UnitRow key={u.id} u={u} cfg={cfg} stacked onClick={() => setPick(u)} />
+            <UnitRow key={u.id} u={u} cfg={cfg} stacked onPick={setPick} />
           ))}
           {list.length === 0 && <p className="dim">해당하는 병사가 없어요.</p>}
         </ul>

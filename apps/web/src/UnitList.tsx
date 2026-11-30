@@ -1,5 +1,5 @@
 import { Icon } from './Icon.tsx'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { baseStats, statScore, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { abilityText, unitLook } from './format.ts'
 import { faceUrl } from './sprites.ts'
@@ -136,7 +136,11 @@ export function statText(cfg: DefenseConfig, u: UnitInstance): string {
     .join(' · ')
 }
 
-export function UnitRow(props: {
+/**
+ * 병사 한 줄. 2026-11-30 성능: memo — 목록 100줄이 부모가 다시 그려질 때마다 다 다시 그려지던 것.
+ * 줄마다 새 함수(onClick={() => …})를 넘기면 memo 가 소용없으니, 목록에선 onPick(u) 처럼 늘 같은 함수를 넘길 것
+ */
+export const UnitRow = memo(function UnitRow(props: {
   u: UnitInstance
   cfg: DefenseConfig
   selected?: boolean
@@ -144,6 +148,8 @@ export function UnitRow(props: {
   /** 고를 수 없는 캐릭 (흐리게) */
   dim?: boolean
   onClick?: () => void
+  /** 눌렀을 때 그 병사로 부름 (onClick 대신 — 늘 같은 함수를 넘기면 다시 그리기를 건너뜀) */
+  onPick?: (u: UnitInstance) => void
   children?: ReactNode
   /**
    * 쌓는 모양 (2026-11-28, 탄 배치 목록): 1줄 = 얼굴 · 이름 · 버튼(빼기) / 2줄 = 능력치 / 3줄 = 특수능력.
@@ -200,7 +206,7 @@ export function UnitRow(props: {
   )
   if (props.stacked)
     return (
-      <li data-unit-id={u.id} className={`stacked ${cls}`} onClick={props.onClick}>
+      <li data-unit-id={u.id} className={`stacked ${cls}`} onClick={props.onPick ? () => props.onPick!(u) : props.onClick}>
         <div className="row-top">
           <span className="face-wrap">
             <UnitFace body={look.body} tool={look.tool} rainbow={look.tier === 6} />
@@ -216,7 +222,7 @@ export function UnitRow(props: {
     )
   return (
     // 2026-11-29 막사 목록: 위 = 얼굴 | 이름 · 능력치 / 아래(줄 폭 전체) = 특수능력
-    <li data-unit-id={u.id} className={`split ${cls}`} onClick={props.onClick}>
+    <li data-unit-id={u.id} className={`split ${cls}`} onClick={props.onPick ? () => props.onPick!(u) : props.onClick}>
       <div className="row-top">
         <span className="face-wrap">
           <UnitFace body={look.body} tool={look.tool} rainbow={look.tier === 6} />
@@ -232,7 +238,7 @@ export function UnitRow(props: {
       {abBox}
     </li>
   )
-}
+})
 
 
 /**
