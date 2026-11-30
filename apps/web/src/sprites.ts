@@ -9,7 +9,7 @@
  *   보통 한 탄에 8~20장(40~100MB). 소품 시안(acc_*)처럼 판에 안 나오는 그림은 아예 안 바꿈
  */
 import { spriteBook } from '../../../scripts/sprites/sheet.mjs'
-import { canvasMb, freeCanvas } from './canvasMem.ts'
+import { canvasMb, freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
 
 const book = spriteBook()
 const meta = book.meta
@@ -24,6 +24,15 @@ const EXTRA_SHEETS = 4
 const MAX_TINTED = 4
 /** 방금(이 시간 안에) 그린 시트는 자리가 모자라도 안 버림 — 지금 화면에 나오는 그림을 버렸다 다시 만드는 일 방지 */
 const RECENT_MS = 3000
+/**
+ * 그림이 가끔 안 나오던 것 (2026-11-30 사용자: 병사만 안 보이고 투사체·맵은 나옴) 막기:
+ * - 한 장 준비가 RASTER_TIMEOUT_MS 넘게 안 끝나면 포기하고 다음으로 (예전엔 한 장이 멈추면 뒤 그림이 줄줄이 막힘)
+ * - 실패한 그림은 RETRY_MS 뒤에 다시 시도 (최대 MAX_TRIES 번, 예전엔 한 번 실패하면 끝까지 안 그림)
+ * - 브라우저가 메모리를 비우며 캔버스를 지우면(contextlost) 그 시트를 버리고 다시 준비
+ */
+const RASTER_TIMEOUT_MS = 2500
+const RETRY_MS = 1500
+const MAX_TRIES = 4
 
 const urls = new Map<string, string>()
 const faceUrls = new Map<string, string>()
@@ -44,6 +53,10 @@ const sheets = new Map<string, Sheet>()
 const tinted = new Map<string, Sheet>()
 const pending = new Map<string, Promise<void>>()
 const failed = new Set<string>()
+/** 실패 횟수 · 마지막 실패 시각 (다시 시도 간격) */
+const tries = new Map<string, { n: number; at: number }>()
+/** 그리려고 했는데 시트가 없던 첫 시각 (오래 기다리면 대신 그림) */
+const waitingSince = new Map<string, number>()
 /** 이번 탄에서 쓰는 시트 (stageSprites 가 정함) — 여기 든 것은 안 버림 */
 let keep = new Set<string>()
 /** 한 번에 한 장씩 바꿈 (여러 장을 한꺼번에 바꾸면 그 순간 화면이 멈칫) */
@@ -89,7 +102,8 @@ async function rasterize(file: string): Promise<Omit<Sheet, 'used'>> {
   if (!e || !url) throw new Error(`그림 없음: ${file}`)
   const img = new Image()
   img.src = url
-  await img.decode()
+  // 가끔 끝나지 않는 경우가 있어 시간 제한
+  await Promise.race([img.decode(), new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), RASTER_TIMEOUT_MS))])
   const S = Math.round(meta.frame * RASTER_SCALE)
   const full = document.createElement('canvas')
   full.width = e.cols * S
@@ -124,6 +138,7 @@ async function rasterize(file: string): Promise<Omit<Sheet, 'used'>> {
   const cw = Math.min(S, x1 + 2) - x0
   const ch = Math.min(S, y1 + 2) - y0
   const cv = document.createElement('canvas')
+  watchCanvas(cv)
   cv.width = e.cols * cw
   cv.height = e.rows * ch
   const c = cv.getContext('2d')!
@@ -169,16 +184,26 @@ function request(file: string): Promise<void> {
   const going = pending.get(file)
   if (going) return going
   if (failed.has(file) || !meta.entities[file]) return Promise.resolve()
+  const tr = tries.get(file)
+  if (tr && performance.now() - tr.at < RETRY_MS) return Promise.resolve()
   const job = (queue = queue.then(async () => {
     try {
       // 시트 사이에 한 박자 쉼 → 여러 장을 바꾸는 동안에도 화면이 그려지고 터치가 먹음
       await new Promise((r) => setTimeout(r, 0))
       const r = await rasterize(file)
+      // 브라우저가 이 캔버스를 지우면 버리고 다음에 그릴 때 다시 준비
+      r.cv.addEventListener('contextlost', () => {
+        if (sheets.get(file)?.cv === r.cv) sheets.delete(file)
+        dropTinted(file)
+      })
       sheets.set(file, { ...r, used: performance.now() })
+      tries.delete(file)
       trimSheets()
     } catch {
-      // 못 바꾼 그림은 다시 시도하지 않음 → 그리는 쪽이 동그라미로 대신 그림 (spriteMissing)
-      failed.add(file)
+      // 잠깐 뒤 다시 시도, 여러 번 실패하면 그만 → 그리는 쪽이 동그라미로 대신 그림 (spriteMissing)
+      const n = (tries.get(file)?.n ?? 0) + 1
+      tries.set(file, { n, at: performance.now() })
+      if (n >= MAX_TRIES) failed.add(file)
     } finally {
       pending.delete(file)
     }
@@ -198,16 +223,65 @@ const filesOf = (ids: Iterable<string | null | undefined>) => {
  * 목록에 없는 시트는 여유(EXTRA_SHEETS) 몇 장만 남기고 오래된 것부터 버림 → 탄을 여러 개 해도 메모리가 쌓이지 않음.
  * 목록에 없는 그림을 그리면 drawSprite 가 false (그 프레임엔 안 보임) 를 돌려주고 알아서 준비를 시작함
  */
-export function stageSprites(ids: Iterable<string | null | undefined>): Promise<void> {
+export function stageSprites(ids: Iterable<string | null | undefined>, onProgress?: (done: number, total: number) => void): Promise<void> {
   keep = filesOf(ids)
   trimSheets()
-  return Promise.all([...keep].map(request)).then(() => undefined)
+  const list = [...keep]
+  let done = 0
+  onProgress?.(0, list.length)
+  // 실패했던 그림도 이번엔 다시 시도 (로딩 화면에서 한 번 더 기회)
+  for (const f of list) {
+    tries.delete(f)
+    failed.delete(f)
+  }
+  return Promise.all(
+    list.map((f) =>
+      request(f).then(() => {
+        done++
+        onProgress?.(done, list.length)
+      }),
+    ),
+  ).then(() => undefined)
+}
+
+/** 이 그림들이 모두 준비됐나 (픽셀로 바뀐 시트가 있음) */
+export function spritesReady(ids: Iterable<string | null | undefined>): boolean {
+  for (const f of filesOf(ids)) if (!sheets.has(f) && !failed.has(f)) return false
+  return true
 }
 
 /** 그릴 수 없는 그림인가 (이름이 없거나 바꾸다 실패) — 준비 중인 것은 false */
 export function spriteMissing(id: string): boolean {
   const file = fileOf(id)
   return !meta.entities[file] || failed.has(file)
+}
+
+// 다른 앱에 갔다 돌아왔을 때: 브라우저가 지워 버린 캔버스(contextlost 알림 없이 지워지는 기기도 있음)는 버리고 다시 준비 (2026-11-30)
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return
+    for (const [file, sh] of sheets) {
+      const c = sh.cv.getContext('2d') as (CanvasRenderingContext2D & { isContextLost?: () => boolean }) | null
+      if (!c || c.isContextLost?.() || sh.cv.width === 0) {
+        sheets.delete(file)
+        dropTinted(file)
+      }
+    }
+  })
+
+// 캔버스가 통째로 지워지면(canvasMem 감시) 시트를 모두 버리고 다시 준비 — 지워진 시트는 그려도 아무것도 안 나옴
+onCanvasWipe(() => {
+  sheets.clear()
+  tinted.clear()
+  waitingSince.clear()
+  tries.clear()
+  failed.clear()
+})
+
+/** 그리려 했는데 아직 그림이 없어 기다린 시간 (ms, 없으면 0) — 오래 기다리면 화면이 동그라미로 대신 그림 */
+export function spriteWaitMs(id: string): number {
+  const at = waitingSince.get(fileOf(id))
+  return at == null ? 0 : performance.now() - at
 }
 
 /** 시트 칸 수 (스프라이트 모아 보기 등) */
@@ -255,9 +329,11 @@ export function drawSprite(ctx: CanvasRenderingContext2D, id: string, motion: st
   const file = e.file ?? id
   const sh = sheets.get(file)
   if (!sh) {
+    if (!waitingSince.has(file)) waitingSince.set(file, performance.now())
     void request(file)
     return false
   }
+  waitingSince.delete(file)
   sh.used = performance.now()
   blit(ctx, sh, m.row, m.frames, m.fps, m.loop, t, x, y, size, flip)
   return true

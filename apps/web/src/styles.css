@@ -1657,3 +1657,13 @@ img, svg, canvas { -webkit-user-drag: none; }
 .dev-snaps .snap-list li { flex-wrap: wrap; }
 .dev-snaps .snap-info { flex: 1 1 140px; min-width: 0; }
 .dev-snaps .snap-info b { white-space: nowrap; }
+
+/* 배치 화면 들어가기 전 로딩 (2026-11-30) */
+.stage-loading { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: #79b85a; color: #fff; text-align: center; }
+.stage-loading .sl-title { font-size: 22px; font-weight: 900; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.stage-loading .sl-spinner { width: 44px; height: 44px; border-radius: 50%; border: 5px solid rgba(255,255,255,.35); border-top-color: #fff; animation: sl-spin .9s linear infinite; }
+.stage-loading .sl-bar { width: min(240px, 80vw); height: 10px; border-radius: 999px; background: rgba(0,0,0,.18); overflow: hidden; }
+.stage-loading .sl-bar i { display: block; height: 100%; background: #fff59d; border-radius: 999px; transition: width .2s; }
+.stage-loading .sl-text { font-size: 14px; font-weight: 700; opacity: .95; }
+@keyframes sl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .stage-loading .sl-spinner { animation: none; } }

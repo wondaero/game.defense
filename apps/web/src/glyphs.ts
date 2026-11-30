@@ -4,7 +4,7 @@
  * 테두리 글자가 그리기에서 가장 무거웠음 (재 보니 자장가 음표가 뜨는 동안 한 프레임 시간의 대부분).
  * → 같은 글자·색·크기는 작은 캔버스에 한 번만 그려 두고, 그 뒤로는 그림 복사(drawImage) 한 번으로 끝.
  */
-import { canvasMb, freeCanvas } from './canvasMem.ts'
+import { canvasMb, freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
 
 export interface Glyph {
   cv: HTMLCanvasElement
@@ -16,6 +16,8 @@ export interface Glyph {
 /** 들고 있을 최대 개수. 넘으면 오래전에 만든 것부터 1/4 을 버림 (작은 캔버스라 다 합쳐 몇 MB) */
 const MAX_GLYPHS = 400
 const cache = new Map<string, Glyph>()
+// 캔버스가 통째로 지워지면 글자 그림도 다시 (2026-11-30)
+onCanvasWipe(() => cache.clear())
 let measureCtx: CanvasRenderingContext2D | null = null
 
 /** 모두 버림 */
@@ -31,6 +33,7 @@ export const glyphRes = (want: number) => Math.min(5, Math.max(1, Math.ceil(want
 
 function make(key: string, w: number, h: number, res: number, paint: (c: CanvasRenderingContext2D) => void): Glyph {
   const cv = document.createElement('canvas')
+  watchCanvas(cv)
   cv.width = Math.max(1, Math.ceil(w * res))
   cv.height = Math.max(1, Math.ceil(h * res))
   const c = cv.getContext('2d')!

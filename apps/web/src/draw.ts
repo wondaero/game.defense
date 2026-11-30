@@ -2,7 +2,7 @@ import { baseStats, inRange, unitReaches, isCommander, MORALE_RADIUS, moraleAt, 
 import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
-import { drawSprite, drawSpriteTinted, motionDuration, spriteMissing, type SpriteTint } from './sprites.ts'
+import { drawSprite, drawSpriteTinted, motionDuration, spriteMissing, type SpriteTint, spriteWaitMs } from './sprites.ts'
 import { drawGlyph, glowGlyph, glyphRes, textGlyph, warmText } from './glyphs.ts'
 import { drawBlackHole, drawFinishFlag, groundImage, type GroundMode } from './ground.ts'
 import type { StageTheme } from './format.ts'
@@ -525,8 +525,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     if (frozen && look.tool) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
     const drawn = drawSprite(ctx, look.body, motion, t, cx, foot, size)
     if (!frozen && look.tool && drawn) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
-    // 그림을 준비하는 잠깐은 그냥 안 그림 (곧 나옴). 그림 자체가 없을 때만 동그라미로 대신
-    if (!drawn && spriteMissing(look.body)) {
+    // 그림을 준비하는 잠깐은 그냥 안 그림 (곧 나옴). 그림 자체가 없거나 1.5초 넘게 못 그리면 동그라미로 대신 (병사가 안 보이는 일 없게, 2026-11-30)
+    if (!drawn && (spriteMissing(look.body) || spriteWaitMs(look.body) > 1500)) {
       ctx.fillStyle = look.color
       ctx.beginPath()
       ctx.arc(cx, cy, CELL_PX * 0.4, 0, Math.PI * 2)

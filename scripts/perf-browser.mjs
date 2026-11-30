@@ -42,7 +42,7 @@ const stateFile = path.join(tmp, 'state.json')
 const dist = path.join(tmp, 'dist')
 console.log('준비 중 (시험용 계정 · 배포판 만들기)…')
 execSync(`npx vite-node scripts/perf-state.ts ${STAGE} ${deckArg} "${stateFile}"`, { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] })
-execSync(`npx vite build --outDir "${dist}" --emptyOutDir`, { cwd: path.join(root, 'apps', 'web'), stdio: ['ignore', 'ignore', 'inherit'] })
+execSync(`npx vite build --outDir "${dist}" --emptyOutDir${process.env.PROFILE ? ' --minify false' : ''}`, { cwd: path.join(root, 'apps', 'web'), stdio: ['ignore', 'ignore', 'inherit'] })
 const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
 
 // ── 배포판을 주는 작은 서버 ──
@@ -160,20 +160,65 @@ const frames = async () => {
 }
 
 const rows = []
+/** PROFILE=1 (2026-11-30): 가만히 있는 화면에서 어떤 함수가 시간을 쓰는지 (자기 시간 많은 순 15개) */
+const profile = async (label, ms) => {
+  if (!process.env.PROFILE) return
+  await send('Profiler.enable')
+  await send('Profiler.setSamplingInterval', { interval: 200 })
+  await send('Profiler.start')
+  await sleep(ms)
+  const { profile: pr } = await send('Profiler.stop')
+  const self = new Map()
+  const byId = new Map(pr.nodes.map((n) => [n.id, n]))
+  pr.samples.forEach((id, i) => {
+    const f = byId.get(id).callFrame
+    const key = `${f.functionName || '(익명)'} ${f.url ? f.url.split('/').pop() : ''}:${f.lineNumber + 1}`
+    self.set(key, (self.get(key) ?? 0) + (pr.timeDeltas[i] ?? 0))
+  })
+  const total = [...self.values()].reduce((a, b) => a + b, 0)
+  const anims = await ev(`(() => { const m = new Map(); for (const an of document.getAnimations()) { if (an.playState !== 'running') continue; const t = an.effect?.target; const key = (an.animationName || an.transitionProperty || an.constructor.name) + ' @ ' + (t ? (t.tagName.toLowerCase() + '.' + String(t.className?.baseVal ?? t.className).trim().split(/s+/).slice(0, 3).join('.')) : '?') + ' [' + (an.effect?.getKeyframes?.() ?? []).flatMap((k) => Object.keys(k).filter((x) => !['offset', 'easing', 'composite', 'computedOffset'].includes(x))).filter((v, i, a) => a.indexOf(v) === i).join(',') + ']'; m.set(key, (m.get(key) ?? 0) + 1) } return [...m].sort((a, b) => b[1] - a[1]).slice(0, 12) })()`)
+  console.log('  돌고 있는 애니메이션:', anims.length ? '' : '없음')
+  // 브라우저 내부 일 (스타일 계산 · 칠하기 · 합성 등) 이름별 시간 — 2초
+  const events = []
+  const onTrace = (m) => {
+    const msg = JSON.parse(m.data)
+    if (msg.method === 'Tracing.dataCollected') events.push(...msg.params.value)
+  }
+  ws.addEventListener('message', onTrace)
+  await send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline', transferMode: 'ReportEvents' })
+  await sleep(2000)
+  const done = new Promise((r) => ws.addEventListener('message', (m) => JSON.parse(m.data).method === 'Tracing.tracingComplete' && r(), { once: false }))
+  await send('Tracing.end')
+  await done
+  ws.removeEventListener('message', onTrace)
+  const byName = new Map()
+  for (const e of events) if (e.ph === 'X' && e.dur) byName.set(e.name, (byName.get(e.name) ?? 0) + e.dur / 1000)
+  console.log('  브라우저 일 (2초 동안, ms):')
+  for (const [k, v] of [...byName].sort((x, y) => y[1] - x[1]).slice(0, 10)) console.log(`    ${v.toFixed(0).padStart(6)}  ${k}`)
+  for (const [k, n] of anims) console.log(`    ${n}개  ${k}`)
+  console.log(`\n[프로필] ${label} — 자기 시간 많은 순`)
+  for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 15)) console.log(`  ${((v / total) * 100).toFixed(1).padStart(5)}%  ${k}`)
+}
 const row = (name, c, busyPct, f) => rows.push({ name, mem: `${c.n}장 ${c.mb}MB`, busy: `${busyPct.toFixed(1)}%`, frame: f ? `${f.fps.toFixed(0)}fps · 평균 ${f.mean.toFixed(1)}ms · 최대 ${f.max.toFixed(0)}ms` : '', jank: f ? `${f.janks}번 (가장 긴 간격 ${f.worstGap.toFixed(0)}ms)` : '' })
 
 console.log(`재는 중… (${STAGE}탄 · 덱 ${state.deck}: ${state.abilities.join(' ')})`)
 await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/` })
+// 타이틀 화면이 생긴 뒤 (2026-11-30): [게임 시작]을 눌러 지도로
+await waitFor(`!!document.querySelector('.title-start') || document.querySelectorAll('.stage-map .node').length > 0`, '앱이 열리길')
+if (await ev(`!!document.querySelector('.title-start')`)) await tap(`document.querySelector('.title-start')`)
 await waitFor(`document.querySelectorAll('.stage-map .node').length > 0`, '앱이 열리길')
 await sleep(4000)
 row('지도 (가만히 4초)', await canvas(), await busy(4000))
 
 for (let round = 1; round <= ROUNDS; round++) {
   if (round === 1) await tap(`document.querySelectorAll('.stage-map .node')[${STAGE - 1}]`)
-  else await tap(`[...document.querySelectorAll('.result-buttons button')].find((b) => b.textContent.includes('다시'))`)
+  else await tap(`[...document.querySelectorAll('.result-buttons button')].find((b) => b.textContent.includes('재도전') || b.textContent.includes('다시'))`)
   await waitFor(`document.querySelector('.prep-bar .primary')`, '배치 화면이 열리길')
+  // 그림 로딩 화면이 걷힐 때까지 (2026-11-30)
+  await waitFor(`!document.querySelector('.stage-loading')`, '그림 로딩이 끝나길', 30000)
   await sleep(2000)
   if (round === 1) row('배치 (가만히 4초)', await canvas(), await busy(4000))
+  if (round === 1) await profile('배치 화면', 3000)
   await tap(`document.querySelector('.prep-bar .primary')`)
   await waitFor(`document.querySelector('.controls')`, '진행 화면이 열리길')
   await tap(`[...document.querySelectorAll('.controls button')].find((b) => b.textContent.trim() === '×4')`)
@@ -185,6 +230,7 @@ for (let round = 1; round <= ROUNDS; round++) {
   row(`진행 ×4 · ${round}판 (${result.trim()})`, await canvas(), pct, f)
   await sleep(2500)
   row(`결과 창 · ${round}판 (가만히 3초)`, await canvas(), await busy(3000))
+  if (round === 1) await profile('결과 창', 3000)
 }
 
 const w = (s, n) => s + ' '.repeat(Math.max(0, n - [...s].reduce((k, ch) => k + (ch.charCodeAt(0) > 0x2e80 ? 2 : 1), 0)))

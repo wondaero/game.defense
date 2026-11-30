@@ -43,7 +43,7 @@ import {
   type WaveSim,
 } from '@def/defense'
 import { CELL_PX, draw, monsterScreenPos, monsterSprite, newAnimState, PAD, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
-import { motionDuration, spriteCacheStats, stageSprites } from './sprites.ts'
+import { motionDuration, spriteCacheStats, stageSprites, spritesReady } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
@@ -163,6 +163,9 @@ export function App() {
   const runRef = useRef<{ runId: string; stageNo: number; placements: Placements } | null>(null)
   const [screen, setScreen] = useState<Screen>('select')
   const [stageNo, setStageNo] = useState(1)
+  /** 배치 화면 들어가기 전 그림 준비 (로딩 화면) — null 이면 다 됨 */
+  const [loading, setLoading] = useState<{ done: number; total: number } | null>(null)
+  const loadTokenRef = useRef(0)
   const [result, setResult] = useState<{ cleared: boolean; text: string; stars: number; reward?: StageReward } | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [hover, setHover] = useState<Cell | null>(null)
@@ -772,19 +775,32 @@ export function App() {
     setSelectedId(null)
     setResult(null)
     setScreen('prepare')
-    // 배치 화면을 보는 동안 이 탄의 그림을 미리 준비 (병사 먼저 — 배치 화면에 바로 보임)
+    // 로딩 (2026-11-30 사용자: 병사가 반드시 보여야 함): 배치 화면을 보여 주기 전에 이 탄의 슬라임 + 막사 병사 모두가 쓰는 몸·도구 그림을 다 준비.
+    // 그동안 로딩 화면. 혹시 오래 걸리면 LOAD_MAX_MS 뒤엔 그냥 보여 줌 (덜 된 그림은 준비되는 대로, 오래 걸리면 동그라미로 대신)
     const st = stageDef(n)
-    const saved = save.placementsByMap[st.mapId] ?? {}
-    void stageSprites(spriteIdsFor(st, roster.filter((u) => saved[u.id])))
-      // 그다음 판에 나올 글자의 글꼴도 미리 (처음 한 번만): 특수능력 이름 · 슬라임 능력 이름
-      .then(() => warmBoardText([...Object.values(ABILITY_NAMES), ...Object.values(MONSTER_ABILITIES).map((a) => a.name)]))
+    const ids = spriteIdsFor(st, roster)
+    const token = ++loadTokenRef.current
+    if (spritesReady(ids)) setLoading(null)
+    else {
+      setLoading({ done: 0, total: 1 })
+      const finish = () => {
+        if (loadTokenRef.current === token) setLoading(null)
+      }
+      void stageSprites(ids, (done, total) => {
+        if (loadTokenRef.current === token) setLoading({ done, total })
+      }).then(finish)
+      setTimeout(finish, LOAD_MAX_MS)
+    }
+    // 그다음 판에 나올 글자의 글꼴도 미리 (처음 한 번만): 특수능력 이름 · 슬라임 능력 이름
+    warmBoardText([...Object.values(ABILITY_NAMES), ...Object.values(MONSTER_ABILITIES).map((a) => a.name)])
   }
 
   const startStage = async () => {
     // 판마다 새 씨앗 (api 가 정함 — 서버라면 서버가 정해서 조작 불가) → 다시 해도 장애물 자리·명중·특수능력 발동이 달라짐
     const { runId, seed } = await api.startStage(stageNo)
     // 이 판에 나올 그림이 다 준비된 뒤 시작 (보통 배치 화면에서 이미 끝나 있음). 혹시 오래 걸려도 SPRITE_WAIT_MS 뒤엔 그냥 시작 — 덜 된 그림은 준비되는 대로 나옴
-    await Promise.race([stageSprites(spriteIdsFor(stage, roster.filter((u) => placements[u.id]))), new Promise((r) => setTimeout(r, SPRITE_WAIT_MS))])
+    // 배치 화면 로딩 때와 같은 목록(막사 병사 모두) — 줄이면 안 쓰는 병사 그림을 버렸다가 재도전 때 다시 불러오느라 로딩이 또 뜸 (2026-11-30)
+    await Promise.race([stageSprites(spriteIdsFor(stage, roster)), new Promise((r) => setTimeout(r, SPRITE_WAIT_MS))])
     runRef.current = { runId, stageNo, placements: { ...placements } }
     replayRef.current = [cfg, map, stage, roster, placements, cfg.startLives, seed]
     simRef.current = createWave(...replayRef.current)
@@ -1282,6 +1298,19 @@ export function App() {
   const summary = stageSummary(stage)
   return (
     <div className={`app ${screen === 'prepare' ? 'prepare-view' : 'play-view'}`}>
+      {/* 배치 화면 들어가기 전 로딩 (2026-11-30): 판(캔버스)은 그대로 두고 위를 덮음 — 판을 빼면 그리기 코드가 판을 못 찾음 */}
+      {screen === 'prepare' && loading && (
+        <div className="stage-loading" role="status">
+          <div className="sl-title">{stageName(stageNo)}</div>
+          <div className="sl-spinner" aria-hidden />
+          <div className="sl-bar">
+            <i style={{ width: `${Math.round((loading.done / Math.max(1, loading.total)) * 100)}%` }} />
+          </div>
+          <div className="sl-text">
+            병사와 슬라임을 불러오는 중… {loading.done} / {loading.total}
+          </div>
+        </div>
+      )}
       {/* 배치 화면은 제목 줄 없이 판부터 (2026-11-28) — 돌아가기·시작은 아래 떠 있는 버튼 */}
       {screen !== 'prepare' && (
       <header className={`play-head ${stageTheme(stageNo)}`}>
@@ -1471,7 +1500,10 @@ export function App() {
               <ul className="unit-chips">
                 {roster
                   .filter((u) => placements[u.id])
-                  .map((u) => {
+                  // 능력치 점수 높은 순 (2026-11-30 사용자) — 같으면 원래 순서
+                  .map((u, i) => ({ u, i, s: unitLook(cfg, u).score }))
+                  .sort((a, b) => b.s - a.s || a.i - b.i)
+                  .map(({ u }) => {
                     const look = unitLook(cfg, u)
                     return (
                       <li key={u.id}>
@@ -1659,6 +1691,8 @@ const MAX_DPR = 3
 const FX_MAX = 260
 /** 게임 시작을 누른 뒤 그림 준비를 기다리는 최대 시간 */
 const SPRITE_WAIT_MS = 3000
+/** 배치 화면 로딩을 기다리는 최대 시간 (*임시*) */
+const LOAD_MAX_MS = 12000
 const DEV_CODE_GRACE_MIN = 2
 const DEV_TAPS = 7
 function devCodeOk(given: string): boolean {
