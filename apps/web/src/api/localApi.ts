@@ -208,8 +208,8 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
         localStorage.setItem(SNAP_KEY, JSON.stringify(list))
         return list.map(({ data: _d, ...meta }) => meta)
       },
-      async setBest(best) {
-        const next = { ...read(), best }
+      async resetStages() {
+        const next = { ...read(), best: 0, stars: {}, perfectBlocks: [] }
         write(next)
         return next
       },

@@ -24,7 +24,8 @@ export interface GameApi {
     /** 병사 하나를 통째로 바꿈 (2026-11-29 개발자: 능력치·특수능력 직접 편집). 같은 id 의 병사를 찾아 덮어씀 */
     setUnit(unit: UnitInstance): Promise<Account>
     resetBarracks(seed: string): Promise<Account>
-    setBest(best: number): Promise<Account>
+    /** 스테이지 기록 지우기 (2026-11-30 사용자): 최고 기록 · 탄별 별 · 선물 상자 받은 기록 → 다시 깨면 뉴클리어. 병사 · 티켓 · 골드는 그대로 */
+    resetStages(): Promise<Account>
     /** 모든 데이터 초기화: 캐릭·기록·별·골드를 비우고 첫 시작 권을 새로 받음 (= 새 계정) */
     resetAll(): Promise<Account>
     /** 지금 상태 저장 (2026-11-28 개발자): 계정(캐릭·티켓·기록·별·골드) + 화면 저장(맵별 배치)을 통째로 → 슬롯 목록 */

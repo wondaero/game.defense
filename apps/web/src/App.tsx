@@ -1192,9 +1192,11 @@ export function App() {
                 <label>
                   <input type="checkbox" checked={save.unlockAll} onChange={(e) => setSave({ ...save, unlockAll: e.target.checked })} /> 모든 탄 열기
                 </label>
-                <button onClick={() => void showConfirm({ title: '기록 지우기', message: '최고 기록을 0으로 되돌릴까요?', ok: '지우기', danger: true }).then((y) => {
-                  if (y) void api.dev?.setBest(0).then(setAccount)
-                })}>기록 지우기</button>
+                <button onClick={() => void showConfirm({ title: '스테이지 기록 지우기', message: '최고 기록 · 별 · 선물 상자 기록을 모두 지울까요?\n다시 깨면 처음 깬 것(뉴클리어)으로 쳐요.\n병사 · 티켓 · 골드는 그대로예요.', ok: '지우기', danger: true }).then((y) => {
+                  if (!y) return
+                  setSave({ ...save, lastStage: undefined })
+                  void api.dev?.resetStages().then(setAccount)
+                })}>스테이지 기록 지우기</button>
               </div>
             </section>
             <section>
