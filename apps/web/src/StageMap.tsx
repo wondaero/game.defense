@@ -82,6 +82,15 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
   const pos = (n: number) => count - n
   /** 위에서 i번째 자리의 가로 위치 (가운데에서 px) */
   const nodeX = (i: number) => stageOffset(count - 1 - i)
+  /** "최근" 꼬리표를 놓을 쪽: 앞뒤 탄 발판이 없는 쪽 (위 탄이 왼쪽에 있으면 오른쪽 위) */
+  const recentSide = (n: number) => {
+    const x = nodeX(pos(n))
+    const up = n < count ? nodeX(pos(n + 1)) - x : 0
+    const down = n > 1 ? nodeX(pos(n - 1)) - x : 0
+    // 꺾이는 탄(앞뒤가 같은 쪽 = 길 끝)은 바깥쪽이 화면 밖일 수 있어 발판 바로 위 (위 탄 발판과 안 겹치는 높이)
+    if (up && down && Math.sign(up) === Math.sign(down)) return 't'
+    return (up || -down) < 0 ? 'r' : 'l'
+  }
 
   // 지도를 열면 최근에 연 탄(없으면 다음 할 탄)이 가운데 오게 (2026-11-30 사용자: 막사 갔다 와도 하던 탄으로)
   const target = focus && focus >= 1 && focus <= count ? focus : current
@@ -313,7 +322,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const locked = n > maxOpen
           const inf = n > LAST_NORMAL_STAGE
           const theme = stageTheme(n)
-          const cls = ['node', theme !== 'grass' && theme, inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
+          const cls = ['node', theme !== 'grass' && theme, n === focus && !(n === current && !cleared) && 'recent', inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
           return (
             <button
               key={n}
@@ -331,6 +340,8 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
               {/* '도전!' 꼬리표는 뺌 (2026-11-29 사용자) — 떠 있는 발판 + 병사로 충분 */}
               {/* 지금 탄 발판 위에 우리 병사가 서서 숨 쉼 (지나간 탄엔 없음) */}
               {n === current && !cleared && !locked && hero && <StageHero body={hero.body} tool={hero.tool} />}
+              {/* 최근에 연 탄 표시 (2026-11-30 사용자): 지도를 열면 이 탄으로 스크롤 + 옆(길 바깥쪽)에 "최근" 꼬리표 — 위에 두면 위 발판 숫자를 가려서. 병사가 서 있는 지금 탄이면 병사로 충분해서 안 붙임 */}
+              {n === focus && !(n === current && !cleared) && <span className={`recent-tag ${recentSide(n)}`}>최근</span>}
               <span className="num">
                 {/* 왕관은 숫자에 붙임 → 별이 있든 없든 숫자와 왕관 사이가 늘 같음 (2026-11-29) */}
                 {boss && <span className="crown">

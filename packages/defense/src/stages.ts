@@ -2,7 +2,7 @@ import type { AbilityKind } from './abilities.ts'
 import { MAP_DEFS } from './maps.ts'
 import { MAP_ORDER } from './mapOrder.ts'
 import { seedFromString, Rng } from './rng.ts'
-import { STAGE_HP_BP } from './stageHp.ts'
+import { BOSS_HP_BP, STAGE_HP_BP } from './stageHp.ts'
 
 /**
  * 탄(스테이지) = 웨이브 하나. 1~100탄 + 101탄부터 무한. 같은 탄 번호면 항상 같은 구성 (공유 기록 검증용).
@@ -256,10 +256,24 @@ export function stageHpBp(n: number): number {
   if (n <= last || !last) return STAGE_HP_BP[Math.min(n, last) - 1] ?? 10_000
   const tail = STAGE_HP_BP.slice(last - 10, last - 1)
   const normalBase = Math.floor(tail.reduce((s, v) => s + v, 0) / tail.length)
-  const bossBase = STAGE_HP_BP[last - 1] ?? normalBase // 마지막 보스 탄
-  let bp = n % 10 === 0 ? bossBase : normalBase
-  for (let k = last + 1; k <= n && bp < HP_BP_CAP; k++) bp = Math.floor((bp * HP_GROWTH_AFTER_BP) / 10_000)
+  // 보스 탄도 같은 배율 (2026-11-30: 표의 보스 탄 값 = 보스 뺀 잔몹 기준이라 일반 탄과 같은 눈금)
+  return grow(normalBase, last, n)
+}
+const grow = (bp: number, from: number, n: number) => {
+  for (let k = from + 1; k <= n && bp < HP_BP_CAP; k++) bp = Math.floor((bp * HP_GROWTH_AFTER_BP) / 10_000)
   return Math.min(bp, HP_BP_CAP)
+}
+
+/**
+ * 보스 탄의 **보스** 체력 배율 (2026-11-30 사용자: 보스 탄 = 평소 탄 + 보스). 잔몹은 stageHpBp, 보스만 이 값.
+ * 표(BOSS_HP_BP, 10·20·…·100탄)는 npm run calibrate 가 만듦: 1~50탄은 5탄 뒤 기준 덱이 겨우 깸, 51~100탄은 무지개 덱의 35% 가 깸.
+ * 무한은 마지막 보스 값에서 탄마다 ×1.1 (잔몹과 같이)
+ */
+export function bossHpBp(n: number): number {
+  const k = Math.floor(n / 10)
+  if (k >= 1 && k <= BOSS_HP_BP.length) return BOSS_HP_BP[k - 1]!
+  if (!BOSS_HP_BP.length) return stageHpBp(n)
+  return grow(BOSS_HP_BP[BOSS_HP_BP.length - 1]!, BOSS_HP_BP.length * 10, n)
 }
 
 export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec): string {
@@ -314,7 +328,7 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec):
 
 /** n 탄 구성 */
 export function stageDef(n: number): StageDef {
-  return stageDefWithHp(n, stageHpBp(n))
+  return stageDefWithHp(n, stageHpBp(n), n % 10 === 0 ? bossHpBp(n) : undefined)
 }
 
 /** 맵 하나가 몇 탄씩 쓰이나 (알파벳 26개 × 4 = 104탄) */
@@ -333,8 +347,8 @@ export function stageMapId(n: number): string {
   return ids[Math.floor((n - 1) / STAGES_PER_MAP) % ids.length]!
 }
 
-/** 체력 배율을 직접 주는 n 탄 구성 (보정 스크립트용) */
-export function stageDefWithHp(n: number, hpBp: number): StageDef {
+/** 체력 배율을 직접 주는 n 탄 구성 (보정 스크립트용). bossBp = 보스만 다른 배율 (없으면 hpBp) */
+export function stageDefWithHp(n: number, hpBp: number, bossBp = hpBp): StageDef {
   if (!Number.isInteger(n) || n < 1) throw new Error(`잘못된 탄: ${n}`)
   const seed = seedFromString(`stage-${n}`)
   const rng = new Rng({ s: seed })
@@ -392,7 +406,7 @@ export function stageDefWithHp(n: number, hpBp: number): StageDef {
     monsters[t] = {
       id: t,
       name: t === 'boss' ? `보스 (${bt.map((k) => TRAIT_NAMES[k]).join('·')})` : b.name,
-      hp: Math.max(1, Math.floor((baseHp * hpBp) / 10_000)),
+      hp: Math.max(1, Math.floor((baseHp * (t === 'boss' ? bossBp : hpBp)) / 10_000)),
       armor: b.armor + (has('armor') ? BOSS_TRAIT_BONUS.armor : 0) + armorAdd,
       // 민첩: 25탄마다 +1 (임시)
       agility: b.agility + (has('agi') ? BOSS_TRAIT_BONUS.agility : 0) + Math.floor(n / 25),
@@ -408,8 +422,8 @@ export function stageDefWithHp(n: number, hpBp: number): StageDef {
   }
 
   // 마릿수·간격
-  // 보스 탄은 일반 몬스터를 60%만 (보스가 몫을 채움)
-  const count = Math.floor(Math.min(35, 10 + Math.floor(n / 4)) * (isBoss ? 0.6 : 1))
+  // 보스 탄 = 평소 탄 + 보스 (2026-11-30 사용자: 예전엔 잔몹 60% + 체력도 보스 몫까지 한 배율로 맞춰 잔몹이 옆 탄의 1/4~1/8 → 보스만 잡으면 늘 ★★★)
+  const count = Math.min(35, 10 + Math.floor(n / 4))
   const interval = Math.max(500, 1200 - n * 5)
   const groups: StageGroup[] = []
   // 일반 종류끼리 마릿수를 고르게 나눔 (남는 건 앞 종류부터 +1). 종류마다 2초씩 엇갈려 출발

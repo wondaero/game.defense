@@ -7,6 +7,7 @@
  *   0.5% 정밀도 이진 탐색.
  * 71~100탄 (2026-11-28): 무지개 덱 여러 개 × 판 씨앗 여러 개로, 깨는 비율이 절반이 되는 배율.
  *   덱 = 무작위 무지개 10명, 그중 k = (n − 50) × 10 / 50 명(반올림)이 특수능력 상급 → 100탄 = 10명 모두 상급 (2026-11-30 기준 50탄으로).
+ * 보스 탄 (2026-11-30 사용자): **보스를 뺀 잔몹만으로** 맞춤 → 보스 탄 = 평소 탄 + 보스 (보스는 같은 배율의 보스 체력, 따로 안 맞춤 → 옆 탄보다 어려움).
  * 엔진이 결정적이라 같은 규칙이면 항상 같은 표가 나온다.
  */
 import { writeFileSync } from 'node:fs'
@@ -18,6 +19,7 @@ import {
   MAP_DEFS,
   parseMap,
   REFERENCE_MAX_STAGE,
+  WHITE_UNTIL,
   createRngState,
   rollRoster,
   smartPlace,
@@ -35,9 +37,14 @@ import {
 
 const cfg = { ...DEFAULT_CONFIG }
 const maps = Object.fromEntries(MAP_DEFS.map((d) => [d.id, parseMap(d)])) as Record<string, GameMap>
+/** 보정용 탄 구성: 보스 탄이면 보스를 뺀 잔몹만 */
+const stageForCal = (n: number, hpBp: number) => {
+  const st = stageDefWithHp(n, hpBp)
+  return { ...st, groups: st.groups.filter((g) => g.monster !== 'boss') }
+}
 
 function passes(n: number, hpBp: number): boolean {
-  const st = stageDefWithHp(n, hpBp)
+  const st = stageForCal(n, hpBp)
   const map = maps[st.mapId]!
   const deck = referenceDeck(n)
   const r = runWave(createWave(cfg, map, st, deck, autoPlace(cfg, map, deck), cfg.startLives))
@@ -78,11 +85,12 @@ const topK = (n: number) => Math.min(10, Math.round(((n - REFERENCE_MAX_STAGE) *
 const DECKS = 5
 const SEEDS = 3
 function topDecks(n: number): UnitInstance[][] {
+  n = Math.min(n, TOP_TARGET_STAGE)
   const k = topK(n)
   return Array.from({ length: DECKS }, (_, d) => rainbow.slice(d * 10, d * 10 + 10).map((u, i) => (i < k ? { ...u, ability: topAbility(d * 7 + i * 3) } : u)))
 }
 function passRate(n: number, hpBp: number): number {
-  const st = stageDefWithHp(n, hpBp)
+  const st = stageForCal(n, hpBp)
   const map = maps[st.mapId]!
   let ok = 0
   for (const deck of topDecks(n)) {
@@ -111,16 +119,65 @@ for (let n = REFERENCE_MAX_STAGE + 1; n <= TOP_TARGET_STAGE; n++) {
   console.log(`${String(n).padStart(3)}탄  체력 ${(bp / 100).toFixed(1).padStart(8)}%   무지개 + 상급 ${topK(n)}명 (절반이 깸)`)
 }
 
+// ── 보스 탄의 보스 체력 (2026-11-30 사용자: 보스 탄 = 평소 탄 + 보스) ──
+// 잔몹은 위 표 그대로 두고 보스 배율만 찾음. "조금 더 센 덱"이 깨게: 1~49탄 = BOSS_AHEAD 탄 뒤(1~20탄은 2탄 뒤) 기준 덱이 겨우 깸,
+// 50~100탄 = BOSS_AHEAD 탄 뒤 무지개 덱의 BOSS_PASS 가 깸 → 옆 탄보다 한 단계 어려움
+const BOSS_AHEAD = 5
+/** 1~20탄 보스는 2탄 뒤 덱이면 깸 (2026-11-30 사용자: 처음엔 흰색으로도 가능성 있게) */
+const bossAhead = (n: number) => (n <= WHITE_UNTIL ? 2 : BOSS_AHEAD)
+const BOSS_PASS = 0.35
+const BOSS_REF_SEEDS = 6
+function bossPasses(n: number, bossBp: number): boolean {
+  const st = stageDefWithHp(n, table[n - 1]!, bossBp)
+  const map = maps[st.mapId]!
+  if (n < REFERENCE_MAX_STAGE) {
+    // 보스는 판마다 운(능력 발동)이 커서 판 하나로 맞추면 운 좋은 판에 맞춰짐 → 판 BOSS_REF_SEEDS 개 중 절반 이상
+    const deck = referenceDeck(n + bossAhead(n))
+    const p = autoPlace(cfg, map, deck)
+    let ok = 0
+    for (let s = 1; s <= BOSS_REF_SEEDS; s++) if (referencePasses(runWave(createWave(cfg, map, st, deck, p, cfg.startLives, s * 7919 + n)))) ok++
+    return ok * 2 >= BOSS_REF_SEEDS
+  }
+  let ok = 0
+  for (const deck of topDecks(n + BOSS_AHEAD)) {
+    const p = smartPlace(cfg, map, deck)
+    for (let s = 1; s <= SEEDS; s++) if (runWave(createWave(cfg, map, st, deck, p, cfg.startLives, s * 7919 + n)).cleared) ok++
+  }
+  return ok / (DECKS * SEEDS) >= BOSS_PASS
+}
+const bossTable: number[] = []
+for (let n = 10; n <= TOP_TARGET_STAGE; n += 10) {
+  let bp = 1
+  if (bossPasses(n, 1)) {
+    let lo = 1
+    let hi = 1000
+    while (bossPasses(n, hi) && hi < 1e9) {
+      lo = hi
+      hi *= 2
+    }
+    while (hi - lo > Math.max(1, Math.floor(lo / 50))) {
+      const mid = Math.floor((lo + hi) / 2)
+      if (bossPasses(n, mid)) lo = mid
+      else hi = mid
+    }
+    bp = lo
+  }
+  bossTable.push(bp)
+  console.log(`${String(n).padStart(3)}탄  보스 체력 ${(bp / 100).toFixed(1).padStart(8)}%  (잔몹 ${(table[n - 1]! / 100).toFixed(1)}%)`)
+}
+
 const out = fileURLToPath(new URL('../packages/defense/src/stageHp.ts', import.meta.url))
 const rows: string[] = []
 for (let i = 0; i < table.length; i += 10) rows.push('  ' + table.slice(i, i + 10).join(', ') + ',')
 writeFileSync(
   out,
   `// npm run calibrate 가 만든 파일 (직접 고치지 말 것). ${new Date().toISOString().slice(0, 10)}
-// n탄 몬스터 체력 배율 (basis point, 10000 = 기본 체력). 1~50탄: 기준 덱이 겨우 깸 / 51~100탄: 무지개 + 상급 k명 덱의 절반이 깸
+// n탄 몬스터 체력 배율 (basis point, 10000 = 기본 체력). 1~50탄: 기준 덱이 겨우 깸 / 51~100탄: 무지개 + 상급 k명 덱의 절반이 깸 / 보스 탄은 보스 뺀 잔몹 기준
 export const STAGE_HP_BP: readonly number[] = [
 ${rows.join('\n')}
 ]
+// 보스 탄(10·20·…·100탄)의 보스만 쓰는 체력 배율. 잔몹은 위 표. 1~49탄: ${BOSS_AHEAD}탄 뒤(1~20탄은 2탄 뒤) 기준 덱이 겨우 깸 / 50~100탄: ${BOSS_AHEAD}탄 뒤 무지개 덱의 ${BOSS_PASS * 100}% 가 깸
+export const BOSS_HP_BP: readonly number[] = [${bossTable.join(', ')}]
 `,
 )
 console.log(`\n${out} 저장 (${((Date.now() - t0) / 1000).toFixed(1)}초)`)

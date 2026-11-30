@@ -4,6 +4,8 @@ declare const console: { log: (...a: unknown[]) => void }
 
 import { describe, expect, it } from 'vitest'
 import {
+  BOSS_HP_BP,
+  bossHpBp,
   CELL,
   createRngState,
   createWave,
@@ -40,6 +42,7 @@ import {
   type MonsterAbilityKind,
   STAGE_HP_BP,
   stageHpBp,
+  stageDefWithHp,
 } from '../src/index.ts'
 
 const unitStatsOf = (sim: WaveSim, speed: number) => unitStats(sim, unit(0, 1, 1, speed, 5)).attackSpeed
@@ -334,18 +337,26 @@ describe('진행', () => {
     // 2026-11-28: 표는 100탄까지 (71~100 = 무지개 + 특수능력 상급 목표)
     expect(STAGE_HP_BP.length).toBe(TOP_TARGET_STAGE)
     for (let n = 1; n <= REFERENCE_MAX_STAGE; n++) {
-      const st = stageDef(n)
+      // 보스 탄은 보스를 뺀 잔몹으로 맞춤 (2026-11-30: 보스 탄 = 평소 탄 + 보스, 보스 체력은 BOSS_HP_BP 따로)
+      const full = stageDef(n)
+      const st = { ...full, groups: full.groups.filter((g) => g.monster !== 'boss') }
       const map = maps[st.mapId]!
       const deck = referenceDeck(n)
       const r = runWave(createWave(cfg, map, st, deck, autoPlace(cfg, map, deck), cfg.startLives))
       expect(referencePasses(r), `${n}탄 — 규칙을 바꿨으면 npm run calibrate`).toBe(true)
     }
-    // 101탄부터(무한): 91~99탄 평균(보스 탄은 100탄 값) 바탕으로 탄마다 ×1.1 (정수, 2026-11-30)
+    // 보스 체력은 보스 탄마다 따로 (10·20·…·100탄), 무한 보스는 100탄 보스에서 ×1.1
+    expect(BOSS_HP_BP.length).toBe(TOP_TARGET_STAGE / 10)
+    expect(stageDef(30).monsters.boss!.hp).toBeLessThan(stageDefWithHp(30, stageHpBp(30)).monsters.boss!.hp)
+    expect(bossHpBp(100)).toBe(BOSS_HP_BP[9])
+    let b = BOSS_HP_BP[9]!
+    for (let k = 0; k < 10; k++) b = Math.floor((b * 11000) / 10000)
+    expect(bossHpBp(110)).toBe(b)
+    // 101탄부터(무한): 91~99탄 평균 바탕으로 탄마다 ×1.1 (정수, 2026-11-30, 보스 탄 잔몹도 같음)
     const tail = STAGE_HP_BP.slice(90, 99)
     const normalBase = Math.floor(tail.reduce((a, b) => a + b, 0) / tail.length)
     expect(stageHpBp(100)).toBe(STAGE_HP_BP[99])
     expect(stageHpBp(101)).toBe(Math.floor((normalBase * 11000) / 10000))
-    expect(stageHpBp(80)).toBeLessThan(stageHpBp(79)) // 보스 탄은 일반 탄보다 배율 낮음 (보스가 단단하니까)
     expect(stageHpBp(150)).toBeGreaterThan(stageHpBp(100))
   })
 
