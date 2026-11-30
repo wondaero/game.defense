@@ -1,6 +1,6 @@
 import { freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
 import { isLite } from './sound.ts'
-import { baseStats, inRange, unitReaches, isCommander, MORALE_RADIUS, moraleAt, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, inRange, unitReaches, isCommander, MORALE_BONUS, MORALE_RADIUS, moraleAt, unitStatsNow, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -213,6 +213,91 @@ export function drawSirenLamp(ctx: CanvasRenderingContext2D, x: number, baseY: n
   ctx.lineWidth = 1
 }
 
+/** 배치 중: 이 자리에 선 병사가 사기 충전을 받나 (총사령관 자신은 늘 · 옮기는 병사의 옛 자리는 빼고) */
+function prepMorale(cfg: DefenseConfig, roster: readonly UnitInstance[], placements: Placements, unit: UnitInstance, at: Cell): boolean {
+  if (isCommander(cfg, unit)) return true
+  for (const u of roster) {
+    if (u.id === unit.id) continue
+    const c = placements[u.id]
+    if (c && isCommander(cfg, u) && inRange(c, at, MORALE_RADIUS, 'square')) return true
+  }
+  return false
+}
+
+/** 축복의 빛 기둥 크기 (칸 대비) */
+const BEAM_W = 0.95
+const BEAM_H = 1.6
+const beamCache = new Map<number, HTMLCanvasElement>()
+onCanvasWipe(() => beamCache.clear())
+/** 사기 충전 빛 기둥 그림 (배율마다 한 장, 최대 2장) */
+function blessBeam(res: number): HTMLCanvasElement {
+  const r = Math.max(1, Math.min(4, Math.ceil(res * 2) / 2))
+  const hit = beamCache.get(r)
+  if (hit) return hit
+  const w = CELL_PX * BEAM_W
+  const h = CELL_PX * BEAM_H
+  const cv = document.createElement('canvas')
+  watchCanvas(cv)
+  cv.width = Math.round(w * r)
+  cv.height = Math.round(h * r)
+  const c = cv.getContext('2d')!
+  c.scale(r, r)
+  // 위는 좁고 아래로 넓어지는 기둥
+  const top = w * 0.34
+  c.beginPath()
+  c.moveTo(w / 2 - top / 2, 0)
+  c.lineTo(w / 2 + top / 2, 0)
+  c.lineTo(w, h * 0.9)
+  c.lineTo(0, h * 0.9)
+  c.closePath()
+  const v = c.createLinearGradient(0, 0, 0, h * 0.9)
+  v.addColorStop(0, 'rgba(255,240,160,0)')
+  v.addColorStop(0.3, 'rgba(255,232,120,0.62)')
+  v.addColorStop(0.8, 'rgba(255,214,40,0.55)')
+  v.addColorStop(1, 'rgba(255,214,40,0.1)')
+  c.fillStyle = v
+  c.fill()
+  // 가운데 밝은 줄기
+  const core = c.createLinearGradient(0, 0, 0, h * 0.9)
+  core.addColorStop(0, 'rgba(255,255,235,0)')
+  core.addColorStop(0.35, 'rgba(255,255,235,0.75)')
+  core.addColorStop(1, 'rgba(255,255,235,0)')
+  c.fillStyle = core
+  c.beginPath()
+  c.moveTo(w / 2 - top * 0.18, 0)
+  c.lineTo(w / 2 + top * 0.18, 0)
+  c.lineTo(w / 2 + w * 0.16, h * 0.9)
+  c.lineTo(w / 2 - w * 0.16, h * 0.9)
+  c.closePath()
+  c.fill()
+  // 가장자리는 부드럽게 (가로로 흐려짐)
+  c.globalCompositeOperation = 'destination-in'
+  const hz = c.createLinearGradient(0, 0, w, 0)
+  hz.addColorStop(0, 'rgba(0,0,0,0)')
+  hz.addColorStop(0.3, 'rgba(0,0,0,1)')
+  hz.addColorStop(0.7, 'rgba(0,0,0,1)')
+  hz.addColorStop(1, 'rgba(0,0,0,0)')
+  c.fillStyle = hz
+  c.fillRect(0, 0, w, h)
+  c.globalCompositeOperation = 'source-over'
+  // 빛이 닿는 바닥: 은은한 금빛 웅덩이
+  const fy = h * 0.88
+  const g = c.createRadialGradient(w / 2, fy, 1, w / 2, fy, w * 0.48)
+  g.addColorStop(0, 'rgba(255,226,90,0.55)')
+  g.addColorStop(1, 'rgba(255,226,90,0)')
+  c.fillStyle = g
+  c.beginPath()
+  c.ellipse(w / 2, fy, w * 0.48, h * 0.09, 0, 0, Math.PI * 2)
+  c.fill()
+  beamCache.set(r, cv)
+  while (beamCache.size > 2) {
+    const k = beamCache.keys().next().value as number
+    freeCanvas(beamCache.get(k)!)
+    beamCache.delete(k)
+  }
+  return cv
+}
+
 /** 사거리 미리 보기 그림 (최근 2장만, 2026-11-30 성능) */
 const rangeCache = new Map<string, HTMLCanvasElement>()
 onCanvasWipe(() => rangeCache.clear())
@@ -385,7 +470,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   if (rangeOrigin && selected) {
     // 2026-11-30 성능: 칸마다 따로 그리던 것을 한 장으로 그려 두고(자리·사거리가 바뀔 때만 새로) 숨쉬기는 투명도로
     const pulse = 0.85 + 0.15 * Math.sin(d.now / 260)
-    const r = baseStats(cfg, selected).range
+    // 사거리 = 실제로 쓰이는 값 (2026-11-30 사용자): 진행 중엔 엔진의 지금 능력치(사기 충전 · 아군 레벨업 · 봉인 반영),
+    // 배치 중엔 기본 사거리 + 그 자리에서 사기 충전을 받으면 +1 (총사령관 자신은 늘 받음, 옮기는 중이면 옛 자리는 빼고 셈)
+    const su = d.sim?.units.find((x) => x.inst.id === selected.id)
+    const r = su && d.sim ? unitStatsNow(d.sim, su).range : baseStats(cfg, selected).range + (prepMorale(cfg, d.roster, d.placements, selected, rangeOrigin) ? MORALE_BONUS : 0)
     const ov = rangeOverlay(map, cfg, selected.ability, rangeOrigin, r, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2)))
     ctx.globalAlpha = pulse
     ctx.drawImage(ov, 0, 0, map.width * CELL_PX, map.height * CELL_PX)
@@ -559,26 +647,42 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   // 총사령관 "사기 충전" (2026-11-29): 받는 병사 발밑에 금빛 기운. 진행 중엔 엔진 판정 그대로, 배치 중엔 배치 자리로 미리 보여 줌
   const commanders = d.sim ? [] : onBoard.filter((b) => isCommander(cfg, b.u))
   const morale = (x: number, y: number) => (d.sim ? moraleAt(d.sim, { x, y }) : commanders.some((c) => inRange(c, { x, y }, MORALE_RADIUS, 'square')))
+  // 축복의 빛 (2026-11-30 사용자: 발밑 노란 동그라미 대신 "위에서 축복받는" 느낌) — 하늘에서 내려오는 금빛 기둥 + 떨어지는 반짝이.
+  // 기둥은 한 번 그려 둔 그림을 복사(성능), 숨쉬기는 투명도. 기둥이 윗칸까지 올라가서 병사들보다 먼저 전부 그림 (윗칸 병사를 덮지 않게)
+  const blessed = onBoard.map((b) => morale(b.x, b.y))
+  for (let i = 0; i < onBoard.length; i++) {
+    if (!blessed[i]) continue
+    const { x, y } = onBoard[i]!
+    const bw = CELL_PX * BEAM_W
+    const bh = CELL_PX * BEAM_H
+    ctx.globalAlpha = 0.8 + 0.2 * Math.sin(d.now / 420 + x * 1.7 + y)
+    ctx.drawImage(blessBeam(d.res), (x + 0.5) * CELL_PX - bw / 2, (y + 0.5) * CELL_PX + CELL_PX * 0.48 - bh, bw, bh)
+  }
+  ctx.globalAlpha = 1
+  let bi = 0
   for (const { x, y, u, su } of onBoard) {
     const cx = (x + 0.5) * CELL_PX
     const cy = (y + 0.5) * CELL_PX
     const look = unitLook(cfg, u)
-    if (morale(x, y)) {
-      // 금빛 기운: 발밑 타원 + 위로 퍼지는 은은한 빛 (천천히 숨쉬기)
-      const pulse = 0.75 + 0.25 * Math.sin(d.now / 380 + x + y)
-      const g = ctx.createRadialGradient(cx, cy + CELL_PX * 0.3, 2, cx, cy + CELL_PX * 0.3, CELL_PX * 0.48)
-      g.addColorStop(0, `rgba(255,214,0,${0.55 * pulse})`)
-      g.addColorStop(1, 'rgba(255,214,0,0)')
-      ctx.fillStyle = g
-      ctx.beginPath()
-      ctx.ellipse(cx, cy + CELL_PX * 0.3, CELL_PX * 0.48, CELL_PX * 0.3, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.strokeStyle = `rgba(255,193,7,${0.9 * pulse})`
-      ctx.lineWidth = 2.5
-      ctx.beginPath()
-      ctx.ellipse(cx, cy + CELL_PX * 0.4, CELL_PX * 0.4, CELL_PX * 0.14, 0, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.lineWidth = 1
+    if (blessed[bi++]) {
+      if (!isLite()) {
+        // 반짝이 3개: 기둥 안에서 천천히 내려오며 사라짐
+        for (let k = 0; k < 3; k++) {
+          const t = ((d.now / 1600 + k / 3 + (x * 0.37 + y * 0.61)) % 1 + 1) % 1
+          const sx = cx + Math.sin((k * 2.1 + x + y) * 1.3) * CELL_PX * 0.2
+          const sy = cy - CELL_PX * 0.85 + t * CELL_PX * 1.05
+          const a = Math.sin(t * Math.PI)
+          const rr = 1.2 + 1.3 * a
+          ctx.fillStyle = `rgba(255,248,200,${0.95 * a})`
+          ctx.beginPath()
+          ctx.moveTo(sx, sy - rr * 2)
+          ctx.lineTo(sx + rr * 0.6, sy)
+          ctx.lineTo(sx, sy + rr * 2)
+          ctx.lineTo(sx - rr * 0.6, sy)
+          ctx.closePath()
+          ctx.fill()
+        }
+      }
     }
     const frozen = !!(su && d.sim && d.sim.tick < su.frozenUntil)
     const weakened = !!(su && d.sim && d.sim.tick < su.weakenedUntil)
