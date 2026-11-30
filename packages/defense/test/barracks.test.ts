@@ -25,6 +25,20 @@ describe('막사', () => {
     }
   })
 
+  it('능력치 변경: 다시 뽑은 능력치가 전부 그대로인 일은 없음 (2026-11-30 — 최상급 사거리·공속은 원래 10% 허탕)', () => {
+    const rng = new Rng(createRngState('nc'))
+    for (let i = 0; i < 2000; i++) {
+      const r = rerollStats(cfg, rng, { ...base, ability: { kind: 'crit', chanceBp: 500 } }, ['atk', 'agility'])
+      expect(r.range !== base.range || r.attackSpeed !== base.attackSpeed).toBe(true)
+    }
+  })
+
+  it('특수능력 변경: 종류·수치가 전과 완전히 같은 일은 없음 (2026-11-30)', () => {
+    const rng = new Rng(createRngState('na'))
+    const withAb: UnitInstance = { ...base, ability: { kind: 'squareRange', chanceBp: 0 } }
+    for (let i = 0; i < 2000; i++) expect(rerollAbility(rng, withAb)!.ability!.kind).not.toBe('squareRange')
+  })
+
   it('능력치 변경: 특수능력 없는 캐릭은 약 5% 로 특수능력이 생김', () => {
     const rng = new Rng(createRngState('g'))
     let got = 0

@@ -1,4 +1,4 @@
-import { rollAbility } from './abilities.ts'
+import { rollAbility, type Ability } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
 import type { Rng } from './rng.ts'
 import { IMAGES, rollUnit, type UnitInstance } from './roster.ts'
@@ -48,20 +48,39 @@ export function drawUnit(cfg: DefenseConfig, rng: Rng, id: string): UnitInstance
 
 /**
  * 능력치 변경권: keep 에 든 능력치는 그대로, 나머지는 다시 뽑음 (각각 균등).
- * 특수능력은 그대로 (없어지지 않음). 없던 캐릭은 5% 확률로 새로 생김
+ * 다시 뽑은 능력치가 전부 전과 같으면(아무것도 안 바뀜) 바뀔 때까지 다시 뽑음 (2026-11-30 사용자 — 최상급은 10% 가까이 허탕이었음).
+ * 특수능력은 그대로 (없어지지 않음). 없던 캐릭은 5% 확률로 새로 생김 (이건 한 번만 굴림)
  */
 export function rerollStats(cfg: DefenseConfig, rng: Rng, u: UnitInstance, keep: readonly StatKey[]): UnitInstance {
   const range = { atk: cfg.atk, range: cfg.range, attackSpeed: cfg.attackSpeed, agility: cfg.agility }
   const out: UnitInstance = { ...u }
-  for (const k of STAT_KEYS) if (!keep.includes(k)) out[k] = rng.range(range[k].min, range[k].max)
+  const rolled = STAT_KEYS.filter((k) => !keep.includes(k))
+  // 바뀔 수 있는 능력치가 하나도 없으면(범위가 한 값뿐) 그냥 한 번만
+  const canChange = rolled.some((k) => range[k].max > range[k].min)
+  for (let tries = 0; tries < 100; tries++) {
+    for (const k of rolled) out[k] = rng.range(range[k].min, range[k].max)
+    if (!canChange || rolled.some((k) => out[k] !== u[k])) break
+  }
   if (!u.ability && rng.int(10_000) < STAT_TICKET_ABILITY_BP) out.ability = rollAbility(rng)
   return out
 }
 
-/** 특수능력 변경권: 특수능력만 다시 (종류·수치 새로). 특수능력 없는 캐릭엔 못 씀 → null */
+/** 특수능력 변경권: 특수능력만 다시 (종류·수치 새로). 특수능력 없는 캐릭엔 못 씀 → null.
+ * 종류·수치가 전과 완전히 같으면 바뀔 때까지 다시 뽑음 (2026-11-30 사용자, 약 1.9%). 같은 종류에 수치만 다른 건 바뀐 것 */
 export function rerollAbility(rng: Rng, u: UnitInstance): UnitInstance | null {
   if (!u.ability) return null
-  return { ...u, ability: rollAbility(rng) }
+  let a = rollAbility(rng)
+  for (let tries = 0; tries < 100 && sameAbility(a, u.ability); tries++) a = rollAbility(rng)
+  return { ...u, ability: a }
+}
+
+/** 특수능력 두 개가 종류·수치까지 같은가 */
+export function sameAbility(a: Ability, b: Ability): boolean {
+  const ra = a as unknown as Record<string, unknown>
+  const rb = b as unknown as Record<string, unknown>
+  // 빠진 칸(없는 값)과 undefined 는 같은 것으로
+  for (const k of new Set([...Object.keys(ra), ...Object.keys(rb)])) if (ra[k] !== rb[k]) return false
+  return true
 }
 
 /** 합성: 넣는 캐릭 수 → 받는 권 (확정). 이 수 말고는 합성 안 됨 */
