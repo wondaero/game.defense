@@ -644,8 +644,8 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
         if (crit) anim.shakeUntil = now + travel + 160
       } else if (ev.type === 'leak') {
-        // 진동 (2026-11-30): 들어올 때마다 짧게, 실패(3마리째 · 왕 통과)면 길게 두 번
-        vibrate(ev.lives <= 0 ? [180, 80, 260] : 70)
+        // 진동 (2026-11-30 사용자): 1마리째 짧게 · 2마리째 조금 세게(한 마리만 더 들어가면 끝) · 실패(3마리째 · 왕 통과)는 길게 한 번
+        vibrate(ev.lives <= 0 ? 400 : ev.lives === 1 ? 120 : 70)
         const e = map.path.at(-1)!
         fxRef.current.push({ kind: 'leak', born: now, life: 500, to: { x: (e.x + 0.5) * CELL_PX, y: (e.y + 0.5) * CELL_PX } })
       } else if (ev.type === 'resist') {
