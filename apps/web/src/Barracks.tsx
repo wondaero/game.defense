@@ -1,4 +1,4 @@
-import { showAlert } from './dialog.tsx'
+import { showAlert, showConfirm } from './dialog.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
@@ -121,6 +121,18 @@ export function Barracks(props: {
   clickRef.current = onUnitClick
 
   const doStat = async (grade: StatGrade, unit: UnitInstance, keep: StatKey[]) => {
+    // 총사령관 · 무지개는 바꾸면 거의 낮아짐 → 한 번 물어봄 (2026-11-30 사용자). 다시 바꾸기로 또 무지개가 나와도 매번 물어봄
+    const look = unitLook(cfg, unit)
+    if (look.tier >= 6) {
+      const commander = look.special === 'commander'
+      const ok = await showConfirm({
+        title: '능력치 바꾸기',
+        message: commander ? `${look.title}이에요 (능력치 모두 최고).\n바꾸면 지금보다 낮아져요.\n그래도 바꿀까요?` : `${look.title}예요.\n바꾸면 지금보다 낮아질 수 있어요.\n그래도 바꿀까요?`,
+        ok: '바꾸기',
+        danger: true,
+      })
+      if (!ok) return
+    }
     const o = await send({ type: 'rerollStats', unitId: unit.id, grade, keep })
     if (o?.type === 'changed') setPopup({ kind: 'changed', title: `${TICKET_NAMES[grade]} 사용`, before: o.before, after: o.after, note: o.gainedAbility ? '럭키! 특수능력이 생겼어요. (5%)' : undefined, redo: { type: 'stat', grade, keep } })
     else setPopup(null)
