@@ -357,6 +357,28 @@ const ACCESSORIES = {
       path('M8,14 L18,26 Q4,36 8,52 Q14,64 30,62 Q44,58 42,42 Q40,26 22,24 Z', T('#ffab91')) +
       path('M24,32 Q36,32 35,44 Q33,54 23,53 Q15,51 16,43 Q18,37 25,39 Q30,41 28,46', 'none', { stroke: T('#e64a19'), 'stroke-width': 2.2 }),
   }),
+  // 눈꽃 삔 (2026-11-30 사용자: 얼리기 슬라임) — 몸 왼쪽(뒤쪽) 위에 꽂은 육각 눈꽃 (투구·모자를 써도 보이고, 앞쪽 부채와 안 겹치는 자리)
+  snowpin: (p, T) => {
+    const cx = 25
+    const cy = 52
+    let arms = ''
+    for (let k = 0; k < 6; k++) {
+      const a = (Math.PI * k) / 3
+      const x = cx + Math.cos(a) * 9
+      const y = cy + Math.sin(a) * 9
+      const bx = cx + Math.cos(a) * 5.5
+      const by = cy + Math.sin(a) * 5.5
+      const l = a + 0.9
+      const r = a - 0.9
+      arms += `M${cx},${cy} L${x.toFixed(1)},${y.toFixed(1)} M${bx.toFixed(1)},${by.toFixed(1)} L${(bx + Math.cos(l) * 3).toFixed(1)},${(by + Math.sin(l) * 3).toFixed(1)} M${bx.toFixed(1)},${by.toFixed(1)} L${(bx + Math.cos(r) * 3).toFixed(1)},${(by + Math.sin(r) * 3).toFixed(1)} `
+    }
+    return {
+      front:
+        path(arms, 'none', { stroke: OUT, 'stroke-width': 5, 'stroke-linecap': 'round' }) +
+        path(arms, 'none', { stroke: T('#e1f5fe'), 'stroke-width': 2.6, 'stroke-linecap': 'round' }) +
+        circ(cx, cy, 3.2, T('#4fc3f7'), { 'stroke-width': 1.5 }),
+    }
+  },
   mask: (p, T) => ({
     face:
       `<rect x="42" y="53" width="40" height="14" rx="6" fill="${T('#263238')}" stroke="${OUT}" stroke-width="${SW}"/>` +
@@ -550,19 +572,32 @@ for (const [id, m] of Object.entries(MONSTERS)) if (m.acc.includes('kingHat')) M
 
 /** 몬스터 능력용 소품 시안 (아직 게임엔 안 씀 — "능력자" 표시용 후보) */
 const ACC_SAMPLES = {
-  acc_scarf: { name: '[시안] 목도리 — 얼리기', body: '#b3e5fc', acc: ['scarf'] },
-  acc_flower: { name: '[시안] 꽃 머리핀 — 완전 회복', body: '#c5e1a5', acc: ['flower'] },
-  acc_mushroom: { name: '[시안] 버섯 모자 — 전체 회복', body: '#ffe0b2', acc: ['mushroom'] },
-  acc_wings: { name: '[시안] 날개 — 질주', body: '#fff176', acc: ['wings'] },
-  acc_spring: { name: '[시안] 스프링 — 순간이동', body: '#9ccc65', acc: ['spring'] },
-  acc_halo: { name: '[시안] 천사 고리 — 무적', body: '#e1bee7', acc: ['halo'] },
-  acc_fan: { name: '[시안] 부채 — 날려 보내기', body: '#81d4fa', acc: ['fan'] },
-  acc_brush: { name: '[시안] 먹물 붓 — 약화', body: '#9e9e9e', acc: ['brush'] },
-  acc_shell: { name: '[시안] 소라 껍데기 — 단단해지기', body: '#ffccbc', acc: ['shell'] },
-  acc_helmet: { name: '[시안] 투구', body: '#90a4ae', acc: ['helmet'] },
-  acc_ribbon: { name: '[시안] 리본', body: '#f8bbd0', acc: ['ribbon'] },
-  acc_mask: { name: '[시안] 복면', body: '#ba68c8', acc: ['mask'] },
-  acc_glasses: { name: '[시안] 안경', body: '#fff59d', acc: ['glasses'] },
+  acc_snowpin: { name: '[사용] 눈꽃 삔 — 얼리기', body: '#b3e5fc', acc: ['snowpin'] },
+  acc_scarf: { name: '[대기] 목도리', body: '#b3e5fc', acc: ['scarf'] },
+  acc_flower: { name: '[대기] 꽃 머리핀 — 완전 회복', body: '#c5e1a5', acc: ['flower'] },
+  acc_mushroom: { name: '[대기] 버섯 모자 — 전체 회복', body: '#ffe0b2', acc: ['mushroom'] },
+  acc_wings: { name: '[대기] 날개 — 질주', body: '#fff176', acc: ['wings'] },
+  acc_spring: { name: '[대기] 스프링 — 순간이동', body: '#9ccc65', acc: ['spring'] },
+  acc_halo: { name: '[사용] 천사 고리 — 무적', body: '#e1bee7', acc: ['halo'] },
+  acc_fan: { name: '[사용] 부채 — 날려 보내기', body: '#81d4fa', acc: ['fan'] },
+  acc_brush: { name: '[대기] 먹물 붓 — 약화', body: '#9e9e9e', acc: ['brush'] },
+  acc_shell: { name: '[대기] 소라 껍데기 — 단단해지기', body: '#ffccbc', acc: ['shell'] },
+  acc_helmet: { name: '[사용] 투구 (방어 특성)', body: '#90a4ae', acc: ['helmet'] },
+  acc_ribbon: { name: '[대기] 리본', body: '#f8bbd0', acc: ['ribbon'] },
+  acc_mask: { name: '[대기] 복면', body: '#ba68c8', acc: ['mask'] },
+  acc_glasses: { name: '[대기] 안경', body: '#fff59d', acc: ['glasses'] },
+}
+
+/**
+ * 슬라임 기술 소품 (2026-11-30 사용자): 그 기술을 가진 슬라임 위에 겹쳐 그리는 그림 (몸 없이 소품만, 슬라임과 같은 모션·같은 들썩임).
+ * 게임은 apps/web/src/draw.ts MON_AB_PROPS 로 그림. 짝을 바꾸려면 여기와 draw.ts 둘 다
+ */
+const MON_AB_PROPS = { invincible: ['halo'], scatter: ['fan'], freeze: ['snowpin'] }
+const MON_AB_NAMES = { invincible: '천사 고리 — 무적', scatter: '부채 — 날려 보내기', freeze: '눈꽃 삔 — 얼리기' }
+function propLayer(p, acc) {
+  const T = tinter(p)
+  const parts = acc.map((a) => ACCESSORIES[a](p, T, { acc }))
+  return parts.map((x) => (x.face ?? '') + (x.front ?? '')).join('')
 }
 
 /** 별칭 (지금은 없음) */
@@ -574,6 +609,9 @@ export function entities() {
   for (const t of TIERS) list.push({ id: t.id, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: (p) => human(t, p) })
   // 도구 겹 그림: 몸과 같은 모션(대기·공격·얼음) — 얼음 모션에선 게임이 도구를 몸 뒤에 그림
   for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: (p) => toolLayer(kind, p) })
+  for (const [kind, acc] of Object.entries(MON_AB_PROPS)) {
+    list.push({ id: `mab_${kind}`, name: `[슬라임 기술 소품] ${MON_AB_NAMES[kind]}`, kind: 'monster', motions: monsterMotions((i) => ({ phase: i })), draw: (p) => posed(p, propLayer(p, acc)) })
+  }
   for (const [id, m] of [...Object.entries(MONSTERS), ...Object.entries(ACC_SAMPLES)]) {
     list.push({
       id,

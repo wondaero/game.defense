@@ -42,7 +42,7 @@ import {
   type UnitInstance,
   type WaveSim,
 } from '@def/defense'
-import { CELL_PX, draw, monsterScreenPos, monsterSprite, newAnimState, PAD, warmBoardText, type Fx } from './draw.ts'
+import { CELL_PX, draw, monsterScreenPos, monsterSprite, newAnimState, PAD, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
@@ -624,6 +624,7 @@ export function App() {
         anim.unitAttackAt.set(ev.unitId, at)
         fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '무적', color: '#ffd54f' })
       } else if (ev.type === 'mskill') {
+        if (ev.kind === 'siren') sfx.siren()
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
         const def = MONSTER_ABILITIES[ev.kind]
         const color = MSKILL_COLOR[ev.kind]
@@ -754,6 +755,7 @@ export function App() {
       const id = monsterSprite(spec)
       ids.push(id)
       if (id.startsWith('mon_boss')) ids.push(`${id}_m`)
+      for (const k of MON_AB_PROPS) if (spec.abilities.includes(k)) ids.push(`mab_${k}`)
     }
     return ids
   }

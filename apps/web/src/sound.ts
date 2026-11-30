@@ -402,6 +402,24 @@ export const sfx = {
     tone(sfxBus, 'square', midiHz(57), t, 0.16, 0.2)
     tone(sfxBus, 'square', midiHz(52), t + 0.17, 0.24, 0.2)
   },
+  /**
+   * 사이렌 (2026-11-30 사용자): 사이렌 슬라임이 켜면 장난감 같은 "뾰옹-뾰옹-뾰옹" + 끝에 "뿅".
+   * 진짜 구급차·경찰 사이렌(두 음을 오가는 소리)과 헷갈리지 않게 일부러 우스꽝스럽게 — 짧게 미끄러져 올라갔다 떨어지는 음을 통통 튀듯
+   */
+  siren() {
+    const t = gate('siren', 1200)
+    if (t == null) return
+    for (let k = 0; k < 3; k++) {
+      const s = t + k * 0.27
+      const base = 74 + k * 2
+      // 쭈욱 올라감 → 살짝 떨어짐 (고무줄 튕기듯)
+      tone(sfxBus, 'triangle', midiHz(base), s, 0.13, 0.16, midiHz(base + 12), 0.01)
+      tone(sfxBus, 'sine', midiHz(base + 12), s + 0.12, 0.1, 0.12, midiHz(base + 7), 0.005)
+      tone(sfxBus, 'square', midiHz(base + 24), s, 0.05, 0.03, midiHz(base + 19))
+    }
+    // 끝에 슬라임 "뿅"
+    tone(sfxBus, 'sine', midiHz(88), t + 0.84, 0.12, 0.14, midiHz(64), 0.004)
+  },
   /** 우두머리 등장: 낮게 깔리는 불협 화음 + 우르릉 */
   bossAppear() {
     const t = gate('boss', 1000)

@@ -168,6 +168,14 @@ export function portalSwirl(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.lineWidth = 1
 }
 
+/** 슬라임 기술 소품을 겹쳐 그리는 기술 (그림은 art.mjs MON_AB_PROPS → 시트 mab_<기술>) */
+export const MON_AB_PROPS = ['invincible', 'scatter', 'freeze'] as const
+/** 천사 고리를 올릴 높이 (몸 크기 비율): 우두머리 왕 모자(투구 위면 더) · 투구·깃털 모자 */
+function haloLift(spec: { id: string; traits: readonly string[] }): number {
+  if (spec.id === 'boss') return spec.traits.includes('armor') ? 0.42 : 0.28
+  return spec.traits.includes('armor') || spec.traits.includes('agi') ? 0.12 : 0
+}
+
 /**
  * 슬라임 헤드셋 (2026-11-30): 머리 위를 넘는 띠 + 양쪽 귀덮개 + 바라보는 쪽 마이크.
  * 슬라임 몸(그림 96 칸 기준 폭 77 · 꼭대기 발밑에서 52 위)에 맞춘 비율. 매 프레임 선 몇 개라 가벼움
@@ -551,22 +559,39 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         }
         ctx.lineWidth = 1
       }
-      if (d.sim.tick < m.sirenUntil) {
-        // 사이렌: 머리 위 경광등이 빨강·파랑으로 번쩍 + 빛
+      if (t.abilities.includes('siren')) {
+        // 사이렌 (2026-11-30 사용자): 사이렌 슬라임은 머리 위에 꺼진 경광등을 늘 달고 있다가, 발동하면 빨강·파랑으로 번쩍 + 빛
+        const on = d.sim.tick < m.sirenUntil
         const red = Math.floor(d.now / 120) % 2 === 0
         const lx = p.x
-        const ly = foot - size * 0.9
-        ctx.fillStyle = red ? 'rgba(255,82,82,0.35)' : 'rgba(68,138,255,0.35)'
-        ctx.beginPath()
-        ctx.arc(lx, ly, size * 0.32, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = red ? '#ff1744' : '#2979ff'
+        const ly = foot - size * (0.9 + haloLift(t))
+        if (on) {
+          ctx.fillStyle = red ? 'rgba(255,82,82,0.35)' : 'rgba(68,138,255,0.35)'
+          ctx.beginPath()
+          ctx.arc(lx, ly, size * 0.32, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        // 받침
+        ctx.fillStyle = '#455a64'
         ctx.strokeStyle = '#3f3123'
         ctx.lineWidth = 1.5
         ctx.beginPath()
-        ctx.roundRect(lx - size * 0.1, ly - size * 0.08, size * 0.2, size * 0.14, 3)
+        ctx.roundRect(lx - size * 0.13, ly + size * 0.05, size * 0.26, size * 0.06, 2)
         ctx.fill()
         ctx.stroke()
+        // 불 (꺼지면 어두운 빨강)
+        ctx.fillStyle = on ? (red ? '#ff1744' : '#2979ff') : '#8e3b3b'
+        ctx.beginPath()
+        ctx.roundRect(lx - size * 0.1, ly - size * 0.09, size * 0.2, size * 0.15, [size * 0.08, size * 0.08, 2, 2])
+        ctx.fill()
+        ctx.stroke()
+        // 반짝 (켜졌을 때만)
+        if (on) {
+          ctx.fillStyle = 'rgba(255,255,255,0.85)'
+          ctx.beginPath()
+          ctx.arc(lx - size * 0.04, ly - size * 0.04, size * 0.025, 0, Math.PI * 2)
+          ctx.fill()
+        }
         ctx.lineWidth = 1
       }
       if (d.sim.tick < m.armorUpUntil) {
@@ -591,6 +616,14 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       // 맹독 (2026-11-28): 몸 위쪽부터 보라로 물듦 (아래는 원래 색), 뽀글 방울은 아래에서
       const spriteId = facing(monsterSprite(m.spec), flip)
       const drawn = m.poisonDmg > 0 ? drawSpriteTinted(ctx, spriteId, motion, mt, p.x, foot, size, flip, POISON_TINT) : drawSprite(ctx, spriteId, motion, mt, p.x, foot, size, flip)
+      // 슬라임 기술 소품 (2026-11-30): 무적 = 천사 고리 · 날려 보내기 = 부채 · 얼리기 = 눈꽃 삔 (몸과 같은 모션으로 겹쳐 그림)
+      if (drawn)
+        for (const k of MON_AB_PROPS) {
+          if (!t.abilities.includes(k)) continue
+          // 천사 고리는 머리 위라 투구·모자·왕 모자를 쓰면 그만큼 위로
+          const up = k === 'invincible' ? haloLift(t) * size : 0
+          drawSprite(ctx, `mab_${k}`, motion, mt, p.x, foot - up, size, flip)
+        }
       // 헤드셋 슬라임 (2026-11-30): 자장가 면역이 눈에 보이게 머리에 헤드셋
       if (t.abilities.includes('headset')) drawHeadset(ctx, p.x, foot, size, flip)
       if (d.sim.tick < m.iceUntil) {
