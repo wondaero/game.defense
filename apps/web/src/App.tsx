@@ -314,7 +314,8 @@ export function App() {
       // 결과 화면은 판이 결과 창 뒤에 깔려 있을 뿐이라 잠깐 뒤(쓰러지는 모습이 끝난 뒤)부터 천천히
       if (L.screen !== 'result') resultSince = 0
       else if (!resultSince) resultSince = realNow
-      const minGap = resultSince && realNow - resultSince > RESULT_SETTLE_MS ? RESULT_FRAME_MS : MIN_FRAME_MS
+      // 배치 화면은 초당 30번 (2026-11-30: 판이 가만히 있고 블랙홀·숨쉬기 같은 느린 움직임뿐이라 60번이면 칠하기만 두 배)
+      const minGap = resultSince && realNow - resultSince > RESULT_SETTLE_MS ? RESULT_FRAME_MS : L.screen === 'prepare' ? PREPARE_FRAME_MS : MIN_FRAME_MS
       if (realNow - last < minGap) return
       const dt = Math.min(250, realNow - last)
       last = realNow
@@ -1686,6 +1687,8 @@ const FINALE_SLOW = 1 / 3
  */
 const MIN_FRAME_MS = 9
 const RESULT_FRAME_MS = 60
+/** 배치 화면 그리기 간격 (초당 약 30번, 2026-11-30) */
+const PREPARE_FRAME_MS = 31
 const RESULT_SETTLE_MS = 1500
 const MAX_DPR = 3
 const FX_MAX = 260

@@ -1667,3 +1667,10 @@ img, svg, canvas { -webkit-user-drag: none; }
 .stage-loading .sl-text { font-size: 14px; font-weight: 700; opacity: .95; }
 @keyframes sl-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .stage-loading .sl-spinner { animation: none; } }
+
+/* 긴 병사 목록: 화면 밖 줄은 그리지 않음 (2026-11-30 성능 — 브라우저가 화면에 들어올 때만 칠함. 크기는 한 번 그린 뒤 기억) */
+.roster > li { content-visibility: auto; contain-intrinsic-size: auto 88px; }
+/* 게임 화면(배치·진행·결과)에선 무지개 얼굴 틀을 멈춘 무지개로 (2026-11-30 성능: 결과 창에서 이것만 계속 돌아 칠하기 대부분을 차지 — 막사에선 그대로 흐름) */
+.prepare-view .face-rainbow > .rb-bg > i, .play-view .face-rainbow > .rb-bg > i { animation: none !important; }
+/* 배치 화면 아래 버튼 줄: 뒤에서 판이 계속 다시 그려져서 흐림(blur)을 매번 다시 계산 → 흐림 빼고 거의 불투명 바탕 (2026-11-30 성능) */
+.prep-bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,253,245,0.97); }

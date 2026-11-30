@@ -206,6 +206,8 @@ await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/` })
 // 타이틀 화면이 생긴 뒤 (2026-11-30): [게임 시작]을 눌러 지도로
 await waitFor(`!!document.querySelector('.title-start') || document.querySelectorAll('.stage-map .node').length > 0`, '앱이 열리길')
 if (await ev(`!!document.querySelector('.title-start')`)) await tap(`document.querySelector('.title-start')`)
+// NOANIM=1: CSS 애니메이션을 모두 끄고 재 봄 (원인 나누기용)
+if (process.env.NOANIM) await ev(`(() => { const st = document.createElement('style'); st.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; }'; document.head.appendChild(st); return 1 })()`)
 await waitFor(`document.querySelectorAll('.stage-map .node').length > 0`, '앱이 열리길')
 await sleep(4000)
 row('지도 (가만히 4초)', await canvas(), await busy(4000))
