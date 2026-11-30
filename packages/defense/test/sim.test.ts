@@ -109,7 +109,7 @@ describe('탄', () => {
     expect(stageDef(37)).toEqual(stageDef(37))
     expect(stageDef(150).stage).toBe(150) // 무한 구간
   })
-  it('10탄마다 우두머리, 10탄부터 몬스터 능력', () => {
+  it('10탄마다 보스, 10탄부터 몬스터 능력', () => {
     expect(stageDef(10).isBoss).toBe(true)
     expect(stageDef(11).isBoss).toBe(false)
     const abil = (n: number) => Object.values(stageDef(n).monsters).flatMap((m) => m!.abilities)
@@ -340,12 +340,12 @@ describe('진행', () => {
       const r = runWave(createWave(cfg, map, st, deck, autoPlace(cfg, map, deck), cfg.startLives))
       expect(referencePasses(r), `${n}탄 — 규칙을 바꿨으면 npm run calibrate`).toBe(true)
     }
-    // 101탄부터(무한): 91~99탄 평균(우두머리 탄은 100탄 값) 바탕으로 탄마다 +3% (정수)
+    // 101탄부터(무한): 91~99탄 평균(보스 탄은 100탄 값) 바탕으로 탄마다 +3% (정수)
     const tail = STAGE_HP_BP.slice(90, 99)
     const normalBase = Math.floor(tail.reduce((a, b) => a + b, 0) / tail.length)
     expect(stageHpBp(100)).toBe(STAGE_HP_BP[99])
     expect(stageHpBp(101)).toBe(Math.floor((normalBase * 10300) / 10000))
-    expect(stageHpBp(80)).toBeLessThan(stageHpBp(79)) // 우두머리 탄은 일반 탄보다 배율 낮음 (우두머리가 단단하니까)
+    expect(stageHpBp(80)).toBeLessThan(stageHpBp(79)) // 보스 탄은 일반 탄보다 배율 낮음 (보스가 단단하니까)
     expect(stageHpBp(150)).toBeGreaterThan(stageHpBp(100))
   })
 
@@ -463,7 +463,7 @@ describe('진행', () => {
     expect([r.cleared, r.leaked, r.stars]).toEqual([false, 3, 0]) // 아무도 안 세우면 3마리째에 끝
   })
 
-  it('왕(우두머리)이 통과하면 목숨이 남아도 바로 실패', () => {
+  it('왕(보스)이 통과하면 목숨이 남아도 바로 실패', () => {
     const st0 = stageDef(10)
     const st = { ...st0, groups: st0.groups.filter((g) => g.monster === 'boss').map((g) => ({ ...g, count: 1, delayMs: 0 })) }
     const r = runWave(createWave(cfg, maps[st.mapId]!, st, roster, {}, 100))

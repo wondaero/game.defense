@@ -406,7 +406,7 @@ const ACCESSORIES = {
       ),
     }
   },
-  // 우두머리 모자: 높은 모자 앞에 "BOSS" (글꼴 없이 선으로 그림 — 다른 컴퓨터에서도 같게)
+  // 보스 모자: 높은 모자 앞에 "BOSS" (글꼴 없이 선으로 그림 — 다른 컴퓨터에서도 같게)
   kingHat: (p, T, ctx) => {
     // 투구 위에 쓰면 12 만큼 위로
     const up = ctx?.acc.includes('helmet') ? 12 : 0
@@ -538,7 +538,7 @@ const GAME_MONSTERS = {
   armor_agi: { name: '방패꾼 (방어·민첩)', body: '#9575cd', traits: ['armor', 'agi'] },
   armor_spd: { name: '기사 (방어·속도)', body: '#64b5f6', traits: ['armor', 'spd'] },
   agi_spd: { name: '바람이 (민첩·속도)', body: '#f06292', traits: ['agi', 'spd'] },
-  boss: { name: '우두머리 (왕 모자 + 망토)', body: '#e53935', traits: [], extra: ['cape', 'kingHat'] },
+  boss: { name: '보스 (왕 모자)', body: '#e53935', traits: [], extra: ['kingHat'] }, // 2026-11-30 사용자: 망토 뺌 (모자만)
 }
 /** 특성 → 입을 소품. 머리(투구·왕 모자)를 쓰면 민첩은 깃털 모자 대신 깃털 장식 */
 function accFor(traits, extra = []) {
@@ -548,7 +548,7 @@ function accFor(traits, extra = []) {
   return [...new Set(out)].sort((x, y) => ACC_ORDER.indexOf(x) - ACC_ORDER.indexOf(y))
 }
 
-/** 우두머리: 탄마다 섞는 특성(3개 이상)에 따라 그림이 다름 → 조합마다 한 장 (mon_boss_hp_armor_agi 등) */
+/** 보스: 탄마다 섞는 특성(3개 이상)에 따라 그림이 다름 → 조합마다 한 장 (mon_boss_hp_armor_agi 등) */
 const TRAIT_ORDER = ['hp', 'armor', 'agi', 'spd']
 const BOSS_COMBOS = [
   ['hp', 'armor', 'agi'],
@@ -563,7 +563,7 @@ const MONSTERS = Object.fromEntries([
   ...Object.entries(GAME_MONSTERS).map(([id, m]) => [`mon_${id}`, { name: m.name, body: m.body, acc: accFor(m.traits, m.extra) }]),
   ...BOSS_COMBOS.map((c) => [
     `mon_boss_${c.join('_')}`,
-    { name: `우두머리 (${c.map((t) => TRAIT_KO[t]).join('·')})`, body: '#e53935', acc: accFor(c, ['cape', 'kingHat']) },
+    { name: `보스 (${c.map((t) => TRAIT_KO[t]).join('·')})`, body: '#e53935', acc: accFor(c, ['kingHat']) },
   ]),
 ])
 void TRAIT_ORDER

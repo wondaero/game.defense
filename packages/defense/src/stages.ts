@@ -73,7 +73,7 @@ export const MONSTER_BASES: Readonly<Record<MonsterId, MonsterBase>> = {
   armor_agi: { id: 'armor_agi', name: '방패꾼', hp: 60, armor: 5, agility: 8, speed: 900, leak: 1, traits: ['armor', 'agi'], color: '#9575cd', size: 0.23 },
   armor_spd: { id: 'armor_spd', name: '기사', hp: 50, armor: 5, agility: 5, speed: 1400, leak: 1, traits: ['armor', 'spd'], color: '#64b5f6', size: 0.22 },
   agi_spd: { id: 'agi_spd', name: '바람이', hp: 40, armor: 1, agility: 8, speed: 1500, leak: 1, traits: ['agi', 'spd'], color: '#f06292', size: 0.19 },
-  boss: { id: 'boss', name: '우두머리', hp: 700, armor: 5, agility: 6, speed: 700, leak: 5, traits: [], color: '#e53935', size: 0.36 },
+  boss: { id: 'boss', name: '보스', hp: 700, armor: 5, agility: 6, speed: 700, leak: 5, traits: [], color: '#e53935', size: 0.36 },
 }
 
 /** 보스에 섞이는 특성 하나당 올라가는 양 (*임시*) */
@@ -183,7 +183,7 @@ export const PORTAL_CELLS = 3
 export const SIREN_SPEED_MUL = 4
 /** 안전공간: 한 판 최대 칸 수 (*임시*, 계속 남아서 쌓이면 너무 셈) */
 export const SAFE_ZONE_MAX = 2
-/** 왕(우두머리)은 갖지 않는 능력 */
+/** 왕(보스)은 갖지 않는 능력 */
 export const NOT_FOR_BOSS: readonly MonsterAbilityKind[] = ['split']
 
 /** 얼었다 풀린 캐릭은 이 시간 동안 다시 얼지 않음 (계속 얼어 있는 것 방지, *임시*) */
@@ -238,8 +238,8 @@ const HP_BP_CAP = 1e13
 
 /**
  * n 탄 체력 배율 (basis point, MONSTER_BASES 기본 체력에 곱함). 표가 없으면(보정 전) 100%
- * 71탄부터: 61~69탄(일반 탄) 평균을 바탕으로 탄마다 +3%. 우두머리 탄(10의 배수)은
- * 70탄의 "일반 탄 대비 비율"을 그대로 씀 (예전엔 70탄 값 하나를 바탕으로 해서, 70탄이 우두머리 탄이라
+ * 71탄부터: 61~69탄(일반 탄) 평균을 바탕으로 탄마다 +3%. 보스 탄(10의 배수)은
+ * 70탄의 "일반 탄 대비 비율"을 그대로 씀 (예전엔 70탄 값 하나를 바탕으로 해서, 70탄이 보스 탄이라
  * 체력이 낮게 잡혀 71탄부터 너무 쉬웠음 — 2026-11-27 수정)
  */
 export function stageHpBp(n: number): number {
@@ -248,7 +248,7 @@ export function stageHpBp(n: number): number {
   if (n <= last || !last) return STAGE_HP_BP[Math.min(n, last) - 1] ?? 10_000
   const tail = STAGE_HP_BP.slice(last - 10, last - 1)
   const normalBase = Math.floor(tail.reduce((s, v) => s + v, 0) / tail.length)
-  const bossBase = STAGE_HP_BP[last - 1] ?? normalBase // 마지막 우두머리 탄
+  const bossBase = STAGE_HP_BP[last - 1] ?? normalBase // 마지막 보스 탄
   let bp = n % 10 === 0 ? bossBase : normalBase
   for (let k = last + 1; k <= n && bp < HP_BP_CAP; k++) bp = Math.floor((bp * HP_GROWTH_AFTER_BP) / 10_000)
   return Math.min(bp, HP_BP_CAP)
@@ -336,7 +336,7 @@ export function stageDefWithHp(n: number, hpBp: number): StageDef {
   const speedMulBp = Math.min(14_000, 10_000 + n * 40)
 
   // 몬스터 능력 (탄마다 어느 종류가 무엇을 갖는지 바뀜)
-  //   1~9탄: 우두머리만 / 10~29탄: 한 종류만 1개 / 30~49탄: 두 종류가 1개씩
+  //   1~9탄: 보스만 / 10~29탄: 한 종류만 1개 / 30~49탄: 두 종류가 1개씩
   //   50~69탄: 모든 종류가 1개씩 / 70탄부터: 모든 종류가 2개씩 (*임시*, 예전엔 '전부')
   const abilityPool: readonly MonsterAbilityKind[] = MONSTER_ABILITY_KINDS
   // 나올 종류: 열린 종류 중 최대 (2 + n/20)종. 이 탄에 처음 열린 종류는 꼭, 나머지는 무작위
@@ -381,7 +381,7 @@ export function stageDefWithHp(n: number, hpBp: number): StageDef {
     const baseSpeed = has('spd') ? Math.floor((b.speed * BOSS_TRAIT_BONUS.speedBp) / 10_000) : b.speed
     monsters[t] = {
       id: t,
-      name: t === 'boss' ? `우두머리 (${bt.map((k) => TRAIT_NAMES[k]).join('·')})` : b.name,
+      name: t === 'boss' ? `보스 (${bt.map((k) => TRAIT_NAMES[k]).join('·')})` : b.name,
       hp: Math.max(1, Math.floor((baseHp * hpBp) / 10_000)),
       armor: b.armor + (has('armor') ? BOSS_TRAIT_BONUS.armor : 0) + armorAdd,
       // 민첩: 25탄마다 +1 (임시)
@@ -398,7 +398,7 @@ export function stageDefWithHp(n: number, hpBp: number): StageDef {
   }
 
   // 마릿수·간격
-  // 우두머리 탄은 일반 몬스터를 60%만 (우두머리가 몫을 채움)
+  // 보스 탄은 일반 몬스터를 60%만 (보스가 몫을 채움)
   const count = Math.floor(Math.min(35, 10 + Math.floor(n / 4)) * (isBoss ? 0.6 : 1))
   const interval = Math.max(500, 1200 - n * 5)
   const groups: StageGroup[] = []

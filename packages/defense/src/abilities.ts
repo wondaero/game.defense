@@ -36,7 +36,7 @@ export type Ability =
   | { kind: 'squareRange'; chanceBp: 0 }
   /** 최면: 때린 몬스터가 HYPNOSIS_CELLS 칸 뒤로 걸어갔다가 다시 옴. 몬스터당 한 번 (2026-11-27 spec 12) */
   | { kind: 'hypnosis'; chanceBp: number }
-  /** 즉사: 때린 몬스터가 바로 죽음. 왕(우두머리)에겐 안 통함 (2026-11-28 spec 13) */
+  /** 즉사: 때린 몬스터가 바로 죽음. 왕(보스)에겐 안 통함 (2026-11-28 spec 13) */
   | { kind: 'instakill'; chanceBp: number }
   /** 빙결: 때린 몬스터가 있는 길 1칸의 몬스터 모두 ICE_TILE_MS 멈춤 (스턴과 같은 규칙·면역 공유, spec 14) */
   | { kind: 'iceTile'; chanceBp: number }
@@ -174,7 +174,7 @@ export const HYPNOSIS_CELLS = 5
 /**
  * 특수능력 저항 (2026-11-27): 몬스터에게 거는 능력(스턴·출발지로 보내기·최면·맹독)은 발동한 뒤
  * 한 번 더 굴림 — 걸릴 확률 = RESIST_POWER / (RESIST_POWER + 몬스터 민첩). 예) 민첩 10 → 20/30 = 2/3.
- * 왕(우두머리)도 똑같이 걸릴 수 있음 (민첩이 높아 덜 걸림). *임시* 20 (사용자: 30 도 괜찮음)
+ * 왕(보스)도 똑같이 걸릴 수 있음 (민첩이 높아 덜 걸림). *임시* 20 (사용자: 30 도 괜찮음)
  */
 export const RESIST_POWER = 20
 /** 저항 판정을 하는 능력 */

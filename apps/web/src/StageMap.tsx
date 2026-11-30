@@ -11,7 +11,7 @@ import { GRASS_PROPS, ICE_PROPS, Prop } from './Scenery.tsx'
  * **아래 = 1탄, 위 = 100탄** (2026-11-27: 아래에서 위로 올라가며 진행)
  * - 맵(알파벳)이 바뀌는 4탄마다 띠 색이 바뀌고 옆에 "맵 Q" 표지판
  * - 100탄 위로 무한 탄이 이어짐 (∞1, ∞2 …, 2026-11-28 무한 버튼 대신)
- * - 깬 탄 = 초록 + ✓, 다음 할 탄 = 금색으로 반짝, 우두머리 탄 = 크고 빨갛고 왕관, 못 여는 탄 = 회색 자물쇠
+ * - 깬 탄 = 초록 + ✓, 다음 할 탄 = 금색으로 반짝, 보스 탄 = 크고 빨갛고 왕관, 못 여는 탄 = 회색 자물쇠
  */
 /**
  * 2026-11-29 리뉴얼: 탄 = 비스듬한 입체 발판, 이어진 발판끼리 **모서리를 맞대고 붙음** (점선 길 없음, 사용자) → 세로가 짧아 스크롤도 줄어듦.
@@ -232,12 +232,12 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           )
         })}
 
-        {/* 숨은 선물 상자 (2026-11-29 사용자): 10탄 묶음을 모두 ★★★ 로 깨면 그 묶음 끝(우두머리 탄) 옆 빈 땅에 나타남 → 누르면 티켓. 연 상자는 사라짐 */}
+        {/* 숨은 선물 상자 (2026-11-29 사용자): 10탄 묶음을 모두 ★★★ 로 깨면 그 묶음 끝(보스 탄) 옆 빈 땅에 나타남 → 누르면 티켓. 연 상자는 사라짐 */}
         {Array.from({ length: Math.floor(Math.min(count, LAST_NORMAL_STAGE) / 10) }, (_, b) => {
           const to = (b + 1) * 10
           if (claimed.includes(b) || !Array.from({ length: 10 }, (_, k) => stars[b * 10 + 1 + k] ?? 0).every((s) => s >= 3)) return null
           const u = SWING_U[(to - 1) % SWING_U.length]!
-          // 우두머리 발판 반대쪽(길이 덜 지나는 쪽) 빈자리
+          // 보스 발판 반대쪽(길이 덜 지나는 쪽) 빈자리
           const side = u - (U_MIN + U_MAX) / 2 >= 0 ? -1 : 1
           const x = side * (((U_MAX - U_MIN) / 2) * DX + 6)
           return (
@@ -263,7 +263,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
               style={{ left: `calc(50% + ${nodeX(pos(n)).toFixed(1)}px)`, top: nodeY(pos(n)), zIndex: pos(n) + 1 /* 아래(앞) 발판일수록 위에 — 지금 탄도 같은 규칙 (2026-11-29) */ }}
               disabled={locked}
               onClick={() => onOpen(n)}
-              title={boss ? `${stageName(n)} · 우두머리` : stageName(n)}
+              title={boss ? `${stageName(n)} · 보스` : stageName(n)}
             >
 
               {/* 입체 발판 (2026-11-29 리뉴얼): 비스듬히 본 두께 있는 판 — 모양은 CSS(.tile) */}

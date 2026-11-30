@@ -222,7 +222,7 @@ export interface StageReport {
  * - 골드 = 기본 × 별 배율(★★★ 100% · ★★ 80% · ★ 50% · 실패 5%)
  * - 이미 깬 탄이면 그 1/10 (★★★ 다시 깸 10% · 실패 0.5%)
  * - 기본 = 3 × (10 + 탄 번호) (2026-11-30 사용자: 1.5배 — 예전 2 ×) → 50탄 처음 ★★★ 180
- * - 깨면 LUCKY_GOLD_BP(5%) 확률로 골드 2배 (우두머리 +100 은 고정, 2배 안 됨)
+ * - 깨면 LUCKY_GOLD_BP(5%) 확률로 골드 2배 (보스 +100 은 고정, 2배 안 됨)
  * - 처음 깬 탄은 + 낮은 확률로 권 1장 (어느 탄이든 같은 확률). 내림 (작은 탄의 실패는 0 일 수 있음)
  */
 export const CURRENCY_NAME = '골드'
@@ -237,9 +237,9 @@ export const stageGold = (n: number, stars = 3, replay = false) =>
   Math.floor((stageBaseGold(n) * STAR_GOLD_BP[Math.max(0, Math.min(3, stars))]!) / 10_000 / (replay ? REPLAY_GOLD_DIV : 1))
 /** 처음 깬 탄에서 권이 나올 확률 — 별 개수별 (basis point): [실패, ★ 10%, ★★ 20%, ★★★ 30%] (2026-11-30 사용자: 2배, 예전 5/10/15%) */
 export const STAR_TICKET_BP: readonly number[] = [0, 1000, 2000, 3000]
-/** 깨면 이 확률로 탄 골드 2배 (2026-11-30 사용자, 우두머리 +100 은 그대로) */
+/** 깨면 이 확률로 탄 골드 2배 (2026-11-30 사용자, 보스 +100 은 그대로) */
 export const LUCKY_GOLD_BP = 500
-/** 우두머리 탄(10·20·30…)을 처음 깨면 골드 추가 (별 상관없이, 2026-11-28) */
+/** 보스 탄(10·20·30…)을 처음 깨면 골드 추가 (별 상관없이, 2026-11-28) */
 export const BOSS_FIRST_CLEAR_GOLD = 100
 /** 다시 깬 탄의 권 확률 = 처음의 1/이만큼 (2026-11-28) */
 export const REPLAY_TICKET_DIV = 10
@@ -255,10 +255,10 @@ export const FIRST_CLEAR_TICKET_TABLE: readonly (readonly [TicketKind, number])[
 ]
 export interface StageReward {
   gold: number
-  /** 그중 우두머리 첫 처치 보너스 */
+  /** 그중 보스 첫 처치 보너스 */
   bossBonus: number
   ticket: TicketKind | null
-  /** 티켓이 나온 까닭: luck = 별 확률 · boss = 우두머리 탄 첫 클리어 확정 (2026-11-29) */
+  /** 티켓이 나온 까닭: luck = 별 확률 · boss = 보스 탄 첫 클리어 확정 (2026-11-29) */
   ticketReason: 'luck' | 'boss' | null
   firstClear: boolean
   /** 골드 2배 행운 (2026-11-30) */
@@ -292,7 +292,7 @@ function rollStageReward(acc: Account, n: number, cleared: boolean, stars: numbe
     ticket = rollTicketKind(rng)
     ticketReason = 'luck'
   }
-  // 우두머리 탄(10·20·30…) 첫 클리어 = 티켓 확정 (2026-11-29 사용자, 종류 비율은 같음). 별 확률로 이미 나왔으면 그것으로
+  // 보스 탄(10·20·30…) 첫 클리어 = 티켓 확정 (2026-11-29 사용자, 종류 비율은 같음). 별 확률로 이미 나왔으면 그것으로
   if (!ticket && firstClear && n % 10 === 0) {
     ticket = rollTicketKind(rng)
     ticketReason = 'boss'
@@ -301,7 +301,7 @@ function rollStageReward(acc: Account, n: number, cleared: boolean, stars: numbe
   // ⚠ 시험용 (2026-11-29 사용자): 깨면 무조건 최상급 티켓 — 시험 끝나면 false 로 되돌릴 것
   if (TEST_FORCE_TOP_TICKET) ticket = 'statTop'
   const bossBonus = firstClear && n % 10 === 0 ? BOSS_FIRST_CLEAR_GOLD : 0
-  // 골드 2배 행운 (5%, 2026-11-30 사용자) — 탄 골드만 2배, 우두머리 +100 은 고정
+  // 골드 2배 행운 (5%, 2026-11-30 사용자) — 탄 골드만 2배, 보스 +100 은 고정
   const luckyGold = rng.int(10_000) < LUCKY_GOLD_BP
   return { gold: stageGold(n, stars, replay) * (luckyGold ? 2 : 1) + bossBonus, bossBonus, ticket, ticketReason, firstClear, luckyGold }
 }

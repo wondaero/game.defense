@@ -707,7 +707,7 @@ html, body { overscroll-behavior-y: none; }
 .pause-row { justify-content: center; }
 /* 진행 화면에선 판이 제목 밑으로 파고들지 않게 (배치 화면용 위 여백 당김 끔) */
 .app.play-view .board { margin-top: 0; padding-top: 0; }
-/* 좁은 화면에서 "10탄 우두머리" 와 별이 겹치지 않게: 이름·시간은 제 폭, 별은 남는 가운데 칸 */
+/* 좁은 화면에서 "10탄 보스" 와 별이 겹치지 않게: 이름·시간은 제 폭, 별은 남는 가운데 칸 */
 .app.play-view header.play-head { grid-template-columns: auto 1fr auto; padding: 9px 10px; }
 .play-head .ph-stars { justify-self: center; }
 .play-head h1 .boss-tag { font-size: 11px; padding: 2px 6px; }
@@ -1285,7 +1285,7 @@ html, body { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) { .face-rainbow[data-live] > .rb-bg > i { animation: none; } }
 .chapter:not([data-live]) .snow { display: none; }
 .chapter.ice:not([data-live]) .chapter-sign::before { animation: none; }
-.result-reward span span { padding: 0; background: none; border-radius: 0; } /* 안쪽 글자(우두머리 보상)는 알약 모양 없이 */
+.result-reward span span { padding: 0; background: none; border-radius: 0; } /* 안쪽 글자(보스 보상)는 알약 모양 없이 */
 /* 결과 창 버튼 줄 (2026-11-29): [다음 탄] / [다시 하기 · 스테이지로] / [막사로 · 상점으로], 줄마다 같은 폭으로 나눔 */
 .result-buttons.result-row { flex-wrap: nowrap; gap: 6px; }
 .result-buttons.result-row + .result-buttons.result-row { margin-top: 6px; }

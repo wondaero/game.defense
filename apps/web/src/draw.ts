@@ -68,7 +68,7 @@ export interface AnimState {
 export const newAnimState = (): AnimState => ({ clock: 0, unitAttackAt: new Map(), monsterHitAt: new Map(), monsterFlip: new Map(), corpses: [] })
 
 /** 몬스터 그림 크기 (px) */
-/** 몬스터 그림 이름. 우두머리는 섞인 특성 조합마다 그림이 다름 (mon_boss_hp_armor_agi 등) */
+/** 몬스터 그림 이름. 보스는 섞인 특성 조합마다 그림이 다름 (mon_boss_hp_armor_agi 등) */
 export const monsterSprite = (spec: { id: string; traits: readonly string[] }) => (spec.id === 'boss' && spec.traits.length >= 3 ? `mon_boss_${spec.traits.join('_')}` : `mon_${spec.id}`)
 /** 좌우 뒤집어 그릴 때: 왕 모자 글자가 거꾸로 안 보이게 글자만 미리 뒤집어 둔 그림(_m)을 씀 */
 const facing = (id: string, flip: boolean) => (flip && id.startsWith('mon_boss') ? `${id}_m` : id)
@@ -168,9 +168,50 @@ export function portalSwirl(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.lineWidth = 1
 }
 
+/** 머리(쓴 것 포함) 꼭대기 높이 (몸 크기 비율, 발밑에서 위로): 맨머리 · 투구/깃털 모자 · 왕 모자 · 투구 위 왕 모자 */
+export function headTop(spec: { id: string; traits: readonly string[] }): number {
+  if (spec.id === 'boss') return spec.traits.includes('armor') ? 0.98 : 0.86
+  return spec.traits.includes('armor') ? 0.76 : spec.traits.includes('agi') ? 0.67 : 0.53
+}
+/** 경광등 높이 (몸 크기 비율) */
+const SIREN_H = 0.2
+/** 사이렌 경광등: baseY = 받침 바닥(머리 꼭대기). 꺼져 있으면 어두운 빨강, 켜지면 빨강·파랑으로 번쩍 + 빛 */
+export function drawSirenLamp(ctx: CanvasRenderingContext2D, x: number, baseY: number, size: number, on: boolean, now: number) {
+  const red = Math.floor(now / 120) % 2 === 0
+  const bh = size * 0.05
+  const ly = baseY - bh - size * 0.075 // 불(돔) 가운데
+  if (on) {
+    ctx.fillStyle = red ? 'rgba(255,82,82,0.35)' : 'rgba(68,138,255,0.35)'
+    ctx.beginPath()
+    ctx.arc(x, ly, size * 0.3, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.strokeStyle = '#3f3123'
+  ctx.lineWidth = 1.5
+  // 받침
+  ctx.fillStyle = '#455a64'
+  ctx.beginPath()
+  ctx.roundRect(x - size * 0.13, baseY - bh, size * 0.26, bh, 2)
+  ctx.fill()
+  ctx.stroke()
+  // 돔 (꺼지면 어두운 빨강)
+  ctx.fillStyle = on ? (red ? '#ff1744' : '#2979ff') : '#8e3b3b'
+  ctx.beginPath()
+  ctx.roundRect(x - size * 0.1, baseY - bh - size * 0.15, size * 0.2, size * 0.15, [size * 0.08, size * 0.08, 0, 0])
+  ctx.fill()
+  ctx.stroke()
+  if (on) {
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'
+    ctx.beginPath()
+    ctx.arc(x - size * 0.04, ly - size * 0.02, size * 0.025, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.lineWidth = 1
+}
+
 /** 슬라임 기술 소품을 겹쳐 그리는 기술 (그림은 art.mjs MON_AB_PROPS → 시트 mab_<기술>) */
 export const MON_AB_PROPS = ['invincible', 'scatter', 'freeze'] as const
-/** 천사 고리를 올릴 높이 (몸 크기 비율): 우두머리 왕 모자(투구 위면 더) · 투구·깃털 모자 */
+/** 천사 고리를 올릴 높이 (몸 크기 비율): 보스 왕 모자(투구 위면 더) · 투구·깃털 모자 */
 function haloLift(spec: { id: string; traits: readonly string[] }): number {
   if (spec.id === 'boss') return spec.traits.includes('armor') ? 0.42 : 0.28
   return spec.traits.includes('armor') || spec.traits.includes('agi') ? 0.12 : 0
@@ -559,41 +600,6 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         }
         ctx.lineWidth = 1
       }
-      if (t.abilities.includes('siren')) {
-        // 사이렌 (2026-11-30 사용자): 사이렌 슬라임은 머리 위에 꺼진 경광등을 늘 달고 있다가, 발동하면 빨강·파랑으로 번쩍 + 빛
-        const on = d.sim.tick < m.sirenUntil
-        const red = Math.floor(d.now / 120) % 2 === 0
-        const lx = p.x
-        const ly = foot - size * (0.9 + haloLift(t))
-        if (on) {
-          ctx.fillStyle = red ? 'rgba(255,82,82,0.35)' : 'rgba(68,138,255,0.35)'
-          ctx.beginPath()
-          ctx.arc(lx, ly, size * 0.32, 0, Math.PI * 2)
-          ctx.fill()
-        }
-        // 받침
-        ctx.fillStyle = '#455a64'
-        ctx.strokeStyle = '#3f3123'
-        ctx.lineWidth = 1.5
-        ctx.beginPath()
-        ctx.roundRect(lx - size * 0.13, ly + size * 0.05, size * 0.26, size * 0.06, 2)
-        ctx.fill()
-        ctx.stroke()
-        // 불 (꺼지면 어두운 빨강)
-        ctx.fillStyle = on ? (red ? '#ff1744' : '#2979ff') : '#8e3b3b'
-        ctx.beginPath()
-        ctx.roundRect(lx - size * 0.1, ly - size * 0.09, size * 0.2, size * 0.15, [size * 0.08, size * 0.08, 2, 2])
-        ctx.fill()
-        ctx.stroke()
-        // 반짝 (켜졌을 때만)
-        if (on) {
-          ctx.fillStyle = 'rgba(255,255,255,0.85)'
-          ctx.beginPath()
-          ctx.arc(lx - size * 0.04, ly - size * 0.04, size * 0.025, 0, Math.PI * 2)
-          ctx.fill()
-        }
-        ctx.lineWidth = 1
-      }
       if (d.sim.tick < m.armorUpUntil) {
         // 단단해지기: 발밑 회색 방패 고리
         ctx.strokeStyle = '#eceff1'
@@ -626,6 +632,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         }
       // 헤드셋 슬라임 (2026-11-30): 자장가 면역이 눈에 보이게 머리에 헤드셋
       if (t.abilities.includes('headset')) drawHeadset(ctx, p.x, foot, size, flip)
+      // 사이렌 경광등 (2026-11-30 사용자: 체력 막대 위에 떠 있으면 혹 같음 → 머리 위에 올려 둠). 몸·모자 다음에 그려서 머리에 얹힌 모양
+      if (t.abilities.includes('siren')) drawSirenLamp(ctx, p.x, foot - headTop(t) * size, size, d.sim.tick < m.sirenUntil, d.now)
       if (d.sim.tick < m.iceUntil) {
         // 빙결: 반투명 얼음 덩어리 + 반짝 줄
         const w = size * 0.8
@@ -715,7 +723,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.lineWidth = 1
       }
       // 체력 막대 + 몬스터 능력 표시
-      const top = foot - size * 0.82
+      // 경광등을 머리에 단 슬라임은 체력 막대를 경광등 위로 (2026-11-30)
+      const top = t.abilities.includes('siren') ? Math.min(foot - size * 0.82, foot - (headTop(t) + SIREN_H) * size - 6) : foot - size * 0.82
       const bw = Math.max(18, size * 0.6)
       ctx.fillStyle = '#000'
       ctx.fillRect(p.x - bw / 2, top, bw, 4)

@@ -1,6 +1,6 @@
 /**
  * 소리 (2026-11-28): 파일 없이 브라우저(Web Audio)에서 그 자리에서 합성.
- * - 배경음: 마을 곡(메뉴·배치, F장조 96BPM) · 게임 곡(밝은 칩튠, 120BPM) · 우두머리 곡(A단조, 150BPM, 우두머리가 판에 있는 동안)
+ * - 배경음: 마을 곡(메뉴·배치, F장조 96BPM) · 게임 곡(밝은 칩튠, 120BPM) · 보스 곡(A단조, 150BPM, 보스가 판에 있는 동안)
  * - 효과음: 맞음(hit) · 치명타(crit) · 처치(kill) · 특수능력(proc) · 통과(leak) · 클리어(clear) · 실패(fail)
  * - 같은 소리가 한꺼번에 몰리면 시끄러우니 종류마다 최소 간격(throttle)
  * - 휴대폰은 사용자가 화면을 한 번 눌러야 소리가 나므로 첫 터치 때 켬 (unlockAudio)
@@ -214,7 +214,7 @@ const PEACE: Track = {
   },
 }
 
-/** 우두머리 곡 (2026-11-28): A단조 Am → F → G → E, 150BPM. 쉬지 않고 달리는 베이스 + 낮고 무거운 멜로디 + 매 박 쿵 */
+/** 보스 곡 (2026-11-28): A단조 Am → F → G → E, 150BPM. 쉬지 않고 달리는 베이스 + 낮고 무거운 멜로디 + 매 박 쿵 */
 const BOSS: Track = {
   bpm: 150,
   roots: [45, 41, 43, 40, 45, 41, 38, 40],
@@ -329,7 +329,7 @@ export const bgm = {
     g.setTargetAtTime(0, t, 0.06)
     g.setTargetAtTime((prefs.bgmVol / 100) * BGM_MAX, t + ms / 1000, 0.35)
   },
-  /** 곡 바꾸기: 'town' (메뉴·배치) · 'peace' (게임 진행) · 'boss' (우두머리 등장). 같은 곡이면 아무 일 없음 */
+  /** 곡 바꾸기: 'town' (메뉴·배치) · 'peace' (게임 진행) · 'boss' (보스 등장). 같은 곡이면 아무 일 없음 */
   setTrack(name: TrackName) {
     if ((pendingTrack ?? track) === name) return
     if (bgmTimer == null) {
@@ -420,7 +420,7 @@ export const sfx = {
     // 끝에 슬라임 "뿅"
     tone(sfxBus, 'sine', midiHz(88), t + 0.84, 0.12, 0.14, midiHz(64), 0.004)
   },
-  /** 우두머리 등장: 낮게 깔리는 불협 화음 + 우르릉 */
+  /** 보스 등장: 낮게 깔리는 불협 화음 + 우르릉 */
   bossAppear() {
     const t = gate('boss', 1000)
     if (t == null) return
@@ -429,7 +429,7 @@ export const sfx = {
     tone(sfxBus, 'square', midiHz(57), t + 0.15, 0.25, 0.14)
     tone(sfxBus, 'square', midiHz(56), t + 0.42, 0.45, 0.14)
   },
-  /** 우두머리 처치: 크게 터지고 밝게 올라감 */
+  /** 보스 처치: 크게 터지고 밝게 올라감 */
   bossDown() {
     const t = gate('boss', 600)
     if (t == null) return

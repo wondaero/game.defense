@@ -78,7 +78,7 @@ export function ResultOverlay(props: {
         )}
         {props.reward && props.reward.gold > 0 && (
           <div className="result-reward">
-            {/* 골드 한 줄 + 아래에 출처 뱃지 (2026-11-29 사용자): 뉴클리어(처음 깸) · 리클리어 · 도전 보상 · 우두머리 */}
+            {/* 골드 한 줄 + 아래에 출처 뱃지 (2026-11-29 사용자): 뉴클리어(처음 깸) · 리클리어 · 도전 보상 · 보스 */}
             <span className="reward-gold">
               <span className="rg-amount">
                 <Icon name="coin" /> +{props.reward.gold} 골드
@@ -86,7 +86,7 @@ export function ResultOverlay(props: {
               <span className="rg-badges">
                 <i className={props.reward.firstClear ? 'first' : cleared ? 'replay' : 'try'}>{props.reward.firstClear ? '뉴클리어' : cleared ? '리클리어' : '도전 보상'}</i>
                 {props.reward.luckyGold ? <i className="lucky-gold">골드 2배!</i> : null}
-                {props.reward.bossBonus ? <i className="boss">우두머리 +{props.reward.bossBonus}</i> : null}
+                {props.reward.bossBonus ? <i className="boss">보스 +{props.reward.bossBonus}</i> : null}
               </span>
             </span>
             {/* 티켓 덤: 획득 문구 + 아래 "보너스" 뱃지 (2026-11-29) */}
@@ -96,8 +96,8 @@ export function ResultOverlay(props: {
                   <Icon name="party" /> {props.reward.ticket} +1
                 </span>
                 <span className="rg-badges">
-                  {/* 우두머리 탄 첫 클리어 확정이면 "우두머리 보너스", 별 확률로 나왔으면 "보너스" (2026-11-29) */}
-                  <i className={props.reward.ticketReason === 'boss' ? 'boss' : 'bonus'}>{props.reward.ticketReason === 'boss' ? '우두머리 보너스' : '보너스'}</i>
+                  {/* 보스 탄 첫 클리어 확정이면 "보스 보너스", 별 확률로 나왔으면 "보너스" (2026-11-29) */}
+                  <i className={props.reward.ticketReason === 'boss' ? 'boss' : 'bonus'}>{props.reward.ticketReason === 'boss' ? '보스 보너스' : '보너스'}</i>
                 </span>
               </span>
             )}

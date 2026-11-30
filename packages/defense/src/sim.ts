@@ -178,7 +178,7 @@ export interface WaveSim {
   lives: number
   killed: number
   leaked: number
-  /** 왕(우두머리)이 통과함 → 바로 실패 (2026-11-27) */
+  /** 왕(보스)이 통과함 → 바로 실패 (2026-11-27) */
   bossLeaked: boolean
   nextMonsterId: number
   /** 1초(ATTACK_WINDOW_MS)의 틱 수 */
@@ -761,7 +761,7 @@ export function stepWave(sim: WaveSim) {
     }
     if (m.dist >= map.length) {
       m.hp = 0
-      // 몬스터 한 마리 = 1. 단 왕(우두머리)은 통과하면 바로 실패 (2026-11-27)
+      // 몬스터 한 마리 = 1. 단 왕(보스)은 통과하면 바로 실패 (2026-11-27)
       sim.lives -= 1
       if (m.spec.id === 'boss') {
         sim.lives = 0

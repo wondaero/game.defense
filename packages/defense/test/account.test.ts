@@ -121,7 +121,7 @@ describe('상점 (2026-11-28)', () => {
   })
 })
 
-describe('우두머리 첫 처치 보너스 (2026-11-28)', () => {
+describe('보스 첫 처치 보너스 (2026-11-28)', () => {
   it('10탄을 처음 깨면 +100, 다시 깨면 없음', async () => {
     const { judgeStage: _j, BOSS_FIRST_CLEAR_GOLD } = await import('../src/index.ts')
     void _j
@@ -148,7 +148,7 @@ describe('특수능력 부여 티켓 (2026-11-28)', () => {
 })
 
 describe('탄 보상 보너스 티켓 (2026-11-29)', () => {
-  it('우두머리 탄 첫 클리어는 티켓 확정 · 10탄 묶음 ★★★ 선물 상자 (한 번만)', async () => {
+  it('보스 탄 첫 클리어는 티켓 확정 · 10탄 묶음 ★★★ 선물 상자 (한 번만)', async () => {
     const { judgeStage, newAccount, DEFAULT_CONFIG, Rng, createRngState, rollRoster, smartPlace, stageDef, MAP_DEFS, parseMap } = await import('../src/index.ts')
     const cfg = { ...DEFAULT_CONFIG }
     const strong = rollRoster(cfg, createRngState('boss-t')).units.map((u, i) => ({ ...u, id: `u${i}`, atk: 30, range: 2, attackSpeed: 5, agility: 10 }))

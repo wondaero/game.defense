@@ -131,8 +131,8 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
               <li>기본 골드 = 3 × (10 + 탄 번호), 예) 50탄 180</li>
               <li>{stars.map((s, i) => `${s} ${pct(STAR_GOLD_BP[i]!)}`).reverse().join(' · ')}</li>
               <li>리클리어(이미 깬 탄)는 1/{REPLAY_GOLD_DIV}</li>
-              <li>우두머리 탄을 처음 깨면 +{BOSS_FIRST_CLEAR_GOLD}</li>
-              <li>깨면 {pct(LUCKY_GOLD_BP)} 확률로 골드 2배 (우두머리 +{BOSS_FIRST_CLEAR_GOLD} 은 그대로)</li>
+              <li>보스 탄을 처음 깨면 +{BOSS_FIRST_CLEAR_GOLD}</li>
+              <li>깨면 {pct(LUCKY_GOLD_BP)} 확률로 골드 2배 (보스 +{BOSS_FIRST_CLEAR_GOLD} 은 그대로)</li>
             </ul>
           </li>
           <li>
@@ -144,7 +144,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
               <li>
                 리클리어(이미 깬 탄): {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]! / REPLAY_TICKET_DIV)}`).join(' · ')}
               </li>
-              <li>우두머리 탄(10·20·30…)은 처음 깨면 티켓 확정</li>
+              <li>보스 탄(10·20·30…)은 처음 깨면 티켓 확정</li>
               <li>실패하면 티켓 없음</li>
             </ul>
           </li>

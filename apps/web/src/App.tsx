@@ -258,10 +258,10 @@ export function App() {
   const fxRef = useRef<Fx[]>([])
   const animRef = useRef(newAnimState())
   const accRef = useRef(0)
-  /** 우두머리가 판에 있는지 (곡 바꾸기용) */
+  /** 보스가 판에 있는지 (곡 바꾸기용) */
   const bossOnRef = useRef(false)
   /**
-   * 결정적 순간 연출 (2026-11-29): 우두머리 처치 · 마지막 슬라임 처치(클리어) · 3번째 통과(실패) 때
+   * 결정적 순간 연출 (2026-11-29): 보스 처치 · 마지막 슬라임 처치(클리어) · 3번째 통과(실패) 때
    * 그 자리로 확대 + 슬로우 (배속과 상관없이 기본 속도 기준). 화면을 누르면 바로 넘김. 결과(엔진)는 이미 정해진 뒤라 판정엔 영향 없음
    */
   const finaleRef = useRef<{ start: number; endTick: number; x: number; y: number; tailFrom: number | null } | null>(null)
@@ -380,7 +380,7 @@ export function App() {
             break
           }
         }
-        // 우두머리 곡 (2026-11-28): 우두머리가 판에 나오면 우두머리 곡 + 등장음, 죽거나 통과해서 판에서 사라지면 평소 곡
+        // 보스 곡 (2026-11-28): 보스가 판에 나오면 보스 곡 + 등장음, 죽거나 통과해서 판에서 사라지면 평소 곡
         const bossOn = sim.monsters.some((m) => m.spec.id === 'boss')
         if (bossOn !== bossOnRef.current) {
           bossOnRef.current = bossOn
@@ -493,7 +493,7 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showBoard])
 
-  /** 이번 틱이 결정적 순간인지: 판 좌표 자리 or null. 우두머리 처치는 판마다 한 번 */
+  /** 이번 틱이 결정적 순간인지: 판 좌표 자리 or null. 보스 처치는 판마다 한 번 */
   function finaleSpot(sim: WaveSim): { x: number; y: number } | null {
     const { map } = live.current
     const exit = () => {
@@ -743,7 +743,7 @@ export function App() {
   }, [])
 
   /**
-   * 이 탄의 판에 나올 그림 (2026-11-29): 배치한 병사의 몸·도구 + 출연 슬라임 (우두머리는 왼쪽 볼 때 쓰는 그림도).
+   * 이 탄의 판에 나올 그림 (2026-11-29): 배치한 병사의 몸·도구 + 출연 슬라임 (보스는 왼쪽 볼 때 쓰는 그림도).
    * 이 목록만 픽셀로 바꿔 두고 나머지는 버림 (sprites.ts stageSprites) — 예전엔 모든 그림 59장(320MB)을 열자마자 다 바꿔 뒀음
    */
   const spriteIdsFor = (st: StageDef, units: readonly UnitInstance[]) => {
@@ -804,7 +804,7 @@ export function App() {
 
   const placedCount = Object.keys(placements).length
 
-  // 곡 (2026-11-28): 게임 진행 = 게임 곡(우두머리 나오면 우두머리 곡), 그 밖(메뉴·배치·결과) = 마을 곡
+  // 곡 (2026-11-28): 게임 진행 = 게임 곡(보스 나오면 보스 곡), 그 밖(메뉴·배치·결과) = 마을 곡
   useEffect(() => {
     if (screen === 'play') bgm.setTrack('peace')
     else {
@@ -1161,7 +1161,7 @@ export function App() {
                     bgm.setTrack(bgm.track === 'town' ? 'peace' : bgm.track === 'peace' ? 'boss' : 'town')
                   }}
                 >
-                  <Icon name="notes" /> 곡 넘기기 (마을 → 게임 → 우두머리)
+                  <Icon name="notes" /> 곡 넘기기 (마을 → 게임 → 보스)
                 </button>
                 {(
                   [
@@ -1172,8 +1172,8 @@ export function App() {
                     ['통과', sfx.leak],
                     ['클리어', sfx.clear],
                     ['실패', sfx.fail],
-                    ['우두머리 등장', sfx.bossAppear],
-                    ['우두머리 처치', sfx.bossDown],
+                    ['보스 등장', sfx.bossAppear],
+                    ['보스 처치', sfx.bossDown],
                     ['자장가', () => (bgm.duck(2600), sfx.lullaby())],
                   ] as const
                 ).map(([name, play]) => (
@@ -1288,7 +1288,7 @@ export function App() {
         {/* 진행 화면 제목 (2026-11-28 다시 정리): 한 줄 = 탄 이름(왼쪽) · 시간 · 지금 별(오른쪽 끝, 통과할 때마다 하나씩 꺼짐).
             ← 버튼은 없음 — 아래 일시정지 버튼 · 기기 뒤로 가기가 같은 일시정지 창을 엶 */}
         <h1>
-          {stageName(stageNo)} {stage.isBoss && <span className="boss-tag">우두머리</span>}
+          {stageName(stageNo)} {stage.isBoss && <span className="boss-tag">보스</span>}
         </h1>
         {/* 오른쪽 묶음: 시간 · 별 (별이 맨 오른쪽 → 시간 자리수가 늘어도 별은 안 움직임, 2026-11-28) */}
         <div className="ph-right">
@@ -1452,7 +1452,7 @@ export function App() {
           {screen === 'prepare' && (
             <section className="prep-monsters">
               <h3>
-                {stageName(stageNo)} {stage.isBoss && <span className="boss-tag">우두머리</span>} 출연 슬라임 <span className="dim">· 눌러서 보기</span>
+                {stageName(stageNo)} {stage.isBoss && <span className="boss-tag">보스</span>} 출연 슬라임 <span className="dim">· 눌러서 보기</span>
               </h3>
               {/* 그림 + 마릿수를 가로로, 누르면 능력치·특수능력 (2026-11-28) */}
               <MonsterChips summary={summary} onPick={(spec, count) => setMonsterInfo({ spec, count })} />
@@ -2115,7 +2115,7 @@ function ReplaySetting({ compact }: { compact?: boolean } = {}) {
             <span className="sr">{on ? '켜짐' : '꺼짐'}</span>
           </button>
         </div>
-        {!compact && <p className="dim setting-note">우두머리 처치 · 마지막 처치 · 마지막 통과를 확대해서 천천히 보여 줘요</p>}
+        {!compact && <p className="dim setting-note">보스 처치 · 마지막 처치 · 마지막 통과를 확대해서 천천히 보여 줘요</p>}
       </div>
       {!compact && <VibrateSetting />}
     </section>

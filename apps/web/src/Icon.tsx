@@ -238,7 +238,7 @@ const ICONS = {
       <circle cx="12" cy="15" r="1.4" fill={O} />
     </>
   ),
-  /** 우두머리 (왕관) */
+  /** 보스 (왕관) */
   crown: () => (
     <>
       <path d="M3 8 L7.5 12 L12 5 L16.5 12 L21 8 L19 19 H5 Z" fill="#ffca28" stroke={O} strokeWidth={W} strokeLinejoin="round" />
@@ -246,7 +246,7 @@ const ICONS = {
       <path d="M5.5 17 H18.5" stroke="#f9a825" strokeWidth={1.4} />
     </>
   ),
-  /** 얼음 왕관 (얼음 맵 우두머리 탄, 2026-11-28): 하늘색 얼음 + 흰 사선 빛 + 얼음 결정 보석 */
+  /** 얼음 왕관 (얼음 맵 보스 탄, 2026-11-28): 하늘색 얼음 + 흰 사선 빛 + 얼음 결정 보석 */
   iceCrown: () => (
     <>
       <defs>
