@@ -72,6 +72,8 @@ export function Barracks(props: {
   dev?: boolean
   /** 설정 > 능력 설명의 티켓 설명 열기 (2026-11-30) */
   onOpenGuide?: () => void
+  /** 병사가 배치된 스테이지 글 (자세히 창에 보임, 2026-12-01) */
+  usedStages?: (unitId: string) => string
 }) {
   const { cfg, account } = props
   const { units, tickets } = account
@@ -249,7 +251,7 @@ export function Barracks(props: {
       {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
-          }} setPopup={setPopup} />}
+          }} setPopup={setPopup} usedStages={props.usedStages} />}
     </section>
   )
 }
@@ -273,7 +275,7 @@ function Modal({ title, children, onClose, sheet }: { title: string; children: R
 
 /** 캐릭 자세히 (창 위쪽): 큰 얼굴 · 이름 · 등급·점수 · 능력치 4개(뜻 포함) · 특수능력 전체 설명 */
 /** keep: 능력치 변경(상급·최상급)에서 유지할 능력치를 능력치 줄 체크로 고를 때 (2026-11-28) */
-export function UnitDetail({ u, cfg, keep }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void } }) {
+export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string }) {
   const look = unitLook(cfg, u)
   const b = baseStats(cfg, u)
   const ab = abilityText(u)
@@ -333,6 +335,11 @@ export function UnitDetail({ u, cfg, keep }: { u: UnitInstance; cfg: DefenseConf
         {row('attackSpeed', '공속', b.attackSpeed, u.attackSpeed, '', cfg.attackSpeed.min, cfg.attackSpeed.max)}
         {row('agility', '민첩', b.agility, u.agility, '', cfg.agility.min, cfg.agility.max)}
       </ul>
+      {stages !== undefined && (
+        <p className={`ud-used ${stages ? '' : 'none'}`}>
+          <Icon name="swords" /> {stages ? <>출전 중: <b>{stages}</b></> : '배치된 스테이지 없음'}
+        </p>
+      )}
       {/* 총사령관 고유 능력 (2026-11-29): 뽑는 특수능력과 별개 */}
       {look.special === 'commander' && (
         <div className="ab2 big unique-ab">
@@ -479,6 +486,7 @@ function BarracksPopup(props: {
   setPopup: (p: Popup) => void
   dev?: boolean
   onDevSave: (u: UnitInstance) => Promise<void>
+  usedStages?: (unitId: string) => string
 }) {
   const { popup: pp, cfg, onClose } = props
   const one = (u: UnitInstance) => (
@@ -496,7 +504,7 @@ function BarracksPopup(props: {
           <button className="sheet-close" aria-label="닫기" onClick={onClose}>
             <Icon name="close" />
           </button>
-          <UnitDetail u={u} cfg={cfg} />
+          <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} />
           {/* 바로 쓰기 4개 (2026-11-28): 능력치 변경 보통·상급·최상급 · 특수능력 변경 — 등급 고르는 단계 없이 바로. 보통은 유지할 능력치가 없어 확인 단계 없이 바로 바뀜 (2026-11-29) */}
           <div className="ud-actions four">
             {STAT_GRADES.map((g) => (

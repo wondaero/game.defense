@@ -1753,3 +1753,8 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .stage-map .node .recent-tag.t::after { left: 50%; top: 100%; transform: translateX(-50%); border-top-color: #fff; }
 .stage-map .node.boss .recent-tag.t { top: calc(50% - 52px); } /* 왕관 위로 */
 .stage-map .node.recent .tile { outline: 3px solid #fff; outline-offset: 2px; }
+/* 병사 자세히: 배치된 스테이지 (2026-12-01 사용자) */
+.unit-detail .ud-used { display: flex; align-items: flex-start; gap: 5px; margin: 8px 0 0; padding: 6px 10px; border-radius: 10px; background: #eef6e6; color: #3d5a2a; font-size: 12.5px; line-height: 1.45; text-align: left; }
+.unit-detail .ud-used svg.icon { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.unit-detail .ud-used b { font-weight: 800; }
+.unit-detail .ud-used.none { background: #f4f1ea; color: #8a8273; }

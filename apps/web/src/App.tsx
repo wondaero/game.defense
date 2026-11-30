@@ -14,6 +14,8 @@ import {
   createWave,
   DEFAULT_CONFIG,
   LAST_NORMAL_STAGE,
+  STAGES_PER_MAP,
+  stageMapId,
   MAP_DEFS,
   MONSTER_ABILITIES,
   monsterAbilityDesc,
@@ -984,6 +986,22 @@ export function App() {
   }
 
   const maxOpen = unlockAll ? Infinity : best + 1
+  // 병사가 배치된 스테이지 (2026-12-01 사용자: 병사 자세히 창에). 배치는 맵마다 저장 → 그 맵을 쓰는 탄 묶음(4탄)으로.
+  // 1~100탄은 "13~16탄", 무한은 "무한 13~16탄" — 무한도 맵이 처음부터 다시 돌아 같은 배치를 씀 (지도에 보이는 무한 INFINITE_SHOWN 탄까지)
+  const usedStages = useCallback(
+    (id: string) => {
+      const maps = new Set(Object.entries(save.placementsByMap).filter(([, p]) => p[id]).map(([m]) => m))
+      if (!maps.size) return ''
+      const out: string[] = []
+      for (let n = 1; n <= LAST_NORMAL_STAGE + INFINITE_SHOWN; n += STAGES_PER_MAP) {
+        if (!maps.has(stageMapId(n))) continue
+        const last = n + STAGES_PER_MAP - 1
+        out.push(n > LAST_NORMAL_STAGE ? `무한 ${n - LAST_NORMAL_STAGE}~${last - LAST_NORMAL_STAGE}탄` : `${n}~${last}탄`)
+      }
+      return out.join(' · ')
+    },
+    [save.placementsByMap],
+  )
   // 배치 화면 목록 (2026-11-30 성능): 정렬은 재료가 바뀔 때만, 배치 화면이 아니면 안 함 · 줄 버튼은 늘 같은 함수
   const prepList = useMemo(() => (screen === 'prepare' ? viewRoster(cfg, roster, view) : []), [screen, cfg, roster, view])
   const removeRef = useRef(removeUnit)
@@ -1056,6 +1074,7 @@ export function App() {
             account={account}
             api={api}
             dev={devOn}
+            usedStages={usedStages}
             onAccount={(next, removed) => {
               setAccount(next)
               // 합성으로 없어진 캐릭은 모든 맵 배치에서 뺌 (배치는 화면 설정)

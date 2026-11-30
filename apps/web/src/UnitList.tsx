@@ -58,21 +58,32 @@ export function AbilityDesc({ name, desc }: { name: string; desc: string }) {
 
 export function RosterTools(props: { view: RosterView; onChange: (v: RosterView) => void; roster: readonly UnitInstance[]; /** 줄 맨 왼쪽 (예: 100/100) */ lead?: ReactNode }) {
   const { view, roster } = props
+  const box = useRef<HTMLDivElement>(null)
+  // 보기·정렬을 바꾸면 목록 맨 위로 (2026-12-01 사용자): 목록을 담은 스크롤 상자(없으면 페이지)를 맨 위로
+  const change = (v: RosterView) => {
+    props.onChange(v)
+    requestAnimationFrame(() => {
+      let el = box.current?.parentElement ?? null
+      while (el && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement
+      if (el) el.scrollTo({ top: 0 })
+      else window.scrollTo({ top: 0 })
+    })
+  }
   // 2026-11-28: 한 줄 — 왼쪽 보기, 오른쪽 정렬 (280px 에서도 한 줄). 인원수는 보기 목록 안에
   const count = (f: RosterView['filter']) => (f === 'all' ? roster.length : roster.filter((u) => (f === 'ability' ? !!u.ability : !u.ability)).length)
   return (
-    <div className="roster-tools">
+    <div className="roster-tools" ref={box}>
       {props.lead && <span className="rt-lead">{props.lead}</span>}
       {/* 보기 · 정렬은 한 묶음으로 오른쪽 (2026-11-28) */}
       <div className="rt-picks">
-        <select aria-label="보기" value={view.filter} onChange={(e) => props.onChange({ ...view, filter: e.target.value as RosterView['filter'] })}>
+        <select aria-label="보기" value={view.filter} onChange={(e) => change({ ...view, filter: e.target.value as RosterView['filter'] })}>
           {FILTER_LABELS.map(([k, label]) => (
             <option key={k} value={k}>
               {k === 'all' ? '전체' : k === 'ability' ? '능력 있음' : '능력 없음'} {count(k)}
             </option>
           ))}
         </select>
-        <select aria-label="정렬" value={view.sort} onChange={(e) => props.onChange({ ...view, sort: e.target.value as RosterView['sort'] })}>
+        <select aria-label="정렬" value={view.sort} onChange={(e) => change({ ...view, sort: e.target.value as RosterView['sort'] })}>
           {SORT_LABELS.map(([k, label]) => (
             <option key={k} value={k}>
               {label} 높은 순
