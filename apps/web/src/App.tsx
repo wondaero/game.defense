@@ -687,8 +687,11 @@ export function App() {
     const show = (r: { cleared: boolean; stars: number; killed: number; leaked: number; ticks: number; bossLeaked: boolean; reward?: StageReward }, note = '') => {
       const text = (r.bossLeaked ? '왕이 통과했어요 (왕은 꼭 잡아야 해요) · ' : '') + `${r.killed}마리 처치 · ${r.leaked}마리 통과 · ${(r.ticks / live.current.cfg.tickRate).toFixed(0)}초` + note
       setResult({ cleared: r.cleared, text, stars: r.stars, reward: r.reward })
-      if (r.cleared) sfx.clear()
-      else sfx.fail()
+      // 이기면 짧게 두 번 톡톡 (2026-11-30 사용자). 진 판은 슬라임이 들어올 때마다 이미 울려서 결과 창에선 안 울림
+      if (r.cleared) {
+        sfx.clear()
+        vibrate([40, 70, 40])
+      } else sfx.fail()
       setScreen('result')
     }
     const mine = { cleared: sim.lives > 0, stars: starsFor(sim.lives > 0, sim.leaked), killed: sim.killed, leaked: sim.leaked, ticks: sim.tick, bossLeaked: sim.bossLeaked }
@@ -2243,7 +2246,7 @@ function VibrateSetting({ compact }: { compact?: boolean } = {}) {
           <span className="sr">{ok && on ? '켜짐' : '꺼짐'}</span>
         </button>
       </div>
-      {!ok ? <p className="dim setting-note">이 기기에서는 진동을 지원하지 않아요. (아이폰·컴퓨터)</p> : !compact && <p className="dim setting-note">슬라임이 도착지에 들어오면 진동이 울려요</p>}
+      {!ok ? <p className="dim setting-note">이 기기에서는 진동을 지원하지 않아요. (아이폰·컴퓨터)</p> : !compact && <p className="dim setting-note">슬라임이 도착지에 들어오면, 그리고 스테이지를 깨면 진동이 울려요</p>}
     </div>
   )
 }
