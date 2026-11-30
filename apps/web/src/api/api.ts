@@ -33,6 +33,12 @@ export interface GameApi {
     /** 저장한 상태로 되돌림 (계정·배치 덮어씀) — 부른 뒤 화면을 새로 고침 */
     loadSnapshot(id: string): void
     deleteSnapshot(id: string): DevSnapshot[]
+    /** JSON 파일 내용 (2026-11-30): id 를 주면 그 저장, 없으면 지금 상태 */
+    exportJson(id?: string): string
+    /** JSON 파일 내용으로 되돌림 (계정·배치 덮어씀, 잘못된 파일이면 ApiError) — 부른 뒤 화면을 새로 고침. 반환 = 파일 요약 */
+    importJson(text: string): DevSnapshot
+    /** 파일을 불러오기 전 확인용: 내용만 읽어 요약 (잘못된 파일이면 ApiError) */
+    peekJson(text: string): DevSnapshot
     /** "모든 탄 열기" — 열리지 않은 탄도 판정 */
     unlockAll: boolean
   }

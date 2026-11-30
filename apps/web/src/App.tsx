@@ -47,7 +47,7 @@ import { motionDuration, spriteCacheStats, stageSprites } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
-import { usePwa } from './pwa.ts'
+import { setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs, canVibrate, vibrate } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
@@ -204,6 +204,8 @@ export function App() {
   useBackClose(askClear, () => setAskClear(false))
   useBackClose(devAsk, () => setDevAsk(false))
   useBackClose(showSprites, () => setShowSprites(false))
+  // 판 진행 중엔 '새 버전' 띠를 숨김 (2026-11-30, pwa.ts)
+  useEffect(() => setPlaying(screen === 'play'), [screen])
   /** 안전장치 (2026-11-30): 화면이 바뀌거나 다른 탄에 들어가면 열려 있던 팝업을 모두 닫음 */
   const closeAllPopups = () => {
     closeInfo()
@@ -1706,10 +1708,40 @@ const SHOP_ITEMS: { kind: TicketKind; icon: IconName; desc: string; detail: stri
  * 개발자: 지금 상태 저장 · 불러오기 (2026-11-28) — 시험(티켓 잔뜩 등) 전에 진짜 진행을 저장해 두고 나중에 되돌림.
  * 캐릭·티켓·스테이지 기록·별·골드·맵별 배치를 통째로. 불러오면 새로 고침
  */
+/** JSON 파일로 내려받기 */
+function downloadText(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+const fileStamp = (iso: string) => {
+  const d = new Date(iso)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
+}
+
 function DevSnapshots({ api }: { api: GameApi }) {
   const [list, setList] = useState<DevSnapshot[]>(() => api.dev?.snapshots() ?? [])
   const [ask, setAsk] = useState<DevSnapshot | null>(null)
+  // JSON 파일에서 불러오기 (2026-11-30): 고른 파일 내용 + 요약 → 확인 창
+  const [fileAsk, setFileAsk] = useState<{ text: string; info: DevSnapshot } | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
   useBackClose(!!ask, () => setAsk(null))
+  useBackClose(!!fileAsk, () => setFileAsk(null))
+  const pickFile = async (f: File | undefined) => {
+    if (!f || !api.dev) return
+    const text = await f.text()
+    try {
+      setFileAsk({ text, info: api.dev.peekJson(text) })
+    } catch (e) {
+      void showAlert(e instanceof Error ? e.message : String(e))
+    }
+  }
   if (!api.dev) return null
   const fmt = (iso: string) => {
     const d = new Date(iso)
@@ -1720,11 +1752,25 @@ function DevSnapshots({ api }: { api: GameApi }) {
     <section className="dev-snaps">
       <h3>상태 저장</h3>
       <p className="dim" style={{ margin: '0 0 8px' }}>
-        병사 · 티켓 · 스테이지 기록 · 별 · 골드 · 배치를 통째로 저장해요 (이 기기, 최대 10개)
+        병사 · 티켓 · 스테이지 기록 · 별 · 골드 · 배치를 통째로 저장해요. 목록은 이 기기(최대 10개), JSON 파일은 다른 기기로 옮길 때
       </p>
-      <button className="primary inline" onClick={() => setList(api.dev!.saveSnapshot(`저장 ${list.length + 1}`))}>
-        지금 상태 저장
-      </button>
+      <div className="row snap-actions">
+        <button className="primary inline" onClick={() => setList(api.dev!.saveSnapshot(`저장 ${list.length + 1}`))}>
+          지금 상태 저장
+        </button>
+        <button onClick={() => downloadText(`defense-${fileStamp(new Date().toISOString())}.json`, api.dev!.exportJson())}>JSON 파일로 저장</button>
+        <button onClick={() => fileRef.current?.click()}>JSON 파일 불러오기</button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => {
+            void pickFile(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+      </div>
       {list.length === 0 ? (
         <p className="dim" style={{ margin: '8px 0 0' }}>
           아직 저장한 상태가 없어요
@@ -1740,12 +1786,48 @@ function DevSnapshots({ api }: { api: GameApi }) {
                 </small>
               </div>
               <button onClick={() => setAsk(s)}>불러오기</button>
+              <button onClick={() => downloadText(`defense-${fileStamp(s.at)}.json`, api.dev!.exportJson(s.id))} title="이 저장을 JSON 파일로">
+                JSON
+              </button>
               <button className="snap-del" aria-label="지우기" onClick={() => setList(api.dev!.deleteSnapshot(s.id))}>
                 <Icon name="close" size={14} />
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {fileAsk && (
+        <div className="modal-backdrop" onClick={() => setFileAsk(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">이 파일로 되돌릴까요?</div>
+            <p>
+              {fmt(fileAsk.info.at)} 에 저장한 파일
+              <br />
+              <small className="dim">
+                병사 {fileAsk.info.summary.units} · {fileAsk.info.summary.best}탄 · 골드 {fileAsk.info.summary.gold} · 티켓 {fileAsk.info.summary.tickets}
+              </small>
+              <br />
+              <span className="dim">지금 상태는 사라져요 (먼저 저장해 두세요)</span>
+            </p>
+            <div className="row pause-row">
+              <button onClick={() => setFileAsk(null)}>취소</button>
+              <button
+                className="primary inline"
+                onClick={() => {
+                  try {
+                    api.dev!.importJson(fileAsk.text)
+                    location.reload()
+                  } catch (e) {
+                    setFileAsk(null)
+                    void showAlert(e instanceof Error ? e.message : String(e))
+                  }
+                }}
+              >
+                불러오기
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {ask && (
         <div className="modal-backdrop" onClick={() => setAsk(null)}>

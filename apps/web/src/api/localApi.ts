@@ -29,6 +29,29 @@ const SAVE_KEY = 'defense.save.v1'
 const SNAP_KEY = 'defense.devSnapshots.v1'
 const SNAP_MAX = 10
 type StoredSnap = DevSnapshot & { data: { account: string | null; save: string | null } }
+/** JSON 파일 모양 (2026-11-30): 사람이 읽을 수 있게 계정·배치를 객체 그대로 */
+const FILE_APP = 'defense-slime'
+type SnapFile = { app: string; kind: 'devSnapshot'; version: 1; name: string; at: string; summary: DevSnapshot['summary']; data: { account: unknown; save: unknown } }
+const summaryOf = (a: Account): DevSnapshot['summary'] => ({ units: a.units.length, best: a.best, gold: a.gold ?? 0, tickets: Object.values(a.tickets).reduce((n, v) => n + v, 0) })
+const parseOr = (s: string | null) => {
+  try {
+    return s ? (JSON.parse(s) as unknown) : null
+  } catch {
+    return null
+  }
+}
+/** 파일 읽기 + 검사 */
+function readFile(text: string): SnapFile {
+  let f: SnapFile
+  try {
+    f = JSON.parse(text) as SnapFile
+  } catch {
+    throw new ApiError('JSON 파일이 아니에요.')
+  }
+  const acc = f?.data?.account as Partial<Account> | null
+  if (f?.app !== FILE_APP || f.kind !== 'devSnapshot' || !acc || !Array.isArray(acc.units) || typeof acc.tickets !== 'object') throw new ApiError('이 게임의 저장 파일이 아니에요.')
+  return f
+}
 function readSnaps(): StoredSnap[] {
   try {
     return JSON.parse(localStorage.getItem(SNAP_KEY) ?? '[]') as StoredSnap[]
@@ -133,7 +156,7 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
           id: `${Date.now()}`,
           name,
           at: new Date().toISOString(),
-          summary: { units: a.units.length, best: a.best, gold: a.gold ?? 0, tickets: Object.values(a.tickets).reduce((n, v) => n + v, 0) },
+          summary: summaryOf(a),
           data: { account: localStorage.getItem(ACCOUNT_KEY), save: localStorage.getItem(SAVE_KEY) },
         }
         const list = [snap, ...readSnaps()].slice(0, SNAP_MAX)
@@ -148,6 +171,34 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
         if (s.data.save) localStorage.setItem(SAVE_KEY, s.data.save)
         else localStorage.removeItem(SAVE_KEY)
         runs.clear()
+      },
+      exportJson(id) {
+        let name = '지금 상태'
+        let at = new Date().toISOString()
+        let account = localStorage.getItem(ACCOUNT_KEY)
+        let save = localStorage.getItem(SAVE_KEY)
+        if (id) {
+          const s = readSnaps().find((x) => x.id === id)
+          if (!s) throw new ApiError('없는 저장이에요.')
+          ;({ name, at } = s)
+          account = s.data.account
+          save = s.data.save
+        }
+        const acc = parseOr(account) as Account | null
+        const file: SnapFile = { app: FILE_APP, kind: 'devSnapshot', version: 1, name, at, summary: acc ? summaryOf({ ...newAccount(), ...acc }) : { units: 0, best: 0, gold: 0, tickets: 0 }, data: { account: acc, save: parseOr(save) } }
+        return JSON.stringify(file, null, 2)
+      },
+      peekJson(text) {
+        const f = readFile(text)
+        return { id: 'file', name: f.name, at: f.at, summary: summaryOf({ ...newAccount(), ...(f.data.account as Account) }) }
+      },
+      importJson(text) {
+        const f = readFile(text)
+        localStorage.setItem(ACCOUNT_KEY, JSON.stringify(f.data.account))
+        if (f.data.save) localStorage.setItem(SAVE_KEY, JSON.stringify(f.data.save))
+        else localStorage.removeItem(SAVE_KEY)
+        runs.clear()
+        return { id: 'file', name: f.name, at: f.at, summary: summaryOf({ ...newAccount(), ...(f.data.account as Account) }) }
       },
       deleteSnapshot(id) {
         const list = readSnaps().filter((x) => x.id !== id)
