@@ -298,6 +298,102 @@ function blessBeam(res: number): HTMLCanvasElement {
   return cv
 }
 
+/** 사기 충전 범위 그림 (최근 2장, 2026-11-30) — 판 + 여백(PAD) 크기, 바깥 번짐이 여백까지 나가도 되게 */
+const zoneCache = new Map<string, HTMLCanvasElement>()
+onCanvasWipe(() => zoneCache.clear())
+function moraleZone(map: GameMap, cmds: Cell[], res: number): HTMLCanvasElement {
+  const key = `${map.id}|${cmds.map((c) => c.x + ',' + c.y).sort().join(';')}|${res}`
+  const hit = zoneCache.get(key)
+  if (hit) return hit
+  const W = map.width * CELL_PX + PAD * 2
+  const H = map.height * CELL_PX + PAD * 2
+  const cv = document.createElement('canvas')
+  watchCanvas(cv)
+  cv.width = Math.round(W * res)
+  cv.height = Math.round(H * res)
+  const c = cv.getContext('2d')!
+  c.scale(res, res)
+  c.translate(PAD, PAD)
+  const R = MORALE_RADIUS
+  const inZ = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && cmds.some((m) => Math.abs(m.x - x) <= R && Math.abs(m.y - y) <= R)
+  // 1) 안쪽: 총사령관 칸에서 퍼지는 은은한 금빛 (범위 밖으로는 안 나가게 범위 모양으로 자름)
+  c.save()
+  c.beginPath()
+  for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (inZ(x, y)) c.rect(x * CELL_PX, y * CELL_PX, CELL_PX, CELL_PX)
+  c.clip()
+  for (const m of cmds) {
+    const cx = (m.x + 0.5) * CELL_PX
+    const cy = (m.y + 0.5) * CELL_PX
+    const g = c.createRadialGradient(cx, cy, CELL_PX * 0.2, cx, cy, CELL_PX * 1.75)
+    g.addColorStop(0, 'rgba(255,236,150,0.34)')
+    g.addColorStop(0.6, 'rgba(255,214,64,0.16)')
+    g.addColorStop(1, 'rgba(255,200,40,0.26)')
+    c.fillStyle = g
+    c.fillRect(cx - CELL_PX * 2, cy - CELL_PX * 2, CELL_PX * 4, CELL_PX * 4)
+  }
+  c.restore()
+  // 2) 테두리: 범위 밖과 맞닿는 변만 (겹친 총사령관은 하나로 이어짐) — 바깥 번짐 · 짙은 금 · 밝은 금 · 가는 흰 빛줄
+  const edges = new Path2D()
+  for (let y = 0; y < map.height; y++)
+    for (let x = 0; x < map.width; x++) {
+      if (!inZ(x, y)) continue
+      const X = x * CELL_PX
+      const Y = y * CELL_PX
+      if (!inZ(x, y - 1)) (edges.moveTo(X, Y), edges.lineTo(X + CELL_PX, Y))
+      if (!inZ(x, y + 1)) (edges.moveTo(X, Y + CELL_PX), edges.lineTo(X + CELL_PX, Y + CELL_PX))
+      if (!inZ(x - 1, y)) (edges.moveTo(X, Y), edges.lineTo(X, Y + CELL_PX))
+      if (!inZ(x + 1, y)) (edges.moveTo(X + CELL_PX, Y), edges.lineTo(X + CELL_PX, Y + CELL_PX))
+    }
+  c.lineCap = 'round'
+  c.lineJoin = 'round'
+  for (const [w, col] of [
+    [14, 'rgba(255,200,40,0.16)'],
+    [9, 'rgba(255,200,40,0.28)'],
+    [5.5, '#a8740a'],
+    [3.5, '#ffd54f'],
+    [1.2, 'rgba(255,255,230,0.95)'],
+  ] as const) {
+    c.lineWidth = w
+    c.strokeStyle = col
+    c.stroke(edges)
+  }
+  // 3) 바깥으로 튀어나온 모서리마다 반짝이 별 (빛 번짐 + 네 갈래 별)
+  const star = (x: number, y: number, r: number) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, r * 1.9)
+    g.addColorStop(0, 'rgba(255,248,200,0.9)')
+    g.addColorStop(1, 'rgba(255,214,64,0)')
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r * 1.9, 0, Math.PI * 2)
+    c.fill()
+    c.fillStyle = '#fffde7'
+    c.strokeStyle = '#e0a800'
+    c.lineWidth = 1
+    c.beginPath()
+    c.moveTo(x, y - r)
+    c.quadraticCurveTo(x, y, x + r, y)
+    c.quadraticCurveTo(x, y, x, y + r)
+    c.quadraticCurveTo(x, y, x - r, y)
+    c.quadraticCurveTo(x, y, x, y - r)
+    c.closePath()
+    c.fill()
+    c.stroke()
+  }
+  for (let y = 0; y <= map.height; y++)
+    for (let x = 0; x <= map.width; x++) {
+      // 이 꼭짓점을 둘러싼 네 칸 중 범위 안이 딱 1칸이면 바깥 모서리
+      const n = (inZ(x - 1, y - 1) ? 1 : 0) + (inZ(x, y - 1) ? 1 : 0) + (inZ(x - 1, y) ? 1 : 0) + (inZ(x, y) ? 1 : 0)
+      if (n === 1) star(x * CELL_PX, y * CELL_PX, 10)
+    }
+  zoneCache.set(key, cv)
+  while (zoneCache.size > 2) {
+    const k = zoneCache.keys().next().value as string
+    freeCanvas(zoneCache.get(k)!)
+    zoneCache.delete(k)
+  }
+  return cv
+}
+
 /** 사거리 미리 보기 그림 (최근 2장만, 2026-11-30 성능) */
 const rangeCache = new Map<string, HTMLCanvasElement>()
 onCanvasWipe(() => rangeCache.clear())
@@ -465,6 +561,15 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   ctx.drawImage(groundImage(map, mode, CELL_PX, d.res, d.theme, PAD), -PAD, -PAD, map.width * CELL_PX + PAD * 2, map.height * CELL_PX + PAD * 2)
   drawFinishFlag(ctx, map, CELL_PX, d.now)
   drawBlackHole(ctx, map, CELL_PX, d.now)
+
+  // 총사령관 사기 충전 범위 (2026-11-30 사용자): 배치 화면에서만 주변 3×3 에 황금 테두리 + 안쪽 금빛 + 모서리 반짝이.
+  // 멈춘 그림 한 장(자리가 바뀔 때만 새로) — 배치 화면은 바뀔 때만 그려서 움직이는 효과는 안 넣음(성능). 총사령관을 옮기는 중이면 마우스 칸 기준
+  if (!d.sim) {
+    const cmds: Cell[] = []
+    for (const b of onBoard) if (isCommander(cfg, b.u) && !(selected && b.u.id === selected.id && rangeOrigin && rangeOrigin !== selectedCell)) cmds.push({ x: b.x, y: b.y })
+    if (selected && rangeOrigin && rangeOrigin !== selectedCell && isCommander(cfg, selected)) cmds.push(rangeOrigin)
+    if (cmds.length) ctx.drawImage(moraleZone(map, cmds, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2))), -PAD, -PAD, map.width * CELL_PX + PAD * 2, map.height * CELL_PX + PAD * 2)
+  }
 
   // 사거리 미리 보기 (2026-11-28): 풀밭·얼음 어디서나 튀는 진한 분홍 — 공격 닿는 길 칸은 진하게 채우고 테두리, 범위 바깥선은 굵게, 천천히 숨쉬기
   if (rangeOrigin && selected) {
