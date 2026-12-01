@@ -200,6 +200,32 @@ function human(h, p) {
   return out
 }
 
+// 흰색 헬멧 시안: 다른 등급과 복원에 쓸 원본은 위 human()에 보관.
+function whiteRecruit(p) {
+  const T = tinter(p)
+  const uniform = T('#fff4df')
+  const skin = T('#ffd2ad')
+  const leather = T('#826051')
+  let s = ell(39, 84, 7.6, 4, leather) + ell(57, 84, 7.6, 4, leather)
+  s += path('M32,62 Q48,57 64,62 L65,79 Q63,84 51,82 L48,79 L45,82 Q33,84 31,79 Z', uniform)
+  s += path('M32,73 Q48,76 64,73', 'none', { stroke: leather, 'stroke-width': 4 })
+  s += path('M44,72 H52 V78 H44 Z', T('#c5a58a'), { 'stroke-width': 1.5 })
+  s += path('M38,62 L43,68 L48,64 L53,68 L58,62', 'none', { 'stroke-width': 1.8 })
+  s += path('M23,40 Q23,25 48,25 Q73,25 73,40 L73,49 Q71,65 48,66 Q25,65 23,49 Z', skin)
+  s += path('M20,40 Q22,11 48,10 Q74,11 76,40 L70,47 Q62,40 48,40 Q34,40 26,47 Z', T('#fffaf3'))
+  s += path('M20,40 Q48,29 76,40', 'none', { stroke: T('#d9cbc9'), 'stroke-width': 2 })
+  s += path('M29,28 Q34,19 43,17', 'none', { stroke: T('#ffffff'), 'stroke-width': 2.5 })
+  s += circ(48, 22, 5.5, 'none', { stroke: leather, 'stroke-width': 2.7 })
+  s += eyes(p, 37, 59, 49, 1.06)
+  s += ell(30, 55, 4.3, 3, T('#ef8b83'), { 'stroke-width': 0, opacity: 0.8 })
+  s += ell(66, 55, 4.3, 3, T('#ef8b83'), { 'stroke-width': 0, opacity: 0.8 })
+  s += mouth(p, 48, 56, 3.2)
+  s += ell(29, 70, 6, 7, uniform, { transform: 'rotate(15 29 70)' })
+  s += circ(27, 74, 4.4, skin)
+  s += g(armRot(p), ell(67, 69, 5.8, 7.4, uniform) + circ(67, 74, 4.6, skin))
+  return posed(p, s) + (p.fx ?? '')
+}
+
 /** 헬멧 색 6등급 (roster.ts STAT_TIERS) */
 const TIERS = [
   { id: 'unit_t1', name: '흰색 헬멧 (능력치 하)', helmet: '#f5f5f5' },
@@ -673,7 +699,7 @@ export const ALIASES = {}
 /** 모든 개체 목록 */
 export function entities() {
   const list = []
-  for (const t of TIERS) list.push({ id: t.id, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: (p) => human(t, p) })
+  for (const t of TIERS) list.push({ id: t.id, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: t.id === 'unit_t1' ? whiteRecruit : (p) => human(t, p) })
   // 도구 겹 그림: 몸과 같은 모션(대기·공격·얼음) — 얼음 모션에선 게임이 도구를 몸 뒤에 그림
   for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: (p) => toolLayer(kind, p) })
   for (const [kind, acc] of Object.entries(MON_AB_PROPS)) {
