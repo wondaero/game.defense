@@ -1144,7 +1144,8 @@ svg.icon { display: inline-block; vertical-align: -0.2em; flex: none; overflow: 
 
 /* 특수능력 설명 상자: 기본은 넘침 숨김, 3줄 넘을 때만 스크롤 (AbBox 가 .scrolls 를 붙임, 2026-11-29) */
 .ab2-box { overflow-y: hidden; overscroll-behavior: auto; }
-.ab2-box.scrolls { overflow-y: auto; overscroll-behavior: contain; }
+/* 상자 끝까지 내리면 그다음은 목록(전체)이 이어서 스크롤 (2026-12-01 사용자: 특수능력 칸이 많으면 전체 스크롤이 안 내려감 — 예전 contain 은 끝에서도 스크롤을 붙잡았음) */
+.ab2-box.scrolls { overflow-y: auto; overscroll-behavior: auto; }
 
 /* 모두 뽑기 목록: 얼굴 왼쪽 아래 반짝이 표시가 스크롤 상자 가장자리에 잘리지 않게 안쪽 여백 (2026-11-29) */
 .drawn-list { padding-left: 6px; padding-top: 4px; }
