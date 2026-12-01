@@ -63,8 +63,8 @@ const rand = (k: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null; /** 이미 연 10탄 묶음 선물 상자 */ claimed?: readonly number[]; onClaim?: (block: number) => void; /** 최근에 연 탄 — 지도를 열면 이 탄이 가운데 (없으면 다음 할 탄) */ focus?: number | null }) {
-  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero, claimed = [], onClaim, focus } = props
+export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null; /** 이미 연 10탄 묶음 선물 상자 */ claimed?: readonly number[]; onClaim?: (block: number) => void; /** 최근에 연 탄 — 지도를 열면 이 탄이 가운데 (없으면 다음 할 탄) */ focus?: number | null; lastPlayed?: number | null }) {
+  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero, claimed = [], onClaim, focus, lastPlayed } = props
   const boxRef = useRef<HTMLDivElement>(null)
   // 지도 폭 (2026-11-29): 넓은 화면일수록 길 양옆에 풍경을 더 많이 — 좁으면 덜 (가로 스크롤 없이)
   const [boxW, setBoxW] = useState(360)
@@ -178,22 +178,28 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
                   ))}
                 </span>
               )}
-              {/* 우주 맵 (2026-11-30): 큰 별 몇 개가 반짝 (보일 때만, opacity·transform 만) */}
+              {/* 우주 맵 (2026-11-30): 정적인 배경 별 사이로 큰 별 세 개가 반짝 (보일 때만, opacity·transform 만) */}
               {chapterTheme(c) === 'space' && (
-                <span className="twinkle" aria-hidden>
-                  {Array.from({ length: 6 }, (_, k) => (
-                    <i
+                <span
+                  className="twinkle"
+                  aria-hidden
+                  style={{
+                    animationDuration: `${2.4 + rand(c * 19) * 1.6}s`,
+                    animationDelay: `${-rand(c * 11 + 2) * 4}s`,
+                  }}
+                >
+                  {Array.from({ length: 3 }, (_, k) => (
+                    <svg
+                      viewBox="0 0 16 16"
                       key={k}
                       style={{
                         left: `${3 + rand(c * 41 + k) * 94}%`,
                         top: `${5 + rand(c * 23 + k + 4) * 90}%`,
-                        animationDuration: `${1.6 + rand(c * 19 + k) * 2.4}s`,
-                        animationDelay: `${-rand(c * 11 + k + 2) * 4}s`,
-                        fontSize: `${8 + Math.floor(rand(c * 9 + k + 1) * 9)}px`,
+                        width: `${11 + Math.floor(rand(c * 9 + k + 1) * 6)}px`,
                       }}
                     >
-                      ✦
-                    </i>
+                      <path d="M8 0 Q9 7 16 8 Q9 9 8 16 Q7 9 0 8 Q7 7 8 0Z" />
+                    </svg>
                   ))}
                 </span>
               )}
@@ -308,9 +314,11 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const side = u - (U_MIN + U_MAX) / 2 >= 0 ? -1 : 1
           const x = side * (((U_MAX - U_MIN) / 2) * DX + 6)
           return (
-            <button key={`gift${b}`} className="gift-box" style={{ left: `calc(50% + ${x.toFixed(1)}px)`, top: nodeY(pos(to)) - 6, zIndex: count + 20 }} onClick={() => onClaim?.(b)} title={`${b * 10 + 1}~${to}탄 ★★★ 선물`}>
+            <button key={`gift${b}`} className="gift-box" style={{ left: `calc(50% + ${x.toFixed(1)}px)`, top: nodeY(pos(to)) - 6, zIndex: count + 20 }} onClick={() => onClaim?.(b)} title={`${b * 10 + 1}~${to}탄 별 3개 선물`}>
               <Icon name="gift" />
-              <small>★★★</small>
+              <small className="gift-stars" aria-hidden="true">
+                {[1, 2, 3].map((k) => <Icon key={k} name="star" size="1em" />)}
+              </small>
             </button>
           )
         })}
@@ -322,7 +330,9 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const locked = n > maxOpen
           const inf = n > LAST_NORMAL_STAGE
           const theme = stageTheme(n)
-          const cls = ['node', theme !== 'grass' && theme, n === focus && !(n === current && !cleared) && 'recent', inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
+          const recentlyPlayed = n === lastPlayed && !locked
+          const recentlyOpened = n === focus && !locked && !(n === current && !cleared)
+          const cls = ['node', theme !== 'grass' && theme, (recentlyPlayed || recentlyOpened) && 'recent', inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
           return (
             <button
               key={n}
@@ -340,8 +350,11 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
               {/* '도전!' 꼬리표는 뺌 (2026-11-29 사용자) — 떠 있는 발판 + 병사로 충분 */}
               {/* 지금 탄 발판 위에 우리 병사가 서서 숨 쉼 (지나간 탄엔 없음) */}
               {n === current && !cleared && !locked && hero && <StageHero body={hero.body} tool={hero.tool} />}
-              {/* 최근에 연 탄 표시 (2026-11-30 사용자): 지도를 열면 이 탄으로 스크롤 + 옆(길 바깥쪽)에 "최근" 꼬리표 — 위에 두면 위 발판 숫자를 가려서. 병사가 서 있는 지금 탄이면 병사로 충분해서 안 붙임 */}
-              {n === focus && !(n === current && !cleared) && <span className={`recent-tag ${recentSide(n)}`}>최근</span>}
+              {(recentlyPlayed || recentlyOpened) && (
+                <span className={`recent-tag ${recentSide(n)}${recentlyPlayed ? ' played' : ''}`}>
+                  {recentlyPlayed ? '최근 플레이' : '최근 열람'}
+                </span>
+              )}
               <span className="num">
                 {/* 왕관은 숫자에 붙임 → 별이 있든 없든 숫자와 왕관 사이가 늘 같음 (2026-11-29) */}
                 {boss && <span className="crown">
@@ -351,9 +364,9 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
                 {stageShort(n)}
               </span>
               {cleared && (
-                <span className="node-stars">
+                <span className="node-stars" aria-label={`별 ${stars[n] ?? 1}개`}>
                   {[1, 2, 3].map((k) => (
-                    <i key={k} className={k <= (stars[n] ?? 1) ? 'on' : ''}>★</i>
+                    <i key={k} className={k <= (stars[n] ?? 1) ? 'on' : ''}><Icon name="star" size="1em" /></i>
                   ))}
                 </span>
               )}

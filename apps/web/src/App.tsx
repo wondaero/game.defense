@@ -86,6 +86,8 @@ type Screen = 'select' | 'prepare' | 'play' | 'result' | 'bench'
 interface Save {
   /** 최근에 연 탄 (지도를 열면 여기로 스크롤, 2026-11-30) */
   lastStage?: number
+  /** 실제로 전투에 들어간 마지막 탄 */
+  lastPlayedStage?: number
   rosterSeed: string
   placementsByMap: Record<string, Placements>
   unlockAll: boolean
@@ -901,6 +903,7 @@ export function App() {
     setLeaked(0)
     setSelectedId(null)
     setPaused(false)
+    setSave((sv) => (sv.lastPlayedStage === stageNo ? sv : { ...sv, lastPlayedStage: stageNo }))
     live.current.screen = 'play'
     setScreen('play')
   }
@@ -1106,6 +1109,7 @@ export function App() {
             hero={heroLook}
             claimed={account?.perfectBlocks ?? []}
             focus={save.lastStage ?? null}
+            lastPlayed={save.lastPlayedStage ?? null}
             onClaim={(block) =>
               void api
                 .barracks({ type: 'claimPerfect', block })
@@ -1292,7 +1296,7 @@ export function App() {
                 </label>
                 <button onClick={() => void showConfirm({ title: '스테이지 기록 지우기', message: '최고 기록 · 별 · 선물 상자 기록을 모두 지울까요?\n다시 깨면 처음 깬 것(뉴클리어)으로 쳐요.\n병사 · 티켓 · 골드는 그대로예요.', ok: '지우기', danger: true }).then((y) => {
                   if (!y) return
-                  setSave({ ...save, lastStage: undefined })
+                  setSave((sv) => ({ ...sv, lastStage: undefined, lastPlayedStage: undefined }))
                   void api.dev?.resetStages().then(setAccount)
                 })}>스테이지 기록 지우기</button>
                 <button onClick={previewUpdate}>새 버전 안내 미리 보기</button>
