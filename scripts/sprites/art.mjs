@@ -405,34 +405,26 @@ export const unitStrike = {
 // 오른쪽을 보고 그림. 소품은 겹 3개: back(몸 뒤) · face(몸 위, 눈 아래) · front(맨 앞)
 // p.phase = 걷기 프레임 번호(0~5) → 날개·망토·목도리가 흔들림
 function slimeBody(color, T) {
-  // 모찌 윤곽과 발밑 기준은 유지하면서 둥근 윗면과 얕은 밑면을 그린다.
-  return path('M30,88 C15,88 9.5,82 9.5,71 C9.5,56 26,36 48,36 C70,36 86.5,56 86.5,71 C86.5,82 81,88 66,88 Q48,89 30,88 Z', T(color)) +
-    path('M15,76 Q24,84 48,84 Q72,84 81,76 Q78,87 66,87 H30 Q18,87 15,76 Z', T(mix(color, OUT, 0.13)), { 'stroke-width': 0 }) +
-    path('M24,54 Q30,46 40,43', 'none', { stroke: T('#ffffff'), 'stroke-width': 3.2, opacity: 0.62 })
+  return path('M29,88 C14,88 9,82 9,72 C9,55 25,33 48,33 C71,33 87,55 87,72 C87,82 82,88 67,88 Q48,90 29,88 Z', T(color)) +
+    path('M14,77 Q24,85 48,85 Q72,85 82,77 Q78,88 66,88 H30 Q18,88 14,77 Z', T(mix(color, OUT, 0.10)), { 'stroke-width': 0 }) +
+    ell(29, 48, 6, 2.8, T('#ffffff'), { transform: 'rotate(-36 29 48)', 'stroke-width': 0, opacity: 0.94 })
 }
 
 function slimeFace(p, T) {
   const eye = p.eyes && p.eyes !== 'open'
-    ? eyes(p, 53, 69, 60, 0.9)
-    : circ(53, 60, 2.9, T(OUT), { 'stroke-width': 0 }) + circ(69, 60, 2.9, T(OUT), { 'stroke-width': 0 })
-  return eye +
-    ell(47, 66, 3.3, 1.5, T('#ff9f9a'), { 'stroke-width': 0, opacity: 0.42 }) +
-    ell(75, 66, 3.3, 1.5, T('#ff9f9a'), { 'stroke-width': 0, opacity: 0.42 }) +
-    mouth(p, 62, 69, 3.7)
+    ? eyes(p, 38, 61, 62, 0.9)
+    : circ(38, 62, 3.2, T(OUT), { 'stroke-width': 0 }) + circ(61, 62, 3.2, T(OUT), { 'stroke-width': 0 })
+  return eye + mouth(p, 50, 69, 3.7)
 }
 
 /** 소품 그리기. T = 물들이기(맞음·얼음) */
 const ACCESSORIES = {
   plain: () => ({}),
   cape: (p, T) => {
-    const c = '#7b1fa2'
-    // 몸 왼쪽(등)을 덮고 펄럭이는 망토. 프레임 밖(x<4)으로 안 나가게
     const f = [0, 1, 2, 1, 0, -1][p.phase ?? 0]
     return {
-      face:
-        path(`M48,43 Q26,48 ${7 - f},${86 - f} L40,88 Q34,66 52,45 Z`, T(c)) +
-        path(`M44,52 Q30,64 ${16 - f},84`, 'none', { stroke: T(mix(c, '#000000', 0.3)), 'stroke-width': 1.8 }),
-      front: circ(49, 45, 3.5, T('#ffca28')),
+      face: path(`M18,56 Q10,56 11,64 L${4 - f},86 Q25,87 48,72 Q67,86 ${92 + f},87 L85,63 Q86,56 78,56 Q74,66 48,68 Q25,66 18,56Z`, T('#794989')),
+      front: circ(48, 72, 6, T('#ffd05b')),
     }
   },
   hat: (p, T) => ({
@@ -443,17 +435,18 @@ const ACCESSORIES = {
   }),
   helmet: (p, T) => ({
     front:
-      path('M17,54 Q17,27 48,25 Q79,27 80,54 Z', T('#cfd8dc')) +
-      `<rect x="15" y="49" width="67" height="7" rx="3" fill="${T('#90a4ae')}" stroke="${OUT}" stroke-width="${SW}"/>` +
-      path('M48,25 L48,16', 'none', { stroke: T('#e53935'), 'stroke-width': 5 }) +
-      circ(28, 52, 1.6, OUT, { 'stroke-width': 0 }) +
-      circ(68, 52, 1.6, OUT, { 'stroke-width': 0 }),
+      path('M20,33 Q11,40 9,52 Q16,60 25,55 L34,38Z', T('#575469')) +
+      path('M70,38 L77,55 Q86,58 90,49 Q87,39 78,33Z', T('#575469')) +
+      path('M19,34 Q21,19 35,16 L48,12 Q57,11 70,18 Q79,23 80,35 L54,48 Q48,50 43,47Z', T('#68677d')) +
+      ell(36, 24, 7, 2.6, T('#f6f6ff'), { transform: 'rotate(-28 36 24)', 'stroke-width': 0 }),
   }),
   backpack: (p, T) => ({
     back:
-      `<rect x="3" y="48" width="21" height="30" rx="6" fill="${T('#6d4c41')}" stroke="${OUT}" stroke-width="${SW}"/>` +
-      path('M3,58 L24,58', 'none', { 'stroke-width': 2 }),
-    face: path('M24,50 Q40,58 44,84', 'none', { stroke: T('#4e342e'), 'stroke-width': 4 }),
+      path('M5,48 V45 Q5,40 10,40 H15 Q20,40 20,46', 'none', { stroke: T('#65422f'), 'stroke-width': 3 }) +
+      path('M1,48 Q4,44 13,44 H22 Q28,44 30,53 L29,76 Q28,82 22,82 H5 Q-2,81 -2,74 V56 Q-2,51 1,48Z', T('#a77750')) +
+      path('M-2,55 Q-1,47 8,46 H18 Q22,49 22,56 Q15,61 7,60 Q1,59 -2,55Z', T('#d6a572')) +
+      path('M1,67 Q6,63 12,66 L13,75 Q8,79 2,76Z', T('#bf8d61'), { 'stroke-width': 1.7 }) +
+      path('M5,58 V63', 'none', { stroke: T('#f6d28a'), 'stroke-width': 2.2 }),
   }),
   armor: (p, T) => ({
     face:
@@ -464,12 +457,9 @@ const ACCESSORIES = {
       circ(68, 81, 1.6, OUT, { 'stroke-width': 0 }),
   }),
   wings: (p, T) => {
-    const f = (p.phase ?? 0) % 2
-    return {
-      back:
-        ell(26, 40 - f * 4, 17, 9, T('#ffffff'), { transform: `rotate(${-30 - f * 20} 34 50)` }) +
-        ell(34, 30 - f * 4, 15, 8, T('#e3f2fd'), { transform: `rotate(${-60 - f * 20} 40 46)` }),
-    }
+    const f = [0, 3, 5, 3, 0, -2][p.phase ?? 0]
+    const wing = path('M25,49 Q13,48 11,42 Q4,40 7,35 Q0,31 5,25 Q11,19 26,30 L39,43Z', T('#fffaf7'))
+    return { back: g(`rotate(${f} 27 44)`, wing) + g(`translate(96 0) scale(-1 1) rotate(${f} 27 44)`, wing) }
   },
   ribbon: (p, T) => ({
     front: path('M38,40 L24,30 L26,48 Z', T('#e91e63')) + path('M38,40 L52,28 L54,46 Z', T('#e91e63')) + circ(38, 40, 4.5, T('#f06292')),
@@ -543,13 +533,13 @@ const ACCESSORIES = {
   }),
   // 눈꽃 삔 (2026-11-30 사용자: 얼리기 슬라임) — 몸 왼쪽(뒤쪽) 위에 꽂은 육각 눈꽃 (투구·모자를 써도 보이고, 앞쪽 부채와 안 겹치는 자리)
   snowpin: (p, T) => {
-    const cx = 25
-    const cy = 52
+    const cx = 18
+    const cy = 72
     let arms = ''
     for (let k = 0; k < 6; k++) {
       const a = (Math.PI * k) / 3
-      const x = cx + Math.cos(a) * 9
-      const y = cy + Math.sin(a) * 9
+      const x = cx + Math.cos(a) * 11
+      const y = cy + Math.sin(a) * 11
       const bx = cx + Math.cos(a) * 5.5
       const by = cy + Math.sin(a) * 5.5
       const l = a + 0.9
@@ -580,39 +570,22 @@ const ACCESSORIES = {
   skateboard: (p, T) => {
     const tilt = [0, -2, -3, -2, 0, 1][p.phase ?? 0]
     return {
-      back: path('M14,56 L4,54 M14,64 L3,64 M16,72 L6,74', 'none', { stroke: T('#ffffff'), 'stroke-width': 2.5, opacity: 0.8 }),
       front: g(
         `rotate(${tilt} 48 90)`,
-        `<rect x="10" y="86" width="76" height="6" rx="3" fill="${T('#ef6c00')}" stroke="${OUT}" stroke-width="${SW}"/>` +
-          path('M20,89 L76,89', 'none', { stroke: T('#ffcc80'), 'stroke-width': 1.5 }) +
-          circ(24, 96, 3.8, T('#455a64')) +
-          circ(72, 96, 3.8, T('#455a64')),
+        circ(23, 96, 4.2, T('#444353')) + circ(73, 96, 4.2, T('#444353')) +
+          circ(23, 96, 1.5, T('#fcdf8b'), { 'stroke-width': 0 }) +
+          circ(73, 96, 1.5, T('#fcdf8b'), { 'stroke-width': 0 }) +
+          path('M6,84 Q12,88 22,88 H73 Q83,88 90,81 Q93,89 82,93 H17 Q8,93 6,84Z', T('#2ba995')) +
+          path('M20,89 H75', 'none', { stroke: T('#a1f3d0'), 'stroke-width': 1.5 }),
       ),
     }
   },
-  // 보스 모자: 높은 모자 앞에 "BOSS" (글꼴 없이 선으로 그림 — 다른 컴퓨터에서도 같게)
   kingHat: (p, T, ctx) => {
-    // 투구 위에 쓰면 12 만큼 위로
-    const up = ctx?.acc.includes('helmet') ? 12 : 0
-    const x = 48
-    const y = 23 - up
-    const ink = { stroke: T('#ffe082'), 'stroke-width': 1.8, fill: 'none' }
-    // "BOSS" (2026-11-28, 예전 "왕"): 글자 하나 폭 6, 간격 1.6, 높이 11
-    const t = y - 8
-    const btm = y + 3
-    const m = (t + btm) / 2
-    const L = (i) => 48 - (4 * 6 + 3 * 1.6) / 2 + i * 7.6
-    const letterB = (l) => path(`M${l},${t} L${l},${btm} M${l},${t} L${l + 3.4},${t} Q${l + 5.8},${t} ${l + 5.8},${t + 2.7} Q${l + 5.8},${m} ${l + 3.4},${m} L${l},${m} M${l + 3.4},${m} Q${l + 6.2},${m} ${l + 6.2},${m + 2.8} Q${l + 6.2},${btm} ${l + 3.4},${btm} L${l},${btm}`, 'none', ink)
-    const letterO = (l) => ell(l + 3, m, 3, 5.5, 'none', ink)
-    const letterS = (l) => path(`M${l + 5.6},${t + 1.4} Q${l + 4.6},${t} ${l + 3},${t} Q${l + 0.3},${t} ${l + 0.3},${t + 2.6} Q${l + 0.3},${m} ${l + 3},${m} Q${l + 5.8},${m} ${l + 5.8},${m + 2.7} Q${l + 5.8},${btm} ${l + 3},${btm} Q${l + 1},${btm} ${l + 0.2},${btm - 1.4}`, 'none', ink)
-    const wang = letterB(L(0)) + letterO(L(1)) + letterS(L(2)) + letterS(L(3))
+    const up = ctx?.acc.includes('helmet') ? 23 : 0
     return {
-      front:
-        ell(48, 41 - up, 25, 5.5, T('#1a237e')) +
-        `<rect x="30" y="${6 - up}" width="36" height="35" rx="5" fill="${T('#283593')}" stroke="${OUT}" stroke-width="${SW}"/>` +
-        `<rect x="30" y="${31 - up}" width="36" height="6" fill="${T('#ffc107')}" stroke="${OUT}" stroke-width="1.5"/>` +
-        // 게임이 좌우로 뒤집어 그릴 때 쓰는 그림(_m)은 글자만 미리 뒤집어 둠 → 화면에선 늘 바른 "BOSS"
-        (ctx?.mirrorText ? `<g transform="matrix(-1 0 0 1 96 0)">${wang}</g>` : wang),
+      front: g(`translate(0 ${-up})`,
+        path('M23,38 L18,23 Q17,19 22,18 L28,17 Q32,16 35,23 L42,15 Q48,7 54,15 L61,23 Q64,16 68,17 L74,18 Q79,19 78,23 L73,38 Q48,33 23,38Z', T('#ffd05a')) +
+        path('M48,17 L55,24 L48,31 L41,24Z', T('#ef6285'))),
     }
   },
   plume: (p, T, ctx) => {
@@ -635,7 +608,7 @@ const ACCESSORIES = {
 /** 소품을 입은 슬라임 한 장 */
 function dressedSlime(p, m) {
   const T = tinter(p)
-  const ctx = { acc: m.acc, mirrorText: m.mirrorText }
+  const ctx = { acc: m.acc }
   const parts = m.acc.map((a) => ACCESSORIES[a](p, T, ctx))
   const layer = (k) => parts.map((x) => x[k] ?? '').join('')
   return layer('back') + slimeBody(m.body, T) + layer('face') + slimeFace(p, T) + layer('front')
@@ -708,28 +681,27 @@ function monsterMotions(extraWalk) {
  * 몸 색은 packages/defense/src/stages.ts 의 MONSTER_BASES 와 같게
  */
 /** 소품 겹치는 순서 (뒤 → 앞) */
-const ACC_ORDER = ['cape', 'backpack', 'armor', 'sneakers', 'skateboard', 'hat', 'helmet', 'crown', 'kingHat', 'plume']
-const TRAIT_ACC = { hp: 'backpack', armor: 'helmet', agi: 'hat', spd: 'skateboard' }
+const ACC_ORDER = ['wings', 'cape', 'backpack', 'armor', 'sneakers', 'skateboard', 'hat', 'helmet', 'crown', 'kingHat', 'plume']
+const TRAIT_ACC = { hp: 'backpack', armor: 'helmet', agi: 'cape' }
 const GAME_MONSTERS = {
-  normal: { name: '보통', body: '#7cb342', traits: [] },
+  normal: { name: '보통', body: '#b3db65', traits: [] },
   hp: { name: '튼튼이 (체력)', body: '#a1887f', traits: ['hp'] },
-  armor: { name: '단단이 (방어)', body: '#90a4ae', traits: ['armor'] },
-  agi: { name: '날렵이 (민첩)', body: '#4db6ac', traits: ['agi'] },
-  spd: { name: '날쌘돌이 (속도)', body: '#ffd54f', traits: ['spd'] },
+  armor: { name: '단단이 (방어)', body: '#b9bbc7', traits: ['armor'] },
+  agi: { name: '날렵이 (민첩)', body: '#bf96da', traits: ['agi'] },
+  spd: { name: '날쌘돌이 (속도)', body: '#81d2ff', traits: ['spd'] },
   hp_armor: { name: '철벽이 (체력·방어)', body: '#78909c', traits: ['hp', 'armor'] },
   hp_agi: { name: '끈질이 (체력·민첩)', body: '#81c784', traits: ['hp', 'agi'] },
   hp_spd: { name: '돌진이 (체력·속도)', body: '#ff8a65', traits: ['hp', 'spd'] },
   armor_agi: { name: '방패꾼 (방어·민첩)', body: '#9575cd', traits: ['armor', 'agi'] },
   armor_spd: { name: '기사 (방어·속도)', body: '#64b5f6', traits: ['armor', 'spd'] },
   agi_spd: { name: '바람이 (민첩·속도)', body: '#f06292', traits: ['agi', 'spd'] },
-  boss: { name: '보스 (왕 모자)', body: '#e53935', traits: [], extra: ['kingHat'] }, // 2026-11-30 사용자: 망토 뺌 (모자만)
+  boss: { name: '보스 (왕관)', body: '#fa78ab', traits: [], extra: ['kingHat'] }, // 2026-11-30 사용자: 망토 뺌 (모자만)
 }
-/** 특성 → 입을 소품. 머리(투구·왕 모자)를 쓰면 민첩은 깃털 모자 대신 깃털 장식 */
+/** 특성에 맞는 소품을 뒤에서 앞으로 겹친다. */
 function accFor(traits, extra = []) {
-  const acc = [...traits.map((t) => TRAIT_ACC[t]), ...extra]
-  const headTaken = acc.includes('helmet') || acc.includes('kingHat')
-  const out = acc.map((a) => (a === 'hat' && headTaken ? 'plume' : a))
-  return [...new Set(out)].sort((x, y) => ACC_ORDER.indexOf(x) - ACC_ORDER.indexOf(y))
+  const speedProp = traits.includes('hp') ? 'skateboard' : 'wings'
+  return [...traits.map((trait) => trait === 'spd' ? speedProp : TRAIT_ACC[trait]), ...extra]
+    .sort((a, b) => ACC_ORDER.indexOf(a) - ACC_ORDER.indexOf(b))
 }
 
 /** 보스: 탄마다 섞는 특성(3개 이상)에 따라 그림이 다름 → 조합마다 한 장 (mon_boss_hp_armor_agi 등) */
@@ -747,20 +719,20 @@ const MONSTERS = Object.fromEntries([
   ...Object.entries(GAME_MONSTERS).map(([id, m]) => [`mon_${id}`, { name: m.name, body: m.body, acc: accFor(m.traits, m.extra) }]),
   ...BOSS_COMBOS.map((c) => [
     `mon_boss_${c.join('_')}`,
-    { name: `보스 (${c.map((t) => TRAIT_KO[t]).join('·')})`, body: '#e53935', acc: accFor(c, ['kingHat']) },
+    { name: `보스 (${c.map((t) => TRAIT_KO[t]).join('·')})`, body: '#fa78ab', acc: accFor(c, ['kingHat']) },
   ]),
 ])
 void TRAIT_ORDER
-// 왕 모자를 쓴 그림은 "글자만 뒤집은" 짝(_m)도 만듦 (왼쪽으로 갈 때 사용)
-for (const [id, m] of Object.entries(MONSTERS)) if (m.acc.includes('kingHat')) MONSTERS[`${id}_m`] = { ...m, name: `${m.name} (왼쪽용)`, mirrorText: true }
+// 왼쪽 보스 시트 ID는 기존 호출과 호환되도록 유지한다.
+for (const [id, m] of Object.entries(MONSTERS)) if (m.acc.includes('kingHat')) MONSTERS[`${id}_m`] = { ...m, name: `${m.name} (왼쪽용)` }
 
 /** 몬스터 능력용 소품 시안 (아직 게임엔 안 씀 — "능력자" 표시용 후보) */
 const ACC_SAMPLES = {
-  acc_snowpin: { name: '[사용] 눈꽃 삔 — 얼리기', body: '#b3e5fc', acc: ['snowpin'] },
+  acc_snowpin: { name: '[사용] 눈꽃 삔 — 얼리기', body: '#ffae63', acc: ['snowpin'] },
   acc_scarf: { name: '[대기] 목도리', body: '#b3e5fc', acc: ['scarf'] },
   acc_flower: { name: '[대기] 꽃 머리핀 — 완전 회복', body: '#c5e1a5', acc: ['flower'] },
   acc_mushroom: { name: '[대기] 버섯 모자 — 전체 회복', body: '#ffe0b2', acc: ['mushroom'] },
-  acc_wings: { name: '[대기] 날개 — 질주', body: '#fff176', acc: ['wings'] },
+  acc_wings: { name: '[사용] 날개 — 속도', body: '#fff176', acc: ['wings'] },
   acc_spring: { name: '[대기] 스프링 — 순간이동', body: '#9ccc65', acc: ['spring'] },
   acc_halo: { name: '[사용] 천사 고리 — 무적', body: '#e1bee7', acc: ['halo'] },
   acc_fan: { name: '[사용] 부채 — 날려 보내기', body: '#81d4fa', acc: ['fan'] },

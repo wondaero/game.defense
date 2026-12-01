@@ -197,43 +197,52 @@ export function portalSwirl(ctx: CanvasRenderingContext2D, x: number, y: number,
 
 /** 머리(쓴 것 포함) 꼭대기 높이 (몸 크기 비율, 발밑에서 위로): 맨머리 · 투구/깃털 모자 · 왕 모자 · 투구 위 왕 모자 */
 export function headTop(spec: { id: string; traits: readonly string[] }): number {
-  if (spec.id === 'boss') return spec.traits.includes('armor') ? 0.98 : 0.86
-  return spec.traits.includes('armor') ? 0.76 : spec.traits.includes('agi') ? 0.67 : 0.53
+  if (spec.id === 'boss') return spec.traits.includes('armor') ? 1.04 : 0.80
+  return spec.traits.includes('armor') ? 0.79 : 0.57
 }
 /** 경광등 높이 (몸 크기 비율) */
 const SIREN_H = 0.2
-/** 사이렌 경광등: baseY = 받침 바닥(머리 꼭대기). 꺼져 있으면 어두운 빨강, 켜지면 빨강·파랑으로 번쩍 + 빛 */
+/** 사이렌 경광등. 발동하면 빨강·파랑이 번갈아 켜지고 작은 빛살이 보인다. */
 export function drawSirenLamp(ctx: CanvasRenderingContext2D, x: number, baseY: number, size: number, on: boolean, now: number) {
   const red = Math.floor(now / 120) % 2 === 0
-  const bh = size * 0.05
-  const ly = baseY - bh - size * 0.075 // 불(돔) 가운데
-  if (on) {
-    ctx.fillStyle = red ? 'rgba(255,82,82,0.35)' : 'rgba(68,138,255,0.35)'
-    ctx.beginPath()
-    ctx.arc(x, ly, size * 0.3, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.strokeStyle = '#3f3123'
-  ctx.lineWidth = 1.5
-  // 받침
-  ctx.fillStyle = '#455a64'
+  const lampColor = red ? '#ff5971' : '#5a9cff'
+  const baseH = size * 0.05
+  const domeH = size * 0.15
+  const domeBottom = baseY - baseH
+  const domeTop = domeBottom - domeH
+
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = Math.max(1, size * 0.032)
+  ctx.strokeStyle = '#2a2230'
+  ctx.fillStyle = on ? lampColor : '#ce5c6e'
   ctx.beginPath()
-  ctx.roundRect(x - size * 0.13, baseY - bh, size * 0.26, bh, 2)
+  ctx.roundRect(x - size * 0.11, domeTop, size * 0.22, domeH, [domeH * 0.7, domeH * 0.7, 0, 0])
   ctx.fill()
   ctx.stroke()
-  // 돔 (꺼지면 어두운 빨강)
-  ctx.fillStyle = on ? (red ? '#ff1744' : '#2979ff') : '#8e3b3b'
+
+  ctx.fillStyle = '#60556a'
   ctx.beginPath()
-  ctx.roundRect(x - size * 0.1, baseY - bh - size * 0.15, size * 0.2, size * 0.15, [size * 0.08, size * 0.08, 0, 0])
+  ctx.roundRect(x - size * 0.14, domeBottom, size * 0.28, baseH, baseH / 2)
   ctx.fill()
   ctx.stroke()
+
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = '#ffe4e9'
+  ctx.beginPath()
+  ctx.moveTo(x - size * 0.055, domeTop + size * 0.06)
+  ctx.lineTo(x - size * 0.025, domeTop + size * 0.037)
+  ctx.stroke()
   if (on) {
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'
+    ctx.strokeStyle = lampColor
     ctx.beginPath()
-    ctx.arc(x - size * 0.04, ly - size * 0.02, size * 0.025, 0, Math.PI * 2)
-    ctx.fill()
+    for (const side of [-1, 1]) {
+      ctx.moveTo(x + side * size * 0.17, domeTop + size * 0.05)
+      ctx.lineTo(x + side * size * 0.23, domeTop + size * 0.018)
+    }
+    ctx.stroke()
   }
-  ctx.lineWidth = 1
+  ctx.restore()
 }
 
 /** 배치 중: 이 자리에 선 병사가 받는 사기 충전 (사령관 자신은 늘 · 옮기는 병사의 옛 자리는 빼고 · 겹치면 센 것 하나: 전설 +2, 나머지 +1) */
@@ -490,7 +499,7 @@ export const MON_AB_PROPS = ['invincible', 'scatter', 'freeze'] as const
 /** 천사 고리를 올릴 높이 (몸 크기 비율): 보스 왕 모자(투구 위면 더) · 투구·깃털 모자 */
 function haloLift(spec: { id: string; traits: readonly string[] }): number {
   if (spec.id === 'boss') return spec.traits.includes('armor') ? 0.42 : 0.28
-  return spec.traits.includes('armor') || spec.traits.includes('agi') ? 0.12 : 0
+  return spec.traits.includes('armor') ? 0.16 : 0
 }
 
 /**
