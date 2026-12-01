@@ -946,14 +946,16 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 아군 전체 레벨업 중엔 캐릭이 커짐: +1 = 1.1배 · +2 = 1.2배 · +3 = 1.3배 (여러 개면 가장 높은 것) — 글자 대신 (2026-11-27)
     // 전설은 1.2배 (2026-12-01 사용자)
     const size = unitDrawSize(u, levelScale)
-    if (frozen && look.tool) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
+    // 유리 가면은 빙결 중에도 얼음 앞에서 보이게 한다.
+    const toolBehindIce = frozen && look.tool !== 'tool_ghost'
+    if (toolBehindIce && look.tool) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
     const bodySprite = frozen ? look.frozenBody : look.body
     // 깍두기(spec 24): 몸만 반투명 (소품 유리 가면은 그대로, 얼었을 땐 얼음이 보이게 그대로) — 불투명도 0.6 은 GPT 시안 추천값
     const ghost = u.ability?.kind === 'ghost' && !frozen
     if (ghost) ctx.globalAlpha = GHOST_BODY_ALPHA
     const drawn = drawSprite(ctx, bodySprite, motion, t, cx, foot, size)
     if (ghost) ctx.globalAlpha = 1
-    if (!frozen && look.tool && drawn) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
+    if (!toolBehindIce && look.tool && drawn) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
     // 그림을 준비하는 잠깐은 그냥 안 그림 (곧 나옴). 그림 자체가 없거나 1.5초 넘게 못 그리면 동그라미로 대신 (병사가 안 보이는 일 없게, 2026-11-30)
     if (!drawn && (spriteMissing(bodySprite) || spriteWaitMs(bodySprite) > 1500)) {
       ctx.fillStyle = look.color
