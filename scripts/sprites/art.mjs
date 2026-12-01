@@ -89,8 +89,17 @@ function mouth(p, x, y, w = 4) {
 const tinter = (p) => (c) => (p.tint ? mix(c, p.tint[0], p.tint[1]) : c)
 
 const SKIN = '#ffe0bd'
-/** 오른팔(공격하는 팔)의 회전: 도구도 같은 회전으로 그려서 손에 붙어 다님 */
-const armRot = (p) => `rotate(${4 - (p.armUp ?? 0) * 115} 61 61)`
+// 화면 오른쪽 손은 소품을 들고, 반대쪽 손은 공격한다.
+const HOLD = { elbow: [65, 68], hand: [70, 73], angle: 15 }
+function drawArm(arm, T) {
+  const { elbow: [ex, ey], hand: [hx, hy] } = arm
+  const forearm = `M61,61 L${ex},${ey} L${hx},${hy}`
+  const sleeve = `M61,61 L${ex},${ey}`
+  return path(forearm, 'none', { 'stroke-width': 9 }) +
+    path(forearm, 'none', { stroke: T(SKIN), 'stroke-width': 5.2 }) +
+    path(sleeve, 'none', { stroke: T('#f4eee9'), 'stroke-width': 5.2 }) +
+    circ(hx, hy, 4.2, T(SKIN), { 'stroke-width': 1.9 })
+}
 
 /**
  * 선글라스 (2026-11-29, 사용자 참고 그림): 큼직한 둥근 검은 렌즈 두 알 — 위는 검정, 아래로 갈수록 짙은 갈색 그라데이션,
@@ -145,10 +154,8 @@ function human(h, p) {
   }
   // 초록 시안의 길쭉한 흰 군복과 단순한 허리띠. 오른손 끝은 도구 좌표와 맞춘다.
   s += ell(40, 85, 7, 4, T('#694536')) + ell(56, 85, 7, 4, T('#694536'))
-  const sleeve = path('M58,57 Q63,55 66,62 L71,72 Q73,77 68,79 Q64,80 62,75 L57,65 Q55,60 58,57 Z', T(SKIN)) +
-    path('M58,57 Q63,55 66,62 L67,65 Q63,68 59,68 L57,65 Q55,60 58,57 Z', T('#f4eee9'))
-  s += g('translate(96 0) scale(-1 1)', sleeve)
-  s += g(armRot(p), sleeve)
+  s += g('translate(96 0) scale(-1 1)', drawArm(p.arm ?? HOLD, T))
+  s += drawArm(HOLD, T)
   s += path('M37,57 Q48,54 59,57 L63,80 Q48,86 33,80 Z', T('#f4eee9'))
   s += path('M35,71 Q48,76 61,71 L62,75 Q48,80 34,75 Z', T('#795341'), { 'stroke-width': 1.5 })
   // 총사령관 · 전설: 어깨 금색 견장 + 술 (2026-12-01)
@@ -233,22 +240,34 @@ const TOOLS = {
   splash: { name: '폭탄 — 광역공격', draw: (T) => circ(6,-10,9,T('#444363')) + path('M7,-18 Q8,-24 15,-24', 'none', { stroke: T('#805039'), 'stroke-width': 2.5 }) + star(16,-25,4,T('#ffce36')) },
   crit: { name: '칼 — 2배 데미지', draw: (T) => handle(T('#855232'), 'M0,6 L4,-7') + path('M2,-8 L8,-31 L14,-36 L15,-27 L8,-6 Z', T('#e4ebef')) + path('M9,-28 L6,-12', 'none', { stroke: '#ffffff', 'stroke-width': 1.6 }) + toolRect(-2,-10,16,5,2,T('#ffc33d')) },
   obstacle: { name: '삽 — 장애물 추가', draw: (T) => handle(T('#a46d43'), 'M-2,6 L9,-22') + path('M3,-20 L5,-28 Q11,-37 17,-31 L20,-23 Q19,-20 16,-19 Z', T('#aeb3b8')) + path('M-4,1 L-9,9 L0,11 Z', T('#a46d43')) },
-  recall: { name: '마법봉 — 출발지로 보내기', draw: (T) => handle(T('#fa71ac'), 'M0,5 L6,-18') + star(8,-24,9,T('#ef3883')) + star(8,-24,5,T('#ffdd46')) },
+  recall: { name: '되돌림 지팡이 — 출발지로 보내기', draw: (T) =>
+    handle(T('#f179ae'), 'M0,6 L7,-16') + circ(7,-23,9,T('#eb71a5')) +
+    path('M13,-20 Q12,-28 4,-25 L0,-23 M4,-28 L0,-23 L5,-20', 'none', { stroke: '#fff6d6', 'stroke-width': 2.2 }) },
   teamLevel: { name: '깃발 — 아군 전체 레벨업', draw: (T) => handle(T('#a27446'), 'M0,7 L7,-34') + path('M7,-31 L27,-22 L5,-17 Z', T('#ef3831')) + circ(8,-35,3,T('#ffcf46')) },
   allAttack: { name: '수정구 지팡이 — 전체 공격', draw: (T) => handle(T('#805135'), 'M0,9 L7,-22') + toolRect(2,-24,11,5,2,T('#ffc344')) + circ(8,-32,8,T('#4ab1fa')) + circ(5,-35,2.2,'#ffffff', { 'stroke-width': 0 }) },
   squareRange: { name: '네모 레이더 — 사거리 오류', draw: (T) => path('M2,4 V-12', 'none', { 'stroke-width': 4 }) + path('M-8,-33 H12 V-13 H-8 Z', T('#336747')) + path('M2,-29 V-17 M-4,-23 H8', 'none', { stroke: T('#a5e3ad'), 'stroke-width': 1.8 }) + circ(5,-25,2,T('#fff176'), { 'stroke-width': 0 }) },
-  hawkeye: { name: '활 — 호크아이', draw: (T) => path('M2,8 Q25,-12 8,-33', 'none', { stroke: OUT, 'stroke-width': 6 }) + path('M2,8 Q25,-12 8,-33', 'none', { stroke: T('#b07442'), 'stroke-width': 3 }) + path('M2,8 L8,-33', 'none', { 'stroke-width': 1.6 }) },
+  hawkeye: { name: '쌍안경 — 호크아이', draw: (T) =>
+    toolRect(-4,-11,25,12,4,T('#34485a')) +
+    circ(1,-1,5.8,T('#7bd0ef')) + circ(16,-1,5.8,T('#7bd0ef')) +
+    path('M-1,-2 L1,-4 M14,-2 L16,-4', 'none', { stroke: '#e5faff', 'stroke-width': 1.4 }) },
   hypnosis: { name: '최면 추 — 최면', draw: (T) => path('M0,-2 L5,7', 'none', { stroke: T('#86502a'), 'stroke-width': 2.6 }) + circ(5,8,2.3,T('#ffcb44')) + circ(6,17,7,T('#ab3ccb')) + path('M9.5,17 A3.8,3.8 0 1,1 5,13.5 Q8,13 7.5,16 Q7,18.5 5,17', 'none', { stroke: '#ffffff', 'stroke-width': 1.6 }) },
-  // 불꽃은 팔과 같이 기울면 어색해서 각도 고정 (fixed, 2026-11-28)
+  // 불꽃은 손을 따라 이동하되 각도는 세워 둔다.
   frenzy: { name: '불꽃 — 광폭화', fixed: true, draw: (T) => path('M3,0 Q-7,-7 -2,-18 Q0,-11 4,-16 Q4,-26 13,-31 Q11,-23 17,-20 Q26,-14 19,-5 Q14,3 3,0 Z', T('#ff782b')) + path('M6,-2 Q0,-7 6,-15 Q7,-10 11,-13 Q16,-8 12,-3 Z', T('#ffd63b'), { 'stroke-width': 0 }) },
-  boostAll: { name: '황금 방패 — 전체 강화', draw: (T) => path('M-6,-25 Q1,-26 8,-32 Q14,-26 22,-25 Q22,-10 8,-2 Q-5,-10 -6,-25 Z', T('#ffc42c')) + path('M-2,-23 Q4,-24 8,-27 Q13,-24 18,-23 Q17,-12 8,-7 Q0,-12 -2,-23 Z', T('#ffdf6a'), { 'stroke-width': 1.4 }) + path('M8,-26 V-8', 'none', { stroke: T('#edac27'), 'stroke-width': 1.6 }) },
+  boostAll: { name: '산호빛 강화제 — 전체 강화', draw: (T) =>
+    path('M4,-26 H12 V-20 C12,-17 19,-16 19,-9 C19,-2 14,2 8,2 C2,2 -3,-2 -3,-9 C-3,-16 4,-17 4,-20 Z', T('#fff4eb')) +
+    path('M-1,-10 Q4,-13 8,-10 Q13,-7 17,-10 C18,-3 13,0 8,0 C2,0 -2,-4 -1,-10 Z', T('#ed685b'), { 'stroke-width': 0 }) +
+    toolRect(3,-29,10,5,1.5,T('#8d582d')) +
+    path('M8,-3 V-10 M5,-7 L8,-10 L11,-7', 'none', { stroke: '#fff8dd', 'stroke-width': 1.8 }) },
   poison: { name: '독 병 — 맹독', draw: (T) => path('M1,-23 H9 V-15 Q17,-11 15,-3 Q13,4 5,4 Q-3,4 -5,-3 Q-7,-11 1,-15 Z', T('#f9effd')) + path('M-4,-8 Q4,-5 14,-8 Q18,3 5,3 Q-7,3 -4,-8 Z', T('#b644d5'), { 'stroke-width': 0 }) + toolRect(0,-26,10,5,2,T('#a7734a')) + circ(3,-3,1.3,'#eed4fa', { 'stroke-width': 0 }) },
   // 2026-11-28 추가 (spec 13~16)
   // 2026-11-28 날을 바깥(오른쪽)으로
   instakill: { name: '낫 — 즉사', draw: (T) => handle(T('#986338'), 'M0,8 L8,-31') + path('M8,-31 Q23,-31 31,-13 Q20,-22 6,-24 Z', T('#cbd2d8')) + path('M9,-26 Q20,-24 26,-19', 'none', { stroke: '#f7f8fa', 'stroke-width': 1.8 }) },
   iceTile: { name: '눈꽃 지팡이 — 빙결', draw: (T) => handle(T('#4bc5eb'), 'M0,8 L8,-22') + path('M8,-40 V-20 M-1,-35 L17,-25 M17,-35 L-1,-25', 'none', { stroke: OUT, 'stroke-width': 6 }) + path('M8,-40 V-20 M-1,-35 L17,-25 M17,-35 L-1,-25', 'none', { stroke: T('#6dddff'), 'stroke-width': 3.1 }) },
   lullaby: { name: '마이크 — 자장가', draw: (T) => handle(T('#4a434b'), 'M0,6 L5,-18') + ell(7,-22,8,7,T('#a1a1a8')) + path('M0,-23 L14,-20 M3,-27 L11,-25 M5,-28 L3,-17 M10,-27 L8,-16', 'none', { stroke: T('#575968'), 'stroke-width': 1.4 }) },
-  agiCopy: { name: '거울 — 민첩 복사', draw: (T) => handle(T('#f8bd2b'), 'M0,7 L6,-20') + circ(8,-24,10,T('#ffcc38')) + circ(8,-24,7.1,T('#7fdcf2'), { 'stroke-width': 1.4 }) + path('M4,-23 L10,-28 M7,-20 L12,-24', 'none', { stroke: '#ffffff', 'stroke-width': 1.5 }) },
+  agiCopy: { name: '거울 — 회피 복사', draw: (T) =>
+    handle(T('#f8bd2b'), 'M0,7 L6,-20') + circ(8,-24,10,T('#ffcc38')) +
+    circ(8,-24,7.1,T('#7fdcf2'), { 'stroke-width': 1.4 }) +
+    path('M4,-23 L10,-28 M7,-20 L12,-24', 'none', { stroke: '#ffffff', 'stroke-width': 1.5 }) },
   // 2026-11-28 spec 17: 레이저 총 (사용자: 창보다 레이저) — 총구에서 앞으로 쭉 꿰뚫는 빔
   // 2026-11-29 spec 18·19
   multishot: { name: '석궁 — 멀티샷', draw: (T) => handle(T('#a26b40'), 'M0,8 L8,-23') + path('M-8,-13 Q6,-28 23,-14', 'none', { stroke: OUT, 'stroke-width': 5 }) + path('M-8,-13 Q6,-28 23,-14', 'none', { stroke: T('#b67a43'), 'stroke-width': 2.6 }) + path('M-8,-13 L6,-16 L23,-14', 'none', { 'stroke-width': 1.5 }) + path('M5,-24 L9,-31 L13,-24 Z', T('#ffd140')) },
@@ -272,39 +291,45 @@ const TOOLS = {
   pierce: { name: '레이저 총 — 관통', draw: (T) => toolRect(0,-11,7,15,2,T('#54616e')) + toolRect(-2,-20,22,12,4,T('#f1f5f8')) + toolRect(4,-16,10,4,2,T('#63d8f5')) + toolRect(20,-18,6,8,2,T('#75808b')) + circ(28,-14,3,T('#43dcf5')) },
 }
 
-/** 도구 한 장 (몸과 같은 포즈 → 같은 자리에 겹치면 손에 붙음) */
-/** fixed 도구(불꽃)는 팔 회전·몸 기울기를 따르지 않고 늘 대기 자세 각도 (들썩임은 따름) */
+// 불꽃은 손을 따라 이동하고, 손목이 돌아가도 위를 향한다.
 const toolLayer = (kind, p) => {
-  const fixed = TOOLS[kind].fixed
-  return posed(fixed ? { ...p, lean: 0 } : p, g(fixed ? armRot({}) : armRot(p), g('translate(67 75) rotate(15) scale(1.15)', TOOLS[kind].draw(tinter(p)))))
+  const tool = TOOLS[kind]
+  const { hand: [x, y], angle } = HOLD
+  const rotation = tool.fixed ? -(p.lean ?? 0) : angle
+  return posed(p, g(`translate(${x} ${y}) rotate(${rotation}) scale(${p.toolScale ?? 1.03})`, tool.draw(tinter(p))))
 }
 
 const burst = (x, y, s = 1) => twinkle(x, y, 11 * s) + twinkle(x + 9 * s, y - 8 * s, 4 * s) // 2026-11-27 별 대신 반짝이
 const iceBlock =
-  path('M12,35 L30,15 L49,7 L73,16 L84,37 L88,72 L74,92 L35,94 L10,80 Z', '#81d4fa', {
+  path('M10,35 L27,14 L48,6 L78,14 L94,32 L104,69 L92,91 L35,94 L9,80 Z', '#81d4fa', {
     'fill-opacity': 0.27, stroke: '#348ac5', 'stroke-width': 3,
   }) +
-  path('M12,35 L30,15 L49,7 L40,26 L15,53 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.7 }) +
-  path('M15,68 L80,31 L84,37 L85,48 L21,85 L10,80 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.32 }) +
-  path('M88,72 L74,92 L35,94 L62,84 Z', '#4aa6da', { 'stroke-width': 0, opacity: 0.35 })
+  path('M10,35 L27,14 L48,6 L39,26 L13,53 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.7 }) +
+  path('M13,68 L90,28 L94,32 L97,44 L20,85 L9,80 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.32 }) +
+  path('M104,69 L92,91 L35,94 L75,84 Z', '#4aa6da', { 'stroke-width': 0, opacity: 0.35 })
 
 const UNIT_MOTIONS = {
   idle: {
     fps: 6,
     loop: true,
-    frames: [{ dy: 0 }, { dy: -1, sy: 1.01 }, { dy: -2, sy: 1.02 }, { dy: -2, sy: 1.02 }, { dy: -1, eyes: 'closed' }, { dy: 0 }],
+    frames: [{}, { sy: 1.012 }, { sy: 1.024 }, { sy: 1.024 }, { sy: 1.012, eyes: 'closed' }, {}],
   },
   attack: {
-    fps: 12,
+    fps: 15,
     loop: false,
     frames: [
-      { sx: 1.08, sy: 0.92, lean: -6, eyes: 'squint', mouth: 'flat' },
-      { dy: -7, sx: 0.94, sy: 1.08, lean: 8, mouth: 'open', armUp: 1 },
-      { dy: -5, lean: 10, mouth: 'open', armUp: 0.8, fx: burst(78, 24, 1.8) },
-      { dy: -1, lean: 3, armUp: 0.2 },
+      { sx: 1.04, sy: 0.94, lean: 4, eyes: 'squint', mouth: 'flat', arm: { elbow: [65, 71], hand: [62, 66] } },
+      { sy: 1.02, lean: -2, mouth: 'open', arm: { elbow: [67, 65], hand: [74, 58] } },
+      { lean: -6, mouth: 'open', arm: { elbow: [72, 60], hand: [85, 59] }, fx: burst(2, 58, 0.85) },
+      { lean: -5, mouth: 'open', arm: { elbow: [72, 61], hand: [83, 62] } },
+      { lean: -2, arm: { elbow: [67, 68], hand: [73, 70] } },
     ],
   },
-  frozen: { fps: 1, loop: true, frames: [{ eyes: 'closed', mouth: 'flat', tint: ['#b3e5fc', 0.45], fx: iceBlock }] },
+  frozen: {
+    fps: 1,
+    loop: true,
+    frames: [{ toolScale: 0.9, eyes: 'closed', mouth: 'flat', tint: ['#b3e5fc', 0.45], fx: iceBlock }],
+  },
 }
 
 // ── 몬스터: 슬라임 1종 + 소품(옷)으로 특성 구분 (2026-11-27 확정) ──
