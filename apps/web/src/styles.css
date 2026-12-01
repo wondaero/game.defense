@@ -66,7 +66,7 @@ section h3 { margin: 0 0 8px; font-size: 15px; }
 .roster li { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
 /* 마우스 올림 색은 마우스가 있는 기기에서만 (2026-11-29): 폰은 누른 뒤에도 :hover 가 남아, 병사 창이 떠 있는 동안 뒤 목록 줄이 눌린 색으로 보였음 */
 @media (hover: hover) { .roster li:hover { background: #f6eedb; } }
-.roster li.sel { border-color: #ffb300; background: #fff4cc; }
+.roster li.sel { border-color: #43a047; background: #e3f4d7; }
 .roster li.placed .face { box-shadow: 0 0 0 2px #66bb6a; }
 .face { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
 .info { flex: 1; min-width: 0; }
@@ -203,7 +203,7 @@ button.link.back { font-size: 20px; }
   box-shadow: inset 0 0 12px rgba(255,255,255,.4);
 }
 .roster li.rainbow-row:hover { filter: brightness(1.05); }
-.roster li.rainbow-row.sel { border-color: #ffb300; }
+.roster li.rainbow-row.sel { border-color: #43a047; }
 .roster li.rainbow-row .face.sprite { background-color: #4a2f6b; box-shadow: 0 0 0 2px rgba(255,255,255,.8), 0 0 10px 2px rgba(224,64,251,.7); }
 @keyframes rainbow-flow { from { background-position: 0% 0; } to { background-position: 300% 0; } }
 
@@ -220,7 +220,7 @@ button.link.back { font-size: 20px; }
   border-color: rgba(85,107,47,.4);
 }
 .roster li.trainee-row:hover { filter: brightness(1.04); }
-.roster li.trainee-row.sel { border-color: #ffb300; }
+.roster li.trainee-row.sel { border-color: #43a047; }
 .roster li.trainee-row .face.sprite { background-color: #556b2f; box-shadow: 0 0 0 2px #cddc39; }
 .tier.trainee { color: #556b2f !important; }
 
@@ -674,7 +674,7 @@ html, body { overscroll-behavior-y: none; }
 .play-info .monster-chips button { min-width: 56px; padding: 4px 6px 3px; }
 .unit-chips { list-style: none; margin: 0; padding: 2px 0 4px; display: flex; gap: 6px; overflow-x: auto; }
 .unit-chips button { padding: 4px; border-radius: 12px; line-height: 0; }
-.unit-chips button.on { background: #fff3c4; border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.unit-chips button.on { background: #e3f4d7; border-color: #43a047; box-shadow: 0 0 0 2.5px #43a047; } /* 2026-12-01 사용자: 노랑 → 초록 (막사·배치 목록 고른 병사와 같은 색, 노랑은 잘 안 보임) */
 /* 진행 화면 제목 줄은 얇게: 제목 · 기록 한 줄 */
 .app.play-view header { padding-top: 6px; padding-bottom: 6px; gap: 4px 8px; }
 .app.play-view header h1 { font-size: 18px; }
@@ -904,7 +904,8 @@ input.vol:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(76,17
 .update-notes li + li { margin-top: 3px; }
 .update-notes p { margin: 0; }
 .update-actions { display: flex; gap: 8px; }
-.update-actions button { flex: 1; min-height: 40px; }
+.update-actions { align-items: center; }
+.update-modal .update-actions button { flex: 1; min-height: 40px; margin: 0; } /* 초록 버튼에 붙는 위 여백(8px) 때문에 [업데이트]가 내려가 있던 것 */
 .app.with-tabbar > section.install-section { margin-top: 12px; }
 .install-section p { margin: 0 0 8px; }
 .install-section button.primary { margin-top: 0; }

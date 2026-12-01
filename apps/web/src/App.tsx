@@ -627,7 +627,10 @@ export function App() {
           continue
         }
         const crit = ev.type === 'hit' && ev.crit
-        const color = crit ? '#ff5252' : unitLook(live.current.cfg, u.inst).color
+        const look = unitLook(live.current.cfg, u.inst)
+        const color = crit ? '#ff5252' : look.color
+        // 무지개 병사(총사령관 포함)는 평타가 무지개색 (2배 데미지는 그대로 빨강, 2026-12-01 사용자)
+        const rainbow = !crit && look.tier >= 6
         const size = crit ? 1.6 : 1
         const hand = { x: from.x + CELL_PX * 0.12, y: from.y - CELL_PX * 0.05 }
         const ranged = u.inst.range >= 2
@@ -636,9 +639,9 @@ export function App() {
         if (ranged) {
           // 빗나가면 몬스터를 지나쳐 날아감
           const end = ev.type === 'miss' ? { x: to.x + ((to.x - hand.x) / d) * 26, y: to.y + ((to.y - hand.y) / d) * 26 } : to
-          fxRef.current.push({ kind: 'bolt', born: now, life: travel, from: hand, to: end, color, size })
+          fxRef.current.push({ kind: 'bolt', born: now, life: travel, from: hand, to: end, color, size, rainbow })
         } else {
-          fxRef.current.push({ kind: 'slash', born: now, life: 220, to, color, size, angle: Math.atan2(to.y - from.y, to.x - from.x) })
+          fxRef.current.push({ kind: 'slash', born: now, life: 220, to, color, size, rainbow, angle: Math.atan2(to.y - from.y, to.x - from.x) })
         }
         if (ev.type === 'miss') {
           fxRef.current.push({ kind: 'text', born: now + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })

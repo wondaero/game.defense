@@ -33,7 +33,12 @@ export interface Fx {
   to: { x: number; y: number }
   text?: string
   color?: string
+  /** 무지개 병사 평타 (2026-12-01 사용자): 빛 구슬 꼬리 · 베기 반달을 무지개색으로 */
+  rainbow?: boolean
 }
+
+/** 무지개 평타 색 (빨주노초파보) — 색이 6개뿐이라 빛 그림(glowGlyph) 캐시도 6장 */
+const RAINBOW = ['#ff5252', '#ffa726', '#ffee58', '#66bb6a', '#42a5f5', '#ab47bc'] as const
 
 export interface DrawInput {
   cfg: DefenseConfig
@@ -1142,16 +1147,19 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       const dx = f.to.x - fx
       const dy = f.to.y - fy
       ctx.fillStyle = f.color ?? '#fff'
+      // 무지개: 꼬리가 머리 쪽부터 빨 → 보 (머리 색은 날아가는 동안 바뀜)
+      const rb = f.rainbow ? Math.floor(k * 6) % 6 : -1
       for (let t = 4; t >= 1; t--) {
         const q = Math.max(0, k - t * 0.09)
-        ctx.globalAlpha = 0.18 * (5 - t)
+        if (rb >= 0) ctx.fillStyle = RAINBOW[(rb + t) % 6]!
+        ctx.globalAlpha = (rb >= 0 ? 0.24 : 0.18) * (5 - t)
         ctx.beginPath()
         ctx.arc(fx + dx * q, fy + dy * q, (5 - t) * 1.3 * sz, 0, Math.PI * 2)
         ctx.fill()
       }
       ctx.globalAlpha = 1
       // 빛나는 머리: 미리 그려 둔 빛 그림 (매 프레임 그라데이션을 새로 만들지 않음)
-      drawGlyph(ctx, glowGlyph(f.color ?? '#fff', 8, gres), fx + dx * k, fy + dy * k, sz)
+      drawGlyph(ctx, glowGlyph(rb >= 0 ? RAINBOW[rb]! : (f.color ?? '#fff'), 8, gres), fx + dx * k, fy + dy * k, sz)
     } else if (f.kind === 'slash') {
       // 베기: 맞은 자리에서 반달이 휙 돌아감
       const sz = f.size ?? 1
@@ -1159,9 +1167,19 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.lineCap = 'round'
       ctx.strokeStyle = f.color ?? '#fff'
       ctx.lineWidth = 6 * sz
-      ctx.beginPath()
-      ctx.arc(f.to.x, f.to.y, 15 * sz, a0, a0 + 2.1)
-      ctx.stroke()
+      if (f.rainbow) {
+        // 무지개: 반달을 6토막으로 나눠 빨 → 보
+        for (let i = 0; i < 6; i++) {
+          ctx.strokeStyle = RAINBOW[i]!
+          ctx.beginPath()
+          ctx.arc(f.to.x, f.to.y, 15 * sz, a0 + (2.1 * i) / 6, a0 + (2.1 * (i + 1)) / 6 + 0.02)
+          ctx.stroke()
+        }
+      } else {
+        ctx.beginPath()
+        ctx.arc(f.to.x, f.to.y, 15 * sz, a0, a0 + 2.1)
+        ctx.stroke()
+      }
       ctx.strokeStyle = '#ffffff'
       ctx.lineWidth = 2 * sz
       ctx.beginPath()
