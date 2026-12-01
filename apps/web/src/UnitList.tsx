@@ -2,6 +2,7 @@ import { Icon } from './Icon.tsx'
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { baseStats, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { abilityText, unitLook } from './format.ts'
+import { AbilityRolls } from './abilityRolls.tsx'
 import { faceUrl } from './sprites.ts'
 import { useOnScreen } from './onScreen.ts'
 
@@ -212,8 +213,9 @@ export const UnitRow = memo(function UnitRow(props: {
       <b className="ab2-title">
         특수능력: <span>{ab.name}</span>
       </b>
-      <AbBox measureKey={ab.desc}>
-        <AbilityDesc name={ab.name} desc={ab.desc} />
+      {/* 목록에서도 후보 전부 + 뽑힌 값 강조 (2026-12-01 사용자) */}
+      <AbBox measureKey={JSON.stringify(u.ability)}>
+        <AbilityRolls ability={u.ability!} />
       </AbBox>
     </div>
   )

@@ -79,6 +79,8 @@ export function Barracks(props: {
   const { cfg, account } = props
   const { units, tickets } = account
   const [mode, setMode] = useState<Mode>(null)
+  /** 방금 눌러 본 병사 (2026-12-01 사용자): 창을 닫아도 목록에서 초록 테두리로 표시 — 어디까지 봤는지 */
+  const [lastId, setLastId] = useState<string | null>(null)
   const [popup, setPopup] = useState<Popup>(null)
   useBackClose(!!popup, () => setPopup(null))
   const [busy, setBusy] = useState(false)
@@ -118,7 +120,10 @@ export function Barracks(props: {
   const onUnitClick = (u: UnitInstance) => {
     // 빠르게 연달아 눌러도 빠짐없이 (이전 상태 기준으로 갱신)
     if (mode?.kind === 'merge') setMode((m) => (m?.kind === 'merge' ? { ...m, ids: m.ids.includes(u.id) ? m.ids.filter((x) => x !== u.id) : [...m.ids, u.id] } : m))
-    else setPopup({ kind: 'unit', unitId: u.id })
+    else {
+      setLastId(u.id)
+      setPopup({ kind: 'unit', unitId: u.id })
+    }
   }
 
   clickRef.current = onUnitClick
@@ -245,7 +250,7 @@ export function Barracks(props: {
         </p>}
       <ul className="roster picking">
         {shown.map((u) => (
-          <UnitRow key={u.id} u={u} cfg={cfg} selected={mergeIds.includes(u.id)} onPick={onPick} />
+          <UnitRow key={u.id} u={u} cfg={cfg} selected={mode?.kind === 'merge' ? mergeIds.includes(u.id) : u.id === lastId} onPick={onPick} />
         ))}
       </ul>
 
@@ -840,9 +845,10 @@ function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitI
           <b className="ab2-title">
             특수능력: <span>{abB ? abB.name : '없음'}</span> → <span>{abA ? abA.name : '없음'}</span>
           </b>
-          {abA && (
-            <AbBox measureKey={abA.desc}>
-              <AbilityDesc name={abA.name} desc={abA.desc} />
+          {/* 바뀐 특수능력은 후보 전부 + 뽑힌 값 강조 (2026-12-01 사용자: 최상급인지 바로 보이게) */}
+          {after.ability && (
+            <AbBox measureKey={JSON.stringify(after.ability)}>
+              <AbilityRolls ability={after.ability} />
             </AbBox>
           )}
         </div>
