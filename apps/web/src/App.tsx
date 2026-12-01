@@ -7,6 +7,7 @@ import {
   attackCellCount,
   MORALE_BONUS,
   smartPlace,
+  deployCount,
   RESIST_POWER,
   RESIST_CUT_PER_POINT_BP,
   SKILL_STAGE_DIV,
@@ -263,7 +264,8 @@ export function App() {
     const saved = save.placementsByMap[map.id] ?? {}
     for (const u of roster) {
       const c = saved[u.id]
-      if (c && map.tiles[c.y]?.[c.x] === 'slot' && Object.keys(p).length < cfg.maxDeploy) p[u.id] = c
+      // 깍두기(spec 24) 한 명은 인원에 안 셈
+      if (c && map.tiles[c.y]?.[c.x] === 'slot' && deployCount(roster, [...Object.keys(p), u.id]) <= cfg.maxDeploy) p[u.id] = c
     }
     return p
   }, [save.placementsByMap, map, roster, cfg.maxDeploy])
@@ -909,6 +911,9 @@ export function App() {
   }
 
   const placedCount = Object.keys(placements).length
+  /** 출전 인원 (깍두기 한 명은 안 셈, spec 24) · 깍두기가 덤으로 나가 있나 */
+  const deployed = deployCount(roster, Object.keys(placements))
+  const ghostOut = deployed < placedCount
 
   // 곡 (2026-11-28): 게임 진행 = 게임 곡(보스 나오면 보스 곡), 그 밖(메뉴·배치·결과) = 마을 곡
   useEffect(() => {
@@ -1014,12 +1019,13 @@ export function App() {
     }
     const p = { ...placements }
     const from = p[sel.id]
-    if (!from && !occupant && placedCount >= cfg.maxDeploy) return
     if (occupant) {
       if (from) p[occupant.id] = from
       else delete p[occupant.id]
     }
     p[sel.id] = c
+    // 인원이 넘치면 놓지 않음 (깍두기 한 명은 안 셈 — 깍두기 자리에 다른 병사를 놓아 넘치는 경우도)
+    if (deployCount(roster, Object.keys(p)) > cfg.maxDeploy) return
     setPlacements(p)
     setSelectedId(null)
   }
@@ -1532,7 +1538,7 @@ export function App() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">자동 배치할까요?</div>
             <ul className="auto-explain">
-              <li>능력치 점수가 높은 병사 {cfg.maxDeploy}명을 골라요 (특수능력은 안 봐요)</li>
+              <li>능력치 점수가 높은 병사 {cfg.maxDeploy}명을 골라요 (특수능력은 안 봐요 · 깍두기가 있으면 한 명 더)</li>
               <li>길이 꺾이는 코너 자리부터 먼저 채우고, 그다음 공격 칸이 많은 자리에 놓아요</li>
             </ul>
             {placedCount > 0 && <p className="warn-line">지금 배치({placedCount}명)는 지워지고 새로 배치돼요</p>}
@@ -1689,10 +1695,12 @@ export function App() {
             <div className="roster-head">
               <div className="roster-head-top">
                 {/* 출전 현황 (2026-11-29): "출전 n / 10" (칸 막대는 사용자 요청으로 뺌) — 막사 인원은 아래 보기 칸(전체 n)에 있어서 뺌 */}
-                <div className={`deploy-meter ${placedCount >= cfg.maxDeploy ? 'full' : ''}`} aria-label={`출전 ${placedCount} / ${cfg.maxDeploy}`}>
+                <div className={`deploy-meter ${deployed >= cfg.maxDeploy ? 'full' : ''}`} aria-label={`출전 ${deployed} / ${cfg.maxDeploy}${ghostOut ? ' + 깍두기 1' : ''}`}>
                   <span className="dm-label">
-                    출전 <b>{placedCount}</b>
+                    출전 <b>{deployed}</b>
                     <small> / {cfg.maxDeploy}</small>
+                    {/* 깍두기(spec 24): 인원 밖 한 명 */}
+                    {ghostOut && <small className="dm-ghost"> +1</small>}
                   </span>
                 </div>
                 {/* 자동 배치(기존 배치 지우고 새로, 능력치 점수 순 · 코너 먼저) · 모두 빼기 — 둘 다 확인 창 (2026-11-28) */}

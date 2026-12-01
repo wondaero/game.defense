@@ -1871,3 +1871,5 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 /* 상세 창 버튼: 티켓이 없으면 [사기 · 값] (2026-12-01 사용자) — 값 줄을 알약 모양으로 해서 "누르면 사는 것"을 구분 */
 .ud-actions.four button.buy .a-sub { margin-top: 2px; padding: 0 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.16); display: inline-flex; align-items: center; gap: 3px; }
 .ud-actions.four button.buy .a-sub svg.icon { width: 1em; height: 1em; vertical-align: 0; }
+/* 출전 수 옆 깍두기 덤 표시 (2026-12-01 spec 24) */
+.deploy-meter .dm-ghost { color: #8e5cc2; font-weight: 800; }

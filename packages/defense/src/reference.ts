@@ -82,7 +82,7 @@ export const TOP_TARGET_STAGE = 100
  * 특수능력 상급 = 그 종류에서 뽑힐 수 있는 가장 좋은 값. kindIndex 로 종류를 골라 덱마다 고르게 섞음 (보정·시험용)
  */
 /** 보정 덱에 넣는 특수능력 종류: 금수저는 전투 효과가 없어 뺌 (넣으면 51~100탄 체력이 낮게 잡힘, 2026-11-30) */
-const COMBAT_KINDS = ABILITY_KINDS.filter((k) => k !== 'goldSpoon')
+const COMBAT_KINDS = ABILITY_KINDS.filter((k) => k !== 'goldSpoon' && k !== 'ghost') // 깍두기도 뺌: 보정 덱은 10명 기준 (2026-12-01)
 export function topAbility(kindIndex: number): Ability {
   return topAbilityOf(COMBAT_KINDS[((kindIndex % COMBAT_KINDS.length) + COMBAT_KINDS.length) % COMBAT_KINDS.length]!)
 }
@@ -113,6 +113,8 @@ export function topAbilityOf(kind: Ability['kind']): Ability {
       return { kind, chanceBp: 0 }
     case 'goldSpoon':
       return { kind, chanceBp: 0, mulBp: max(t.goldSpoon.mulBp) }
+    case 'ghost':
+      return { kind, chanceBp: 0 }
     case 'multishot':
       return { kind, chanceBp: max(t.multishot.chanceBp), count: max(t.multishot.count) }
     default:

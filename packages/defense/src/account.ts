@@ -17,7 +17,7 @@ import {
   promoteUnit,
   type PromoteTo,
 } from './barracks.ts'
-import { rollAbility } from './abilities.ts'
+import { deployCount, rollAbility } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
 import { parseMap } from './map.ts'
 import { MAP_DEFS } from './maps.ts'
@@ -363,7 +363,8 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
   if (!skipOpenCheck && !stageOpen(acc, rep.stageNo)) return fail('아직 열리지 않은 탄이에요.')
   const ids = Object.keys(rep.placements)
   if (ids.length === 0) return fail('병사를 한 명 이상 배치해 주세요.')
-  if (ids.length > cfg.maxDeploy) return fail(`최대 ${cfg.maxDeploy}명까지 출전할 수 있어요.`)
+  // 깍두기(spec 24) 한 명은 인원에 안 셈
+  if (deployCount(acc.units, ids) > cfg.maxDeploy) return fail(`최대 ${cfg.maxDeploy}명까지 출전할 수 있어요.`)
   if (ids.some((id) => !acc.units.some((u) => u.id === id))) return fail('없는 병사가 배치돼 있어요.')
   const stage = stageDef(rep.stageNo)
   const map = parseMap(MAP_DEFS.find((m) => m.id === stage.mapId)!)

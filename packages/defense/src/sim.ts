@@ -18,6 +18,7 @@ import {
   type AbilityKind,
   type BuffStat,
   type ObstacleKind,
+  deployCount,
 } from './abilities.ts'
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
@@ -206,7 +207,8 @@ export interface WaveSim {
 
 export function validatePlacements(cfg: DefenseConfig, map: GameMap, roster: readonly UnitInstance[], p: Placements): string | null {
   const ids = Object.keys(p)
-  if (ids.length > cfg.maxDeploy) return `출전은 ${cfg.maxDeploy}명까지`
+  // 깍두기(spec 24) 한 명은 인원에 안 셈
+  if (deployCount(roster, ids) > cfg.maxDeploy) return `출전은 ${cfg.maxDeploy}명까지`
   // 같은 그림·같은 특수능력도 여러 명 가능 (2026-11-26)
   const used = new Set<string>()
   for (const id of ids) {

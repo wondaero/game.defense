@@ -2,6 +2,27 @@ import type { DefenseConfig } from './config.ts'
 import { inRange, type Cell, type GameMap } from './map.ts'
 import { baseStats, unitReaches, statScore, type UnitInstance } from './roster.ts'
 import type { Placements } from './sim.ts'
+import { deployCount } from './abilities.ts'
+
+/**
+ * 출전할 병사 고르기 (2026-12-01 spec 24): 좋은 순 목록 앞에서부터 인원(left)만큼, 깍두기는 한 명까지 인원에 안 세고 덤으로.
+ * ghostFree = 아직 덤 자리가 남았나 (이미 놓인 깍두기가 있으면 false)
+ */
+export function pickDeploy<U extends Pick<UnitInstance, 'ability'>>(cfg: DefenseConfig, ranked: readonly U[], left = cfg.maxDeploy, ghostFree = true): U[] {
+  const out: U[] = []
+  let counted = 0
+  let free = ghostFree
+  for (const u of ranked) {
+    if (free && u.ability?.kind === 'ghost') {
+      out.push(u)
+      free = false
+    } else if (counted < left) {
+      out.push(u)
+      counted++
+    }
+  }
+  return out
+}
 
 /**
  * 공격 칸 수 (2026-11-28): 이 자리에 선 캐릭의 사거리 안에 들어오는 길 칸 수.
@@ -24,7 +45,9 @@ export function autoPlace(cfg: DefenseConfig, map: GameMap, roster: readonly Uni
   // 이미 많이 덮인 길 칸은 점수를 덜 줌 → 화력이 길 전체에 고르게
   const cover = map.path.map(() => 0)
   const score = (s: Cell, r: number) => map.path.reduce((sum, c, i) => sum + (inRange(s, c, r, cfg.rangeShape) ? Math.floor(1200 / (1 + cover[i]!)) : 0), 0)
-  const units = [...roster].sort((a, b) => b.atk * b.attackSpeed - a.atk * a.attackSpeed).slice(0, cfg.maxDeploy)
+  const ranked = [...roster].sort((a, b) => b.atk * b.attackSpeed - a.atk * a.attackSpeed)
+  // 깍두기(spec 24)는 인원에 안 셈 → 가장 센 깍두기 한 명은 덤 (2026-12-01)
+  const units = pickDeploy(cfg, ranked)
   const p: Placements = {}
   const used = new Set<string>()
   for (const u of units) {
@@ -73,14 +96,16 @@ export function smartPlace(cfg: DefenseConfig, map: GameMap, roster: readonly Un
   const isCorner = new Set(slots.filter((s) => corners.some((c) => Math.abs(c.x - s.x) <= 1 && Math.abs(c.y - s.y) <= 1)).map(key))
   const p: Placements = { ...existing }
   const used = new Set(Object.values(existing).map((c) => key(c!)))
-  const left = cfg.maxDeploy - Object.keys(existing).length
+  // 깍두기(spec 24)는 인원에 안 셈 → 이미 놓인 깍두기가 없으면 가장 좋은 깍두기 한 명을 덤으로 (2026-12-01)
+  const left = cfg.maxDeploy - deployCount(roster, Object.keys(existing))
+  const ghostFree = !roster.some((u) => existing[u.id] && u.ability?.kind === 'ghost')
   // 계급이 높은 병사부터 (전설 > 총사령관 > 점수순, 2026-12-01)
   const rankW = (u: UnitInstance) => (u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0)
-  const units = roster
+  const sorted = roster
     .filter((u) => !existing[u.id])
     .map((u) => ({ u, score: statScore(cfg, { ...u, ability: null }) }))
     .sort((a, b) => rankW(b.u) - rankW(a.u) || b.score - a.score || (a.u.id < b.u.id ? -1 : 1))
-    .slice(0, Math.max(0, left))
+  const units = pickDeploy(cfg, sorted.map((x) => x.u), left, ghostFree).map((u) => sorted.find((x) => x.u === u)!)
   for (const { u } of units) {
     const free = slots.filter((s) => !used.has(key(s)))
     if (!free.length) break

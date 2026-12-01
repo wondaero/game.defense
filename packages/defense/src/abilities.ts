@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -70,8 +70,13 @@ export type Ability =
    * (평타 · 관통 · 멀티샷 추가 대상, 약화 중이어도). 병사당 판에 1번, **판 전체 최대 DANGER_MAX 칸**(여럿이어도 안 쌓임). 특수능력 저항은 그대로, 왕도 적용
    */
   | { kind: 'danger'; chanceBp: number }
+  /**
+   * 깍두기 (2026-12-01 spec 24, 사용자 결정): 출전 인원(cfg.maxDeploy)에 세지 않음 — 덱에서 1명만(여럿이면 나머지는 셈) → 최대 11명.
+   * 다른 효과 없음, 공격력 그대로(×1), 계급 병사도 가능. 배치 칸은 그대로 필요
+   */
+  | { kind: 'ghost'; chanceBp: 0 }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -97,6 +102,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   random: '흉내내기',
   squareRange: '사거리 오류',
   goldSpoon: '금수저',
+  ghost: '깍두기',
 }
 
 /** 쿨타임 (0 = 없음). 장애물은 판당 1회라 따로 */
@@ -124,6 +130,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   random: 0,
   squareRange: 0,
   goldSpoon: 0,
+  ghost: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -277,6 +284,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: 0 }
     case 'goldSpoon':
       return { kind, chanceBp: 0, mulBp: pick(rng, t.goldSpoon.mulBp) }
+    case 'ghost':
+      return { kind, chanceBp: 0 }
   }
 }
 
@@ -344,5 +353,17 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 길 무작위 빈칸에 위험지역 1칸: 판 끝까지 그 칸의 슬라임은 모든 병사의 공격이 무조건 명중 (판당 1회, 판 전체 최대 ${DANGER_MAX}칸)`
     case 'goldSpoon':
       return `전투 효과 없음. 출전해서 탄을 깨면 탄 골드 × ${a.mulBp / 10000} (금수저가 여럿이면 가장 높은 것 하나)`
+    case 'ghost':
+      return `출전 인원에 세지 않아요 (한 명 더 출전, 깍두기가 여럿이면 한 명만). 다른 효과 없음`
   }
+}
+
+/**
+ * 출전 인원 (2026-12-01 spec 24 깍두기): 배치된 병사 수 − (깍두기가 하나라도 있으면 1).
+ * 화면·판정·자동 배치가 모두 이걸로 셈
+ */
+export function deployCount(units: readonly { id: string; ability: Ability | null }[], ids: readonly string[]): number {
+  const set = new Set(ids)
+  const ghost = units.some((u) => set.has(u.id) && u.ability?.kind === 'ghost')
+  return ids.length - (ghost ? 1 : 0)
 }

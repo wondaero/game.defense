@@ -49,6 +49,7 @@ function fieldsOf(kind: AbilityKind, a: Ability): Field[] {
     case 'hawkeye':
       return [{ label: '사거리', key: 'plus', opts: t.hawkeye!.plus!, fmt: (v) => `+${v}` }]
     case 'squareRange':
+    case 'ghost':
       return []
     case 'goldSpoon':
       return [{ label: '배율', key: 'mulBp', opts: t.goldSpoon!.mulBp!, fmt: (v) => `×${Number(v) / 10000}` }]
