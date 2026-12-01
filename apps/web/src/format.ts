@@ -1,5 +1,5 @@
 import type { MonsterAbilityKind } from '@def/defense'
-import { ABILITY_NAMES, abilityDesc, LAST_NORMAL_STAGE, STAGES_PER_MAP, statTier, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { ABILITY_NAMES, abilityDesc, LAST_NORMAL_STAGE, RANK_NAMES, STAGES_PER_MAP, statTier, type DefenseConfig, type UnitInstance } from '@def/defense'
 
 /** 탄 이름 (2026-11-28): 1~100탄은 "N탄", 101탄부터는 "무한 N탄" (101 = 무한 1) */
 export const stageName = (n: number) => (n > LAST_NORMAL_STAGE ? `무한 ${n - LAST_NORMAL_STAGE}탄` : `${n}탄`)
@@ -42,9 +42,11 @@ export function abilityText(u: UnitInstance): { name: string; desc: string } | n
  */
 export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
   const t = statTier(cfg, u)
+  // 계급 (2026-12-01): 100점 = 사령관(예전 이름 총사령관), 사령관 3 합성 = 총사령관, 총사령관 5 합성 = 전설
+  const special: 'legend' | 'supreme' | 'commander' | 'trainee' | null = u.rank ?? (t.score >= 100 ? 'commander' : t.score <= 0 ? 'trainee' : null)
   return {
-    // 총사령관(100점)은 선글라스 쓴 그림 (2026-11-29)
-    body: t.score >= 100 ? 'unit_cmd' : `unit_t${t.tier}`,
+    // 사령관 = 선글라스 (2026-11-29) · 총사령관 = 금테 선글라스 + 망토 + 견장 · 전설 = + 빛 날개
+    body: special === 'legend' ? 'unit_leg' : special === 'supreme' ? 'unit_sup' : special === 'commander' ? 'unit_cmd' : `unit_t${t.tier}`,
     tool: u.ability ? `tool_${u.ability.kind}` : null,
     color: t.color,
     tier: t.tier,
@@ -52,11 +54,11 @@ export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
     score: t.score,
     /**
      * 캐릭 이름 (2026-11-27): 색 + (100 − 점수) + "호" — 번호가 작을수록 좋음. 99점 = 무지개 1호(총사령관 바로 아래), 1점 = 흰색 99호.
-     * 100점은 "총사령관", 0점은 "훈련병"
+     * 100점은 "사령관"(2026-12-01, 예전 총사령관), 0점은 "훈련병", 계급은 그 이름
      */
-    title: t.score >= 100 ? '총사령관' : t.score <= 0 ? '훈련병' : `${t.name} ${100 - t.score}호`,
-    /** 특별한 칭호 캐릭 (목록 배경이 다름) */
-    special: t.score >= 100 ? 'commander' : t.score <= 0 ? 'trainee' : null,
+    title: u.rank === 'legend' && u.name ? u.name : u.rank ? RANK_NAMES[u.rank] : t.score >= 100 ? '사령관' : t.score <= 0 ? '훈련병' : `${t.name} ${100 - t.score}호`,
+    /** 특별한 칭호 캐릭 (목록 배경 · 이름표가 다름) */
+    special,
   }
 }
 

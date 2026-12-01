@@ -1266,6 +1266,8 @@ export function App() {
                 <button onClick={() => void api.dev?.grantGold(500).then(setAccount)}>
                   <Icon name="coin" /> 골드 +500
                 </button>
+                {/* 특수조합 시험 (2026-12-01): 무지개 10 · 사령관 3 · 총사령관 5 → 막사 [합성] → 특수조합에서 바로 만들어 볼 수 있음 (전설 이름 짓기 창 포함) */}
+                <button onClick={() => void api.dev?.grantRankSet().then(setAccount).catch((e: unknown) => void showAlert(e instanceof Error ? e.message : String(e)))}>특수조합 시험 병사 +18</button>
                 <button
                   onClick={() =>
                     void showConfirm({ title: '막사 다시 뽑기', message: '막사 병사를 모두 새로 뽑을까요? 배치도 지워져요.', ok: '다시 뽑기', danger: true }).then((y) => void (y && api.dev?.resetBarracks(`시험판-${Math.floor(Math.random() * 1e6)}`).then((a) => {
@@ -1619,9 +1621,9 @@ export function App() {
               <ul className="unit-chips">
                 {roster
                   .filter((u) => placements[u.id])
-                  // 능력치 점수 높은 순 (2026-11-30 사용자) — 같으면 원래 순서
-                  .map((u, i) => ({ u, i, s: unitLook(cfg, u).score }))
-                  .sort((a, b) => b.s - a.s || a.i - b.i)
+                  // 능력치 점수 높은 순 (2026-11-30 사용자) — 같으면 계급(전설 > 총사령관 > 사령관, 2026-12-01) → 원래 순서
+                  .map((u, i) => ({ u, i, s: unitLook(cfg, u).score, r: u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0 }))
+                  .sort((a, b) => b.s - a.s || b.r - a.r || a.i - b.i)
                   .map(({ u }) => {
                     const look = unitLook(cfg, u)
                     return (
@@ -1669,7 +1671,7 @@ export function App() {
             )}
             <ul className="roster">
               {prepList.map((u) => (
-                <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={!!placements[u.id] && prepMorale(cfg, roster, placements, u, placements[u.id]!)} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
+                <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
               ))}
             </ul>
             <p className="hint">병사를 고른 뒤 초록 칸을 누르면 배치 · 판 위 병사를 고르고 다른 칸을 누르면 이동·자리 바꾸기. 배치는 맵마다 기억됨</p>
@@ -2144,7 +2146,7 @@ function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; o
           <span>
             <Icon name="guide" /> 능력 설명
           </span>
-          <small className="dim">능력치 계산 · 등급</small>
+          <small className="dim">능력치 계산 · 등급 · 특수조합</small>
           <i>›</i>
         </button>
         {/* 최적화 모드 설명 (2026-11-30) */}
@@ -2251,7 +2253,7 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
           능력치 점수(0~100)로 정해져요. 특수능력으로 오른 값은 점수에 안 들어가요
         </p>
         <p className="dim" style={{ margin: '0 0 8px' }}>
-          점수 100점(능력치 모두 최고)은 <b>총사령관</b> — 선글라스를 쓰고, 고유 능력 <b>사기 충전</b>(자신과 주변 8칸 아군의 공격력 · 사거리 · 공속 · 명중률 · 저항 모두 +1)이 있어요
+          점수 100점(능력치 모두 최고)은 <b>사령관</b> — 선글라스를 쓰고, 고유 능력 <b>사기 충전</b>(자신과 주변 8칸 아군의 공격력 · 사거리 · 공속 · 명중률 · 저항 모두 +1)이 있어요
         </p>
         <ul className="guide-tiers">
           {STAT_TIERS.map((t) => (
@@ -2259,6 +2261,46 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
               <b className={`tl-dot t${t.tier}`} /> {t.name} <span className="dim">{t.min}점 ~</span>
             </li>
           ))}
+        </ul>
+      </section>
+      {/* 계급 (2026-12-01 사용자): 합성으로 올라감 */}
+      <section>
+        <h3>계급 (특수조합)</h3>
+        <p className="dim" style={{ margin: '0 0 8px' }}>
+          넣은 병사와 그 특수능력은 사라지고, 새 병사는 능력치가 모두 최고예요
+        </p>
+        <ol className="guide-steps">
+          <li>막사에서 <b>[합성]</b>을 눌러요</li>
+          <li>창 아래 <b>특수조합</b>에서 사령관 · 총사령관 · 전설 중 하나를 골라요 (지금 몇 명 있는지 보여요)</li>
+          <li>재료 병사를 정해진 수만큼 눌러요 (재료가 아닌 병사는 흐리게 보여요)</li>
+          <li><b>[합성하기]</b> → 확인하면 새 병사가 나와요</li>
+          <li>전설은 이때 <b>이름을 지어요</b> — 최대 6글자, 한 번 정하면 바꿀 수 없어요. 이름표에 "전설" 대신 그 이름이 나와요</li>
+        </ol>
+        <ul className="guide-list">
+          <li>
+            <b>사령관</b> = 무지개 10명 (또는 100점으로 뽑힘)
+            <ul>
+              <li>빨간 테 선글라스 · 사기 충전 +1 · 특수능력 무작위</li>
+            </ul>
+          </li>
+          <li>
+            <b>총사령관</b> = 사령관 3명
+            <ul>
+              <li>능력치 × 1.5 (반올림) · 사거리 +1 · 공속 최대 10 · 사기 충전 +1</li>
+              <li>금테 선글라스 · 빨간 망토 · 금색 견장 · 특수능력 무작위</li>
+            </ul>
+          </li>
+          <li>
+            <b>전설</b> = 총사령관 5명
+            <ul>
+              <li>능력치 × 2 · 사거리 +2 · 공속 최대 10 · 사기 충전 +2 (<b>주변 5×5</b>)</li>
+              <li>하얀 진주 헬멧 · 금테 선글라스 · 흰 망토 · 반짝반짝 · 판 위에서 1.2배</li>
+              <li><b>만들 때 이름을 지어요</b> (최대 6글자, 한 번 정하면 못 바꿈)</li>
+              <li><b>특수능력은 종류 무작위, 수치는 최상급</b> (나중에 특수능력 변경 티켓으로 바꾸면 수치도 무작위)</li>
+            </ul>
+          </li>
+          <li>총사령관 · 전설은 능력치 변경 티켓을 못 써요 (특수능력 변경은 돼요)</li>
+          <li>사기 충전이 여럿 겹치면 가장 센 것 하나만 받아요</li>
         </ul>
       </section>
       {/* 티켓 설명 (2026-11-30): 병사 창 변경 버튼 아래 "자세히" 링크가 여기로 옴 */}
@@ -2527,14 +2569,14 @@ function Settings({ cfg, onChange }: { cfg: DefenseConfig; onChange: (p: Partial
 }
 
 /** 배치 화면 목록 한 줄 (2026-11-30 성능: memo — 바뀐 줄만 다시 그림) */
-const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, selected, onToggle, onRemove }: { u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; /** 이 자리에서 사기 충전을 받나 (사거리 +1) */ morale: boolean; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
+const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, selected, onToggle, onRemove }: { u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; /** 이 자리에서 사기 충전을 받나 (사거리 +1) */ morale: number; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
   return (
     <UnitRow
       u={u}
       cfg={cfg}
       stacked
       // 배치한 캐릭: 사거리 안에 들어오는 길 칸 수 (자리 고를 때 참고, 2026-11-28)
-      note={place ? `공격 칸 ${attackCellCount(cfg, map, place, u, morale ? MORALE_BONUS : 0)}` : undefined}
+      note={place ? `공격 칸 ${attackCellCount(cfg, map, place, u, morale)}` : undefined}
       selected={selected}
       placed={!!place}
       onClick={() => onToggle(u.id)}

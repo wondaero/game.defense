@@ -22,7 +22,7 @@ import {
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
 import { Rng, seedFromString } from './rng.ts'
-import { baseStats, statScore, unitReaches, type UnitInstance } from './roster.ts'
+import { baseStats, RANK_MAX_ATTACK_SPEED, RANK_STATS, statScore, unitReaches, type UnitInstance } from './roster.ts'
 import {
   BLINK_CELLS,
   FREEZE_IMMUNE_MS,
@@ -284,12 +284,20 @@ export function createWave(
  */
 export const MORALE_BONUS = 1
 export const MORALE_RADIUS = 1
-export const isCommander = (cfg: DefenseConfig, u: UnitInstance) => statScore(cfg, { ...u, ability: null }) >= 100
-/** 이 칸에 선 아군이 지금 사기 충전을 받는가 */
-export function moraleAt(sim: WaveSim, cell: Cell): boolean {
-  for (const c of sim.units) if (c.commander && sim.tick >= c.sealedUntil && inRange(c.cell, cell, MORALE_RADIUS, 'square')) return true
-  return false
+/** 사기 충전을 가진 병사: 사령관(점수 100) · 총사령관 · 전설 (2026-12-01 이름: 100점 = 사령관) */
+export const isCommander = (cfg: DefenseConfig, u: UnitInstance) => !!u.rank || statScore(cfg, { ...u, ability: null }) >= 100
+/** 이 병사가 주는 사기 충전 세기: 사령관 · 총사령관 +1, 전설 +2 (2026-12-01) */
+export const moraleOf = (u: Pick<UnitInstance, 'rank'>) => (u.rank ? RANK_STATS[u.rank].morale : MORALE_BONUS)
+/** 사기 충전 범위 (1 = 주변 3×3, 2 = 5×5) */
+export const moraleRadiusOf = (u: Pick<UnitInstance, 'rank'>) => (u.rank ? RANK_STATS[u.rank].radius : MORALE_RADIUS)
+/** 이 칸에 선 아군이 지금 받는 사기 충전 (겹치면 가장 센 것 하나) */
+export function moraleBonusAt(sim: WaveSim, cell: Cell): number {
+  let b = 0
+  for (const c of sim.units) if (c.commander && sim.tick >= c.sealedUntil && inRange(c.cell, cell, moraleRadiusOf(c.inst), 'square')) b = Math.max(b, moraleOf(c.inst))
+  return b
 }
+/** 이 칸에 선 아군이 지금 사기 충전을 받는가 */
+export const moraleAt = (sim: WaveSim, cell: Cell): boolean => moraleBonusAt(sim, cell) > 0
 
 /** 레벨업 버프를 반영한 능력치. plus = 사기 충전처럼 모든 능력치에 항상 더하는 값 */
 export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0) {
@@ -312,7 +320,8 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
     if (has('resist')) resist += levelBonus('resist', b.level)
   }
   // 한 틱에 두 번 치지 않게 windowTicks 이하로도 묶음 (초당 20틱이면 20)
-  return { atk, range, attackSpeed: Math.max(1, Math.min(MAX_ATTACK_SPEED, sim.windowTicks, attackSpeed)), agility, resist }
+  // 총사령관 · 전설은 공속 최대 10 (2026-12-01)
+  return { atk, range, attackSpeed: Math.max(1, Math.min(inst.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, sim.windowTicks, attackSpeed)), agility, resist }
 }
 
 /** 지금 방어력 (단단해지기 반영) */
@@ -367,7 +376,7 @@ function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean
 /** 캐릭이 몬스터 기술을 민첩으로 피하나 */
 /** 판 위 캐릭의 지금 능력치: 봉인(강화 꺼짐) · 광폭화(공속·민첩 2배) 반영 */
 export function unitStatsNow(sim: WaveSim, u: SimUnit) {
-  const st = unitStats(sim, u.inst, sim.tick < u.sealedUntil, moraleAt(sim, u.cell) ? MORALE_BONUS : 0)
+  const st = unitStats(sim, u.inst, sim.tick < u.sealedUntil, moraleBonusAt(sim, u.cell))
   if (sim.tick < u.frenzyUntil) {
     // 광폭화 (2026-11-27): 공속 2배(한 틱 두 번은 안 치게 windowTicks 까지) · 민첩 2배
     st.attackSpeed = Math.min(sim.windowTicks, st.attackSpeed * 2)

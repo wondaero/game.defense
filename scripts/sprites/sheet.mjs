@@ -40,7 +40,7 @@ export function spriteBook() {
     let body = ''
     Object.keys(e.motions).forEach((name, row) => {
       e.motions[name].frames.forEach((pose, col) => {
-        body += `<g transform="translate(${col * FRAME + PAD} ${row * FRAME + PAD})">${e.draw(pose)}</g>\n`
+        body += `<g transform="translate(${col * FRAME + PAD} ${row * FRAME + PAD})">${e.draw({ ...pose, i: col })}</g>\n`
       })
     })
     const w = info.cols * FRAME

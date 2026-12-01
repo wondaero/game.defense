@@ -74,10 +74,12 @@ export function smartPlace(cfg: DefenseConfig, map: GameMap, roster: readonly Un
   const p: Placements = { ...existing }
   const used = new Set(Object.values(existing).map((c) => key(c!)))
   const left = cfg.maxDeploy - Object.keys(existing).length
+  // 계급이 높은 병사부터 (전설 > 총사령관 > 점수순, 2026-12-01)
+  const rankW = (u: UnitInstance) => (u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0)
   const units = roster
     .filter((u) => !existing[u.id])
     .map((u) => ({ u, score: statScore(cfg, { ...u, ability: null }) }))
-    .sort((a, b) => b.score - a.score || (a.u.id < b.u.id ? -1 : 1))
+    .sort((a, b) => rankW(b.u) - rankW(a.u) || b.score - a.score || (a.u.id < b.u.id ? -1 : 1))
     .slice(0, Math.max(0, left))
   for (const { u } of units) {
     const free = slots.filter((s) => !used.has(key(s)))

@@ -1,7 +1,9 @@
 import { rollAbility, type Ability } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
 import type { Rng } from './rng.ts'
-import { IMAGES, rollUnit, unitResist, type UnitInstance } from './roster.ts'
+import { IMAGES, rollUnit, statScore, unitResist, type UnitInstance } from './roster.ts'
+import { topAbilityOf } from './reference.ts'
+import { ABILITY_KINDS } from './abilities.ts'
 
 /**
  * 막사 (2026-11-27): 캐릭 뽑기 · 능력치 변경 · 특수능력 변경 · 합성. 규칙은 docs/design.md 6장.
@@ -81,6 +83,31 @@ export function sameAbility(a: Ability, b: Ability): boolean {
   // 빠진 칸(없는 값)과 undefined 는 같은 것으로
   for (const k of new Set([...Object.keys(ra), ...Object.keys(rb)])) if (ra[k] !== rb[k]) return false
   return true
+}
+
+/**
+ * 승급 합성 (2026-12-01 사용자): 무지개 10 → 사령관 · 사령관 3 → 총사령관 · 총사령관 5 → 전설.
+ * 나온 병사는 능력치 모두 최고, 특수능력은 새로 무작위 (넣은 병사들의 능력은 사라짐). 전설만 수치가 최상급(종류는 무작위, 금수저 포함)
+ */
+export type PromoteTo = 'commander' | 'supreme' | 'legend'
+export const PROMOTE: Readonly<Record<PromoteTo, { count: number; from: string; name: string }>> = {
+  commander: { count: 10, from: '무지개', name: '사령관' },
+  supreme: { count: 3, from: '사령관', name: '총사령관' },
+  legend: { count: 5, from: '총사령관', name: '전설' },
+}
+/** 이 병사를 그 승급의 재료로 넣을 수 있나: 사령관 ← 무지개(88점 이상, 사령관 포함) · 총사령관 ← 사령관(100점) · 전설 ← 총사령관 */
+export function promoteInput(cfg: DefenseConfig, to: PromoteTo, u: UnitInstance): boolean {
+  if (to === 'legend') return u.rank === 'supreme'
+  if (u.rank) return false
+  const s = statScore(cfg, { ...u, ability: null })
+  return to === 'supreme' ? s >= 100 : s >= 88
+}
+/** 승급으로 나오는 병사 (id 는 부르는 쪽이 정함) */
+export function promoteUnit(cfg: DefenseConfig, rng: Rng, to: PromoteTo, id: string): UnitInstance {
+  const image = IMAGES[rng.int(IMAGES.length)]!
+  const ability = to === 'legend' ? topAbilityOf(ABILITY_KINDS[rng.int(ABILITY_KINDS.length)]!) : rollAbility(rng)
+  const top = { atk: cfg.atk.max, range: cfg.range.max, attackSpeed: cfg.attackSpeed.max, agility: cfg.agility.max, resist: cfg.resist.max }
+  return { id, image, ...top, ability, ...(to === 'commander' ? {} : { rank: to }) }
 }
 
 /** 합성: 넣는 캐릭 수 → 받는 권 (확정). 이 수 말고는 합성 안 됨 */

@@ -4,6 +4,12 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
 import {
   MERGE_COST,
+  PROMOTE,
+  promoteInput,
+  legendNameError,
+  LEGEND_NAME_MAX,
+  RANK_STATS,
+  type PromoteTo,
   STAT_KEY_NAMES,
   STAT_KEYS,
   STAT_TICKET_KEEP,
@@ -33,7 +39,8 @@ import { DevUnitEditor } from './DevUnitEditor.tsx'
  * 화면은 계정을 직접 고치지 않고 api.barracks(요청)만 보냄 → 검사·난수·저장은 api 쪽(지금 localApi, 나중에 서버)
  */
 /** 합성 모드: 만들 권(target)을 고른 뒤 캐릭 고르기 (2026-11-28) */
-type Mode = null | { kind: 'merge'; target: TicketKind; ids: string[] }
+type Mode = null | { kind: 'merge'; target: TicketKind; ids: string[] } | { kind: 'promote'; to: PromoteTo; ids: string[] }
+const PROMOTE_ORDER: PromoteTo[] = ['commander', 'supreme', 'legend']
 type Popup =
   | null
   | { kind: 'drawn'; unit: UnitInstance; bonus: number }
@@ -52,6 +59,9 @@ type Popup =
   | { kind: 'mergePick' }
   | { kind: 'mergeConfirm'; target: TicketKind; ids: string[] }
   | { kind: 'merged'; count: number; target: TicketKind; rewards: TicketKind[] }
+  | { kind: 'promoted'; to: PromoteTo; unit: UnitInstance }
+  /** 전설 이름 짓기 (2026-12-01 사용자: 최대 6글자, 한 번 정하면 못 바꿈) */
+  | { kind: 'legendName'; ids: string[] }
 
 type Redo = { type: 'stat'; grade: StatGrade; keep: StatKey[] } | { type: 'ability' }
 const STAT_GRADES: StatGrade[] = ['statNormal', 'statHigh', 'statTop']
@@ -93,7 +103,7 @@ export function Barracks(props: {
     setBusy(true)
     try {
       const { account: next, outcome } = await props.api.barracks(action)
-      props.onAccount(next, action.type === 'merge' ? action.unitIds : undefined)
+      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : undefined)
       return outcome
     } catch (e) {
       void showAlert(e instanceof Error ? e.message : String(e))
@@ -120,7 +130,11 @@ export function Barracks(props: {
   const onUnitClick = (u: UnitInstance) => {
     // 빠르게 연달아 눌러도 빠짐없이 (이전 상태 기준으로 갱신)
     if (mode?.kind === 'merge') setMode((m) => (m?.kind === 'merge' ? { ...m, ids: m.ids.includes(u.id) ? m.ids.filter((x) => x !== u.id) : [...m.ids, u.id] } : m))
-    else {
+    // 승급: 재료가 될 수 있는 병사만, 정해진 수까지 (2026-12-01)
+    else if (mode?.kind === 'promote') {
+      if (!promoteInput(cfg, mode.to, u)) return
+      setMode((m) => (m?.kind === 'promote' ? { ...m, ids: m.ids.includes(u.id) ? m.ids.filter((x) => x !== u.id) : m.ids.length >= PROMOTE[m.to].count ? m.ids : [...m.ids, u.id] } : m))
+    } else {
       setLastId(u.id)
       setPopup({ kind: 'unit', unitId: u.id })
     }
@@ -129,6 +143,7 @@ export function Barracks(props: {
   clickRef.current = onUnitClick
 
   const doStat = async (grade: StatGrade, unit: UnitInstance, keep: StatKey[]) => {
+    if (unit.rank) return void showAlert('총사령관·전설은 능력치를 바꿀 수 없어요.')
     // 총사령관 · 무지개는 바꾸면 거의 낮아짐 → 한 번 물어봄 (2026-11-30 사용자). 다시 바꾸기로 또 무지개가 나와도 매번 물어봄
     const look = unitLook(cfg, unit)
     if (look.tier >= 6) {
@@ -146,6 +161,8 @@ export function Barracks(props: {
     else setPopup(null)
   }
   const doAbility = async (unit: UnitInstance) => {
+    // 전설은 합성 때 받은 최상급 특수능력 → 바꾸면 수치가 무작위 (2026-12-01 사용자)
+    if (unit.rank === 'legend' && !(await showConfirm({ title: '특수능력 바꾸기', message: '전설이 합성 때 받은 최상급 특수능력이에요.\n바꾸면 종류도 수치도 무작위로 나와요.\n그래도 바꿀까요?', ok: '바꾸기', danger: true }))) return
     const o = await send({ type: 'rerollAbility', unitId: unit.id })
     if (o?.type === 'changed') setPopup({ kind: 'changed', title: '특수능력 변경 티켓 사용', before: o.before, after: o.after, redo: { type: 'ability' } })
     else setPopup(null)
@@ -169,8 +186,24 @@ export function Barracks(props: {
     } else setPopup(null)
   }
 
-  const mergeIds = mode?.kind === 'merge' ? mode.ids : []
+  /** 승급 (2026-12-01): 확인 → 요청 → 새 병사 보여 주기 */
+  const doPromote = async (to: PromoteTo, ids: string[], name?: string) => {
+    const p = PROMOTE[to]
+    // 전설은 이름 짓는 창에서 경고까지 보여 주고 옴
+    if (to === 'legend' && name === undefined) return setPopup({ kind: 'legendName', ids })
+    const ok = to === 'legend' || await showConfirm({ title: `${p.name} 만들기`, message: `${p.from} ${p.count}명을 합쳐 ${p.name} 1명을 만들까요?\n넣은 병사와 그 특수능력은 사라지고, 특수능력은 새로 무작위로 붙어요.`, ok: '만들기', danger: true })
+    if (!ok) return
+    const o = await send({ type: 'promote', unitIds: ids, to, ...(name !== undefined ? { name } : {}) })
+    if (o?.type === 'promoted') {
+      setMode(null)
+      setLastId(o.unit.id)
+      setPopup({ kind: 'promoted', to: o.to, unit: o.unit })
+    }
+  }
+
+  const mergeIds = mode?.kind === 'merge' || mode?.kind === 'promote' ? mode.ids : []
   const mergeCost = mode?.kind === 'merge' ? MERGE_COST[mode.target] : 0
+  const promoteOk = mode?.kind === 'promote' && mode.ids.length === PROMOTE[mode.to].count
   const mergeOk = mergeCost > 0 && mergeIds.length >= mergeCost && mergeIds.length % mergeCost === 0
 
   return (
@@ -186,7 +219,7 @@ export function Barracks(props: {
             <span className="label">병사 뽑기</span>
             {tickets.draw > 0 && <b className="badge">{badgeText(tickets.draw)}</b>}
           </button>
-          <button title="병사 합성" className={`act merge ${mode?.kind === 'merge' ? 'on' : ''}`} onClick={() => (mode?.kind === 'merge' ? setMode(null) : setPopup({ kind: 'mergePick' }))}>
+          <button title="병사 합성" className={`act merge ${mode ? 'on' : ''}`} onClick={() => (mode ? setMode(null) : setPopup({ kind: 'mergePick' }))}>
             <span className="big">
               <Icon name="flask" />
             </span>
@@ -202,6 +235,24 @@ export function Barracks(props: {
           ))}
         </div>
 
+        {mode?.kind === 'promote' && (
+          <div className="mode-bar">
+            <div className="merge-calc">
+              <div className="mc-what">
+                <b>{PROMOTE[mode.to].name}</b> 만들기 · {PROMOTE[mode.to].from} {PROMOTE[mode.to].count}명
+              </div>
+              <div className="mc-count">
+                {mode.ids.length} / {PROMOTE[mode.to].count}명{promoteOk && <span className="mc-ok"> ✓</span>}
+              </div>
+              <div className="mc-hint">{promoteOk ? '합성하기를 누르세요' : `${PROMOTE[mode.to].from}만 고를 수 있어요 (흐린 병사는 안 돼요)`}</div>
+            </div>
+            <button onClick={() => setPopup({ kind: 'mergePick' })}>바꾸기</button>
+            <button className="primary inline" disabled={!promoteOk} onClick={() => void doPromote(mode.to, mode.ids)}>
+              합성하기
+            </button>
+            <button onClick={() => setMode(null)}>취소</button>
+          </div>
+        )}
         {mode?.kind === 'merge' && (
           <div className="mode-bar">
             {/* 계산: n명 → 몇 장 + (남는 사람 / 단위) — 2026-11-28 */}
@@ -250,14 +301,17 @@ export function Barracks(props: {
         </p>}
       <ul className="roster picking">
         {shown.map((u) => (
-          <UnitRow key={u.id} u={u} cfg={cfg} selected={mode?.kind === 'merge' ? mergeIds.includes(u.id) : u.id === lastId} onPick={onPick} />
+          <UnitRow key={u.id} u={u} cfg={cfg} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)} onPick={onPick} />
         ))}
       </ul>
 
       {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
-          }} setPopup={setPopup} usedStages={props.usedStages} />}
+          }} onPromoteTarget={(to) => {
+            setMode({ kind: 'promote', to, ids: [] })
+            setPopup(null)
+          }} onLegendName={(ids, name) => void doPromote('legend', ids, name)} setPopup={setPopup} usedStages={props.usedStages} />}
     </section>
   )
 }
@@ -322,7 +376,7 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
       <div className="ud-head">
         <UnitFace body={look.body} tool={look.tool} rainbow={look.tier === 6} big />
         <div className="ud-title">
-          <b className={`tier-pill t${look.tier} ${look.special === 'trainee' ? 'trainee' : ''}`}>{look.title}</b>
+          <b className={`tier-pill t${look.tier} ${look.special ?? ''}`}>{look.title}</b>
           {/* 등급 사다리 (2026-11-28): 흰 - 노랑 - 초록 - 파랑 - 보라 - 무지개, 내 등급만 크게 */}
           <div className="tier-ladder" aria-label={`${look.tierName} 등급`}>
             {STAT_TIERS.map((t, i) => (
@@ -360,18 +414,30 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
           )}
         </p>
       )}
-      {/* 총사령관 고유 능력 (2026-11-29): 뽑는 특수능력과 별개 */}
-      {look.special === 'commander' && (
-        <div className="ab2 big unique-ab">
-          <b className="ab2-title">
-            고유 능력: <span>사기 충전</span>
-          </b>
-          <p className="ab2-box">
-            <span className="ab-desc">총사령관과 주변 8칸 아군의 모든 능력치 +1 (판 내내)</span>
-            <span className="ab-note">공격력 · 사거리 · 공속 · 명중률 · 저항 모두 +1 · 총사령관이 여럿이어도 +1 · 봉인되면 꺼짐</span>
-          </p>
-        </div>
-      )}
+      {/* 사령관·총사령관·전설 고유 능력 (2026-11-29, 12-01 계급): 뽑는 특수능력과 별개 */}
+      {(look.special === 'commander' || look.special === 'supreme' || look.special === 'legend') && (() => {
+        const m = u.rank ? RANK_STATS[u.rank].morale : 1
+        const area = u.rank && RANK_STATS[u.rank].radius >= 2 ? '주변 5×5(24칸)' : '주변 8칸'
+        return (
+          <div className="ab2 big unique-ab">
+            <b className="ab2-title">
+              고유 능력: <span>사기 충전{m > 1 ? ` +${m}` : ''}</span>
+            </b>
+            <p className="ab2-box">
+              <span className="ab-desc">{look.title}과 {area} 아군의 모든 능력치 +{m} (판 내내)</span>
+              <span className="ab-note">공격력 · 사거리 · 공속 · 명중률 · 저항 모두 +{m} · 여럿이 겹치면 가장 센 것 하나 · 봉인되면 꺼짐</span>
+            </p>
+            {u.rank && (
+              <p className="ab2-box rank-note">
+                <span className="ab-desc">
+                  {look.title}: 능력치 × {RANK_STATS[u.rank].mulBp / 10000} (반올림) · 사거리 +{RANK_STATS[u.rank].rangePlus} · 공속 최대 10
+                </span>
+                <span className="ab-note">능력치 변경 티켓은 못 써요 · 특수능력 변경은 돼요</span>
+              </p>
+            )}
+          </div>
+        )
+      })()}
       {ab && u.ability ? (
         <div className="ab2 big">
           <b className="ab2-title">
@@ -503,6 +569,8 @@ function BarracksPopup(props: {
   onDrawAll: () => Promise<void>
   onMerge: (target: TicketKind, ids: string[]) => Promise<void>
   onMergeTarget: (target: TicketKind) => void
+  onPromoteTarget: (to: PromoteTo) => void
+  onLegendName: (ids: string[], name: string) => void
   setPopup: (p: Popup) => void
   dev?: boolean
   onDevSave: (u: UnitInstance) => Promise<void>
@@ -528,7 +596,7 @@ function BarracksPopup(props: {
           {/* 바로 쓰기 4개 (2026-11-28): 능력치 변경 보통·상급·최상급 · 특수능력 변경 — 등급 고르는 단계 없이 바로. 보통은 유지할 능력치가 없어 확인 단계 없이 바로 바뀜 (2026-11-29) */}
           <div className="ud-actions four">
             {STAT_GRADES.map((g) => (
-              <button key={g} className={`act stat grade-${g}`} disabled={props.tickets[g] < 1} onClick={() => (STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
+              <button key={g} className={`act stat grade-${g}`} disabled={props.tickets[g] < 1 || !!u.rank} onClick={() => (STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
                 {/* 문구 (2026-11-30 사용자: 더 분명하게): 윗줄 = 어떤 티켓, 아랫줄 = 무엇이 바뀌나 */}
                 <span className="a-main">
                   <Icon name={TICKET_ICON[g]} /> 능력치 · {GRADE_SHORT[g]}
@@ -755,6 +823,43 @@ function BarracksPopup(props: {
               </button>
             ))}
           </div>
+          {/* 특수조합 (2026-12-01, 이름 "승급" → "특수조합" 사용자): 무지개 10 → 사령관 · 사령관 3 → 총사령관 · 총사령관 5 → 전설 */}
+          <h4 className="sheet-title promote-title">특수조합</h4>
+          <div className="grade-pick merge-pick promote-pick">
+            {PROMOTE_ORDER.map((to) => {
+              const p = PROMOTE[to]
+              const have = props.units.filter((u) => promoteInput(cfg, to, u)).length
+              return (
+                <button key={to} className={`promote-${to}`} disabled={have < p.count} onClick={() => props.onPromoteTarget(to)}>
+                  <b>
+                    <UnitFace body={to === 'legend' ? 'unit_leg' : to === 'supreme' ? 'unit_sup' : 'unit_cmd'} tool={null} />
+                  </b>
+                  <span>
+                    {p.name}
+                    <small className="dim merge-note">
+                      {p.from} {p.count}명 · 지금 {have}명{to === 'legend' ? ' · 특수능력 최상급' : ''}
+                    </small>
+                  </span>
+                  <em>{p.count}명</em>
+                </button>
+              )
+            })}
+          </div>
+        </Modal>
+      )
+    case 'legendName':
+      return <LegendNameForm onClose={onClose} onDone={(name) => props.onLegendName(pp.ids, name)} />
+    case 'promoted':
+      return (
+        <Modal title={`${PROMOTE[pp.to].name} 탄생!`} onClose={onClose}>
+          <div className="drawn-detail">
+            <UnitDetail u={pp.unit} cfg={cfg} />
+          </div>
+          <div className="row end">
+            <button className="primary inline" onClick={onClose}>
+              확인
+            </button>
+          </div>
         </Modal>
       )
     case 'mergeConfirm':
@@ -807,7 +912,7 @@ function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitI
       {delta(to - from)}
     </li>
   )
-  const pill = (look: ReturnType<typeof unitLook>) => <b className={`tier-pill t${look.tier} ${look.special === 'trainee' ? 'trainee' : ''}`}>{look.title}</b>
+  const pill = (look: ReturnType<typeof unitLook>) => <b className={`tier-pill t${look.tier} ${look.special ?? ''}`}>{look.title}</b>
   const abB = abilityText(before)
   const abA = abilityText(after)
   const sameAbility = JSON.stringify(before.ability) === JSON.stringify(after.ability)
@@ -854,5 +959,39 @@ function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitI
         </div>
       )}
     </div>
+  )
+}
+
+/** 전설 이름 짓기 (2026-12-01 사용자): 최대 6글자, 한 번 정하면 바꿀 수 없음 (검사는 엔진 legendNameError) */
+function LegendNameForm({ onClose, onDone }: { onClose: () => void; onDone: (name: string) => void }) {
+  const [name, setName] = useState('')
+  const err = name.trim() ? legendNameError(name) : null
+  const ok = !!name.trim() && !err
+  return (
+    <Modal title="전설의 이름" onClose={onClose}>
+      <p className="dim legend-name-note">
+        총사령관 5명이 합쳐져 전설이 돼요. 넣은 병사와 그 특수능력은 사라지고, 특수능력은 새로 <b>최상급</b>으로 붙어요.
+        <br />
+        이름은 <b>최대 {LEGEND_NAME_MAX}글자</b>이고, <b>한 번 정하면 바꿀 수 없어요.</b>
+      </p>
+      <input
+        className="legend-name-input"
+        value={name}
+        autoFocus
+        maxLength={LEGEND_NAME_MAX * 2}
+        placeholder="예) 번개대장"
+        onChange={(e) => setName(Array.from(e.target.value).slice(0, LEGEND_NAME_MAX).join(''))}
+        onKeyDown={(e) => e.key === 'Enter' && ok && onDone(name.trim())}
+      />
+      <p className="dim legend-name-count">
+        {Array.from(name.trim()).length} / {LEGEND_NAME_MAX}글자{err ? ` · ${err}` : ''}
+      </p>
+      <div className="row end">
+        <button onClick={onClose}>취소</button>
+        <button className="primary inline" disabled={!ok} onClick={() => onDone(name.trim())}>
+          이 이름으로 만들기
+        </button>
+      </div>
+    </Modal>
   )
 }

@@ -1,6 +1,6 @@
 import { freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
 import { isLite } from './sound.ts'
-import { baseStats, inRange, unitReaches, isCommander, MORALE_BONUS, MORALE_RADIUS, moraleAt, unitStatsNow, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, moraleBonusAt, unitStatsNow, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -218,26 +218,27 @@ export function drawSirenLamp(ctx: CanvasRenderingContext2D, x: number, baseY: n
   ctx.lineWidth = 1
 }
 
-/** 배치 중: 이 자리에 선 병사가 사기 충전을 받나 (총사령관 자신은 늘 · 옮기는 병사의 옛 자리는 빼고) */
-export function prepMorale(cfg: DefenseConfig, roster: readonly UnitInstance[], placements: Placements, unit: UnitInstance, at: Cell): boolean {
-  if (isCommander(cfg, unit)) return true
+/** 배치 중: 이 자리에 선 병사가 받는 사기 충전 (사령관 자신은 늘 · 옮기는 병사의 옛 자리는 빼고 · 겹치면 센 것 하나: 전설 +2, 나머지 +1) */
+export function prepMorale(cfg: DefenseConfig, roster: readonly UnitInstance[], placements: Placements, unit: UnitInstance, at: Cell): number {
+  let b = isCommander(cfg, unit) ? moraleOf(unit) : 0
   for (const u of roster) {
     if (u.id === unit.id) continue
     const c = placements[u.id]
-    if (c && isCommander(cfg, u) && inRange(c, at, MORALE_RADIUS, 'square')) return true
+    if (c && isCommander(cfg, u) && inRange(c, at, moraleRadiusOf(u), 'square')) b = Math.max(b, moraleOf(u))
   }
-  return false
+  return b
 }
 
 /** 축복의 빛 기둥 크기 (칸 대비) */
 const BEAM_W = 0.95
 const BEAM_H = 1.6
-const beamCache = new Map<number, HTMLCanvasElement>()
+const beamCache = new Map<string, HTMLCanvasElement>()
 onCanvasWipe(() => beamCache.clear())
 /** 사기 충전 빛 기둥 그림 (배율마다 한 장, 최대 2장) */
 function blessBeam(res: number): HTMLCanvasElement {
   const r = Math.max(1, Math.min(4, Math.ceil(res * 2) / 2))
-  const hit = beamCache.get(r)
+  const ck = String(r)
+  const hit = beamCache.get(ck)
   if (hit) return hit
   const w = CELL_PX * BEAM_W
   const h = CELL_PX * BEAM_H
@@ -255,13 +256,15 @@ function blessBeam(res: number): HTMLCanvasElement {
   c.lineTo(w, h * 0.9)
   c.lineTo(0, h * 0.9)
   c.closePath()
-  const v = c.createLinearGradient(0, 0, 0, h * 0.9)
-  v.addColorStop(0, 'rgba(255,240,160,0)')
-  v.addColorStop(0.3, 'rgba(255,232,120,0.62)')
-  v.addColorStop(0.8, 'rgba(255,214,40,0.55)')
-  v.addColorStop(1, 'rgba(255,214,40,0.1)')
-  c.fillStyle = v
-  c.fill()
+  {
+    const v = c.createLinearGradient(0, 0, 0, h * 0.9)
+    v.addColorStop(0, 'rgba(255,240,160,0)')
+    v.addColorStop(0.3, 'rgba(255,232,120,0.62)')
+    v.addColorStop(0.8, 'rgba(255,214,40,0.55)')
+    v.addColorStop(1, 'rgba(255,214,40,0.1)')
+    c.fillStyle = v
+    c.fill()
+  }
   // 가운데 밝은 줄기
   const core = c.createLinearGradient(0, 0, 0, h * 0.9)
   core.addColorStop(0, 'rgba(255,255,235,0)')
@@ -294,9 +297,9 @@ function blessBeam(res: number): HTMLCanvasElement {
   c.beginPath()
   c.ellipse(w / 2, fy, w * 0.48, h * 0.09, 0, 0, Math.PI * 2)
   c.fill()
-  beamCache.set(r, cv)
+  beamCache.set(ck, cv)
   while (beamCache.size > 2) {
-    const k = beamCache.keys().next().value as number
+    const k = beamCache.keys().next().value as string
     freeCanvas(beamCache.get(k)!)
     beamCache.delete(k)
   }
@@ -306,8 +309,9 @@ function blessBeam(res: number): HTMLCanvasElement {
 /** 사기 충전 범위 그림 (최근 2장, 2026-11-30) — 판 + 여백(PAD) 크기, 바깥 번짐이 여백까지 나가도 되게 */
 const zoneCache = new Map<string, HTMLCanvasElement>()
 onCanvasWipe(() => zoneCache.clear())
-function moraleZone(map: GameMap, cmds: Cell[], res: number): HTMLCanvasElement {
-  const key = `${map.id}|${cmds.map((c) => c.x + ',' + c.y).sort().join(';')}|${res}`
+/** cmds: 사기 충전을 가진 병사 칸 + 범위 r (사령관·총사령관 1 = 3×3, 전설 2 = 5×5) */
+function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number): HTMLCanvasElement {
+  const key = `${map.id}|${cmds.map((c) => c.x + ',' + c.y + ',' + c.r).sort().join(';')}|${res}`
   const hit = zoneCache.get(key)
   if (hit) return hit
   const W = map.width * CELL_PX + PAD * 2
@@ -319,8 +323,7 @@ function moraleZone(map: GameMap, cmds: Cell[], res: number): HTMLCanvasElement 
   const c = cv.getContext('2d')!
   c.scale(res, res)
   c.translate(PAD, PAD)
-  const R = MORALE_RADIUS
-  const inZ = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && cmds.some((m) => Math.abs(m.x - x) <= R && Math.abs(m.y - y) <= R)
+  const inZ = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && cmds.some((m) => Math.abs(m.x - x) <= m.r && Math.abs(m.y - y) <= m.r)
   // 1) 안쪽: 총사령관 칸에서 퍼지는 은은한 금빛 (범위 밖으로는 안 나가게 범위 모양으로 자름)
   c.save()
   c.beginPath()
@@ -570,9 +573,9 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   // 총사령관 사기 충전 범위 (2026-11-30 사용자): 배치 화면에서만 주변 3×3 에 황금 테두리 + 안쪽 금빛 + 모서리 반짝이.
   // 멈춘 그림 한 장(자리가 바뀔 때만 새로) — 배치 화면은 바뀔 때만 그려서 움직이는 효과는 안 넣음(성능). 총사령관을 옮기는 중이면 마우스 칸 기준
   if (!d.sim) {
-    const cmds: Cell[] = []
-    for (const b of onBoard) if (isCommander(cfg, b.u) && !(selected && b.u.id === selected.id && rangeOrigin && rangeOrigin !== selectedCell)) cmds.push({ x: b.x, y: b.y })
-    if (selected && rangeOrigin && rangeOrigin !== selectedCell && isCommander(cfg, selected)) cmds.push(rangeOrigin)
+    const cmds: (Cell & { r: number })[] = []
+    for (const b of onBoard) if (isCommander(cfg, b.u) && !(selected && b.u.id === selected.id && rangeOrigin && rangeOrigin !== selectedCell)) cmds.push({ x: b.x, y: b.y, r: moraleRadiusOf(b.u) })
+    if (selected && rangeOrigin && rangeOrigin !== selectedCell && isCommander(cfg, selected)) cmds.push({ ...rangeOrigin, r: moraleRadiusOf(selected) })
     if (cmds.length) ctx.drawImage(moraleZone(map, cmds, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2))), -PAD, -PAD, map.width * CELL_PX + PAD * 2, map.height * CELL_PX + PAD * 2)
   }
 
@@ -583,7 +586,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 사거리 = 실제로 쓰이는 값 (2026-11-30 사용자): 진행 중엔 엔진의 지금 능력치(사기 충전 · 아군 레벨업 · 봉인 반영),
     // 배치 중엔 기본 사거리 + 그 자리에서 사기 충전을 받으면 +1 (총사령관 자신은 늘 받음, 옮기는 중이면 옛 자리는 빼고 셈)
     const su = d.sim?.units.find((x) => x.inst.id === selected.id)
-    const r = su && d.sim ? unitStatsNow(d.sim, su).range : baseStats(cfg, selected).range + (prepMorale(cfg, d.roster, d.placements, selected, rangeOrigin) ? MORALE_BONUS : 0)
+    const r = su && d.sim ? unitStatsNow(d.sim, su).range : baseStats(cfg, selected).range + prepMorale(cfg, d.roster, d.placements, selected, rangeOrigin)
     const ov = rangeOverlay(map, cfg, selected.ability, rangeOrigin, r, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2)))
     ctx.globalAlpha = pulse
     ctx.drawImage(ov, 0, 0, map.width * CELL_PX, map.height * CELL_PX)
@@ -811,7 +814,13 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   onBoard.sort((a, b) => a.y - b.y || a.x - b.x)
   // 총사령관 "사기 충전" (2026-11-29): 받는 병사 발밑에 금빛 기운. 진행 중엔 엔진 판정 그대로, 배치 중엔 배치 자리로 미리 보여 줌
   const commanders = d.sim ? [] : onBoard.filter((b) => isCommander(cfg, b.u))
-  const morale = (x: number, y: number) => (d.sim ? moraleAt(d.sim, { x, y }) : commanders.some((c) => inRange(c, { x, y }, MORALE_RADIUS, 'square')))
+  // 받는 사기 충전 세기: 0 없음 · 1 사령관·총사령관(무지갯빛) · 2 전설(금빛)
+  const morale = (x: number, y: number): number => {
+    if (d.sim) return moraleBonusAt(d.sim, { x, y })
+    let m = 0
+    for (const c of commanders) if (inRange(c, { x, y }, moraleRadiusOf(c.u), 'square')) m = Math.max(m, moraleOf(c.u))
+    return m
+  }
   // 축복의 빛 (2026-11-30 사용자: 발밑 노란 동그라미 대신 "위에서 축복받는" 느낌) — 하늘에서 내려오는 금빛 기둥 + 떨어지는 반짝이.
   // 기둥은 한 번 그려 둔 그림을 복사(성능), 숨쉬기는 투명도. 기둥이 윗칸까지 올라가서 병사들보다 먼저 전부 그림 (윗칸 병사를 덮지 않게)
   const blessed = onBoard.map((b) => morale(b.x, b.y))
@@ -820,6 +829,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     const { x, y } = onBoard[i]!
     const bw = CELL_PX * BEAM_W
     const bh = CELL_PX * BEAM_H
+    // 금빛 기둥이 위에서 아래로 (숨쉬기) — 사령관·총사령관·전설 모두 (2026-12-01 무지개 조명·미러볼 시안은 사용자가 뺌)
     ctx.globalAlpha = 0.8 + 0.2 * Math.sin(d.now / 420 + x * 1.7 + y)
     ctx.drawImage(blessBeam(d.res), (x + 0.5) * CELL_PX - bw / 2, (y + 0.5) * CELL_PX + CELL_PX * 0.48 - bh, bw, bh)
   }
@@ -898,7 +908,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 몸(헬멧 색 = 능력치 등급) + 손 도구(특수능력). 얼었을 땐 도구를 얼음 뒤에
     const foot = cy + CELL_PX * 0.42
     // 아군 전체 레벨업 중엔 캐릭이 커짐: +1 = 1.1배 · +2 = 1.2배 · +3 = 1.3배 (여러 개면 가장 높은 것) — 글자 대신 (2026-11-27)
-    const size = CELL_PX * UNIT_SCALE * levelScale
+    // 전설은 1.2배 (2026-12-01 사용자)
+    const size = CELL_PX * UNIT_SCALE * levelScale * (u.rank === 'legend' ? 1.2 : 1)
     if (frozen && look.tool) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
     const drawn = drawSprite(ctx, look.body, motion, t, cx, foot, size)
     if (!frozen && look.tool && drawn) drawSprite(ctx, look.tool, motion, t, cx, foot, size)

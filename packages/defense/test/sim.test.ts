@@ -672,6 +672,15 @@ describe('총사령관 사기 충전 (2026-11-29)', () => {
     const sim = createWave(cfg, map, st, [boss, boss2, near], { cmd: a, cmd2: c, near: b }, 3)
     expect(unitStatsNow(sim, sim.units.find((u) => u.inst.id === 'near')!).atk).toBe(16)
   })
+  it('전설(2026-12-01): 사기 충전 +2 · 공속 최대 10 · 사령관과 겹치면 센 쪽 하나', () => {
+    const legend: UnitInstance = { ...boss, id: 'leg', rank: 'legend' }
+    const sim = createWave(cfg, map, st, [legend, near, away], { leg: a, near: b, away: far }, 3)
+    const s = (id: string) => unitStatsNow(sim, sim.units.find((u) => u.inst.id === id)!)
+    expect(s('near')).toMatchObject({ atk: 17, range: 3, attackSpeed: 4, agility: 8 })
+    expect(s('away')).toMatchObject({ atk: 15, range: 1 })
+    // 60 + 2 · 공속 10 + 2 = 12 → 최대 10
+    expect(s('leg')).toMatchObject({ atk: 62, range: 6, attackSpeed: 10 })
+  })
 })
 
 describe('2026-11-29 새 능력 (멀티샷 · 표적 · 헤드셋 · 사이렌 · 차원이동)', () => {

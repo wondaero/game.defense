@@ -84,7 +84,14 @@ export const TOP_TARGET_STAGE = 100
 /** 보정 덱에 넣는 특수능력 종류: 금수저는 전투 효과가 없어 뺌 (넣으면 51~100탄 체력이 낮게 잡힘, 2026-11-30) */
 const COMBAT_KINDS = ABILITY_KINDS.filter((k) => k !== 'goldSpoon')
 export function topAbility(kindIndex: number): Ability {
-  const kind = COMBAT_KINDS[((kindIndex % COMBAT_KINDS.length) + COMBAT_KINDS.length) % COMBAT_KINDS.length]!
+  return topAbilityOf(COMBAT_KINDS[((kindIndex % COMBAT_KINDS.length) + COMBAT_KINDS.length) % COMBAT_KINDS.length]!)
+}
+
+/**
+ * 그 종류의 최상급 특수능력 (2026-12-01 전설 합성에도 씀): 확률·피해·시간·개수는 가장 큰 값, 쿨타임은 가장 짧은 값,
+ * 아군 전체 레벨업은 "전체 +3", 장애물은 늪(가장 센 감속)
+ */
+export function topAbilityOf(kind: Ability['kind']): Ability {
   const t = ROLL_TABLE
   const max = (xs: readonly number[]) => Math.max(...xs)
   switch (kind) {
@@ -104,6 +111,8 @@ export function topAbility(kindIndex: number): Ability {
       return { kind, chanceBp: 0, plus: max(t.hawkeye.plus) }
     case 'squareRange':
       return { kind, chanceBp: 0 }
+    case 'goldSpoon':
+      return { kind, chanceBp: 0, mulBp: max(t.goldSpoon.mulBp) }
     case 'multishot':
       return { kind, chanceBp: max(t.multishot.chanceBp), count: max(t.multishot.count) }
     default:

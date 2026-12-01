@@ -1,6 +1,7 @@
 import {
   ABILITY_KINDS,
   applyBarracks,
+  drawUnit,
   createRngState,
   judgeStage,
   newAccount,
@@ -9,6 +10,7 @@ import {
   type Account,
   type Answer,
   type DefenseConfig,
+  type UnitInstance,
 } from '@def/defense'
 import { ApiError, type DevSnapshot, type GameApi } from './api.ts'
 
@@ -121,6 +123,25 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
         const a = read()
         if (!a.units.some((u) => u.id === unit.id)) throw new ApiError('없는 병사예요.')
         const next = { ...a, units: a.units.map((u) => (u.id === unit.id ? { ...unit } : u)) }
+        write(next)
+        return next
+      },
+      async grantRankSet() {
+        const a = read()
+        const cfg = getCfg()
+        const rng = freshRng()
+        const top = { atk: cfg.atk.max, range: cfg.range.max, attackSpeed: cfg.attackSpeed.max, agility: cfg.agility.max, resist: cfg.resist.max }
+        const kinds: ('rainbow' | 'commander' | 'supreme')[] = [...Array(10).fill('rainbow'), ...Array(3).fill('commander'), ...Array(5).fill('supreme')]
+        const room = Math.max(0, cfg.rosterSize - a.units.length)
+        let id = a.nextUnitId
+        const add: UnitInstance[] = kinds.slice(0, room).map((k) => {
+          const u = drawUnit(cfg, rng, `u${id++}`)
+          // 무지개: 공격만 한 칸 낮춰 99점 근처 · 사령관: 모두 최고 · 총사령관: 모두 최고 + 계급
+          if (k === 'rainbow') return { ...u, ...top, atk: cfg.atk.max - 1 }
+          return { ...u, ...top, ...(k === 'supreme' ? { rank: 'supreme' as const } : {}) }
+        })
+        if (!add.length) throw new ApiError('막사에 자리가 없어요.')
+        const next = { ...a, units: [...a.units, ...add], nextUnitId: id }
         write(next)
         return next
       },

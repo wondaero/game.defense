@@ -26,11 +26,12 @@ const FILTER_LABELS: [RosterView['filter'], string][] = [
 
 export function viewRoster(cfg: DefenseConfig, roster: UnitInstance[], view: RosterView): UnitInstance[] {
   const list = roster.filter((u) => (view.filter === 'all' ? true : view.filter === 'ability' ? !!u.ability : !u.ability))
-  // 실제로 쓰는 값(전체 강화·호크아이 반영)으로 높은 순, 같으면 점수 → 원래 순서
+  // 실제로 쓰는 값(전체 강화·호크아이 반영)으로 높은 순, 같으면 점수 → 계급(전설 > 총사령관 > 나머지, 2026-12-01 사용자: 셋 다 100점이라 얻은 순으로 섞이던 것) → 원래 순서(얻은 순)
   const key = (u: UnitInstance) => (view.sort === 'score' ? statScore(cfg, u) : baseStats(cfg, u)[view.sort])
+  const rankW = (u: UnitInstance) => (u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0)
   return list
-    .map((u, i) => ({ u, i, k: key(u), s: statScore(cfg, u) }))
-    .sort((a, b) => b.k - a.k || b.s - a.s || a.i - b.i)
+    .map((u, i) => ({ u, i, k: key(u), s: statScore(cfg, u), r: rankW(u) }))
+    .sort((a, b) => b.k - a.k || b.s - a.s || b.r - a.r || a.i - b.i)
     .map((x) => x.u)
 }
 
@@ -191,7 +192,7 @@ export const UnitRow = memo(function UnitRow(props: {
   )
   const name = (
     <div className="unit-name">
-      <b className={`tier-pill t${look.tier} ${look.special === 'trainee' ? 'trainee' : ''}`}>{look.title}</b>
+      <b className={`tier-pill t${look.tier} ${look.special ?? ''}`}>{look.title}</b>
       {props.note && <span className="tag note">{props.note}</span>}
     </div>
   )

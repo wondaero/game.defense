@@ -96,8 +96,8 @@ const armRot = (p) => `rotate(${-15 - (p.armUp ?? 0) * 120} 67 62)`
  * 선글라스 (2026-11-29, 사용자 참고 그림): 큼직한 둥근 검은 렌즈 두 알 — 위는 검정, 아래로 갈수록 짙은 갈색 그라데이션,
  * 굵은 테 · 가는 코다리 · 작은 흰 반사광. 총사령관만 씀
  */
-function shades(T) {
-  const FRAME = T('#e53935')
+function shades(T, frame = '#e53935') {
+  const FRAME = T(frame)
   const lens = (cx) =>
     `<path d="M${cx - 6.3},46.4 L${cx + 6.3},46.4 Q${cx + 6.6},55.2 ${cx},55.2 Q${cx - 6.6},55.2 ${cx - 6.3},46.4 Z" fill="url(#shadeLens)" stroke="${FRAME}" stroke-width="2" stroke-linejoin="round"/>`
   return (
@@ -119,6 +119,31 @@ function human(h, p) {
   const dark = T(mix(h.helmet, '#000000', 0.3))
   const light = T(mix(h.helmet, '#ffffff', 0.5))
   let s = ''
+  // 전설 (2026-12-01 사용자): 하얀 병사 + 몸 둘레 은은한 진주빛 (맨 뒤에 그림)
+  if (h.pearl) {
+    s += '<defs><radialGradient id="pearlGlow" cx="0.5" cy="0.55" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="0.55" stop-color="#fff8e1" stop-opacity="0.45"/><stop offset="1" stop-color="#ffe082" stop-opacity="0"/></radialGradient></defs>'
+    s += '<ellipse cx="48" cy="54" rx="48" ry="46" fill="url(#pearlGlow)" stroke="none"/>'
+  }
+  // (예전 시안) 등 뒤 빛 날개 — 지금은 안 씀
+  if (h.wings) {
+    s += '<defs><radialGradient id="legGlow" cx="0.5" cy="0.55" r="0.5"><stop offset="0" stop-color="#fff59d" stop-opacity="0.75"/><stop offset="0.6" stop-color="#ffd54f" stop-opacity="0.35"/><stop offset="1" stop-color="#ffb300" stop-opacity="0"/></radialGradient></defs>'
+    s += '<ellipse cx="48" cy="56" rx="50" ry="46" fill="url(#legGlow)" stroke="none"/>'
+    const wing = (m) => {
+      const X = (x) => (m ? 96 - x : x)
+      const d = `M${X(34)},60 Q${X(14)},54 ${X(2)},30 Q${X(12)},34 ${X(16)},32 Q${X(8)},22 ${X(10)},12 Q${X(22)},26 ${X(26)},28 Q${X(24)},18 ${X(30)},10 Q${X(36)},30 ${X(38)},52 Z`
+      return path(d, T('#fffdf2'), { 'stroke-linejoin': 'round' }) +
+        path(`M${X(33)},56 Q${X(20)},46 ${X(12)},32 M${X(35)},52 Q${X(27)},38 ${X(24)},26 M${X(37)},48 Q${X(34)},32 ${X(31)},16`, 'none', { stroke: T('#ffc107'), 'stroke-width': 1.6 })
+    }
+    s += wing(false) + wing(true)
+  }
+  // 총사령관 · 전설 (2026-12-01): 등 뒤 빨간 망토 (몸 뒤로 양옆·아래가 보임)
+  if (h.cape) {
+    const white = h.cape === 'white'
+    s += path('M33,58 Q19,72 19,88 Q48,94 77,88 Q77,72 63,58 Z', T(white ? '#fafafa' : '#c62828'), { 'stroke-linejoin': 'round' })
+    s += path('M25,86 Q31,74 34,62 M71,86 Q65,74 62,62', 'none', { stroke: T(white ? '#cfd8dc' : '#8e0000'), 'stroke-width': 1.8, opacity: 0.8 })
+    // 흰 망토는 금색 가장자리 (2026-12-01 전설)
+    if (white) s += path('M19,88 Q48,94 77,88', 'none', { stroke: T('#ffc107'), 'stroke-width': 2.2 })
+  }
   // 발·몸통(흰 옷 + 헬멧 색 옷깃·허리띠)
   s += ell(39, 85, 7.5, 4.5, T('#5d4037')) + ell(57, 85, 7.5, 4.5, T('#5d4037'))
   s += path('M31,62 Q48,55 65,62 L67,84 Q48,89 29,84 Z', T('#eceff1'))
@@ -127,6 +152,13 @@ function human(h, p) {
   // 왼팔 · 오른팔(공격 때 듦)
   s += ell(29, 70, 5.5, 8, T(SKIN), { transform: 'rotate(15 29 70)' })
   s += ell(67, 70, 5.5, 8, T(SKIN), { transform: armRot(p) })
+  // 총사령관 · 전설: 어깨 금색 견장 + 술 (2026-12-01)
+  if (h.epaulettes) {
+    const ep = (x, flip) =>
+      `<rect x="${x - 7}" y="57" width="14" height="5.5" rx="2.6" fill="${T('#ffca28')}" stroke="${OUT}" stroke-width="1.6" transform="rotate(${flip ? 12 : -12} ${x} 60)"/>` +
+      path(`M${x - 5},63 L${x - 5.5},66.5 M${x - 2},63.5 L${x - 2},67 M${x + 1.5},63.5 L${x + 1.5},67 M${x + 5},63 L${x + 5.5},66.5`, 'none', { stroke: T('#f9a825'), 'stroke-width': 1.5 })
+    s += ep(30, false) + ep(66, true)
+  }
   // 머리 + 헬멧
   s += circ(48, 41, 22, T(SKIN))
   if (h.rainbow) {
@@ -136,17 +168,31 @@ function human(h, p) {
       '</linearGradient></defs>'
     s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', 'url(#rainbow)')
     if (p.tint) s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
+  } else if (h.pearl) {
+    // 전설: 하얀 진주 헬멧 (흰색 등급과 다르게 은은한 무지갯빛 광택)
+    s += '<defs><linearGradient id="pearl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="#f3eeff"/><stop offset="0.6" stop-color="#fffbea"/><stop offset="0.85" stop-color="#e8f4ff"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>'
+    s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', 'url(#pearl)')
+    if (p.tint) s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
   } else s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', helmet)
   s += `<rect x="22" y="37" width="52" height="7" rx="3.5" fill="${dark}" stroke="${OUT}" stroke-width="${SW}"/>`
   s += path('M32,27 Q36,19 45,17', 'none', { stroke: '#ffffff', 'stroke-width': 3, opacity: 0.6 })
   // 헬멧 장식: 이마의 동그란 링 ○ (2026-11-27 별 → 줄 → 링, 사용자 선택). 잘 보이게 검은 테두리 위에 밝은 굵은 링
   s += circ(48, 27, 6.5, 'none', { 'stroke-width': 6 }) + circ(48, 27, 6.5, 'none', { stroke: light, 'stroke-width': 3.5 })
   // 무지개 헬멧 반짝임: 네 갈래 반짝이 (별 대신)
-  if (h.sparkle) s += twinkle(70, 14, 5) + twinkle(24, 20, 3.5)
+  if (h.sparkle && !h.glitter) s += twinkle(70, 14, 5) + twinkle(24, 20, 3.5)
+  if (h.glitter) {
+    const i = p.i ?? 0
+    const spots = [[72, 12, 6], [22, 18, 4.5], [82, 44, 4], [12, 52, 4], [60, 4, 3.5], [36, 6, 3], [86, 70, 3.5], [8, 30, 3]]
+    spots.forEach(([x, y, r], k) => {
+      const ph = (i + k * 2) % 6
+      const sc = [1, 0.75, 0.4, 0, 0.4, 0.75][ph]
+      if (sc > 0) s += twinkle(x, y, r * sc)
+    })
+  }
   // 얼굴
   s += eyes(p, 41, 52, 50, 0.9)
   // 총사령관: 선글라스 (2026-11-29 사용자)
-  if (h.shades) s += shades(T)
+  if (h.shades) s += shades(T, h.shades === 'gold' ? '#ffb300' : undefined)
   s += ell(35, 56, 3.5, 2.2, T('#f48fb1'), { 'stroke-width': 0, opacity: 0.55 }) + ell(61, 56, 3.5, 2.2, T('#f48fb1'), { 'stroke-width': 0, opacity: 0.55 })
   s += mouth(p, 48, 57, 3)
   let out = posed(p, s)
@@ -163,7 +209,11 @@ const TIERS = [
   { id: 'unit_t5', name: '보라 헬멧', helmet: '#8e24aa' },
   { id: 'unit_t6', name: '무지개 헬멧 (능력치 최상)', helmet: '#7c4dff', rainbow: true, sparkle: true },
   /** 총사령관 (점수 100, 2026-11-29): 무지개 헬멧 + 선글라스 */
-  { id: 'unit_cmd', name: '총사령관 (무지개 헬멧 + 선글라스)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: true },
+  { id: 'unit_cmd', name: '사령관 (무지개 헬멧 + 선글라스)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: true },
+  /** 총사령관 (사령관 3 합성, 2026-12-01): 금테 선글라스 + 빨간 망토 + 금색 견장 */
+  { id: 'unit_sup', name: '총사령관 (금테 선글라스 + 망토 + 견장)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: 'gold', cape: true, epaulettes: true },
+  /** 전설 (총사령관 5 합성, 2026-12-01 사용자): 하얀 진주 헬멧 + 금테 선글라스 + 반짝반짝(프레임마다) + 진주빛. 판 위에선 1.2배 (draw.ts) */
+  { id: 'unit_leg', name: '전설 (하얀 진주 헬멧 + 선글라스 + 반짝이 + 흰 망토)', helmet: '#ffffff', pearl: true, glitter: true, sparkle: true, shades: 'gold', cape: 'white' },
 ]
 
 /** 특수능력 도구 (손 기준 좌표: 손 = 0,0 / 위쪽 = 음수). 오른팔과 같이 돌아감 */

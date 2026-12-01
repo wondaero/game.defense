@@ -288,6 +288,14 @@ button.link.back { font-size: 20px; }
 .tier-pill.t5 { background: #8e24aa; color: #fff; }
 .tier-pill.t6 { background: linear-gradient(90deg, #ff1744, #ff9100, #ffd600, #00c853, #2979ff, #d500f9); color: #fff; border-color: rgba(255,255,255,0.8); text-shadow: 0 1px 0 rgba(0,0,0,0.35); }
 .tier-pill.trainee { background: #6b803e; color: #f0f4c3; border-color: #556b2f; }
+/* 계급 이름표 (2026-12-01 사용자): 총사령관 = 무지개(무지개 등급 이름표 그대로), 전설(지은 이름) = 하얀 진주 + 금 테 */
+.tier-pill.legend { background: linear-gradient(135deg, #ffffff, #f3eeff 40%, #fffbea 65%, #e8f4ff); color: #3e2723; border-color: #ffc107; box-shadow: 0 0 0 1px #fff, 0 0 8px rgba(255,214,79,0.8); text-shadow: none; }
+.modal h4.sheet-title.promote-title { margin-top: 22px; } /* 특수조합 제목 위 여백 (2026-12-01 사용자) */
+/* 전설 이름 짓기 (2026-12-01) */
+.legend-name-note { margin: 0 0 10px; line-height: 1.55; font-size: 13.5px; }
+.legend-name-input { width: 100%; box-sizing: border-box; font-size: 20px; font-weight: 800; text-align: center; padding: 10px 12px; border-radius: 12px; border: 2px solid #ffb300; background: #fffdf5; color: var(--text); }
+.legend-name-count { margin: 6px 0 10px; font-size: 12.5px; text-align: center; }
+.ab2-box.rank-note { margin-top: 6px; background: #fff3d6; }
 
 /* 얼음 판: 캔버스 바탕(둥근 모서리 밖)도 눈 색 */
 .board.ice canvas { background: #d3e9f5; }
@@ -695,6 +703,10 @@ html, body { overscroll-behavior-y: none; }
 .grade-pick.merge-pick button span { font-size: 13.5px; color: var(--text); font-weight: 600; }
 .grade-pick.merge-pick button span small { font-weight: 400; }
 .grade-pick.merge-pick .merge-note { display: block; font-size: 11.5px; margin-top: 1px; }
+/* 승급 (2026-12-01): 왼쪽에 계급 얼굴 (40px) */
+.grade-pick.promote-pick button { grid-template-columns: 40px 1fr auto; padding: 8px 12px; }
+.grade-pick.promote-pick button b { display: flex; }
+.grade-pick.promote-pick .face { width: 40px; height: 40px; }
 
 /* 진행 화면 제목 (2026-11-28): 한 줄 = 탄 이름(왼쪽) · 지금 별(가운데) · 시간(오른쪽) */
 .app.play-view header.play-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; padding: 9px 12px; margin-bottom: 12px; }
@@ -1682,6 +1694,8 @@ img, svg, canvas { -webkit-user-drag: none; }
 
 /* 긴 병사 목록: 화면 밖 줄은 그리지 않음 (2026-11-30 성능 — 브라우저가 화면에 들어올 때만 칠함. 크기는 한 번 그린 뒤 기억) */
 .roster > li { content-visibility: auto; contain-intrinsic-size: auto 88px; }
+/* content-visibility 는 줄 밖으로 나간 그림을 잘라냄 → 얼굴 왼쪽 아래 특수능력 ✦ 동그라미(-4px)가 잘리던 것 (2026-12-01 사용자, 모두 뽑기 창) — 줄 안쪽 왼쪽 여백으로 */
+.modal .roster > li.stacked { padding-left: 5px; }
 /* 게임 화면(배치·진행·결과)에선 무지개 얼굴 틀을 멈춘 무지개로 (2026-11-30 성능: 결과 창에서 이것만 계속 돌아 칠하기 대부분을 차지 — 막사에선 그대로 흐름) */
 .prepare-view .face-rainbow > .rb-bg > i, .play-view .face-rainbow > .rb-bg > i { animation: none !important; }
 /* 배치 화면 아래 버튼 줄: 뒤에서 판이 계속 다시 그려져서 흐림(blur)을 매번 다시 계산 → 흐림 빼고 거의 불투명 바탕 (2026-11-30 성능) */
@@ -1777,3 +1791,7 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 /* 상점 자세히: 최대로 사기 (2026-12-01 사용자) — 구매 버튼 아래 보조 버튼 */
 .shop-info button.si-max { width: 100%; min-height: 40px; margin-top: 8px; padding: 8px 16px; font-size: 16px; line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; gap: 4px 6px; flex-wrap: wrap; font-weight: 800; color: var(--gold-text); } /* 높이·글자 = 위 구매 버튼과 같게 (2026-12-01 사용자) */
 .shop-info button.si-max small { font-size: 13px; font-weight: 700; opacity: 0.8; display: inline-flex; align-items: center; gap: 2px; }
+
+/* 능력 설명 특수조합 순서 (2026-12-01) */
+.guide-steps { margin: 0 0 10px; padding-left: 20px; font-size: 13.5px; line-height: 1.6; }
+.guide-steps li + li { margin-top: 2px; }

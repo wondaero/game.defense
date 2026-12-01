@@ -23,6 +23,8 @@ export interface GameApi {
     grantGold(n: number): Promise<Account>
     /** 병사 하나를 통째로 바꿈 (2026-11-29 개발자: 능력치·특수능력 직접 편집). 같은 id 의 병사를 찾아 덮어씀 */
     setUnit(unit: UnitInstance): Promise<Account>
+    /** 특수조합 시험용 (2026-12-01): 무지개 10 · 사령관 3 · 총사령관 5 를 막사에 더함 (자리가 모자라면 들어가는 만큼) */
+    grantRankSet(): Promise<Account>
     resetBarracks(seed: string): Promise<Account>
     /** 스테이지 기록 지우기 (2026-11-30 사용자): 최고 기록 · 탄별 별 · 선물 상자 받은 기록 → 다시 깨면 뉴클리어. 병사 · 티켓 · 골드는 그대로 */
     resetStages(): Promise<Account>

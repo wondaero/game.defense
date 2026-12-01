@@ -7,7 +7,7 @@ import { UnitRow } from './UnitList.tsx'
  * 개발자 모드: 병사 능력치·특수능력 직접 편집 (2026-11-29).
  * - 능력치 5개: 뽑기 범위 안에서 −/+
  * - 특수능력: 없음 또는 19종 중 하나, 그 종류의 수치는 뽑기 후보(ROLL_TABLE) 중에서
- * - [총사령관]: 능력치 모두 최고 · [최저]: 모두 최소
+ * - [사령관]: 능력치 모두 최고 · [계급]: 없음 → 총사령관 → 전설 · [최저]: 모두 최소
  * 저장은 api.dev.setUnit (서버엔 없는 기능)
  */
 type StatKey = 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist'
@@ -99,7 +99,9 @@ export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseCon
           </div>
         ))}
         <div className="row dev-quick">
-          <button onClick={() => all('max')}>총사령관 (모두 최고)</button>
+          <button onClick={() => all('max')}>사령관 (모두 최고)</button>
+          {/* 계급 (2026-12-01): 없음 → 총사령관 → 전설 돌아가며 */}
+          <button onClick={() => setU((x) => ({ ...x, rank: x.rank === 'supreme' ? 'legend' : x.rank === 'legend' ? undefined : 'supreme' }))}>계급: {u.rank === 'legend' ? '전설' : u.rank === 'supreme' ? '총사령관' : '없음'}</button>
           <button onClick={() => all('min')}>모두 최저</button>
         </div>
       </div>

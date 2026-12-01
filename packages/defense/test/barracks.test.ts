@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type UnitInstance } from '../src/index.ts'
+import { applyBarracks, baseStats, newAccount, ROLL_TABLE, isCommander, createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type UnitInstance } from '../src/index.ts'
 
 const cfg = makeConfig({})
 const base: UnitInstance = { id: 'u1', image: 'img1', atk: 10, range: 1, attackSpeed: 1, agility: 5, ability: null }
@@ -89,5 +89,49 @@ describe('막사', () => {
     expect(monsterSkillChanceBp(3000, 100)).toBe(4500)
     expect(monsterSkillChanceBp(2000, 1)).toBe(2010)
     expect(monsterSkillChanceBp(10_000, 50)).toBe(10_000)
+  })
+
+  it('승급 (2026-12-01): 무지개 10 → 사령관 · 사령관 3 → 총사령관 · 총사령관 5 → 전설(최상급 능력), 능력치 변경 못 함', () => {
+    const rng = new Rng(createRngState('promote'))
+    const top = { atk: 30, range: 2, attackSpeed: 5, agility: 10, resist: 10 }
+    const rb = (i: number): UnitInstance => ({ ...base, id: `r${i}`, atk: 28, range: 2, attackSpeed: 5, agility: 10, resist: 9 })
+    let acc = newAccount([...Array.from({ length: 10 }, (_, i) => rb(i)), { ...base, id: 'w' }])
+    // 무지개가 아니면 안 됨 · 개수가 다르면 안 됨
+    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'commander', unitIds: ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'w'] }, rng).ok).toBe(false)
+    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'commander', unitIds: ['r0', 'r1'] }, rng).ok).toBe(false)
+    const a = applyBarracks(cfg, acc, { type: 'promote', to: 'commander', unitIds: Array.from({ length: 10 }, (_, i) => `r${i}`) }, rng)
+    expect(a.ok).toBe(true)
+    if (!a.ok || a.value.type !== 'promoted') return
+    expect(a.account.units.length).toBe(2)
+    expect(a.value.unit).toMatchObject(top)
+    expect(a.value.unit.ability).not.toBeNull()
+    expect(a.value.unit.rank).toBeUndefined()
+    expect(isCommander(cfg, a.value.unit)).toBe(true)
+    // 사령관 3 → 총사령관 (×1.5 반올림, 사거리 +1)
+    acc = newAccount([0, 1, 2].map((i) => ({ ...base, ...top, id: `c${i}` })))
+    const b = applyBarracks(cfg, acc, { type: 'promote', to: 'supreme', unitIds: ['c0', 'c1', 'c2'] }, rng)
+    if (!b.ok || b.value.type !== 'promoted') throw new Error('supreme')
+    expect(b.value.unit.rank).toBe('supreme')
+    expect(baseStats(cfg, { ...b.value.unit, ability: null })).toEqual({ atk: 45, range: 3, attackSpeed: 8, agility: 15, resist: 15 })
+    // 총사령관은 능력치 변경 못 함
+    expect(applyBarracks(cfg, { ...b.account, tickets: { ...b.account.tickets, statNormal: 1 } }, { type: 'rerollStats', unitId: b.value.unit.id, grade: 'statNormal', keep: [] }, rng).ok).toBe(false)
+    // 총사령관 5 → 전설 (×2, 사거리 +2, 특수능력 최상급)
+    acc = newAccount([0, 1, 2, 3, 4].map((i) => ({ ...base, ...top, id: `s${i}`, rank: 'supreme' as const })))
+    const five = ['s0', 's1', 's2', 's3', 's4']
+    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: ['s0', 's1', 's2', 's3'], name: '번개' }, rng).ok).toBe(false)
+    // 전설은 이름이 있어야 함 (1~6글자, 2026-12-01)
+    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: five }, rng).ok).toBe(false)
+    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: five, name: '  ' }, rng).ok).toBe(false)
+    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: five, name: '일곱글자이름임' }, rng).ok).toBe(false)
+    for (let k = 0; k < 30; k++) {
+      const c = applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: five, name: ' 번개대장 ' }, rng)
+      if (c.ok && c.value.type === 'promoted') expect(c.value.unit.name).toBe('번개대장')
+      if (!c.ok || c.value.type !== 'promoted') throw new Error('legend')
+      expect(baseStats(cfg, { ...c.value.unit, ability: null })).toEqual({ atk: 60, range: 4, attackSpeed: 10, agility: 20, resist: 20 })
+      const ab = c.value.unit.ability as unknown as Record<string, unknown>
+      if (ab.kind === 'stun') expect([ab.chanceBp, ab.durationMs]).toEqual([Math.max(...ROLL_TABLE.stun.chanceBp), Math.max(...ROLL_TABLE.stun.durationMs)])
+      if (ab.kind === 'frenzy') expect(ab.cooldownMs).toBe(Math.min(...ROLL_TABLE.frenzy.cooldownMs))
+      if (ab.kind === 'goldSpoon') expect(ab.mulBp).toBe(Math.max(...ROLL_TABLE.goldSpoon.mulBp))
+    }
   })
 })

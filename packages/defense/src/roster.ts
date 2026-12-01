@@ -21,7 +21,34 @@ export interface UnitInstance {
   resist?: number
   /** 특수능력 0~1개 */
   ability: Ability | null
+  /** 계급 (2026-12-01 사용자): 사령관 3명 합성 = 총사령관(supreme), 총사령관 5명 합성 = 전설(legend). 사령관은 점수 100 (따로 표시 안 함) */
+  rank?: UnitRank
+  /** 전설 이름 (2026-12-01 사용자): 만들 때 한 번 정하고 못 바꿈(귀속), 최대 LEGEND_NAME_MAX 글자 */
+  name?: string
 }
+
+export type UnitRank = 'supreme' | 'legend'
+/** 계급 능력치 (2026-12-01 사용자 확정): 공격력·공속·명중률·저항 × 배율 반올림, 사거리 + 칸, 사기 충전 세기, 공속 최대 */
+/** radius = 사기 충전 범위 (1 = 3×3, 2 = 5×5) */
+export const RANK_STATS: Record<UnitRank, { mulBp: number; rangePlus: number; morale: number; radius: number }> = {
+  supreme: { mulBp: 15_000, rangePlus: 1, morale: 1, radius: 1 },
+  // 전설 사기 충전은 주변 5×5 (2026-12-01 사용자)
+  legend: { mulBp: 20_000, rangePlus: 2, morale: 2, radius: 2 },
+}
+/* 출전 제한(전설·총사령관 1명)은 넣었다가 뺌 (2026-12-01 사용자: 이름을 지으니 제한 없음) */
+/** 전설 이름 최대 글자 수 */
+export const LEGEND_NAME_MAX = 6
+/** 전설 이름 검사: 앞뒤 공백 빼고 1~6글자, 줄바꿈·제어 문자 안 됨. 괜찮으면 null */
+export function legendNameError(name: string | undefined): string | null {
+  const n = (name ?? '').trim()
+  if (!n) return '전설의 이름을 지어 주세요.'
+  if (Array.from(n).length > LEGEND_NAME_MAX) return `이름은 ${LEGEND_NAME_MAX}글자까지예요.`
+  if (/[\u0000-\u001f\u007f]/.test(n)) return '이름에 쓸 수 없는 글자가 있어요.'
+  return null
+}
+/** 총사령관 · 전설만 공속 최대 10 (다른 병사는 config MAX_ATTACK_SPEED 8) */
+export const RANK_MAX_ATTACK_SPEED = 10
+export const RANK_NAMES: Readonly<Record<UnitRank, string>> = { supreme: '총사령관', legend: '전설' }
 
 export function rollUnit(cfg: DefenseConfig, rng: Rng, id: string, image: string): UnitInstance {
   const atk = rng.range(cfg.atk.min, cfg.atk.max)
@@ -59,9 +86,19 @@ export function rollRoster(cfg: DefenseConfig, rngState: RngState): { units: Uni
 export const LEGACY_RESIST = 10
 export const unitResist = (u: { resist?: number }) => u.resist ?? LEGACY_RESIST
 
-export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist' | 'ability'>, sealed = false) {
+export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist' | 'ability' | 'rank'>, sealed = false) {
   let { atk, range, attackSpeed, agility } = u
   let resist = unitResist(u)
+  // 계급 (총사령관 ×1.5 · 사거리 +1, 전설 ×2 · 사거리 +2) — 봉인과 상관없이 늘 (특수능력이 아님)
+  const rk = u.rank ? RANK_STATS[u.rank] : null
+  if (rk) {
+    const m = (v: number) => Math.floor((v * rk.mulBp + 5000) / 10_000)
+    atk = m(atk)
+    range += rk.rangePlus
+    attackSpeed = m(attackSpeed)
+    agility = m(agility)
+    resist = m(resist)
+  }
   const a = sealed ? null : u.ability
   if (a && a.kind === 'boostAll') {
     // 반올림 (정수 계산: .5 는 올림)
@@ -84,10 +121,11 @@ export function unitReaches(cfg: DefenseConfig, ability: UnitInstance['ability']
   return inRange(from, to, range, cfg.rangeShape)
 }
 
-export function statScore(cfg: DefenseConfig, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist'> & { ability?: UnitInstance['ability'] }): number {
+export function statScore(cfg: DefenseConfig, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist'> & { ability?: UnitInstance['ability']; rank?: UnitRank }): number {
+  if (unit.rank) return 100
   // 원래 뽑은 능력치로 계산 (2026-11-28 사용자 결정): 특수능력(전체 강화·호크아이)이 올린 값은 넣지 않음
   // → 헬멧 색 · 이름(○○ n호 · 총사령관)은 특수능력을 바꿔도 그대로
-  const u = baseStats(cfg, { ...unit, ability: null })
+  const u = baseStats(cfg, { ...unit, ability: null, rank: undefined })
   // 2026-12-01: 저항이 생겨 5개 × 20점 (예전 4개 × 25점)
   const part = (v: number, r: { min: number; max: number }) => (r.max > r.min ? (Math.min(Math.max(v, r.min), r.max) - r.min) / (r.max - r.min) : 1) * 20
   return Math.round(part(u.atk, cfg.atk) + part(u.range, cfg.range) + part(u.attackSpeed, cfg.attackSpeed) + part(u.agility, cfg.agility) + part(u.resist, cfg.resist))
