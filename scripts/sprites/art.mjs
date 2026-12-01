@@ -255,16 +255,19 @@ const toolRect = (x, y, width, height, radius, fill) =>
 
 const TOOLS = {
   ghost: { name: '보랏빛 유리 가면 — 투명병사', draw: (T) =>
-    path('M-3,-23 Q8,-27 19,-23 L18,-14 Q16,-7 8,-3 Q0,-7 -2,-14 Z', T('#bb8bdb'), {
-      'fill-opacity': 0.44,
+    path('M3,-6 L0,2', 'none', { stroke: T(OUT), 'stroke-width': 1.8 }) +
+    path(
+      'M-8,-22 Q0,-18 5,-18 Q9,-18 11,-15 Q13,-18 17,-18 Q24,-18 30,-22 ' +
+      'Q29,-12 25,-8 Q21,-4 16,-7 L11,-10 L6,-7 Q0,-4 -4,-9 Q-7,-13 -8,-22 Z ' +
+      'M-3,-14 Q1,-16 7,-12 Q2,-8 -3,-14 Z M15,-12 Q21,-16 25,-14 Q20,-8 15,-12 Z',
+      T('#d7b8f3'), { 'fill-opacity': 0.75, 'fill-rule': 'evenodd', 'stroke-width': 1.9 },
+    ) +
+    path('M-5,-19 Q0,-16.8 4,-16.5 M18,-16.5 Q23,-17 27,-19', 'none', {
+      stroke: T('#fff8ff'), 'stroke-width': 1.5, opacity: 0.9,
     }) +
-    path('M2,-17 Q4,-19 6,-16 M10,-16 Q13,-19 15,-17', 'none', {
-      stroke: T(OUT), 'stroke-width': 1.8,
-    }) +
-    path('M9,-23 L5,-20 M15,-21 L12,-19', 'none', {
-      stroke: T('#e8c6f3'), 'stroke-width': 1.7,
-    }) +
-    path('M3,-7 L0,2', 'none', { stroke: T('#785590'), 'stroke-width': 2.6 }) },
+    path('M-4,-11 Q-1,-6 4,-8 M19,-8 Q24,-6 27,-12', 'none', {
+      stroke: T('#efd9ff'), 'stroke-width': 1.3, opacity: 0.8,
+    }) },
   stun: { name: '뿅망치 — 스턴', draw: (T) => handle(T('#ffcb35'), 'M0,5 L6,-19') + g('rotate(20 8 -24)', toolRect(-4,-31,24,13,4,T('#f33a32')) + path('M1,-30 V-19 M15,-30 V-19', 'none', { stroke: OUT, 'stroke-width': 1.5 })) },
   splash: { name: '폭탄 — 광역공격', draw: (T) => circ(6,-10,9,T('#444363')) + path('M7,-18 Q8,-24 15,-24', 'none', { stroke: T('#805039'), 'stroke-width': 2.5 }) + star(16,-25,4,T('#ffce36')) },
   crit: { name: '칼 — 2배 데미지', draw: (T) => handle(T('#855232'), 'M0,6 L4,-7') + path('M2,-8 L8,-31 L14,-36 L15,-27 L8,-6 Z', T('#e4ebef')) + path('M9,-28 L6,-12', 'none', { stroke: '#ffffff', 'stroke-width': 1.6 }) + toolRect(-2,-10,16,5,2,T('#ffc33d')) },
