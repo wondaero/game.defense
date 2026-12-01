@@ -1,3 +1,4 @@
+import { unitStrike } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
 import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, moraleBonusAt, unitStatsNow, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
@@ -16,6 +17,23 @@ const BADGE_FONT = 'bold 7px ' + FONT
 export const PAD = 28
 /** 캐릭 그림 크기 = 칸 × 이 값. 원래 크기 그대로 — 도구·모션이 칸 밖으로 넘쳐도 자르지 않음(넘침 허용, 2026-11-27) */
 export const UNIT_SCALE = 0.98
+const UNIT_FOOT_OFFSET = CELL_PX * 0.42
+
+function unitLevelScale(sim: WaveSim | null) {
+  let level = 0
+  if (sim) for (const buff of sim.levelBuffs) if (sim.tick < buff.until && buff.level > level) level = buff.level
+  return 1 + level * 0.1
+}
+
+function unitDrawSize(unit: UnitInstance, levelScale: number) {
+  return CELL_PX * UNIT_SCALE * levelScale * (unit.rank === 'legend' ? 1.2 : 1)
+}
+
+export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim) {
+  const size = unitDrawSize(unit, unitLevelScale(sim))
+  return { x: center.x + unitStrike.x * size, y: center.y + UNIT_FOOT_OFFSET + unitStrike.y * size }
+}
+
 
 /** 화면 효과 (시간은 performance.now 밀리초) */
 export interface Fx {
@@ -808,9 +826,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   ctx.textBaseline = 'middle'
   let idx = 0
   // 칸보다 크게 그려도 되게(넘침 허용): 위쪽 칸부터 그려서 아래 칸 캐릭이 앞에 보이게
-  let lvl = 0
-  if (d.sim) for (const b of d.sim.levelBuffs) if (d.sim.tick < b.until && b.level > lvl) lvl = b.level
-  const levelScale = 1 + lvl * 0.1
+  const levelScale = unitLevelScale(d.sim)
   onBoard.sort((a, b) => a.y - b.y || a.x - b.x)
   // 총사령관 "사기 충전" (2026-11-29): 받는 병사 발밑에 금빛 기운. 진행 중엔 엔진 판정 그대로, 배치 중엔 배치 자리로 미리 보여 줌
   const commanders = d.sim ? [] : onBoard.filter((b) => isCommander(cfg, b.u))
@@ -906,10 +922,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     const t = !d.sim ? 0 : motion === 'attack' ? atkT : d.anim.clock + idx * 377
     idx++
     // 몸(헬멧 색 = 능력치 등급) + 손 도구(특수능력). 얼었을 땐 도구를 얼음 뒤에
-    const foot = cy + CELL_PX * 0.42
+    const foot = cy + UNIT_FOOT_OFFSET
     // 아군 전체 레벨업 중엔 캐릭이 커짐: +1 = 1.1배 · +2 = 1.2배 · +3 = 1.3배 (여러 개면 가장 높은 것) — 글자 대신 (2026-11-27)
     // 전설은 1.2배 (2026-12-01 사용자)
-    const size = CELL_PX * UNIT_SCALE * levelScale * (u.rank === 'legend' ? 1.2 : 1)
+    const size = unitDrawSize(u, levelScale)
     if (frozen && look.tool) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
     const drawn = drawSprite(ctx, look.body, motion, t, cx, foot, size)
     if (!frozen && look.tool && drawn) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
@@ -1151,26 +1167,50 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       // 글자 그림을 한 번 만들어 두고 복사 (같은 숫자·색이 계속 나옴)
       drawGlyph(ctx, textGlyph(f.text ?? '', 'bold 13px ' + FONT, 13, f.color ?? '#fff', '#000', 3, gres), f.to.x, f.to.y - 16 - k * 18)
     } else if (f.kind === 'bolt' && f.from) {
-      // 빛 구슬: 꼬리 4개 + 빛나는 머리
       const sz = f.size ?? 1
-      const fx = f.from.x
-      const fy = f.from.y
-      const dx = f.to.x - fx
-      const dy = f.to.y - fy
-      ctx.fillStyle = f.color ?? '#fff'
-      // 무지개: 꼬리가 머리 쪽부터 빨 → 보 (머리 색은 날아가는 동안 바뀜)
-      const rb = f.rainbow ? Math.floor(k * 6) % 6 : -1
-      for (let t = 4; t >= 1; t--) {
-        const q = Math.max(0, k - t * 0.09)
-        if (rb >= 0) ctx.fillStyle = RAINBOW[(rb + t) % 6]!
-        ctx.globalAlpha = (rb >= 0 ? 0.24 : 0.18) * (5 - t)
+      const dx = f.to.x - f.from.x
+      const dy = f.to.y - f.from.y
+      const distance = Math.hypot(dx, dy) || 1
+      const ux = dx / distance
+      const uy = dy / distance
+      const x = f.from.x + dx * k
+      const y = f.from.y + dy * k
+      const length = Math.min(distance * k, 25 * sz)
+      const radius = 4 * sz
+      const rb = f.rainbow ? Math.floor(k * RAINBOW.length) % RAINBOW.length : -1
+      const color = rb >= 0 ? RAINBOW[rb]! : (f.color ?? '#fff')
+
+      // 진행 방향으로 좁아지는 꼬리. 발사 지점 뒤로 늘어나지 않는다.
+      ctx.fillStyle = color
+      ctx.globalAlpha = 0.78
+      ctx.beginPath()
+      ctx.moveTo(x - uy * radius, y + ux * radius)
+      ctx.quadraticCurveTo(x - ux * length * 0.45, y - uy * length * 0.45, x - ux * length, y - uy * length)
+      ctx.quadraticCurveTo(x - ux * length * 0.45, y - uy * length * 0.45, x + uy * radius, y - ux * radius)
+      ctx.closePath()
+      ctx.fill()
+
+      if (!lite) {
+        // 꼬리 양쪽 불똥을 같은 경로에 묶어서 그린다.
+        ctx.globalAlpha = 0.62
+        ctx.strokeStyle = rb >= 0 ? RAINBOW[(rb + 2) % RAINBOW.length]! : color
+        ctx.lineWidth = 1.3 * sz
+        const spread = Math.min(length * 0.2, 4 * sz)
         ctx.beginPath()
-        ctx.arc(fx + dx * q, fy + dy * q, (5 - t) * 1.3 * sz, 0, Math.PI * 2)
-        ctx.fill()
+        ctx.moveTo(x - ux * length * 0.28 - uy * spread, y - uy * length * 0.28 + ux * spread)
+        ctx.lineTo(x - ux * length * 0.70 - uy * spread * 1.6, y - uy * length * 0.70 + ux * spread * 1.6)
+        ctx.moveTo(x - ux * length * 0.47 + uy * spread, y - uy * length * 0.47 - ux * spread)
+        ctx.lineTo(x - ux * length * 0.91 + uy * spread * 1.45, y - uy * length * 0.91 - ux * spread * 1.45)
+        ctx.stroke()
+        ctx.globalAlpha = 0.85
+        drawGlyph(ctx, glowGlyph(color, 8, gres), x, y, sz)
       }
       ctx.globalAlpha = 1
-      // 빛나는 머리: 미리 그려 둔 빛 그림 (매 프레임 그라데이션을 새로 만들지 않음)
-      drawGlyph(ctx, glowGlyph(rb >= 0 ? RAINBOW[rb]! : (f.color ?? '#fff'), 8, gres), fx + dx * k, fy + dy * k, sz)
+      ctx.fillStyle = '#fffdf2'
+      ctx.beginPath()
+      ctx.ellipse(x - ux * sz, y - uy * sz, 4.6 * sz, 2.25 * sz, Math.atan2(dy, dx), 0, Math.PI * 2)
+      ctx.fill()
+      ctx.lineWidth = 1
     } else if (f.kind === 'slash') {
       // 베기: 맞은 자리에서 반달이 휙 돌아감
       const sz = f.size ?? 1
@@ -1199,9 +1239,13 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.lineCap = 'butt'
       ctx.lineWidth = 1
     } else if (f.kind === 'burst') {
-      // 팡: 퍼지는 고리 + 튀는 불똥 6개
+      // 첫 순간에는 하얀 섬광, 이어서 얇아지는 충격파와 불똥.
       const sz = f.size ?? 1
-      ctx.strokeStyle = f.color ?? '#fff'
+      const color = f.color ?? '#fff'
+      ctx.globalAlpha = (1 - k) ** 3
+      drawGlyph(ctx, glowGlyph(color, 8, gres), f.to.x, f.to.y, sz * (1.45 + k))
+      ctx.globalAlpha = 1 - k
+      ctx.strokeStyle = color
       ctx.lineWidth = 3 * (1 - k) + 1
       ctx.beginPath()
       ctx.arc(f.to.x, f.to.y, (5 + k * 16) * sz, 0, Math.PI * 2)
@@ -1209,7 +1253,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.lineCap = 'round'
       // 불똥 6개는 한 번에 그림 (선 하나씩 따로 그리던 것 — 효과가 많을 때 그리기 횟수가 6배였음)
       const r0 = (6 + k * 14) * sz
-      const r1 = (10 + k * 20) * sz
+      const r1 = (11 + k * 25) * sz
+      ctx.lineWidth = (1.1 + (1 - k) * 1.8) * sz
       ctx.beginPath()
       for (let i = 0; i < 6; i++) {
         const c = BURST_DIRS[i]!

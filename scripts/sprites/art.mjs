@@ -108,17 +108,21 @@ function drawArm(arm, T) {
 function shades(T, frame = '#e53935') {
   const FRAME = T(frame)
   const lens = (cx) =>
-    `<path d="M${cx - 6.3},46.4 L${cx + 6.3},46.4 Q${cx + 6.6},55.2 ${cx},55.2 Q${cx - 6.6},55.2 ${cx - 6.3},46.4 Z" fill="url(#shadeLens)" stroke="${FRAME}" stroke-width="2" stroke-linejoin="round"/>`
+    path(`M${cx - 7.6},46.3 H${cx + 7.6} C${cx + 7.7},53 ${cx + 5.1},56 ${cx},56 C${cx - 5.1},56 ${cx - 7.7},53 ${cx - 7.6},46.3 Z`, 'url(#shadeLens)', {
+      stroke: FRAME, 'stroke-width': 2,
+    }) +
+    path(`M${cx - 4.6},50.1 Q${cx - 3.8},48.7 ${cx - 2.2},48.4`, 'none', {
+      stroke: '#ffffff', 'stroke-width': 1.3, opacity: 0.8,
+    })
   return (
     `<defs><linearGradient id="shadeLens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T('#111111')}"/><stop offset="0.6" stop-color="${T('#2b211c')}"/><stop offset="1" stop-color="${T('#6d4c41')}"/></linearGradient></defs>` +
     // 얼굴 가운데(x 48) 기준 좌우 대칭 (2026-11-29 사용자: 정가운데가 아님) — 다리도 양쪽
     // 테는 빨강 (2026-11-29 사용자: 흰색 → 파랑 → 빨강) — 다리는 가는 검은 바깥선 위에
     path('M35,47.2 L27,46 M61,47.2 L69,46', 'none', { 'stroke-width': 3.6 }) +
     path('M35,47.2 L27,46 M61,47.2 L69,46', 'none', { stroke: FRAME, 'stroke-width': 2 }) +
-    lens(41.4) +
-    lens(54.6) +
-    path('M47.4,47.6 L48.6,47.6', 'none', { stroke: FRAME, 'stroke-width': 2.2 }) +
-    path('M37.6,49.4 Q38.4,48 40,47.8 M50.8,49.4 Q51.6,48 53.2,47.8', 'none', { stroke: '#ffffff', 'stroke-width': 1.3, opacity: 0.8 })
+    path('M46.8,47.6 H49.2', 'none', { stroke: FRAME, 'stroke-width': 2.2 }) +
+    lens(39.4) +
+    lens(56.6)
   )
 }
 
@@ -205,7 +209,7 @@ function human(h, p) {
   if (p.eyes === 'closed' || p.eyes === 'squint') s += eyes(p, 40, 56, 49, 0.8)
   else s += circ(40, 49, 2.4, OUT, { 'stroke-width': 0 }) + circ(56, 49, 2.4, OUT, { 'stroke-width': 0 })
   // 총사령관: 선글라스 (2026-11-29 사용자)
-  if (h.shades) s += shades(T, h.shades === 'gold' ? '#ffb300' : undefined)
+  if (h.shades) s += g('translate(0 -2)', shades(T, h.shades === 'gold' ? '#ffb300' : undefined))
   s += ell(36, 54, 2.6, 1.25, T('#f5a194'), { 'stroke-width': 0, opacity: 0.55 }) + ell(60, 54, 2.6, 1.25, T('#f5a194'), { 'stroke-width': 0, opacity: 0.55 })
   s += mouth(p, 48, 55, 2.8)
   let out = posed(p, s)
@@ -308,6 +312,10 @@ const iceBlock =
   path('M13,68 L90,28 L94,32 L97,44 L20,85 L9,80 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.32 }) +
   path('M104,69 L92,91 L35,94 L75,84 Z', '#4aa6da', { 'stroke-width': 0, opacity: 0.35 })
 
+const STRIKE = {
+  lean: -6, mouth: 'open', arm: { elbow: [72, 60], hand: [85, 59] }, fx: burst(2, 58, 0.85),
+}
+
 const UNIT_MOTIONS = {
   idle: {
     fps: 6,
@@ -320,7 +328,7 @@ const UNIT_MOTIONS = {
     frames: [
       { sx: 1.04, sy: 0.94, lean: 4, eyes: 'squint', mouth: 'flat', arm: { elbow: [65, 71], hand: [62, 66] } },
       { sy: 1.02, lean: -2, mouth: 'open', arm: { elbow: [67, 65], hand: [74, 58] } },
-      { lean: -6, mouth: 'open', arm: { elbow: [72, 60], hand: [85, 59] }, fx: burst(2, 58, 0.85) },
+      STRIKE,
       { lean: -5, mouth: 'open', arm: { elbow: [72, 61], hand: [83, 62] } },
       { lean: -2, arm: { elbow: [67, 68], hand: [73, 70] } },
     ],
@@ -330,6 +338,17 @@ const UNIT_MOTIONS = {
     loop: true,
     frames: [{ toolScale: 0.9, eyes: 'closed', mouth: 'flat', tint: ['#b3e5fc', 0.45], fx: iceBlock }],
   },
+}
+
+// 타격 프레임의 왼쪽 주먹 바깥쪽을 발밑 기준 좌표로 계산한다.
+const strikeAngle = STRIKE.lean * Math.PI / 180
+const strikeX = 48 - STRIKE.arm.hand[0] - 4.2
+const strikeY = STRIKE.arm.hand[1] - 88
+export const unitStrike = {
+  x: (strikeX * Math.cos(strikeAngle) - strikeY * Math.sin(strikeAngle)) / SIZE,
+  y: (strikeX * Math.sin(strikeAngle) + strikeY * Math.cos(strikeAngle)) / SIZE,
+  frameMs: 1000 / UNIT_MOTIONS.attack.fps,
+  atMs: UNIT_MOTIONS.attack.frames.indexOf(STRIKE) * 1000 / UNIT_MOTIONS.attack.fps,
 }
 
 // ── 몬스터: 슬라임 1종 + 소품(옷)으로 특성 구분 (2026-11-27 확정) ──

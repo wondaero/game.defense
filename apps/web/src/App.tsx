@@ -1,3 +1,4 @@
+import { unitStrike } from '../../../scripts/sprites/sheet.mjs'
 import { showAlert, showConfirm } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
@@ -48,7 +49,7 @@ import {
   type UnitInstance,
   type WaveSim,
 } from '@def/defense'
-import { CELL_PX, draw, monsterScreenPos, monsterSprite, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
+import { CELL_PX, draw, monsterScreenPos, monsterSprite, unitStrikeOrigin, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
@@ -554,6 +555,10 @@ export function App() {
     const { map, cfg } = live.current
     const anim = animRef.current
     const at = (sim.tick - 1) * (1000 / cfg.tickRate)
+    // 대기에서 바로 한 프레임 준비한 뒤 타격. 배속은 시뮬레이션 시계에 맞춘다.
+    const windup = unitStrike.frameMs
+    const attackAt = at - (unitStrike.atMs - windup)
+    const launchAt = now + windup / (finaleRef.current ? 1 : live.current.speed)
     const unitPos = (id: string) => {
       const u = sim.units.find((x) => x.inst.id === id)
       return u ? { x: (u.cell.x + 0.5) * CELL_PX, y: (u.cell.y + 0.5) * CELL_PX } : null
@@ -580,13 +585,14 @@ export function App() {
           const su = sim.units.find((x) => x.inst.id === ev.unitId)
           const line = su ? pierceLine(map, su.cell, map.path[pathIndexAt(map, ev.dist)]!) : []
           const end = line[line.length - 1]
-          if (p && end) {
-            const dx = end.x - su!.cell.x
-            const dy = end.y - su!.cell.y
+          if (p && end && su) {
+            const dx = end.x - su.cell.x
+            const dy = end.y - su.cell.y
             const len = Math.hypot(dx, dy) || 1
             // 줄 끝 칸 가장자리까지 조금 더 뻗게
             const to = { x: (end.x + 0.5 + (dx / len) * 0.45) * CELL_PX, y: (end.y + 0.5 + (dy / len) * 0.45) * CELL_PX }
-            fxRef.current.push({ kind: 'beam', born: now, life: 380, from: p, to })
+            anim.unitAttackAt.set(ev.unitId, attackAt)
+            fxRef.current.push({ kind: 'beam', born: launchAt, life: 380, from: unitStrikeOrigin(p, su.inst, sim), to })
           }
         }
         if (ev.kind === 'splash') {
@@ -614,7 +620,7 @@ export function App() {
         continue
       }
       if (ev.type === 'hit' || ev.type === 'miss') {
-        if (!(ev.type === 'hit' && ev.splash)) anim.unitAttackAt.set(ev.unitId, at)
+        if (!(ev.type === 'hit' && ev.splash)) anim.unitAttackAt.set(ev.unitId, attackAt)
         if (ev.type === 'hit') anim.monsterHitAt.set(ev.monsterId, at)
         const from = unitPos(ev.unitId)
         const u = sim.units.find((x) => x.inst.id === ev.unitId)
@@ -632,24 +638,24 @@ export function App() {
         // 무지개 병사(총사령관 포함)는 평타가 무지개색 (2배 데미지는 그대로 빨강, 2026-12-01 사용자)
         const rainbow = !crit && look.tier >= 6
         const size = crit ? 1.6 : 1
-        const hand = { x: from.x + CELL_PX * 0.12, y: from.y - CELL_PX * 0.05 }
+        const hand = unitStrikeOrigin(from, u.inst, sim)
         const ranged = u.inst.range >= 2
-        const d = Math.hypot(to.x - hand.x, to.y - hand.y)
+        const d = Math.hypot(to.x - hand.x, to.y - hand.y) || 1
         const travel = ranged ? Math.min(200, Math.max(80, d * 0.9)) : 0
         if (ranged) {
           // 빗나가면 몬스터를 지나쳐 날아감
           const end = ev.type === 'miss' ? { x: to.x + ((to.x - hand.x) / d) * 26, y: to.y + ((to.y - hand.y) / d) * 26 } : to
-          fxRef.current.push({ kind: 'bolt', born: now, life: travel, from: hand, to: end, color, size, rainbow })
+          fxRef.current.push({ kind: 'bolt', born: launchAt, life: travel, from: hand, to: end, color, size, rainbow })
         } else {
-          fxRef.current.push({ kind: 'slash', born: now, life: 220, to, color, size, rainbow, angle: Math.atan2(to.y - from.y, to.x - from.x) })
+          fxRef.current.push({ kind: 'slash', born: launchAt, life: 220, to, color, size, rainbow, angle: Math.atan2(to.y - from.y, to.x - from.x) })
         }
         if (ev.type === 'miss') {
-          fxRef.current.push({ kind: 'text', born: now + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
+          fxRef.current.push({ kind: 'text', born: launchAt + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
           continue
         }
-        fxRef.current.push({ kind: 'burst', born: now + travel, life: crit ? 380 : 260, to, color, size })
-        fxRef.current.push({ kind: 'text', born: now + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
-        if (crit) anim.shakeUntil = now + travel + 160
+        fxRef.current.push({ kind: 'burst', born: launchAt + travel, life: crit ? 380 : 260, to, color, size })
+        fxRef.current.push({ kind: 'text', born: launchAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
+        if (crit) anim.shakeUntil = launchAt + travel + 160
       } else if (ev.type === 'leak') {
         // 진동 (2026-11-30 사용자): 1마리째 짧게 · 2마리째 조금 세게(한 마리만 더 들어가면 끝) · 실패(3마리째 · 왕 통과)는 길게 한 번
         vibrate(ev.lives <= 0 ? 400 : ev.lives === 1 ? 120 : 70)
@@ -663,7 +669,7 @@ export function App() {
         // 흡수: 피해가 체력으로
         if (ev.amount > 0) fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: `+${ev.amount}`, color: '#69f0ae' })
       } else if (ev.type === 'block') {
-        anim.unitAttackAt.set(ev.unitId, at)
+        anim.unitAttackAt.set(ev.unitId, attackAt)
         fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '무적', color: '#ffd54f' })
       } else if (ev.type === 'mskill') {
         if (ev.kind === 'siren') sfx.siren()

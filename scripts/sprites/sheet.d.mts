@@ -32,3 +32,5 @@ export declare function spriteBook(): {
   faceSvg(id: string): string | null
   ids: string[]
 }
+
+export declare const unitStrike: { x: number; y: number; frameMs: number; atMs: number }
