@@ -784,8 +784,12 @@ function BarracksPopup(props: {
     case 'changed': {
       // 다시 바꾸기: 같은 캐릭에 같은 권(능력치는 같은 등급 · 같은 유지)으로 바로
       const r = pp.redo
-      const left = r.type === 'stat' ? props.tickets[r.grade] : props.tickets.ability
-      const redo = () => void (r.type === 'stat' ? props.onStat(r.grade, pp.after, r.keep) : props.onAbility(pp.after))
+      const rk: TicketKind = r.type === 'stat' ? r.grade : 'ability'
+      const left = props.tickets[rk]
+      // 티켓이 없으면 같은 티켓을 골드로 구매 (2026-12-01 사용자, 병사 창과 같은 방식) — 사면 배지 1, 다시 누르면 다시 바꾸기
+      const price = SHOP_PRICES[rk]
+      const short = left < 1 && props.gold < price
+      const redo = () => void (left < 1 ? props.onBuy(rk) : r.type === 'stat' ? props.onStat(r.grade, pp.after, r.keep) : props.onAbility(pp.after))
       const keepText = r.type === 'stat' && r.keep.length ? `${r.keep.map((k) => STAT_KEY_NAMES[k]).join('·')} 유지` : ''
       return (
         <Modal title="" onClose={onClose} sheet>
@@ -800,10 +804,16 @@ function BarracksPopup(props: {
             </p>
           )}
           <div className="redo-row">
-            <button className={`act ${r.type === 'stat' ? 'stat' : 'ability'}`} disabled={left < 1} onClick={redo}>
+            <button className={`act ${r.type === 'stat' ? 'stat' : 'ability'} ${left < 1 ? 'buy' : ''}`} disabled={short} onClick={redo}>
               <span>
-                <Icon name={r.type === 'stat' ? 'reroll' : 'sparkle'} /> {left < 1 ? '변경 티켓 없음' : '다시 바꾸기'}
+                <Icon name={r.type === 'stat' ? 'reroll' : 'sparkle'} /> 다시 바꾸기
               </span>
+              {left < 1 && (
+                <small className="redo-buy">
+                  {short ? '골드 부족 · ' : '티켓 구매 · '}
+                  <Icon name="coin" /> {price}
+                </small>
+              )}
               {left > 0 && keepText && <small className="redo-keep">{keepText}</small>}
               {left > 0 && <b className="badge">{badgeText(left)}</b>}
             </button>

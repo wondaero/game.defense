@@ -1873,3 +1873,6 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .ud-actions.four button.buy .a-sub svg.icon { width: 1em; height: 1em; vertical-align: 0; }
 /* 출전 수 옆 깍두기 덤 표시 (2026-12-01 spec 24) */
 .deploy-meter .dm-ghost { color: #8e5cc2; font-weight: 800; }
+/* 변경 결과 창 [다시 바꾸기]: 티켓이 없으면 값 줄(알약)로 구매 (2026-12-01 사용자) */
+.redo-row .redo-buy { margin-top: 2px; padding: 0 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.16); font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
+.redo-row .redo-buy svg.icon { width: 1em; height: 1em; vertical-align: 0; }
