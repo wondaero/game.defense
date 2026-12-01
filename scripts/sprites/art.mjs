@@ -90,7 +90,7 @@ const tinter = (p) => (c) => (p.tint ? mix(c, p.tint[0], p.tint[1]) : c)
 
 const SKIN = '#ffe0bd'
 /** 오른팔(공격하는 팔)의 회전: 도구도 같은 회전으로 그려서 손에 붙어 다님 */
-const armRot = (p) => `rotate(${-15 - (p.armUp ?? 0) * 120} 67 62)`
+const armRot = (p) => `rotate(${4 - (p.armUp ?? 0) * 115} 61 61)`
 
 /**
  * 선글라스 (2026-11-29, 사용자 참고 그림): 큼직한 둥근 검은 렌즈 두 알 — 위는 검정, 아래로 갈수록 짙은 갈색 그라데이션,
@@ -117,7 +117,6 @@ function human(h, p) {
   const T = tinter(p)
   const helmet = T(h.helmet)
   const dark = T(mix(h.helmet, '#000000', 0.3))
-  const light = T(mix(h.helmet, '#ffffff', 0.5))
   let s = ''
   // 전설 (2026-12-01 사용자): 하얀 병사 + 몸 둘레 은은한 진주빛 (맨 뒤에 그림)
   if (h.pearl) {
@@ -144,40 +143,46 @@ function human(h, p) {
     // 흰 망토는 금색 가장자리 (2026-12-01 전설)
     if (white) s += path('M19,88 Q48,94 77,88', 'none', { stroke: T('#ffc107'), 'stroke-width': 2.2 })
   }
-  // 발·몸통(흰 옷 + 헬멧 색 옷깃·허리띠)
-  s += ell(39, 85, 7.5, 4.5, T('#5d4037')) + ell(57, 85, 7.5, 4.5, T('#5d4037'))
-  s += path('M31,62 Q48,55 65,62 L67,84 Q48,89 29,84 Z', T('#eceff1'))
-  s += path('M31,76 Q48,80 66,76', 'none', { stroke: T('#6d4c41'), 'stroke-width': 3.5 })
-  s += path('M38,60 L48,69 L58,60', 'none', { stroke: helmet, 'stroke-width': 3.5 })
-  // 왼팔 · 오른팔(공격 때 듦)
-  s += ell(29, 70, 5.5, 8, T(SKIN), { transform: 'rotate(15 29 70)' })
-  s += ell(67, 70, 5.5, 8, T(SKIN), { transform: armRot(p) })
+  // 초록 시안의 길쭉한 흰 군복과 단순한 허리띠. 오른손 끝은 도구 좌표와 맞춘다.
+  s += ell(40, 85, 7, 4, T('#694536')) + ell(56, 85, 7, 4, T('#694536'))
+  const sleeve = path('M58,57 Q63,55 66,62 L71,72 Q73,77 68,79 Q64,80 62,75 L57,65 Q55,60 58,57 Z', T(SKIN)) +
+    path('M58,57 Q63,55 66,62 L67,65 Q63,68 59,68 L57,65 Q55,60 58,57 Z', T('#f4eee9'))
+  s += g('translate(96 0) scale(-1 1)', sleeve)
+  s += g(armRot(p), sleeve)
+  s += path('M37,57 Q48,54 59,57 L63,80 Q48,86 33,80 Z', T('#f4eee9'))
+  s += path('M35,71 Q48,76 61,71 L62,75 Q48,80 34,75 Z', T('#795341'), { 'stroke-width': 1.5 })
   // 총사령관 · 전설: 어깨 금색 견장 + 술 (2026-12-01)
   if (h.epaulettes) {
     const ep = (x, flip) =>
       `<rect x="${x - 7}" y="57" width="14" height="5.5" rx="2.6" fill="${T('#ffca28')}" stroke="${OUT}" stroke-width="1.6" transform="rotate(${flip ? 12 : -12} ${x} 60)"/>` +
       path(`M${x - 5},63 L${x - 5.5},66.5 M${x - 2},63.5 L${x - 2},67 M${x + 1.5},63.5 L${x + 1.5},67 M${x + 5},63 L${x + 5.5},66.5`, 'none', { stroke: T('#f9a825'), 'stroke-width': 1.5 })
-    s += ep(30, false) + ep(66, true)
+    s += ep(34, false) + ep(62, true)
   }
   // 머리 + 헬멧
-  s += circ(48, 41, 22, T(SKIN))
+  s += path('M26,39 Q48,29 70,39 L70,44 Q69,56 57,61 Q48,65 39,61 Q27,56 26,44 Z', T(SKIN))
   if (h.rainbow) {
     // 무지개 헬멧: 빨주노초파남보 줄무늬 (맞음·얼음 물들이기는 위에 반투명으로 덮음)
     s += '<defs><linearGradient id="rainbow" x1="0" y1="0" x2="1" y2="0.35">' +
       ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#2979ff', '#3d5afe', '#d500f9'].map((c, i) => `<stop offset="${i / 6}" stop-color="${c}"/>`).join('') +
       '</linearGradient></defs>'
-    s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', 'url(#rainbow)')
-    if (p.tint) s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
+    s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', 'url(#rainbow)')
+    if (p.tint) s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
   } else if (h.pearl) {
     // 전설: 하얀 진주 헬멧 (흰색 등급과 다르게 은은한 무지갯빛 광택)
     s += '<defs><linearGradient id="pearl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="#f3eeff"/><stop offset="0.6" stop-color="#fffbea"/><stop offset="0.85" stop-color="#e8f4ff"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>'
-    s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', 'url(#pearl)')
-    if (p.tint) s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
-  } else s += path('M25,41 Q24,14 48,13 Q72,14 71,41 Z', helmet)
-  s += `<rect x="22" y="37" width="52" height="7" rx="3.5" fill="${dark}" stroke="${OUT}" stroke-width="${SW}"/>`
-  s += path('M32,27 Q36,19 45,17', 'none', { stroke: '#ffffff', 'stroke-width': 3, opacity: 0.6 })
-  // 헬멧 장식: 이마의 동그란 링 ○ (2026-11-27 별 → 줄 → 링, 사용자 선택). 잘 보이게 검은 테두리 위에 밝은 굵은 링
-  s += circ(48, 27, 6.5, 'none', { 'stroke-width': 6 }) + circ(48, 27, 6.5, 'none', { stroke: light, 'stroke-width': 3.5 })
+    s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', 'url(#pearl)')
+    if (p.tint) s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
+  } else s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', helmet)
+  // 헬멧 앞 일자 띠는 쉘 안쪽에 맞춰 챙처럼 돌출되지 않게 그린다.
+  if (h.rainbow) {
+    const colors = ['#ff3535', '#ff981f', '#ffdf24', '#35db54', '#28a9ff', '#9c42ff']
+    const stops = colors.map((color, i) =>
+      `<stop offset="${i / colors.length}" stop-color="${T(color)}"/><stop offset="${(i + 1) / colors.length}" stop-color="${T(color)}"/>`,
+    ).join('')
+    s += `<defs><linearGradient id="rainbowBand">${stops}</linearGradient></defs>`
+  }
+  s += path('M24.4,36 H71.6 L72,42 H24 Z', h.rainbow ? 'url(#rainbowBand)' : dark)
+  s += circ(48, 25, 5.5, 'none', { 'stroke-width': 2.8 })
   // 무지개 헬멧 반짝임: 네 갈래 반짝이 (별 대신)
   if (h.sparkle && !h.glitter) s += twinkle(70, 14, 5) + twinkle(24, 20, 3.5)
   if (h.glitter) {
@@ -190,11 +195,12 @@ function human(h, p) {
     })
   }
   // 얼굴
-  s += eyes(p, 41, 52, 50, 0.9)
+  if (p.eyes === 'closed' || p.eyes === 'squint') s += eyes(p, 40, 56, 49, 0.8)
+  else s += circ(40, 49, 2.4, OUT, { 'stroke-width': 0 }) + circ(56, 49, 2.4, OUT, { 'stroke-width': 0 })
   // 총사령관: 선글라스 (2026-11-29 사용자)
   if (h.shades) s += shades(T, h.shades === 'gold' ? '#ffb300' : undefined)
-  s += ell(35, 56, 3.5, 2.2, T('#f48fb1'), { 'stroke-width': 0, opacity: 0.55 }) + ell(61, 56, 3.5, 2.2, T('#f48fb1'), { 'stroke-width': 0, opacity: 0.55 })
-  s += mouth(p, 48, 57, 3)
+  s += ell(36, 54, 2.6, 1.25, T('#f5a194'), { 'stroke-width': 0, opacity: 0.55 }) + ell(60, 54, 2.6, 1.25, T('#f5a194'), { 'stroke-width': 0, opacity: 0.55 })
+  s += mouth(p, 48, 55, 2.8)
   let out = posed(p, s)
   if (p.fx) out += p.fx
   return out
@@ -213,66 +219,69 @@ const TIERS = [
   /** 총사령관 (사령관 3 합성, 2026-12-01): 금테 선글라스 + 빨간 망토 + 금색 견장 */
   { id: 'unit_sup', name: '총사령관 (금테 선글라스 + 망토 + 견장)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: 'gold', cape: true, epaulettes: true },
   /** 전설 (총사령관 5 합성, 2026-12-01 사용자): 하얀 진주 헬멧 + 금테 선글라스 + 반짝반짝(프레임마다) + 진주빛. 판 위에선 1.2배 (draw.ts) */
-  { id: 'unit_leg', name: '전설 (하얀 진주 헬멧 + 선글라스 + 반짝이 + 흰 망토)', helmet: '#ffffff', pearl: true, glitter: true, sparkle: true, shades: 'gold', cape: 'white' },
+  { id: 'unit_leg', name: '전설 (하얀 진주 헬멧 + 선글라스 + 반짝이 + 흰 망토)', helmet: '#ffffff', pearl: true, glitter: true, sparkle: true, shades: 'gold', cape: 'white', epaulettes: true },
 ]
 
 /** 특수능력 도구 (손 기준 좌표: 손 = 0,0 / 위쪽 = 음수). 오른팔과 같이 돌아감 */
-/** 금화 한 닢 (금수저 둘레) */
-const coin = (cx, cy, r, T) => circ(cx, cy, r, T('#ffca28'), { 'stroke-width': 1.8 }) + circ(cx, cy, r * 0.62, 'none', { stroke: T('#f9a825'), 'stroke-width': 1.2 }) + ell(cx - r * 0.3, cy - r * 0.35, r * 0.28, r * 0.18, '#fffde7', { 'stroke-width': 0, opacity: 0.9 })
 const TOOLS = {
   stun: { name: '뿅망치 — 스턴', draw: (T) => path('M0,2 L8,-20', 'none', { stroke: T('#ffca28'), 'stroke-width': 4 }) + `<rect x="0" y="-31" width="18" height="11" rx="4" transform="rotate(20 9 -25)" fill="${T('#e53935')}" stroke="${OUT}" stroke-width="${SW}"/>` },
-  splash: { name: '폭탄 — 광역공격', draw: (T) => circ(4, -7, 8, T('#37474f')) + path('M8,-14 Q10,-20 15,-21', 'none', { stroke: T('#8d6e63'), 'stroke-width': 2 }) + star(16, -23, 4, T('#ffeb3b')) + circ(1, -10, 2, '#ffffff', { 'stroke-width': 0, opacity: 0.6 }) },
+  splash: { name: '폭탄 — 광역공격', draw: (T) => circ(4, -7, 8, T('#37474f')) + path('M8,-14 Q10,-20 15,-21', 'none', { stroke: T('#8d6e63') }) + twinkle(16, -23, 3.5) },
   crit: { name: '칼 — 2배 데미지', draw: (T) => path('M1,-5 L9,-33 L12,-31 L5,-4 Z', T('#eceff1')) + path('M-4,-6 L9,-2', 'none', { stroke: T('#ffb300'), 'stroke-width': 4 }) + circ(0, 2, 2.5, T('#ffb300')) },
   obstacle: { name: '삽 — 장애물 추가', draw: (T) => path('M0,3 L7,-20', 'none', { stroke: T('#8d6e63'), 'stroke-width': 3.5 }) + path('M3,-20 L13,-17 L11,-29 Q8,-34 4,-30 Z', T('#90a4ae')) },
-  recall: { name: '마법봉 — 출발지로 보내기', draw: (T) => path('M0,4 L6,-18', 'none', { stroke: T('#f8bbd0'), 'stroke-width': 3.5 }) + star(7, -23, 7.5, T('#ff80ab')) + star(15, -31, 2.5, T('#fff59d')) + star(-1, -30, 2, T('#fff59d')) }, // 2026-11-27 부메랑 대신
+  recall: { name: '마법봉 — 출발지로 보내기', draw: (T) => path('M0,4 L6,-18', 'none', { stroke: T('#ec83a6'), 'stroke-width': 4 }) + star(7, -23, 7.5, T('#ff80ab')) },
   teamLevel: { name: '깃발 — 아군 전체 레벨업', draw: (T) => path('M0,4 L6,-32', 'none', { stroke: T('#6d4c41'), 'stroke-width': 3 }) + path('M6,-32 L26,-26 L4,-19 Z', T('#e53935')) },
-  allAttack: { name: '수정구 지팡이 — 전체 공격', draw: (T) => path('M0,6 L7,-24', 'none', { stroke: T('#5d4037'), 'stroke-width': 3.5 }) + path('M3,-22 L11,-22', 'none', { stroke: T('#ffc107'), 'stroke-width': 3 }) + circ(8, -30, 7, T('#4fc3f7')) + circ(6, -32, 2.2, '#ffffff', { 'stroke-width': 0, opacity: 0.8 }) }, // 2026-11-27 마법봉과 헷갈리지 않게
-  squareRange: { name: '네모 레이더 — 사거리 오류', draw: (T) => path('M2,4 L2,-12', 'none', { stroke: T('#607d8b'), 'stroke-width': 3 }) + `<rect x="-9" y="-34" width="22" height="22" rx="3" fill="${T('#1b5e20')}" stroke="${OUT}" stroke-width="${SW}"/>` + path('M-4,-34 L-4,-12 M2,-34 L2,-12 M8,-34 L8,-12 M-9,-28.5 L13,-28.5 M-9,-23 L13,-23 M-9,-17.5 L13,-17.5', 'none', { stroke: T('#69f0ae'), 'stroke-width': 1, opacity: 0.7 }) + `<rect x="-4" y="-28.5" width="12" height="11" fill="none" stroke="${T('#b9f6ca')}" stroke-width="1.6"/>` + circ(2, -23, 1.6, T('#ffeb3b'), { 'stroke-width': 0 }) },
+  allAttack: { name: '수정구 지팡이 — 전체 공격', draw: (T) => path('M0,6 L7,-24', 'none', { stroke: T('#5d4037'), 'stroke-width': 4 }) + circ(8, -30, 7, T('#4fc3f7')) },
+  squareRange: { name: '네모 레이더 — 사거리 오류', draw: (T) => path('M2,4 V-12', 'none', { 'stroke-width': 4 }) + path('M-8,-33 H12 V-13 H-8 Z', T('#336747')) + path('M2,-29 V-17 M-4,-23 H8', 'none', { stroke: T('#a5e3ad'), 'stroke-width': 1.8 }) + circ(5,-25,2,T('#fff176'), { 'stroke-width': 0 }) },
   hawkeye: { name: '활 — 호크아이', draw: (T) => path('M-2,4 Q16,-14 -2,-34', 'none', { stroke: T('#8d6e63'), 'stroke-width': 3.5 }) + path('M-2,4 L-2,-34', 'none', { stroke: T('#eceff1'), 'stroke-width': 1.2 }) + path('M-6,-15 L20,-15 M16,-19 L21,-15 L16,-11', 'none', { stroke: T('#455a64'), 'stroke-width': 2 }) },
   hypnosis: { name: '최면 추 — 최면', draw: (T) => path('M2,4 L2,-30', 'none', { stroke: T('#8d6e63'), 'stroke-width': 2.5 }) + path('M2,-30 L14,-8', 'none', { stroke: T('#eceff1'), 'stroke-width': 1.5 }) + circ(15, -6, 6.5, T('#ab47bc')) + path('M15,-6 m-3.5,0 a3.5,3.5 0 1,1 3.5,3.5 a2,2 0 1,1 -2,-2', 'none', { stroke: T('#f3e5f5'), 'stroke-width': 1.5 }) },
   // 불꽃은 팔과 같이 기울면 어색해서 각도 고정 (fixed, 2026-11-28)
   frenzy: { name: '불꽃 — 광폭화', fixed: true, draw: (T) => path('M5,2 Q-6,-8 0,-20 Q2,-12 6,-14 Q4,-26 12,-34 Q12,-22 18,-16 Q22,-6 13,2 Z', T('#ff5722')) + path('M7,0 Q1,-6 5,-13 Q7,-8 10,-10 Q12,-4 9,0 Z', T('#ffeb3b'), { 'stroke-width': 1.5 }) },
   boostAll: { name: '황금 방패 — 전체 강화', draw: (T) => path('M-4,-30 L16,-30 Q17,-14 6,-4 Q-5,-14 -4,-30 Z', T('#ffc107')) + path('M6,-27 L6,-8 M-1,-21 L13,-21', 'none', { stroke: T('#fff8e1'), 'stroke-width': 2.5 }) },
-  poison: { name: '독 병 — 맹독', draw: (T) => `<rect x="1" y="-20" width="6" height="7" rx="1.5" fill="${T('#d7ccc8')}" stroke="${OUT}" stroke-width="2"/>` + circ(4, -6, 8, T('#ab47bc')) + circ(1, -8, 1.8, '#ffffff', { 'stroke-width': 0, opacity: 0.7 }) + circ(7, -4, 1.3, '#f3e5f5', { 'stroke-width': 0 }) },
+  poison: { name: '독 병 — 맹독', draw: (T) => path('M1,-20 H7 V-13 Q13,-10 12,-4 Q10,2 4,2 Q-2,2 -4,-4 Q-5,-10 1,-13 Z', T('#ab47bc')) + path('M0,-19 H8', 'none', { stroke: T('#d7ccc8'), 'stroke-width': 3 }) },
   // 2026-11-28 추가 (spec 13~16)
   // 2026-11-28 날을 바깥(오른쪽)으로
   instakill: { name: '낫 — 즉사', draw: (T) => path('M-1,6 L7,-32', 'none', { stroke: T('#5d4037'), 'stroke-width': 3.5 }) + path('M7,-32 Q22,-37 27,-21 Q19,-28 9,-25 Z', T('#cfd8dc')) + path('M22,-24 Q17,-29 12,-27', 'none', { stroke: '#ffffff', 'stroke-width': 1.2 }) },
   iceTile: { name: '눈꽃 지팡이 — 빙결', draw: (T) => path('M0,5 L6,-20', 'none', { stroke: T('#90caf9'), 'stroke-width': 3.5 }) + path('M8,-38 L8,-20 M0,-33.5 L16,-24.5 M0,-24.5 L16,-33.5', 'none', { stroke: OUT, 'stroke-width': 5 }) + path('M8,-38 L8,-20 M0,-33.5 L16,-24.5 M0,-24.5 L16,-33.5', 'none', { stroke: T('#b3e5fc'), 'stroke-width': 2.6 }) + circ(8, -29, 3, T('#4fc3f7')) },
-  lullaby: { name: '마이크 — 자장가', draw: (T) => `<rect x="1" y="-16" width="6" height="19" rx="2" fill="${T('#424242')}" stroke="${OUT}" stroke-width="2"/>` + circ(4, -22, 7.5, T('#b0bec5')) + path('M-2,-25 L10,-25 M-2,-21 L10,-21 M1,-28 L1,-17 M7,-28 L7,-17', 'none', { stroke: T('#78909c'), 'stroke-width': 1.1 }) + path('M15,-30 L15,-38 L20,-39 L20,-31', 'none', { stroke: T('#4fc3f7'), 'stroke-width': 1.6 }) + circ(13.8, -30, 1.8, T('#4fc3f7'), { 'stroke-width': 1 }) + circ(18.8, -31, 1.8, T('#4fc3f7'), { 'stroke-width': 1 }) },
-  agiCopy: { name: '거울 — 민첩 복사', draw: (T) => `<rect x="2" y="-15" width="5" height="19" rx="2.5" transform="rotate(8 4.5 -5)" fill="${T('#ffb300')}" stroke="${OUT}" stroke-width="2"/>` + circ(4, -14, 3, T('#ffb300'), { 'stroke-width': 2 }) + ell(6, -27, 10, 12, T('#ffc107')) + ell(6, -27, 6.5, 8.5, T('#e0f7fa'), { 'stroke-width': 0 }) + path('M2,-31 L6,-35 M2.5,-26 L4.5,-28', 'none', { stroke: '#ffffff', 'stroke-width': 1.8 }) },
+  lullaby: { name: '마이크 — 자장가', draw: (T) => path('M4,3 V-15', 'none', { 'stroke-width': 5 }) + circ(4,-21,7.5,T('#b0bec5')) + path('M-1,-21 H9', 'none', { stroke: T('#78909c'), 'stroke-width': 1.8 }) },
+  agiCopy: { name: '거울 — 민첩 복사', draw: (T) => path('M2,4 L5,-16', 'none', { stroke: T('#c28a32'), 'stroke-width': 4 }) + ell(6,-27,10,12,T('#ffc107')) + ell(6,-27,6.5,8.5,T('#e0f7fa'), { 'stroke-width': 0 }) },
   // 2026-11-28 spec 17: 레이저 총 (사용자: 창보다 레이저) — 총구에서 앞으로 쭉 꿰뚫는 빔
   // 2026-11-29 spec 18·19
   multishot: { name: '석궁 — 멀티샷', draw: (T) => path('M-2,4 L6,-20', 'none', { stroke: T('#8d6e63'), 'stroke-width': 3.5 }) + path('M-6,-14 Q6,-26 18,-18', 'none', { stroke: T('#5d4037'), 'stroke-width': 3 }) + path('M2,-22 L16,-34 M5,-20 L22,-27 M7,-17 L23,-17', 'none', { stroke: T('#eceff1'), 'stroke-width': 1.8 }) + path('M13,-36 L17,-34 L15,-31 M20,-30 L23,-27 L19,-25 M21,-20 L24,-17 L21,-14', 'none', { stroke: T('#e53935'), 'stroke-width': 1.8 }) },
-  // 2026-11-30 spec 20 (사용자: 물음표 지팡이): 보라 지팡이 끝에 금빛 "?" 고리 + 반짝이
-  random: { name: '물음표 지팡이 — 흉내내기', draw: (T) => path('M0,5 L6,-18', 'none', { stroke: T('#7e57c2'), 'stroke-width': 3.5 }) + path('M1,-22 Q-1,-36 10,-37 Q20,-37 19,-28 Q18,-22 10,-20 L8,-16', 'none', { stroke: OUT, 'stroke-width': 6.5 }) + path('M1,-22 Q-1,-36 10,-37 Q20,-37 19,-28 Q18,-22 10,-20 L8,-16', 'none', { stroke: T('#ffca28'), 'stroke-width': 3.6 }) + star(22, -40, 3.2, T('#fff59d')) },
+  // 흉내내기: 보라 장식 위에 노란 물음표를 크게 그린다.
+  random: { name: '물음표 지팡이 — 흉내내기', draw: (T) =>
+    path('M0,5 L6,-23', 'none', { stroke: T('#7e57c2'), 'stroke-width': 5 }) +
+    circ(8, -30, 10, T('#7b32a8')) +
+    path('M4,-34 Q6,-38 11,-35 Q15,-32 10,-29 Q8,-28 8,-26', 'none', { stroke: T('#ffdc46'), 'stroke-width': 2.6 }) +
+    circ(8, -23, 1.35, T('#ffdc46'), { 'stroke-width': 0 }) },
   // 2026-11-30 spec 22: 금수저 (손에 든 금빛 숟가락)
   // 2026-12-01 사용자: 숟가락이 커서 봉처럼 보임 → 손에 든 돈 보따리 (입구에 작은 금수저가 꽂힘) + 아래 금화 두 닢 (사용자 "돈 보따리")
-  goldSpoon: { name: '돈 보따리 — 금수저', draw: (T) => `<g transform="translate(5 7) scale(0.92)">` +
-    // 꽂힌 금수저 (보따리 뒤)
-    path('M12,-20 L17,-33', 'none', { stroke: OUT, 'stroke-width': 4 }) + path('M12,-20 L17,-33', 'none', { stroke: T('#ffca28'), 'stroke-width': 2 }) + ell(18.2, -36, 2.8, 3.8, T('#ffca28'), { transform: 'rotate(22 18.2 -36)', 'stroke-width': 1.6 }) +
-    // 보따리 몸통 + 묶은 목 + 위로 벌어진 천
-    path('M2,-3 Q-5,-6 -3,-15 Q0,-22 6,-23 L14,-23 Q20,-22 23,-15 Q25,-6 18,-3 Z', T('#a1887f')) +
-    path('M5,-23 L3,-30 Q7,-27 10,-31 Q13,-27 17,-30 L15,-23 Z', T('#a1887f')) +
-    path('M4,-23 Q10,-20.5 16,-23', 'none', { stroke: T('#ffca28'), 'stroke-width': 2.4 }) +
-    // 금화 무늬
-    circ(10, -12, 5, T('#ffca28'), { 'stroke-width': 1.6 }) + path('M10,-15.5 L10,-8.5 M8,-14 Q12,-14 11.8,-12 Q8,-12 8.2,-10 Q12,-10 12,-10', 'none', { stroke: T('#b26a00'), 'stroke-width': 1.2 }) +
-    // 아래에 떨어진 금화 두 닢 · 반짝
-    coin(-6, -6, 3.4, T) + coin(2, 0, 2.8, T) + star(25, -26, 2.6, T('#fff59d')) + '</g>' },
+  goldSpoon: { name: '돈 보따리 — 금수저', draw: (T) =>
+    path('M14,-18 L20,-33', 'none', { stroke: T('#b57a21'), 'stroke-width': 3 }) +
+    ell(21,-34,3,4,T('#ffca28'), { 'stroke-width': 1.5 }) +
+    path('M6,-18 L4,-24 H16 L14,-18 Q23,-13 22,-5 Q21,1 10,1 Q-1,1 -2,-5 Q-3,-13 6,-18 Z', T('#a1887f')) +
+    path('M6,-18 H14', 'none', { stroke: T('#ffca28'), 'stroke-width': 2.5 }) +
+    circ(10,-8,4,T('#ffca28'), { 'stroke-width': 1.5 }) },
   // 2026-12-01 spec 23: 위험 표지판 (노란 삼각형 + 느낌표) — 판 위 위험지역 칸에도 같은 표지판
   danger: { name: '위험 표지판 — 위험지역', draw: (T) => path('M0,5 L5,-16', 'none', { stroke: T('#8d6e63'), 'stroke-width': 3.2 }) + path('M6,-40 L20,-15 L-8,-15 Z', T('#fdd835'), { 'stroke-linejoin': 'round' }) + path('M6,-33 L6,-24', 'none', { stroke: '#212121', 'stroke-width': 2.8, 'stroke-linecap': 'round' }) + circ(6, -19.5, 1.7, '#212121', { 'stroke-width': 0 }) },
-  mark: { name: '과녁 깃발 — 표적', draw: (T) => path('M0,5 L5,-18', 'none', { stroke: T('#6d4c41'), 'stroke-width': 3 }) + circ(7, -26, 10, T('#ffffff')) + circ(7, -26, 6.6, T('#e53935'), { 'stroke-width': 1.4 }) + circ(7, -26, 3.2, T('#ffffff'), { 'stroke-width': 1.2 }) + circ(7, -26, 1.2, T('#e53935'), { 'stroke-width': 0 }) },
-  pierce: { name: '레이저 총 — 관통', draw: (T) => `<rect x="-2" y="-14" width="7" height="12" rx="2" transform="rotate(-12 1.5 -8)" fill="${T('#546e7a')}" stroke="${OUT}" stroke-width="2"/>` + `<rect x="-1" y="-24" width="21" height="10" rx="4" fill="${T('#eceff1')}" stroke="${OUT}" stroke-width="${SW}"/>` + `<rect x="18" y="-22" width="6" height="6" rx="1.5" fill="${T('#00e5ff')}" stroke="${OUT}" stroke-width="2"/>` + path('M3,-19 L13,-19', 'none', { stroke: T('#00bcd4'), 'stroke-width': 2.4 }) + circ(27, -19, 2.2, '#b2ebf2', { 'stroke-width': 0 }) },
+  mark: { name: '과녁 깃발 — 표적', draw: (T) => path('M0,5 L5,-18', 'none', { stroke: T('#6d4c41'), 'stroke-width': 3.5 }) + circ(7,-26,10,T('#fffaf1')) + circ(7,-26,4.5,T('#e53935'), { 'stroke-width': 0 }) },
+  pierce: { name: '레이저 총 — 관통', draw: (T) => path('M1,-6 L3,-17', 'none', { 'stroke-width': 5 }) + path('M-2,-25 H17 Q21,-25 21,-21 V-15 H-2 Z', T('#eceff1')) + path('M21,-23 H25 V-17 H21 Z', T('#4dd0e1')) },
 }
 
 /** 도구 한 장 (몸과 같은 포즈 → 같은 자리에 겹치면 손에 붙음) */
 /** fixed 도구(불꽃)는 팔 회전·몸 기울기를 따르지 않고 늘 대기 자세 각도 (들썩임은 따름) */
 const toolLayer = (kind, p) => {
   const fixed = TOOLS[kind].fixed
-  return posed(fixed ? { ...p, lean: 0 } : p, g(fixed ? armRot({}) : armRot(p), g('translate(67 77) scale(1.45)', TOOLS[kind].draw(tinter(p)))))
+  return posed(fixed ? { ...p, lean: 0 } : p, g(fixed ? armRot({}) : armRot(p), g('translate(67 75) scale(1.45)', TOOLS[kind].draw(tinter(p)))))
 }
 
 const burst = (x, y, s = 1) => twinkle(x, y, 11 * s) + twinkle(x + 9 * s, y - 8 * s, 4 * s) // 2026-11-27 별 대신 반짝이
-const iceBlock = `<rect x="12" y="6" width="72" height="84" rx="12" fill="#b3e5fc" fill-opacity="0.5" stroke="#e1f5fe" stroke-width="3"/><path d="M22,20 L34,12 M24,32 L40,18 M70,70 L78,62" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>`
+const iceBlock =
+  path('M12,35 L30,15 L49,7 L73,16 L84,37 L88,72 L74,92 L35,94 L10,80 Z', '#81d4fa', {
+    'fill-opacity': 0.27, stroke: '#348ac5', 'stroke-width': 3,
+  }) +
+  path('M12,35 L30,15 L49,7 L40,26 L15,53 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.7 }) +
+  path('M15,68 L80,31 L84,37 L85,48 L21,85 L10,80 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.32 }) +
+  path('M88,72 L74,92 L35,94 L62,84 Z', '#4aa6da', { 'stroke-width': 0, opacity: 0.35 })
 
 const UNIT_MOTIONS = {
   idle: {
