@@ -6,7 +6,7 @@ import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
 import { drawSprite, drawSpriteTinted, motionDuration, spriteMissing, type SpriteTint, spriteWaitMs } from './sprites.ts'
-import { drawGlyph, glowGlyph, glyphRes, textGlyph, warmText, badgeGlyph } from './glyphs.ts'
+import { drawGlyph, glyphRes, textGlyph, warmText, badgeGlyph } from './glyphs.ts'
 import { drawBlackHole, drawFinishFlag, groundImage, type GroundMode } from './ground.ts'
 import type { StageTheme } from './format.ts'
 
@@ -55,7 +55,7 @@ export interface Fx {
   rainbow?: boolean
 }
 
-/** 무지개 평타 색 (빨주노초파보) — 색이 6개뿐이라 빛 그림(glowGlyph) 캐시도 6장 */
+/** 무지개 평타 색 (빨주노초파보) */
 const RAINBOW = ['#ff5252', '#ffa726', '#ffee58', '#66bb6a', '#42a5f5', '#ab47bc'] as const
 
 export interface DrawInput {
@@ -121,7 +121,6 @@ const POISON_TINT: SpriteTint = {
   ],
 }
 /** 팡 효과의 불똥 6방향 */
-const BURST_DIRS = Array.from({ length: 6 }, (_, i) => ({ x: Math.cos((Math.PI * 2 * i) / 6 + 0.4), y: Math.sin((Math.PI * 2 * i) / 6 + 0.4) }))
 /** 자장가 음표 (모양 k 는 크기도 정해져 있음: 26 + 7k) */
 const NOTE_GLYPHS = ['♪', '♫', '♬', '♩']
 const NOTE_COLORS = ['#ff80ab', '#80d8ff', '#ffd54f', '#b388ff', '#69f0ae', '#ff9e80']
@@ -1171,45 +1170,28 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       const dx = f.to.x - f.from.x
       const dy = f.to.y - f.from.y
       const distance = Math.hypot(dx, dy) || 1
-      const ux = dx / distance
-      const uy = dy / distance
       const x = f.from.x + dx * k
       const y = f.from.y + dy * k
-      const length = Math.min(distance * k, 25 * sz)
-      const radius = 4 * sz
-      const rb = f.rainbow ? Math.floor(k * RAINBOW.length) % RAINBOW.length : -1
-      const color = rb >= 0 ? RAINBOW[rb]! : (f.color ?? '#fff')
+      const tail = Math.min(k, 12 * sz / distance)
+      const color = f.rainbow ? RAINBOW[Math.floor(k * RAINBOW.length) % RAINBOW.length]! : (f.color ?? '#fff')
 
-      // 진행 방향으로 좁아지는 꼬리. 발사 지점 뒤로 늘어나지 않는다.
-      ctx.fillStyle = color
-      ctx.globalAlpha = 0.78
+      ctx.globalAlpha = 0.65
+      ctx.strokeStyle = color
+      ctx.lineWidth = 2 * sz
+      ctx.lineCap = 'round'
       ctx.beginPath()
-      ctx.moveTo(x - uy * radius, y + ux * radius)
-      ctx.quadraticCurveTo(x - ux * length * 0.45, y - uy * length * 0.45, x - ux * length, y - uy * length)
-      ctx.quadraticCurveTo(x - ux * length * 0.45, y - uy * length * 0.45, x + uy * radius, y - ux * radius)
-      ctx.closePath()
-      ctx.fill()
-
-      if (!lite) {
-        // 꼬리 양쪽 불똥을 같은 경로에 묶어서 그린다.
-        ctx.globalAlpha = 0.62
-        ctx.strokeStyle = rb >= 0 ? RAINBOW[(rb + 2) % RAINBOW.length]! : color
-        ctx.lineWidth = 1.3 * sz
-        const spread = Math.min(length * 0.2, 4 * sz)
-        ctx.beginPath()
-        ctx.moveTo(x - ux * length * 0.28 - uy * spread, y - uy * length * 0.28 + ux * spread)
-        ctx.lineTo(x - ux * length * 0.70 - uy * spread * 1.6, y - uy * length * 0.70 + ux * spread * 1.6)
-        ctx.moveTo(x - ux * length * 0.47 + uy * spread, y - uy * length * 0.47 - ux * spread)
-        ctx.lineTo(x - ux * length * 0.91 + uy * spread * 1.45, y - uy * length * 0.91 - ux * spread * 1.45)
-        ctx.stroke()
-        ctx.globalAlpha = 0.85
-        drawGlyph(ctx, glowGlyph(color, 8, gres), x, y, sz)
-      }
+      ctx.moveTo(x - dx * tail, y - dy * tail)
+      ctx.lineTo(x, y)
+      ctx.stroke()
       ctx.globalAlpha = 1
-      ctx.fillStyle = '#fffdf2'
+      ctx.fillStyle = color
+      ctx.strokeStyle = '#fffdf2'
+      ctx.lineWidth = 0.8 * sz
       ctx.beginPath()
-      ctx.ellipse(x - ux * sz, y - uy * sz, 4.6 * sz, 2.25 * sz, Math.atan2(dy, dx), 0, Math.PI * 2)
+      ctx.arc(x, y, 2.7 * sz, 0, Math.PI * 2)
       ctx.fill()
+      ctx.stroke()
+      ctx.lineCap = 'butt'
       ctx.lineWidth = 1
     } else if (f.kind === 'slash') {
       // 베기: 맞은 자리에서 반달이 휙 돌아감
@@ -1239,30 +1221,12 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.lineCap = 'butt'
       ctx.lineWidth = 1
     } else if (f.kind === 'burst') {
-      // 첫 순간에는 하얀 섬광, 이어서 얇아지는 충격파와 불똥.
       const sz = f.size ?? 1
-      const color = f.color ?? '#fff'
-      ctx.globalAlpha = (1 - k) ** 3
-      drawGlyph(ctx, glowGlyph(color, 8, gres), f.to.x, f.to.y, sz * (1.45 + k))
-      ctx.globalAlpha = 1 - k
-      ctx.strokeStyle = color
-      ctx.lineWidth = 3 * (1 - k) + 1
+      ctx.strokeStyle = f.color ?? '#fff'
+      ctx.lineWidth = 1.6 * sz
       ctx.beginPath()
-      ctx.arc(f.to.x, f.to.y, (5 + k * 16) * sz, 0, Math.PI * 2)
+      ctx.arc(f.to.x, f.to.y, (3 + k * 9) * sz, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.lineCap = 'round'
-      // 불똥 6개는 한 번에 그림 (선 하나씩 따로 그리던 것 — 효과가 많을 때 그리기 횟수가 6배였음)
-      const r0 = (6 + k * 14) * sz
-      const r1 = (11 + k * 25) * sz
-      ctx.lineWidth = (1.1 + (1 - k) * 1.8) * sz
-      ctx.beginPath()
-      for (let i = 0; i < 6; i++) {
-        const c = BURST_DIRS[i]!
-        ctx.moveTo(f.to.x + c.x * r0, f.to.y + c.y * r0)
-        ctx.lineTo(f.to.x + c.x * r1, f.to.y + c.y * r1)
-      }
-      ctx.stroke()
-      ctx.lineCap = 'butt'
       ctx.lineWidth = 1
     } else if (f.kind === 'area') {
       // 광역공격 (2026-11-28): 맞힌 칸 중심 (2r+1)×(2r+1) 범위가 주황으로 번쩍 + 가운데서 퍼지는 충격파
