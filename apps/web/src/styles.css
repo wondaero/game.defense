@@ -1820,10 +1820,11 @@ html.tight-view .app.play-view header.play-head, html.tight-view .board, html.ti
 .stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i svg path { stroke: #9d631c; }
 .stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i.on { color: #ffbb31; }
 
-.stage-map .snow-ledge {
-  position: absolute; width: clamp(34px, 15vw, 86px); right: 0; z-index: 0; pointer-events: none;
+.stage-map .snow-art {
+  position: absolute; z-index: 0; width: clamp(40px, 19vw, 126px); height: auto; pointer-events: none;
 }
-.stage-map .snow-ledge.left { right: auto; left: 0; transform: scaleX(-1); }
+.stage-map .snow-art.left { left: 0; }
+.stage-map .snow-art.right { right: 0; }
 .stages-view .tabbar {
   background: #fff9e9;
   border-top: 1px solid #fffdf5;

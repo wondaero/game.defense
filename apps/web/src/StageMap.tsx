@@ -6,6 +6,18 @@ import { watchOnScreen } from './onScreen.ts'
 import { sheetGrid, sheetUrl } from './sprites.ts'
 import { GRASS_PROPS, ICE_PROPS, Prop, SPACE_PROPS } from './Scenery.tsx'
 
+import iceCliffLeft from './assets/ice-cliff-left.webp'
+import iceCliffRight from './assets/ice-cliff-right.webp'
+import iceCrystalsLeft from './assets/ice-crystals-left.webp'
+import iceCrystalsRight from './assets/ice-crystals-right.webp'
+
+const SNOW_ART = [
+  { stage: 100, side: 'right', art: iceCliffRight },
+  { stage: 99, side: 'left', art: iceCrystalsLeft },
+  { stage: 96, side: 'right', art: iceCrystalsRight },
+  { stage: 96, side: 'left', art: iceCliffLeft },
+] as const
+
 const PROPS_OF: Record<StageTheme, typeof GRASS_PROPS> = { grass: GRASS_PROPS, ice: ICE_PROPS, space: SPACE_PROPS }
 
 /**
@@ -253,14 +265,9 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
         {/* 우주 (101탄~ 무한, 2026-11-30): 눈밭 위로 깜깜한 밤하늘 + 별 · 성운 — 눈밭에서 160px 에 걸쳐 어두워짐 */}
         {count >= SPACE_FROM && <div className="spacefield" style={{ top: 0, height: nodeY(pos(SPACE_FROM)) + 60 }} aria-hidden />}
 
-        {/* 설원 가장자리의 눈 덮인 절벽. 지도 좌표에 고정해 다른 장식과 함께 스크롤. */}
-        {[100, 96, 92].filter((n) => n <= count).map((n, i) => (
-          <svg key={n} className={`snow-ledge ${i % 2 ? 'left' : 'right'}`} style={{ top: nodeY(pos(n)) - 18 }} viewBox="0 0 92 66" aria-hidden>
-            <path d="M7 24 29 10 92 7V66H54L19 54Z" fill="#7db8e4" />
-            <path d="m13 24 21-9-9 43-7-5Zm28-10 18-1-7 52-14-4Zm27-1 13-1 2 54H65Z" fill="#a9d7f4" />
-            <path d="M0 28Q2 20 11 17Q11 9 23 8Q29 1 43 4Q55 0 67 4L92 1V24Q80 28 67 22Q58 28 43 22Q30 29 20 24Q10 31 0 28Z" fill="#f5fbff" />
-            <path d="M2 27Q12 26 20 23Q30 27 43 21Q57 26 67 21Q80 26 92 23V31Q80 33 67 28Q57 34 43 28Q30 35 20 30Q7 35 2 27Z" fill="#d5eafa" />
-          </svg>
+        {/* 지도 시안에서 잘라낸 설원 배경 조각 */}
+        {SNOW_ART.filter(({ stage }) => stage <= count).map(({ stage, side, art }) => (
+          <img key={art} src={art} alt="" className={`snow-art ${side}`} style={{ top: nodeY(pos(stage)) - 12 }} decoding="async" />
         ))}
 
         {/* 길 양옆 넓은 풍경 (2026-11-29): 길 바깥 빈 땅을 SIDE_COL 폭 칸으로 나눠, 두 탄마다 칸마다 일부에만 소품.
