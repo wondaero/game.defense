@@ -27,6 +27,7 @@ import {
   pathIndexAt,
   SPLASH_RADIUS,
   SHOP_PRICES,
+  sellPrice,
   type TicketKind,
   baseStats,
   starsFor,
@@ -1171,7 +1172,7 @@ export function App() {
             </div>
             {shopTab === 'shop' ? (
               <>
-                <p className="dim">탄을 깨서 모은 골드로 티켓을 사요</p>
+                <p className="dim">탄을 깨서 모은 골드로 티켓을 사요 · 남는 티켓은 70% 값에 팔 수 있어요</p>
                 <ul className="shop-list">
                   {SHOP_ITEMS.map((it) => {
                     const price = SHOP_PRICES[it.kind]
@@ -1265,6 +1266,47 @@ export function App() {
                           </button>
                         )}
                         {gold < price && <p className="dim si-short">골드가 {price - gold} 모자라요.</p>}
+                        {/* 팔기 (2026-12-01 사용자): 살 때 값의 70% — 남는 티켓·잘못 산 티켓. 되돌릴 수 없어서 확인 창을 거침 */}
+                        {have > 0 && (
+                          <div className="si-sell">
+                            <button
+                              onClick={() => {
+                                const n = 1
+                                void showConfirm({ title: '티켓 팔기', message: `${TICKET_NAMES[it.kind].replace(/\u00a0/g, ' ')} ${n}장을 ${sellPrice(it.kind) * n} 골드에 팔까요?\n(살 때 값의 70%)`, ok: '팔기' }).then((y) => {
+                                  if (!y) return
+                                  void api
+                                    .barracks({ type: 'sell', kind: it.kind, count: n })
+                                    .then(({ account: a }) => setAccount(a))
+                                    .catch((err: unknown) => void showAlert(err instanceof Error ? err.message : String(err)))
+                                })
+                              }}
+                            >
+                              1장 팔기
+                              <small>
+                                +<Icon name="coin" /> {sellPrice(it.kind)}
+                              </small>
+                            </button>
+                            {have >= 2 && (
+                              <button
+                                onClick={() => {
+                                  const n = have
+                                  void showConfirm({ title: '모두 팔기', message: `${TICKET_NAMES[it.kind].replace(/\u00a0/g, ' ')} ${n}장을 모두 ${sellPrice(it.kind) * n} 골드에 팔까요?\n(살 때 값의 70%)`, ok: `${n}장 팔기`, danger: true }).then((y) => {
+                                    if (!y) return
+                                    void api
+                                      .barracks({ type: 'sell', kind: it.kind, count: n })
+                                      .then(({ account: a }) => setAccount(a))
+                                      .catch((err: unknown) => void showAlert(err instanceof Error ? err.message : String(err)))
+                                  })
+                                }}
+                              >
+                                모두 팔기 · {have}장
+                                <small>
+                                  +<Icon name="coin" /> {sellPrice(it.kind) * have}
+                                </small>
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )

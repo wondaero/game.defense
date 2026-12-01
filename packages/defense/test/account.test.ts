@@ -121,6 +121,16 @@ describe('상점 (2026-11-28)', () => {
     const no = applyBarracks(makeConfig(), { ...acc, gold: 10 }, { type: 'buy', kind: 'statTop' }, new Rng(createRngState(1)))
     expect(no.ok).toBe(false)
   })
+  it('팔기 (2026-12-01): 살 때 값의 70%, 가진 장수까지만', async () => {
+    const { sellPrice } = await import('../src/index.ts')
+    const acc = { ...newAccount([]), gold: 0, tickets: { ...newAccount([]).tickets, statNormal: 3 } }
+    expect(sellPrice('statNormal')).toBe(210)
+    expect(sellPrice('abilityGrant')).toBe(2100)
+    const r = applyBarracks(makeConfig(), acc, { type: 'sell', kind: 'statNormal', count: 2 }, new Rng(createRngState(1)))
+    expect(r.ok && [r.account.gold, r.account.tickets.statNormal]).toEqual([420, 1])
+    expect(applyBarracks(makeConfig(), acc, { type: 'sell', kind: 'statNormal', count: 4 }, new Rng(createRngState(1))).ok).toBe(false)
+    expect(applyBarracks(makeConfig(), acc, { type: 'sell', kind: 'draw' }, new Rng(createRngState(1))).ok).toBe(acc.tickets.draw > 0)
+  })
 })
 
 describe('보스 첫 처치 보너스 (2026-11-28)', () => {

@@ -73,6 +73,8 @@ export type BarracksAction =
   /** 상점에서 골드로 권 사기 (2026-11-28) */
   /** count = 한 번에 몇 장 (없으면 1). 상점 "최대로 사기" (2026-12-01 사용자) */
   | { type: 'buy'; kind: TicketKind; count?: number }
+  /** 상점에서 권 팔기 (2026-12-01 사용자): 살 때 값의 SELL_RATE_BP(70%), count 장 */
+  | { type: 'sell'; kind: TicketKind; count?: number }
   /** 10탄 묶음(block 0 = 1~10탄)을 모두 ★★★ 로 깬 선물 상자 열기 (2026-11-29) */
   | { type: 'claimPerfect'; block: number }
 
@@ -88,6 +90,10 @@ export const SHOP_PRICES: Readonly<Record<TicketKind, number>> = {
   statTop: MERGE_COST.statTop * 100,
   abilityGrant: MERGE_COST.abilityGrant * 100,
 }
+/** 팔 때 받는 비율 (2026-12-01 사용자: 70%). 사서 바로 팔면 30% 손해 · 합성해서 팔아도 병사 1명당 80골드 안쪽이라 골드가 불어나는 길은 없음 */
+export const SELL_RATE_BP = 7000
+/** 권 한 장 파는 값 (골드, 내림) */
+export const sellPrice = (kind: TicketKind) => Math.floor((SHOP_PRICES[kind] * SELL_RATE_BP) / 10_000)
 
 export type BarracksOutcome =
   /** bonus = 뽑기 덤으로 받은 능력치 변경 티켓(보통) 장 수 (2026-11-29, 뽑을 때마다 DRAW_BONUS_BP) */
@@ -97,6 +103,7 @@ export type BarracksOutcome =
   | { type: 'merged'; count: number; target: TicketKind; rewards: TicketKind[] }
   | { type: 'promoted'; to: PromoteTo; unit: UnitInstance; count: number }
   | { type: 'bought'; kind: TicketKind; price: number; count: number }
+  | { type: 'sold'; kind: TicketKind; gold: number; count: number }
   | { type: 'perfectClaimed'; ticket: TicketKind; from: number; to: number }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
@@ -198,6 +205,18 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         ok: true,
         account: { ...acc, gold: acc.gold - price, tickets: { ...acc.tickets, [action.kind]: acc.tickets[action.kind] + count } },
         value: { type: 'bought', kind: action.kind, price, count },
+      }
+    }
+    case 'sell': {
+      if (SHOP_PRICES[action.kind] === undefined) return fail('팔 수 없는 물건이에요.')
+      const count = action.count ?? 1
+      if (!Number.isInteger(count) || count < 1 || count > 9999) return fail('팔 장수가 잘못됐어요.')
+      if ((acc.tickets[action.kind] ?? 0) < count) return fail('티켓이 모자라요.')
+      const gold = sellPrice(action.kind) * count
+      return {
+        ok: true,
+        account: { ...acc, gold: (acc.gold ?? 0) + gold, tickets: { ...acc.tickets, [action.kind]: acc.tickets[action.kind] - count } },
+        value: { type: 'sold', kind: action.kind, gold, count },
       }
     }
     case 'promote': {

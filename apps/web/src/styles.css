@@ -1880,3 +1880,8 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 /* 변경 결과 창 [다시 바꾸기]: 티켓이 없으면 값 줄(알약)로 구매 (2026-12-01 사용자) */
 .redo-row .redo-buy { margin-top: 2px; padding: 0 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.16); font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
 .redo-row .redo-buy svg.icon { width: 1em; height: 1em; vertical-align: 0; }
+/* 상점 자세히 창: 팔기 (2026-12-01 사용자) — 사기 버튼 아래 얇은 선 뒤에 작게, 두 개면 나란히 */
+.shop-info .si-sell { display: flex; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.shop-info .si-sell button { flex: 1; min-width: 0; min-height: 40px; padding: 6px 8px; font-size: 14px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.shop-info .si-sell button small { font-size: 12px; font-weight: 700; color: var(--gold-text); display: inline-flex; align-items: center; gap: 2px; }
+.shop-info .si-sell svg.icon { width: 1em; height: 1em; }
