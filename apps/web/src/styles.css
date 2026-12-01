@@ -1534,7 +1534,6 @@ button.primary,
 .stage-map .node.ice.locked, .stage-map .node.ice:disabled { --top: #cfe8f6; --side: #7fb2d3; --ink: #6d97b3; }
 .stage-map .node.ice.locked .tile, .stage-map .node.ice:disabled .tile { background: linear-gradient(135deg, #f2faff 0%, #cfe8f6 45%, #a9d3ec 100%); }
 .stage-map .node.ice.current { --top: #8fe0c8; --side: #2f8f7a; }
-.stage-map .node.ice.cleared .tile { background-image: linear-gradient(135deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 40%); }
 /* 5차 (2026-11-29 사용자 배치: 가로 5자리를 4칸씩 오가는 지그재그) → 280px 에 맞춰 발판 62px */
 .stage-map .node, .stage-map .node.cleared, .stage-map .node.locked, .stage-map .node:disabled, .stage-map .node.current, .stage-map .node.boss.current, .stage-map .node.boss,
 .stage-map .node.cleared.g1, .stage-map .node.cleared.g2, .stage-map .node.cleared.g3, .stage-map .node.inf:not(.cleared):not(.current):not(.locked) { width: 80px; height: 44px; }
@@ -1583,7 +1582,7 @@ button.primary,
 /* 설원 (51탄~, 2026-11-29): 한 덩어리 눈밭, 아래(풀밭 쪽) 끝 120px 에 걸쳐 흐려짐 */
 .stage-map .snowfield {
   position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none;
-  background: radial-gradient(rgba(255,255,255,0.85) 1.2px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(180deg, #e9f5fc, #dcedf8);
+  background: radial-gradient(rgba(255,255,255,0.85) 1.2px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(180deg, #d5edff, #c5e4fb 65%, #e4f4ff);
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 120px), transparent);
   mask-image: linear-gradient(180deg, #000 calc(100% - 120px), transparent);
 }
@@ -1614,9 +1613,6 @@ button.primary,
    - 잠긴 탄: 풀밭 = 이끼 낀 돌(회녹색), 얼음 = 얼음판(하늘색) — 은색 메달과 헷갈리지 않게 더 진하게
    - 은 메달은 흰색에 가까워 잠긴 탄처럼 보였음 → 금속 느낌 회청색 */
 .stage-map .node.cleared.g2 { --top: #d3dde4; --side: #7f93a1; --ink: #33475a; }
-.stage-map .node.cleared.g2 .tile { background-image: linear-gradient(135deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 45%); }
-.stage-map .node.ice.cleared .tile { box-shadow: 1px 1px 0 var(--side), 2px 2px 0 var(--side), 3px 3px 0 var(--side), 4px 4px 0 var(--side), 5px 5px 0 var(--side), 6px 6px 0 var(--side), 7px 7px 0 var(--side), 8px 8px 0 var(--side), 9px 9px 0 var(--side), 10px 10px 0 var(--side), 11px 11px 0 var(--side), 14px 14px 12px rgba(0,0,0,0.22); }
-.stage-map .node.ice.cleared:not(.g2) .tile { background-image: none; }
 .stage-map .node.locked, .stage-map .node:disabled { --top: #b7c0ab; --side: #7a856d; --ink: #66705b; }
 .stage-map .node.ice.locked, .stage-map .node.ice:disabled { --top: #bcdcef; --side: #6f9fc0; --ink: #5d88a6; }
 /* 왕관: 위로 떠서 위 탄에 붙어 보이던 것 → 조금만 내림 */
@@ -1773,12 +1769,12 @@ html.tight-view .app.play-view header.play-head, html.tight-view .board, html.ti
     radial-gradient(rgba(236,226,255,0.55) 1px, transparent 1.6px) 61px 13px / 79px 83px,
     radial-gradient(ellipse 70% 260px at 18% 30%, rgba(156,39,176,0.35), transparent 70%),
     radial-gradient(ellipse 60% 220px at 85% 65%, rgba(41,121,255,0.28), transparent 70%),
-    linear-gradient(180deg, #0b0a26, #1a1545);
+    linear-gradient(180deg, #1c1242, #2a1c59 68%, #38286a);
   background-repeat: repeat, repeat, repeat, repeat-y, repeat-y, no-repeat;
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 160px), transparent);
   mask-image: linear-gradient(180deg, #000 calc(100% - 160px), transparent);
 }
-.stage-map .deco.space { color: rgba(255,245,200,0.85); text-shadow: 0 0 4px rgba(255,255,255,0.7); }
+.stage-map .deco.space-star { opacity: 0.88; }
 .chapter .twinkle {
   position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; opacity: 0.8;
 }
@@ -1790,14 +1786,48 @@ html.tight-view .app.play-view header.play-head, html.tight-view .board, html.ti
 .chapter:not([data-live]) .twinkle { display: none; }
 @media (prefers-reduced-motion: reduce) { .chapter[data-live] .twinkle { animation: none; } }
 .stage-map .scenery { filter: none; }
-.stage-map .node.space .tile { box-shadow: inset 0 0 0 2.5px rgba(140,200,255,0.75), inset 0 0 14px rgba(124,77,255,0.5), 1px 1px 0 var(--side), 2px 2px 0 var(--side), 3px 3px 0 var(--side), 4px 4px 0 var(--side), 5px 5px 0 var(--side), 6px 6px 0 var(--side), 7px 7px 0 var(--side), 8px 8px 0 var(--side), 9px 9px 0 var(--side), 10px 10px 0 var(--side), 11px 11px 0 var(--side), 14px 14px 14px rgba(0,0,0,0.5); }
-.stage-map .node.space.locked, .stage-map .node.space:disabled, .stage-map .node.space.inf:not(.cleared):not(.current):not(.locked) { --top: #4a4790; --side: #25225a; --ink: #c5c8ff; }
-.stage-map .node.space.locked .tile, .stage-map .node.space:disabled .tile { background: linear-gradient(135deg, #5d5aa8 0%, #403d82 55%, #2f2c66 100%); }
-.stage-map .node.space.current { --top: #4dd9e8; --side: #187c8c; --ink: #fff; }
-.stage-map .node.space.cleared .tile { box-shadow: 1px 1px 0 var(--side), 2px 2px 0 var(--side), 3px 3px 0 var(--side), 4px 4px 0 var(--side), 5px 5px 0 var(--side), 6px 6px 0 var(--side), 7px 7px 0 var(--side), 8px 8px 0 var(--side), 9px 9px 0 var(--side), 10px 10px 0 var(--side), 11px 11px 0 var(--side), 0 0 14px rgba(255,255,255,0.25), 14px 14px 14px rgba(0,0,0,0.5); }
-.stage-map .node.space .node-stars { background: rgba(20,18,60,0.85); }
-.stage-map .node.space .node-stars i { color: #5a5890; }
-.stage-map .node.space .node-stars i.on { color: #ffd23a; }
+/* 동화풍 지도 발판. 길 좌표와 터치 영역은 기존 마름모를 사용. */
+.stage-map .node .tile, .stage-map .node.boss .tile, .stage-map .node.ice .tile {
+  border-radius: 17px;
+  background: linear-gradient(135deg, var(--shine, #fff6de), var(--top) 58%);
+  box-shadow: inset 0 0 0 1.5px var(--rim, #fff8e5),
+    1px 1px var(--side), 2px 2px var(--side), 3px 3px var(--side), 4px 4px var(--side),
+    5px 5px var(--side), 6px 6px var(--side), 7px 7px var(--side), 8px 8px var(--side),
+    9px 9px var(--side), 10px 10px var(--side), 12px 12px 10px #22153642;
+}
+.stage-map .node.cleared:is(.g1, .g2, .g3) {
+  --top: #ffd253; --side: #bb771c; --ink: #50311e; --shine: #ffe698; --rim: #d28e2b;
+  color: var(--ink);
+}
+.stage-map .node.ice.locked { --shine: #edfaff; --rim: #edfaff; --ink: #365878; color: var(--ink); }
+.stage-map .node.space.locked, .stage-map .node.space.inf:not(.cleared):not(.current):not(.locked) {
+  --top: #a49ce6; --side: #504384; --ink: #30234e; --shine: #c8c0ff; --rim: #c7b9f6;
+  color: var(--ink);
+}
+.stage-map .node.space.locked .tile { background: linear-gradient(135deg, var(--shine), var(--top) 58%); }
+.stage-map .node.space.current {
+  --top: #5de6cd; --side: #229c8e; --ink: #153f47; --shine: #a2ffeb; --rim: #82f6e0;
+  color: var(--ink);
+}
+.stage-map .node.space.current .num, .stage-map .node.cleared .num { text-shadow: none; }
+.stage-map .stage-number { display: flex; align-items: center; justify-content: center; gap: 3px; }
+.stage-map .stage-lock { width: 13px; height: 13px; flex: none; }
+.stage-map .node.cleared .node-stars {
+  background: none; box-shadow: none; gap: 1px; padding: 0;
+}
+.stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i { color: #fff0b4; }
+.stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i svg path { stroke: #9d631c; }
+.stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i.on { color: #ffbb31; }
+
+.stage-map .snow-ledge {
+  position: absolute; width: clamp(34px, 15vw, 86px); right: 0; z-index: 0; pointer-events: none;
+}
+.stage-map .snow-ledge.left { right: auto; left: 0; transform: scaleX(-1); }
+.stages-view .tabbar {
+  background: #fff9e9;
+  border-top: 1px solid #fffdf5;
+  box-shadow: 0 -3px 16px #34254d22;
+}
 /* 우주 판 */
 .board.space canvas { background: #120f33; }
 header.space { background: linear-gradient(180deg, #3a2f86, #241c5e); box-shadow: 0 2px 0 #120d38; }

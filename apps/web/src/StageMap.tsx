@@ -221,9 +221,9 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           // 풀밭: 가끔(약 40%) 색 있는 꽃 — 꽃잎 5장 + 노란 꽃술 (2026-11-28)
           if (theme === 'space')
             return (
-              <span key={k} className="deco space" style={{ left, top: y }}>
-                {rand(k + 77) < 0.4 ? '✦' : rand(k + 77) < 0.7 ? '✧' : '•'}
-              </span>
+              <svg key={k} className="deco space-star" aria-hidden viewBox="0 0 16 16" width="10" height="10" style={{ left, top: y }}>
+                <path d="M8 0 Q9 7 16 8 Q9 9 8 16 Q7 9 0 8 Q7 7 8 0Z" fill={rand(k + 77) < 0.5 ? '#ffdf87' : '#a79aeb'} />
+              </svg>
             )
           if (!ice && rand(k + 333) < 0.4) {
             const color = FLOWER_COLORS[Math.floor(rand(k + 444) * FLOWER_COLORS.length)]!
@@ -238,9 +238,13 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
             )
           }
           return (
-            <span key={k} className={`deco ${ice ? 'ice' : ''}`} style={{ left, top: y }}>
-              {ice ? (rand(k + 77) < 0.5 ? '❄' : '✦') : rand(k + 77) < 0.35 ? '✿' : '❦'}
-            </span>
+            <svg key={k} className={`deco ${ice ? 'ice' : ''}`} viewBox="0 0 16 16" width="11" height="11" aria-hidden style={{ left, top: y }}>
+              {ice ? (
+                <path d="M8 1v14M2 4.5l12 7M2 11.5l12-7M6 3l2 2 2-2m-4 10 2-2 2 2" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+              ) : (
+                <path d="M8 14C4 12 2 8 3 5c3 0 5 2 5 5 0-4 2-6 5-7 1 4-1 8-5 11Z" fill="#d5efb0" />
+              )}
+            </svg>
           )
         })}
 
@@ -248,6 +252,16 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
         {count >= ICE_FROM && <div className="snowfield" style={{ top: 0, height: nodeY(pos(ICE_FROM)) + 40 }} aria-hidden />}
         {/* 우주 (101탄~ 무한, 2026-11-30): 눈밭 위로 깜깜한 밤하늘 + 별 · 성운 — 눈밭에서 160px 에 걸쳐 어두워짐 */}
         {count >= SPACE_FROM && <div className="spacefield" style={{ top: 0, height: nodeY(pos(SPACE_FROM)) + 60 }} aria-hidden />}
+
+        {/* 설원 가장자리의 눈 덮인 절벽. 지도 좌표에 고정해 다른 장식과 함께 스크롤. */}
+        {[100, 96, 92].filter((n) => n <= count).map((n, i) => (
+          <svg key={n} className={`snow-ledge ${i % 2 ? 'left' : 'right'}`} style={{ top: nodeY(pos(n)) - 18 }} viewBox="0 0 92 66" aria-hidden>
+            <path d="M7 24 29 10 92 7V66H54L19 54Z" fill="#7db8e4" />
+            <path d="m13 24 21-9-9 43-7-5Zm28-10 18-1-7 52-14-4Zm27-1 13-1 2 54H65Z" fill="#a9d7f4" />
+            <path d="M0 28Q2 20 11 17Q11 9 23 8Q29 1 43 4Q55 0 67 4L92 1V24Q80 28 67 22Q58 28 43 22Q30 29 20 24Q10 31 0 28Z" fill="#f5fbff" />
+            <path d="M2 27Q12 26 20 23Q30 27 43 21Q57 26 67 21Q80 26 92 23V31Q80 33 67 28Q57 34 43 28Q30 35 20 30Q7 35 2 27Z" fill="#d5eafa" />
+          </svg>
+        ))}
 
         {/* 길 양옆 넓은 풍경 (2026-11-29): 길 바깥 빈 땅을 SIDE_COL 폭 칸으로 나눠, 두 탄마다 칸마다 일부에만 소품.
             화면이 넓을수록 칸이 많아져 풍경이 많아지고, 좁으면(280px) 칸이 없어 안 나옴. 위치는 탄 번호·칸 번호로 정해져 매번 같음 */}
@@ -340,7 +354,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
               style={{ left: `calc(50% + ${nodeX(pos(n)).toFixed(1)}px)`, top: nodeY(pos(n)), zIndex: pos(n) + 1 /* 아래(앞) 발판일수록 위에 — 지금 탄도 같은 규칙 (2026-11-29) */ }}
               disabled={locked}
               onClick={() => onOpen(n)}
-              title={boss ? `${stageName(n)} · 보스` : stageName(n)}
+              title={`${stageName(n)}${boss ? ' · 보스' : ''}${locked ? ' · 잠김' : ''}`}
             >
 
               {/* 입체 발판 (2026-11-29 리뉴얼): 비스듬히 본 두께 있는 판 — 모양은 CSS(.tile) */}
@@ -361,7 +375,16 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
                   {/* 얼음 맵이면 얼음 왕관 */}
                   <Icon name={stageTheme(n) === 'ice' ? 'iceCrown' : 'crown'} />
                 </span>}
-                {stageShort(n)}
+                <span className="stage-number">
+                  {locked && !boss && (
+                    <svg className="stage-lock" viewBox="0 0 16 16" aria-hidden>
+                      <path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                      <rect x="3" y="6" width="10" height="8" rx="2" fill="currentColor" />
+                      <path d="M8 9v2" stroke="var(--top)" strokeWidth="1.4" strokeLinecap="round" />
+                    </svg>
+                  )}
+                  {stageShort(n)}
+                </span>
               </span>
               {cleared && (
                 <span className="node-stars" aria-label={`별 ${stars[n] ?? 1}개`}>
@@ -370,9 +393,6 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
                   ))}
                 </span>
               )}
-              {locked && <span className="badge lock">
-                  <Icon name="lock" />
-                </span>}
             </button>
           )
         })}
