@@ -1106,7 +1106,8 @@ export function App() {
             무한 버튼 대신 100탄 위로 지도가 이어짐: 무한 1, 무한 2 … (깬 탄 + 몇 개 미리 보기) */}
         {tab === 'stages' && (
           <StageMap
-            count={Math.max(LAST_NORMAL_STAGE + INFINITE_SHOWN, best + INFINITE_PREVIEW)}
+            // 무한 탄은 깬 만큼 + 다음 한 탄만 (2026-12-01 사용자: 100개를 미리 다 보여 주지 않음). 개발자 "모든 탄 열기"면 INFINITE_SHOWN 개까지
+            count={unlockAll ? LAST_NORMAL_STAGE + INFINITE_SHOWN : Math.max(LAST_NORMAL_STAGE, best + 1)}
             best={best}
             stars={account?.stars ?? {}}
             maxOpen={maxOpen}
@@ -1879,9 +1880,7 @@ try {
 }
 /** 아래 메뉴 높이 (지도가 1탄 아래로 이만큼 더 이어져 메뉴 밑까지 풀밭·길) */
 const TABBAR_SPACE = 80
-/** 지도에서 깬 탄 위로 미리 보여 주는 무한 탄 수 (잠긴 채) */
-const INFINITE_PREVIEW = 3
-/** 지도에 늘 보이는 무한 탄 수 (2026-11-30 사용자: 무한 100개) — 잠금은 진행대로 */
+/** 무한 탄 수 상한: 개발자 "모든 탄 열기"일 때 지도에 보이는 수 · 배치된 스테이지 글에서 살펴보는 범위 (2026-12-01: 평소엔 깬 만큼 + 다음 한 탄만) */
 const INFINITE_SHOWN = 100
 const TABS: { id: Tab; icon: IconName; label: string }[] = [
   { id: 'barracks', icon: 'tent', label: '막사' },
