@@ -22,6 +22,8 @@ import {
   parseMap,
   perfectBlockDone,
   PERFECT_BLOCK,
+  PROMOTE,
+  promoteInput,
   Rng,
   SHOP_PRICES,
   smartPlace,
@@ -40,8 +42,8 @@ const LAST = 100
 const cfg = makeConfig()
 const maps = Object.fromEntries(MAP_DEFS.map((d) => [d.id, parseMap(d)]))
 const score = (u: UnitInstance) => statScore(cfg, u)
-const range = { atk: cfg.atk, range: cfg.range, attackSpeed: cfg.attackSpeed, agility: cfg.agility }
-const norm = (u: UnitInstance, k: StatKey) => (u[k] - range[k].min) / Math.max(1, range[k].max - range[k].min)
+const range = { atk: cfg.atk, range: cfg.range, attackSpeed: cfg.attackSpeed, agility: cfg.agility, resist: cfg.resist }
+const norm = (u: UnitInstance, k: StatKey) => ((u[k] ?? 10) - range[k].min) / Math.max(1, range[k].max - range[k].min)
 
 function play(seed: number) {
   const rng = new Rng(createRngState(`player-${seed}`))
@@ -52,6 +54,22 @@ function play(seed: number) {
     return r.ok
   }
   const top10 = () => [...acc.units].sort((a, b) => score(b) - score(a)).slice(0, cfg.maxDeploy)
+  // 특수조합 (2026-12-01): 재료가 모이면 바로 (무지개 10 → 사령관 · 사령관 3 → 총사령관 · 총사령관 5 → 전설). 몇 번 했는지 셈
+  const made = { commander: 0, supreme: 0, legend: 0 }
+  let firstCommanderAt = 0
+  const promote = (n: number) => {
+    for (const to of ['legend', 'supreme', 'commander'] as const) {
+      for (let g = 0; g < 20; g++) {
+        const need = PROMOTE[to].count
+        // 사령관 재료(무지개)는 100점이 아닌 무지개만 (사령관은 총사령관 재료로 남김)
+        const pool = acc.units.filter((u) => promoteInput(cfg, to, u) && (to !== 'commander' || score(u) < 100))
+        if (pool.length < need) break
+        if (!act({ type: 'promote', to, unitIds: pool.slice(0, need).map((u) => u.id), ...(to === 'legend' ? { name: '전설' } : {}) })) break
+        made[to]++
+        if (to === 'commander' && !firstCommanderAt) firstCommanderAt = n
+      }
+    }
+  }
   const spend = () => {
     // 선물 상자
     for (let b = 0; b * PERFECT_BLOCK < acc.best; b++) if (perfectBlockDone(acc, b) && !(acc.perfectBlocks ?? []).includes(b)) act({ type: 'claimPerfect', block: b })
@@ -87,7 +105,9 @@ function play(seed: number) {
       if (!u || !act({ type: 'grantAbility', unitId: u.id })) break
     }
   }
+  let playCount = 0
   const attempt = (n: number) => {
+    playCount++
     const st = stageDef(n)
     const map = maps[st.mapId]!
     const placements = smartPlace(cfg, map, acc.units)
@@ -103,6 +123,7 @@ function play(seed: number) {
   let reached = 0
   for (let n = 1; n <= LAST; n++) {
     spend()
+    promote(n)
     let ok = attempt(n)
     let grind = 0
     while (!ok && grindTotal < GRIND_MAX) {
@@ -112,13 +133,14 @@ function play(seed: number) {
       grind++
       grindTotal++
       spend()
+      promote(n)
       ok = attempt(n)
     }
     if (!ok) break
     if (grind) grindAt[n] = grind
     reached = n
   }
-  return { firstStuck: firstStuck || LAST + 1, reached, grindTotal, grindAt, gold: acc.gold, units: acc.units.length, best10: top10().map(score) }
+  return { firstStuck: firstStuck || LAST + 1, reached, grindTotal, grindAt, gold: acc.gold, units: acc.units.length, best10: top10().map(score), made, firstCommanderAt, plays: playCount }
 }
 
 const t0 = Date.now()
@@ -133,6 +155,11 @@ console.log(`\n무과금 진행 시뮬레이션 — ${PLAYERS}명 · 다시 깨�
 line('처음 막힌 탄 (다시 깨기 없이)', results.map((r) => r.firstStuck))
 line(`간 끝 (다시 깨기 ${GRIND_MAX}번까지)`, results.map((r) => r.reached))
 line('출전 10명 평균 점수 (끝)', results.map((r) => Math.round(r.best10.reduce((a, b) => a + b, 0) / Math.max(1, r.best10.length))))
+line('판 수 (도전 + 다시 깨기)', results.map((r) => r.plays))
+line('특수조합: 사령관 만든 수', results.map((r) => r.made.commander))
+line('특수조합: 총사령관 만든 수', results.map((r) => r.made.supreme))
+line('특수조합: 전설 만든 수', results.map((r) => r.made.legend))
+console.log(`첫 사령관(무지개 10 합성)을 만든 사람 ${results.filter((r) => r.firstCommanderAt).length}% · 만든 탄(보통) ${pct(results.filter((r) => r.firstCommanderAt).map((r) => r.firstCommanderAt), 0.5) ?? '-'}`)
 // 구간별: 그 탄까지 가는 데 필요했던 다시 깨기 누적 (못 간 사람은 표시)
 for (const goal of [40, 50, 60, 70, 80]) {
   const need = results.map((r) => (r.reached >= goal ? Object.entries(r.grindAt).filter(([k]) => Number(k) <= goal).reduce((s, [, v]) => s + v, 0) : Infinity))
