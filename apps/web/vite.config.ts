@@ -56,7 +56,7 @@ export default defineConfig({
       workbox: {
         // 앱 파일은 미리 받아 두고(오프라인), /dev 같은 주소도 index.html 로
         // 글꼴 조각(Pretendard 수십 개)은 미리 다 받지 않고, 쓰일 때 받아서 저장(CacheFirst)
-        globPatterns: ['**/*.{js,css,html,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,webp}'],
         globIgnores: ['sprites/**'],
         runtimeCaching: [
           {

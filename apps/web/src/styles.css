@@ -1637,34 +1637,75 @@ html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout
 input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img, svg, canvas { -webkit-user-drag: none; }
 
-/* ══ 타이틀 화면 (2026-11-29): 슬라임 vs 병사 ══ */
-.title-screen { position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; overflow: hidden; padding: 0 16px calc(28px + env(safe-area-inset-bottom));
-  background: var(--bg); }
-.title-sky { position: absolute; inset: 0; pointer-events: none; }
-.title-cloud { position: absolute; width: 110px; height: 34px; border-radius: 20px; background: #fff; opacity: 0.9; box-shadow: 26px -14px 0 4px #fff, 58px -4px 0 0 #fff; }
-.title-cloud.c1 { top: 9%; left: 6%; animation: cloud-drift 26s linear infinite; }
-.title-cloud.c2 { top: 19%; left: 58%; transform: scale(0.7); animation: cloud-drift 34s linear infinite reverse; }
-@keyframes cloud-drift { from { translate: -20px 0; } 50% { translate: 30px 0; } to { translate: -20px 0; } }
-.title-logo { position: relative; z-index: 2; margin: calc(8dvh + env(safe-area-inset-top)) 0 0; text-align: center; line-height: 1; }
-.title-logo .tl-ko { display: block; font-size: clamp(40px, 13vw, 64px); font-weight: 900; letter-spacing: -1px; color: #fff;
-  -webkit-text-stroke: 6px #3f3123; paint-order: stroke fill; text-shadow: 0 6px 0 #3f3123; }
-.title-logo .tl-en { display: inline-block; margin-top: 10px; padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 900; letter-spacing: 0.3em; color: #fff; background: #3f3123; }
-.title-battle { position: relative; z-index: 1; width: 100%; max-width: 440px; flex: 1; min-height: 260px; margin: 8px 0; }
-.title-pic { position: absolute; display: block; animation: title-hop 1.3s ease-in-out infinite; }
-.title-pic img { position: absolute; inset: 0; width: 100%; height: 100%; }
-@keyframes title-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 40% { transform: translateY(-10px) scale(0.97, 1.03); } 60% { transform: translateY(0) scale(1.05, 0.95); } }
-.title-vs { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-8deg); font-size: clamp(38px, 12vw, 56px); font-weight: 900; font-style: italic; color: #ffd54f;
-  -webkit-text-stroke: 5px #3f3123; paint-order: stroke fill; text-shadow: 0 5px 0 #3f3123; animation: vs-pulse 1.6s ease-in-out infinite; }
-@keyframes vs-pulse { 0%, 100% { transform: translate(-50%, -50%) rotate(-8deg) scale(1); } 50% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.12); } }
-.title-buttons { position: relative; z-index: 2; width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 10px; }
-.title-buttons button { min-height: 54px; font-size: 18px; font-weight: 900; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; }
-.title-buttons .title-start { font-size: 20px; }
-.title-buttons .title-settings { background: rgba(255,255,255,0.92); }
-@media (prefers-reduced-motion: reduce) { .title-pic, .title-vs, .title-cloud { animation: none; } }
+/* 타이틀 화면 */
+.title-screen {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: max(100dvh, 400px);
+  padding: calc(clamp(24px, 9dvh, 92px) + env(safe-area-inset-top)) 16px calc(clamp(16px, 5dvh, 42px) + env(safe-area-inset-bottom));
+  background: linear-gradient(#f5f0da, #e1efcc 35%, #9cce56 72%, #a9df55);
+}
+.title-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: min(100%, 560px);
+  margin-inline: auto;
+  background: url('./assets/title-battle.webp') center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+@media (min-width: 600px) {
+  .title-screen::before { mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent); }
+}
+.title-logo { margin: 0; text-align: center; line-height: 1; }
+.title-logo .tl-ko {
+  display: block;
+  font-size: clamp(37px, 13vw, 68px);
+  font-weight: 900;
+  letter-spacing: -1px;
+  color: #fff;
+  -webkit-text-stroke: 6px #432917;
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 #432917;
+}
+.title-logo .tl-en {
+  display: inline-block;
+  margin-top: 11px;
+  padding: 4px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.3em;
+  color: #fff;
+  background: #432917;
+}
+.title-buttons {
+  width: min(86%, 360px);
+  margin-top: auto;
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.title-buttons button {
+  min-height: 54px;
+  font-size: 18px;
+  font-weight: 900;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+}
+.title-buttons .title-start { font-size: 20px; background: #328838; border-color: #216229; color: #fff; }
+.title-buttons .title-settings { background: #fff8e8; border-color: #a98355; color: #432917; }
 .title-settings-modal .install-section { margin: 0 0 8px; text-align: left; }
 .title-settings-modal .install-section h3 { font-size: 14px; margin: 4px 0; }
-/* 타이틀 배경 = 풀밭 (2026-11-30 사용자): 스테이지 지도와 같은 초록 + 은은한 점무늬 */
-.title-screen { background-color: #6aaa4e; background-image: radial-gradient(rgba(255,255,255,0.09) 1.3px, transparent 1.6px), linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0.08)); background-size: 22px 22px, 100% 100%; }
 
 /* 슬라임 기술 동그라미 안 글자: 잉크 기준 가운데 (2026-11-30, Icon.tsx inkOffset) */
 .mon-ab-glyph { display: block; line-height: 1; }
