@@ -161,6 +161,18 @@ function human(h, p) {
   s += g('translate(96 0) scale(-1 1)', drawArm(p.arm ?? HOLD, T))
   s += drawArm(HOLD, T)
   s += path('M37,57 Q48,54 59,57 L63,80 Q48,86 33,80 Z', T('#f4eee9'))
+  // 작은 전투 화면에서도 헬멧과 같은 등급색을 군복에서 읽을 수 있게 한다.
+  if (h.rainbow) {
+    for (const [seam, color] of [
+      ['M39,61 L43.5,64.5', '#ff3551'],
+      ['M43.5,64.5 L48,68', '#ffca28'],
+      ['M48,68 L52.5,64.5', '#29c66f'],
+      ['M52.5,64.5 L57,61', '#7c4dff'],
+    ]) s += path(seam, 'none', { stroke: T(color), 'stroke-width': 4 })
+  } else {
+    const collar = h.pearl ? '#daa52f' : mix(h.helmet, '#2a2230', 0.22)
+    s += path('M39,61 L48,68 L57,61', 'none', { stroke: T(collar), 'stroke-width': 4 })
+  }
   s += path('M35,71 Q48,76 61,71 L62,75 Q48,80 34,75 Z', T('#795341'), { 'stroke-width': 1.5 })
   // 총사령관 · 전설: 어깨 금색 견장 + 술 (2026-12-01)
   if (h.epaulettes) {
@@ -184,6 +196,8 @@ function human(h, p) {
     s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', 'url(#pearl)')
     if (p.tint) s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
   } else s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', helmet)
+  s += path('M26,33 Q48,37 70,33 L71,36 H25 Z', T('#2a2230'), { 'stroke-width': 0, opacity: 0.12 })
+  s += path('M30,28 Q34,20 42,18', 'none', { stroke: T('#ffffff'), 'stroke-width': 2.5, opacity: 0.64 })
   // 헬멧 앞 일자 띠는 쉘 안쪽에 맞춰 챙처럼 돌출되지 않게 그린다.
   if (h.rainbow) {
     const colors = ['#ff3535', '#ff981f', '#ffdf24', '#35db54', '#28a9ff', '#9c42ff']
@@ -247,9 +261,23 @@ const TOOLS = {
   recall: { name: '되돌림 지팡이 — 출발지로 보내기', draw: (T) =>
     handle(T('#f179ae'), 'M0,6 L7,-16') + circ(7,-23,9,T('#eb71a5')) +
     path('M13,-20 Q12,-28 4,-25 L0,-23 M4,-28 L0,-23 L5,-20', 'none', { stroke: '#fff6d6', 'stroke-width': 2.2 }) },
-  teamLevel: { name: '깃발 — 아군 전체 레벨업', draw: (T) => handle(T('#a27446'), 'M0,7 L7,-34') + path('M7,-31 L27,-22 L5,-17 Z', T('#ef3831')) + circ(8,-35,3,T('#ffcf46')) },
-  allAttack: { name: '수정구 지팡이 — 전체 공격', draw: (T) => handle(T('#805135'), 'M0,9 L7,-22') + toolRect(2,-24,11,5,2,T('#ffc344')) + circ(8,-32,8,T('#4ab1fa')) + circ(5,-35,2.2,'#ffffff', { 'stroke-width': 0 }) },
-  squareRange: { name: '네모 레이더 — 사거리 오류', draw: (T) => path('M2,4 V-12', 'none', { 'stroke-width': 4 }) + path('M-8,-33 H12 V-13 H-8 Z', T('#336747')) + path('M2,-29 V-17 M-4,-23 H8', 'none', { stroke: T('#a5e3ad'), 'stroke-width': 1.8 }) + circ(5,-25,2,T('#fff176'), { 'stroke-width': 0 }) },
+  teamLevel: { name: '상승 깃발 — 아군 전체 레벨업', draw: (T) =>
+    handle(T('#a27446'), 'M0,7 L7,-33') +
+    path('M7,-32 H26 L23,-18 H5 Z', T('#d94f45')) +
+    path('M13,-22 V-28 M10,-25 L13,-28 L16,-25 M20,-22 V-28 M17,-25 L20,-28 L23,-25', 'none', {
+      stroke: T('#fff5d5'), 'stroke-width': 1.5,
+    }) },
+  allAttack: { name: '충격파 수정구 — 전체 공격', draw: (T) =>
+    handle(T('#805135'), 'M0,9 L7,-22') +
+    circ(8,-31,10,T('#304b7a')) + circ(8,-31,7,T('#67cef4'), { 'stroke-width': 0 }) +
+    circ(8,-31,4,'none', { stroke: T('#e1fbff'), 'stroke-width': 1.6 }) +
+    circ(8,-31,1.5,T('#ffffff'), { 'stroke-width': 0 }) +
+    path('M8,-43 V-40 M8,-22 V-19 M-4,-31 H-1 M17,-31 H20', 'none', { stroke: T('#ffe48c'), 'stroke-width': 1.7 }) },
+  squareRange: { name: '격자 레이더 — 사거리 오류', draw: (T) =>
+    toolRect(-6,-22,24,23,3,T('#254f42')) +
+    path('M2,-20 V-2 M10,-20 V-2 M-4,-14 H16 M-4,-8 H16', 'none', { stroke: T('#87d6a2'), 'stroke-width': 1 }) +
+    path('M-2,-16 H14 V-4 H-2 Z', 'none', { stroke: T('#d3ffd9'), 'stroke-width': 1.7 }) +
+    toolRect(4,-12,4,4,0,T('#ffdf60')) },
   hawkeye: { name: '쌍안경 — 호크아이', draw: (T) =>
     toolRect(-4,-11,25,12,4,T('#34485a')) +
     circ(1,-1,5.8,T('#7bd0ef')) + circ(16,-1,5.8,T('#7bd0ef')) +
@@ -304,13 +332,21 @@ const toolLayer = (kind, p) => {
 }
 
 const burst = (x, y, s = 1) => twinkle(x, y, 11 * s) + twinkle(x + 9 * s, y - 8 * s, 4 * s) // 2026-11-27 별 대신 반짝이
-const iceBlock =
-  path('M10,35 L27,14 L48,6 L78,14 L94,32 L104,69 L92,91 L35,94 L9,80 Z', '#81d4fa', {
+const equippedIce =
+  path('M10,35 L27,14 L48,6 L81,15 L104,36 L108,74 L99,93 L82,99 L35,97 L9,80 Z', '#81d4fa', {
     'fill-opacity': 0.27, stroke: '#348ac5', 'stroke-width': 3,
   }) +
   path('M10,35 L27,14 L48,6 L39,26 L13,53 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.7 }) +
-  path('M13,68 L90,28 L94,32 L97,44 L20,85 L9,80 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.32 }) +
-  path('M104,69 L92,91 L35,94 L75,84 Z', '#4aa6da', { 'stroke-width': 0, opacity: 0.35 })
+  path('M13,68 L94,27 L104,36 L105,45 L20,85 L9,80 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.32 }) +
+  path('M108,74 L99,93 L82,99 L35,97 L79,85 Z', '#4aa6da', { 'stroke-width': 0, opacity: 0.35 })
+
+const bodyIce =
+  path('M16,35 L28,15 L48,7 L68,15 L80,35 L85,72 L80,90 L63,95 L33,95 L16,90 L11,72 Z', '#81d4fa', {
+    'fill-opacity': 0.27, stroke: '#348ac5', 'stroke-width': 3,
+  }) +
+  path('M16,35 L28,15 L48,7 L38,25 L14,52 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.7 }) +
+  path('M14,66 L77,29 L80,35 L81,45 L22,85 L12,72 Z', '#e1f5fe', { 'stroke-width': 0, opacity: 0.32 }) +
+  path('M85,72 L80,90 L63,95 H33 L62,84 Z', '#4aa6da', { 'stroke-width': 0, opacity: 0.35 })
 
 const STRIKE = {
   lean: -6, mouth: 'open', arm: { elbow: [72, 60], hand: [85, 59] }, fx: burst(2, 58, 0.85),
@@ -336,7 +372,7 @@ const UNIT_MOTIONS = {
   frozen: {
     fps: 1,
     loop: true,
-    frames: [{ toolScale: 0.9, eyes: 'closed', mouth: 'flat', tint: ['#b3e5fc', 0.45], fx: iceBlock }],
+    frames: [{ toolScale: 0.9, eyes: 'closed', mouth: 'flat', tint: ['#b3e5fc', 0.45], fx: bodyIce }],
   },
 }
 
@@ -732,6 +768,14 @@ export const ALIASES = {}
 export function entities() {
   const list = []
   for (const t of TIERS) list.push({ id: t.id, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: (p) => human(t, p) })
+  // 소품을 든 병사에게만 넓은 얼음이 필요하다. 별도 시트에는 빙결 한 프레임만 둔다.
+  for (const t of TIERS) list.push({
+    id: `${t.id}_equipped_ice`,
+    name: `${t.name} · 소품 빙결`,
+    kind: 'unit',
+    motions: { frozen: UNIT_MOTIONS.frozen },
+    draw: (p) => human(t, { ...p, fx: equippedIce }),
+  })
   // 도구 겹 그림: 몸과 같은 모션(대기·공격·얼음) — 얼음 모션에선 게임이 도구를 몸 뒤에 그림
   for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: (p) => toolLayer(kind, p) })
   for (const [kind, acc] of Object.entries(MON_AB_PROPS)) {

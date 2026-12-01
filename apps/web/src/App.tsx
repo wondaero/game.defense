@@ -804,7 +804,7 @@ export function App() {
     for (const u of units) {
       const look = unitLook(cfg, u)
       ids.push(look.body)
-      if (look.tool) ids.push(look.tool)
+      if (look.tool) ids.push(look.tool, look.frozenBody)
     }
     for (const { spec } of stageSummary(st)) {
       const id = monsterSprite(spec)
