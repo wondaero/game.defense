@@ -34,3 +34,5 @@ export declare function spriteBook(): {
 }
 
 export declare const unitStrike: { x: number; y: number; frameMs: number; atMs: number }
+
+export declare const unitThrow: { x: number; y: number; atMs: number }

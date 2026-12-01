@@ -1,4 +1,4 @@
-import { unitStrike } from '../../../scripts/sprites/sheet.mjs'
+import { unitStrike, unitThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
 import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, moraleBonusAt, unitStatsNow, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
@@ -29,16 +29,17 @@ function unitDrawSize(unit: UnitInstance, levelScale: number) {
   return CELL_PX * UNIT_SCALE * levelScale * (unit.rank === 'legend' ? 1.2 : 1)
 }
 
-export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim) {
+export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim, throwing = false) {
   const size = unitDrawSize(unit, unitLevelScale(sim))
-  return { x: center.x + unitStrike.x * size, y: center.y + UNIT_FOOT_OFFSET + unitStrike.y * size }
+  const pose = throwing ? unitThrow : unitStrike
+  return { x: center.x + pose.x * size, y: center.y + UNIT_FOOT_OFFSET + pose.y * size, size }
 }
 
 
 /** 화면 효과 (시간은 performance.now 밀리초) */
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes'
+  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
   /** 크기 배율 (2배 데미지는 크게) */
@@ -50,6 +51,7 @@ export interface Fx {
   from?: { x: number; y: number }
   to: { x: number; y: number }
   targetMonsterId?: number
+  tool?: string
   text?: string
   color?: string
   /** 무지개 병사 평타 (2026-12-01 사용자): 빛 구슬 꼬리 · 베기 반달을 무지개색으로 */
@@ -84,7 +86,7 @@ export interface DrawInput {
 /** 화면용 애니메이션 상태 (게임 계산과 무관). clock = 게임 시간(밀리초) → 일시정지·배속 따라감 */
 export interface AnimState {
   clock: number
-  unitAttackAt: Map<string, number>
+  unitAttackAt: Map<string, { at: number; motion: 'attack' | 'throw' }>
   monsterHitAt: Map<number, number>
   /** 몬스터가 마지막으로 왼쪽을 보고 있었나 (위아래로 갈 땐 그대로) */
   monsterFlip: Map<number, boolean>
@@ -934,12 +936,12 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.stroke()
       ctx.lineWidth = 1
     }
-    const atkAt = d.anim.unitAttackAt.get(u.id)
-    const atkT = atkAt === undefined ? Infinity : d.anim.clock - atkAt
+    const attack = d.anim.unitAttackAt.get(u.id)
+    const atkT = attack ? d.anim.clock - attack.at : Infinity
     // 배치 화면(판이 안 돎)은 항상 기본 모습 — 직전 판의 공격 기록이 남아 공격 자세로 멈춰 있던 것 (2026-11-30)
-    const motion = !d.sim ? 'idle' : frozen ? 'frozen' : atkT < motionDuration(look.body, 'attack') ? 'attack' : 'idle'
+    const motion = !d.sim ? 'idle' : frozen ? 'frozen' : attack && atkT < motionDuration(look.body, attack.motion) ? attack.motion : 'idle'
     // 배치 화면(판이 아직 안 돎)은 모두 기본 모습(첫 프레임) — 병사마다 다른 순간에 멈춰 있지 않게 (2026-11-30)
-    const t = !d.sim ? 0 : motion === 'attack' ? atkT : d.anim.clock + idx * 377
+    const t = !d.sim ? 0 : (motion === 'attack' || motion === 'throw') ? atkT : d.anim.clock + idx * 377
     idx++
     // 몸(헬멧 색 = 능력치 등급) + 손 도구(특수능력). 얼었을 땐 도구를 얼음 뒤에
     const foot = cy + UNIT_FOOT_OFFSET
@@ -1187,7 +1189,20 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     if (k < 0 || k > 1) continue
     const to = f.targetMonsterId === undefined ? f.to : (impactCenters.get(f.targetMonsterId) ?? f.to)
     ctx.globalAlpha = 1 - k
-    if (f.kind === 'shot' && f.from) {
+    if (f.kind === 'throw' && f.from && f.tool) {
+      const dx = to.x - f.from.x
+      const dy = to.y - f.from.y
+      const lift = Math.min(35, Math.max(15, Math.hypot(dx, dy) * 0.28))
+      // 양 끝은 손과 표적, 중간에서만 위로 올라가는 포물선.
+      const x = f.from.x + dx * k
+      const y = f.from.y + dy * k - 4 * lift * k * (1 - k)
+      ctx.save()
+      ctx.globalAlpha = 1
+      ctx.translate(x, y)
+      ctx.rotate((dx < 0 ? -1 : 1) * Math.PI * 2 * k)
+      drawSprite(ctx, f.tool, 'flight', 0, 0, 0, f.size ?? CELL_PX * UNIT_SCALE)
+      ctx.restore()
+    } else if (f.kind === 'shot' && f.from) {
       ctx.strokeStyle = f.color ?? '#fff'
       ctx.lineWidth = 2
       ctx.beginPath()

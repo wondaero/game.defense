@@ -1,4 +1,4 @@
-export { unitStrike } from './art.mjs'
+export { unitStrike, unitThrow } from './art.mjs'
 /**
  * 스프라이트 시트 (2026-11-28): art.mjs 의 SVG 코드 → 개체마다 시트 SVG 1장 (가로 = 프레임, 세로 = 모션).
  * Node(build.mjs 미리 보기)와 브라우저(게임, apps/web/src/sprites.ts)가 같이 씀 → PNG 변환 단계 없음.

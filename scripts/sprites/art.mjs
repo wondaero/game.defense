@@ -159,7 +159,7 @@ function human(h, p) {
   // 초록 시안의 길쭉한 흰 군복과 단순한 허리띠. 오른손 끝은 도구 좌표와 맞춘다.
   s += ell(40, 85, 7, 4, T('#694536')) + ell(56, 85, 7, 4, T('#694536'))
   s += g('translate(96 0) scale(-1 1)', drawArm(p.arm ?? HOLD, T))
-  s += drawArm(HOLD, T)
+  s += drawArm(p.rightArm ?? HOLD, T)
   s += path('M37,57 Q48,54 59,57 L63,80 Q48,86 33,80 Z', T('#f4eee9'))
   // 작은 전투 화면에서도 헬멧과 같은 등급색을 군복에서 읽을 수 있게 한다.
   if (h.rainbow) {
@@ -341,7 +341,8 @@ const TOOLS = {
 // 불꽃은 손을 따라 이동하고, 손목이 돌아가도 위를 향한다.
 const toolLayer = (kind, p) => {
   const tool = TOOLS[kind]
-  const { hand: [x, y], angle } = HOLD
+  if (p.toolHidden) return ''
+  const { hand: [x, y], angle } = p.toolArm ?? HOLD
   const rotation = tool.fixed ? -(p.lean ?? 0) : angle
   return posed(p, g(`translate(${x} ${y}) rotate(${rotation}) scale(${p.toolScale ?? 1.03})`, tool.draw(tinter(p))))
 }
@@ -367,6 +368,9 @@ const STRIKE = {
   lean: -6, mouth: 'open', arm: { elbow: [72, 60], hand: [85, 59] }, fx: burst(2, 58, 0.85),
 }
 
+const HANDOFF_LEFT = { elbow: [60, 70], hand: [47, 66] }
+const THROW_RELEASE = { arm: STRIKE.arm, lean: STRIKE.lean, mouth: 'open', toolHidden: true }
+
 const UNIT_MOTIONS = {
   idle: {
     fps: 6,
@@ -389,6 +393,17 @@ const UNIT_MOTIONS = {
     loop: true,
     frames: [{ toolScale: 0.9, eyes: 'closed', mouth: 'flat', tint: ['#b3e5fc', 0.45], fx: bodyIce }],
   },
+  throw: {
+    fps: 15,
+    loop: false,
+    frames: [
+      { rightArm: { elbow: [64, 71], hand: [59, 68] }, toolArm: { hand: [59, 68], angle: 15 } },
+      { arm: HANDOFF_LEFT, rightArm: { elbow: [63, 72], hand: [52, 67] }, toolArm: { hand: [49, 66], angle: -12 } },
+      THROW_RELEASE,
+      { arm: { elbow: [72, 63], hand: [79, 65] }, lean: -3, toolHidden: true },
+      {},
+    ],
+  },
 }
 
 // 타격 프레임의 왼쪽 주먹 바깥쪽을 발밑 기준 좌표로 계산한다.
@@ -401,6 +416,15 @@ export const unitStrike = {
   frameMs: 1000 / UNIT_MOTIONS.attack.fps,
   atMs: UNIT_MOTIONS.attack.frames.indexOf(STRIKE) * 1000 / UNIT_MOTIONS.attack.fps,
 }
+
+// 던지는 물건의 중심은 왼손 끝에서 출발한다.
+const throwX = 48 - THROW_RELEASE.arm.hand[0]
+export const unitThrow = {
+  x: (throwX * Math.cos(strikeAngle) - strikeY * Math.sin(strikeAngle)) / SIZE,
+  y: (throwX * Math.sin(strikeAngle) + strikeY * Math.cos(strikeAngle)) / SIZE,
+  atMs: UNIT_MOTIONS.throw.frames.indexOf(THROW_RELEASE) * 1000 / UNIT_MOTIONS.throw.fps,
+}
+
 
 // ── 몬스터: 슬라임 1종 + 소품(옷)으로 특성 구분 (2026-11-27 확정) ──
 // 오른쪽을 보고 그림. 소품은 겹 3개: back(몸 뒤) · face(몸 위, 눈 아래) · front(맨 앞)
@@ -773,7 +797,7 @@ export function entities() {
     draw: (p) => human(t, { ...p, fx: equippedIce }),
   })
   // 도구 겹 그림: 몸과 같은 모션(대기·공격·얼음) — 얼음 모션에선 게임이 도구를 몸 뒤에 그림
-  for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: (p) => toolLayer(kind, p) })
+  for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: { ...UNIT_MOTIONS, flight: { fps: 1, loop: false, frames: [{ toolArm: { hand: [48, 88], angle: -25 } }] } }, draw: (p) => toolLayer(kind, p) })
   for (const [kind, acc] of Object.entries(MON_AB_PROPS)) {
     list.push({ id: `mab_${kind}`, name: `[슬라임 기술 소품] ${MON_AB_NAMES[kind]}`, kind: 'monster', motions: monsterMotions((i) => ({ phase: i })), draw: (p) => posed(p, propLayer(p, acc)) })
   }

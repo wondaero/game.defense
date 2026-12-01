@@ -1,4 +1,4 @@
-import { unitStrike } from '../../../scripts/sprites/sheet.mjs'
+import { unitStrike, unitThrow } from '../../../scripts/sprites/sheet.mjs'
 import { showAlert, showConfirm } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
@@ -627,7 +627,7 @@ export function App() {
             const len = Math.hypot(dx, dy) || 1
             // 줄 끝 칸 가장자리까지 조금 더 뻗게
             const to = { x: (end.x + 0.5 + (dx / len) * 0.45) * CELL_PX, y: (end.y + 0.5 + (dy / len) * 0.45) * CELL_PX }
-            anim.unitAttackAt.set(ev.unitId, attackAt)
+            anim.unitAttackAt.set(ev.unitId, { at: attackAt, motion: 'attack' })
             fxRef.current.push({ kind: 'beam', born: launchAt, life: 380, from: unitStrikeOrigin(p, su.inst, sim), to })
           }
         }
@@ -655,8 +655,7 @@ export function App() {
         anim.monsterFlip.delete(ev.monsterId)
         continue
       }
-      if (ev.type === 'hit' || ev.type === 'miss') {
-        if (!(ev.type === 'hit' && ev.splash)) anim.unitAttackAt.set(ev.unitId, attackAt)
+      if (ev.type === 'hit' || ev.type === 'miss' || ev.type === 'block') {
         if (ev.type === 'hit') anim.monsterHitAt.set(ev.monsterId, at)
         const from = unitPos(ev.unitId)
         const u = sim.units.find((x) => x.inst.id === ev.unitId)
@@ -665,7 +664,7 @@ export function App() {
         const kill = monster ? undefined : sim.events.find((event) => event.type === 'kill' && event.monsterId === ev.monsterId)
         const spec = monster?.spec ?? (kill?.type === 'kill' ? sim.stage.monsters[kill.monsterType] : undefined)
         const to = monsterImpactPos(map, ev.dist, ev.monsterId, spec?.size ?? 0.22, !!monster?.isClone)
-        const targetMonsterId = ev.type === 'hit' ? ev.monsterId : undefined
+        const targetMonsterId = ev.type === 'miss' ? undefined : ev.monsterId
         // 평타 효과 (2026-11-27): 사거리 2 = 빛 구슬이 날아감 · 사거리 1 = 몬스터 앞에서 베기. 맞으면 팡, 숫자는 도착할 때
         if (ev.type === 'hit' && ev.splash) {
           fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
@@ -678,24 +677,40 @@ export function App() {
         // 무지개 병사(총사령관 포함)는 평타가 무지개색 (2배 데미지는 그대로 빨강, 2026-12-01 사용자)
         const rainbow = !crit && look.tier >= 6
         const size = crit ? 1.6 : 1
-        const hand = unitStrikeOrigin(from, u.inst, sim)
+        const throwing = !!look.tool
+        if (ev.type === 'block' && !throwing) {
+          anim.unitAttackAt.set(ev.unitId, { at: attackAt, motion: 'attack' })
+          fxRef.current.push({ kind: 'text', born: now, life: 600, to, targetMonsterId, text: '무적', color: '#ffd54f' })
+          continue
+        }
+        anim.unitAttackAt.set(ev.unitId, throwing ? { at, motion: 'throw' } : { at: attackAt, motion: 'attack' })
+        const fireAt = throwing ? now + unitThrow.atMs / (finaleRef.current ? 1 : live.current.speed) : launchAt
+        const hand = unitStrikeOrigin(from, u.inst, sim, throwing)
         const ranged = u.inst.range >= 2
         const d = Math.hypot(to.x - hand.x, to.y - hand.y) || 1
-        const travel = ranged ? Math.min(200, Math.max(80, d * 0.9)) : 0
-        if (ranged) {
+        const travel = throwing ? Math.min(270, Math.max(155, d * 1.4)) : ranged ? Math.min(200, Math.max(80, d * 0.9)) : 0
+        if (ranged || throwing) {
           // 빗나가면 몬스터를 지나쳐 날아감
           const end = ev.type === 'miss' ? { x: to.x + ((to.x - hand.x) / d) * 26, y: to.y + ((to.y - hand.y) / d) * 26 } : to
-          fxRef.current.push({ kind: 'bolt', born: launchAt, life: travel, from: hand, to: end, targetMonsterId, color, size, rainbow })
+          if (look.tool) {
+            fxRef.current.push({ kind: 'throw', born: fireAt, life: travel, from: hand, to: end, targetMonsterId, tool: look.tool, size: hand.size })
+          } else {
+            fxRef.current.push({ kind: 'bolt', born: fireAt, life: travel, from: hand, to: end, targetMonsterId, color, size, rainbow })
+          }
         } else {
           fxRef.current.push({ kind: 'slash', born: launchAt, life: 220, to, targetMonsterId, color, size, rainbow, angle: Math.atan2(to.y - from.y, to.x - from.x) })
         }
-        if (ev.type === 'miss') {
-          fxRef.current.push({ kind: 'text', born: launchAt + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
+        if (ev.type === 'block') {
+          fxRef.current.push({ kind: 'text', born: fireAt + travel, life: 600, to, targetMonsterId, text: '무적', color: '#ffd54f' })
           continue
         }
-        fxRef.current.push({ kind: 'burst', born: launchAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
-        fxRef.current.push({ kind: 'text', born: launchAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
-        if (crit) anim.shakeUntil = launchAt + travel + 160
+        if (ev.type === 'miss') {
+          fxRef.current.push({ kind: 'text', born: fireAt + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
+          continue
+        }
+        fxRef.current.push({ kind: 'burst', born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
+        fxRef.current.push({ kind: 'text', born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
+        if (crit) anim.shakeUntil = fireAt + travel + 160
       } else if (ev.type === 'leak') {
         // 진동 (2026-11-30 사용자): 1마리째 짧게 · 2마리째 조금 세게(한 마리만 더 들어가면 끝) · 실패(3마리째 · 왕 통과)는 길게 한 번
         vibrate(ev.lives <= 0 ? 400 : ev.lives === 1 ? 120 : 70)
@@ -708,9 +723,6 @@ export function App() {
       } else if (ev.type === 'heal') {
         // 흡수: 피해가 체력으로
         if (ev.amount > 0) fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: `+${ev.amount}`, color: '#69f0ae' })
-      } else if (ev.type === 'block') {
-        anim.unitAttackAt.set(ev.unitId, attackAt)
-        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '무적', color: '#ffd54f' })
       } else if (ev.type === 'mskill') {
         if (ev.kind === 'siren') sfx.siren()
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
