@@ -1825,6 +1825,10 @@ html.tight-view .app.play-view header.play-head, html.tight-view .board, html.ti
 }
 .stage-map .snow-art.left { left: 0; }
 .stage-map .snow-art.right { right: 0; }
+.stage-map .snow-art.inset { width: clamp(37px, 16vw, 96px); }
+.stage-map .snow-art.inset.left { left: clamp(5px, 2.5vw, 20px); }
+.stage-map .snow-art.inset.right { right: clamp(5px, 2.5vw, 20px); }
+.stage-map .snow-art.mirrored { transform: scaleX(-1); }
 .stages-view .tabbar {
   background: #fff9e9;
   border-top: 1px solid #fffdf5;

@@ -6,16 +6,19 @@ import { watchOnScreen } from './onScreen.ts'
 import { sheetGrid, sheetUrl } from './sprites.ts'
 import { GRASS_PROPS, ICE_PROPS, Prop, SPACE_PROPS } from './Scenery.tsx'
 
-import iceCliffLeft from './assets/ice-cliff-left.webp'
-import iceCliffRight from './assets/ice-cliff-right.webp'
-import iceCrystalsLeft from './assets/ice-crystals-left.webp'
-import iceCrystalsRight from './assets/ice-crystals-right.webp'
+import snowCliff from './assets/snow-cliff.svg'
+import snowCrystals from './assets/snow-crystals.svg'
+import snowGrass from './assets/snow-grass.svg'
 
 const SNOW_ART = [
-  { stage: 100, side: 'right', art: iceCliffRight },
-  { stage: 99, side: 'left', art: iceCrystalsLeft },
-  { stage: 96, side: 'right', art: iceCrystalsRight },
-  { stage: 96, side: 'left', art: iceCliffLeft },
+  { stage: 100, side: 'right', art: snowCliff, flip: false, offsetY: -9 },
+  { stage: 99, side: 'left', art: snowCrystals, flip: false, offsetY: -8 },
+  { stage: 96, side: 'right', art: snowCrystals, flip: true, offsetY: -20 },
+  { stage: 95, side: 'left', art: snowCliff, flip: true, offsetY: -18 },
+  { stage: ICE_FROM + 6, side: 'right', art: snowCliff, flip: false, offsetY: -10 },
+  { stage: ICE_FROM + 3, side: 'left', art: snowCrystals, flip: false, offsetY: -8 },
+  { stage: ICE_FROM, side: 'right', art: snowGrass, flip: true, offsetY: -3 },
+  { stage: ICE_FROM - 1, side: 'left', art: snowGrass, flip: false, offsetY: -2 },
 ] as const
 
 const PROPS_OF: Record<StageTheme, typeof GRASS_PROPS> = { grass: GRASS_PROPS, ice: ICE_PROPS, space: SPACE_PROPS }
@@ -265,9 +268,9 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
         {/* 우주 (101탄~ 무한, 2026-11-30): 눈밭 위로 깜깜한 밤하늘 + 별 · 성운 — 눈밭에서 160px 에 걸쳐 어두워짐 */}
         {count >= SPACE_FROM && <div className="spacefield" style={{ top: 0, height: nodeY(pos(SPACE_FROM)) + 60 }} aria-hidden />}
 
-        {/* 지도 시안에서 잘라낸 설원 배경 조각 */}
-        {SNOW_ART.filter(({ stage }) => stage <= count).map(({ stage, side, art }) => (
-          <img key={art} src={art} alt="" className={`snow-art ${side}`} style={{ top: nodeY(pos(stage)) - 12 }} decoding="async" />
+        {/* 설원 가장자리의 빙벽과 얼음 결정 */}
+        {SNOW_ART.filter(({ stage }) => count >= ICE_FROM && stage <= count).map(({ stage, side, art, flip, offsetY }) => (
+          <img key={`${stage}-${side}`} src={art} alt="" className={`snow-art ${side}${art === snowCliff ? '' : ' inset'}${flip ? ' mirrored' : ''}`} style={{ top: nodeY(pos(stage)) + offsetY }} decoding="async" />
         ))}
 
         {/* 길 양옆 넓은 풍경 (2026-11-29): 길 바깥 빈 땅을 SIDE_COL 폭 칸으로 나눠, 두 탄마다 칸마다 일부에만 소품.
