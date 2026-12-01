@@ -34,7 +34,7 @@ export type MonsterId =
 /** 몬스터 능력치 특성 */
 export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
-export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '민첩', spd: '속도' }
+export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '회피', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
 export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana'
 
@@ -133,7 +133,7 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   // 10. 20% 확률로 때린 캐릭 3초 봉인(특수능력 발동 안 됨 · 강화 효과도 꺼짐) / 쿨 10초 (2026-11-27)
   seal: { name: '봉인', icon: '⊘', chanceBp: 2000, cooldownMs: 10_000, durationMs: 3000, uses: 0 },
   // 11. 때린 캐릭 민첩을 3초간 1로 만들고 뺏은 만큼 자기 민첩에 더함 / 쿨 10초 (2026-11-28, spec 20% → 추천대로 10%, 민첩으로 피함)
-  agiSteal: { name: '민첩 빼앗기', icon: '⇄', chanceBp: 1000, cooldownMs: 10_000, durationMs: 3000, uses: 0 },
+  agiSteal: { name: '명중률 빼앗기', icon: '⇄', chanceBp: 1000, cooldownMs: 10_000, durationMs: 3000, uses: 0 },
   // 12. 1초 동안 받는 피해를 모두 체력으로 (최대 체력까지) / 쿨 10초
   absorb: { name: '흡수', icon: '◎', chanceBp: 1000, cooldownMs: 10_000, durationMs: 1000, uses: 0 },
   // 13. 분열: 현재 체력을 반씩 나눠 두 마리 (나온 쪽은 능력 없음, 왕은 안 가짐) / 마리당 1회
@@ -276,15 +276,20 @@ export function bossHpBp(n: number): number {
   return grow(BOSS_HP_BP[BOSS_HP_BP.length - 1]!, BOSS_HP_BP.length * 10, n)
 }
 
-export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec): string {
+/** 탄이 오를수록 슬라임 기술이 더 자주 터짐 (2026-12-01 사용자 확정, 비례): 기본 확률 × (1 + 탄/200), 최대 100%. 예) 30% → 100탄 45% */
+export const SKILL_STAGE_DIV = 200
+export const monsterSkillChanceBp = (baseBp: number, stage: number) => Math.min(10_000, Math.floor((baseBp * (SKILL_STAGE_DIV + Math.max(0, stage))) / SKILL_STAGE_DIV))
+
+/** 슬라임 기술 설명. stage 를 주면 그 탄의 실제 확률(탄 따라 오른 값)로 — 기본과 다르면 "(기본 N%)" 를 붙임 */
+export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, stage?: number): string {
   const d = MONSTER_ABILITIES[kind]
   const sec = (ms: number) => `${ms / 1000}초`
-  const pct = `${d.chanceBp / 100}%`
+  const now = stage ? monsterSkillChanceBp(d.chanceBp, stage) : d.chanceBp
+  const pct = `${Math.round(now / 10) / 10}%${now !== d.chanceBp ? ` (기본 ${d.chanceBp / 100}%)` : ''}`
   const tail = d.uses ? ` · 마리당 ${d.uses}회` : d.cooldownMs ? ` (쿨타임 ${sec(d.cooldownMs)})` : ''
-  const dodge = ' — 민첩으로 피할 수 있음'
   switch (kind) {
     case 'freeze':
-      return `맞으면 ${pct} 확률로 주변 3×3 병사를 ${sec(d.durationMs)} 얼림${tail}, 풀린 병사는 ${FREEZE_IMMUNE_MS / 1000}초간 안 얼음${dodge}`
+      return `맞으면 ${pct} 확률로 주변 3×3 병사를 ${sec(d.durationMs)} 얼림${tail}, 풀린 병사는 ${FREEZE_IMMUNE_MS / 1000}초간 안 얼음`
     case 'fullHeal':
       return `맞으면 ${pct} 확률로 체력을 전부 회복${tail}`
     case 'groupHeal':
@@ -296,15 +301,15 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec):
     case 'invincible':
       return `맞으면 ${pct} 확률로 ${sec(d.durationMs)} 동안 무적 (피해·스턴·출발지로 보내기 안 통함)${tail}`
     case 'scatter':
-      return `맞으면 ${pct} 확률로 때린 병사를 무작위 빈 배치 칸으로 날려 보냄${tail}${dodge}`
+      return `맞으면 ${pct} 확률로 때린 병사를 무작위 빈 배치 칸으로 날려 보냄${tail}`
     case 'weaken':
-      return `맞으면 ${pct} 확률로 때린 병사의 공속·명중률을 ${sec(d.durationMs)} 동안 절반으로${tail}${dodge}`
+      return `맞으면 ${pct} 확률로 때린 병사의 공속·명중률을 ${sec(d.durationMs)} 동안 절반으로${tail}`
     case 'armorUp':
       return `맞으면 ${sec(d.durationMs)} 동안 방어력 +${spec.armorUpAmount}${tail}`
     case 'seal':
-      return `맞으면 ${pct} 확률로 때린 병사의 특수능력을 ${sec(d.durationMs)} 동안 봉인 (강화 효과도 꺼짐)${tail}${dodge}`
+      return `맞으면 ${pct} 확률로 때린 병사의 특수능력을 ${sec(d.durationMs)} 동안 봉인 (강화 효과도 꺼짐)${tail}`
     case 'agiSteal':
-      return `맞으면 ${pct} 확률로 때린 병사의 민첩을 ${sec(d.durationMs)} 동안 1로 만들고 뺏은 만큼 자기 민첩에 더함${tail}${dodge}`
+      return `맞으면 ${pct} 확률로 때린 병사의 명중률을 ${sec(d.durationMs)} 동안 1로 만들고 뺏은 만큼 자기 회피에 더함${tail}`
     case 'absorb':
       return `맞으면 ${pct} 확률로 ${sec(d.durationMs)} 동안 받는 피해를 모두 체력으로 회복 (최대 체력까지)${tail}`
     case 'split':

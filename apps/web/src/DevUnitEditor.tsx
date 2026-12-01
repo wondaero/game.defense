@@ -5,17 +5,18 @@ import { UnitRow } from './UnitList.tsx'
 
 /**
  * 개발자 모드: 병사 능력치·특수능력 직접 편집 (2026-11-29).
- * - 능력치 4개: 뽑기 범위 안에서 −/+
+ * - 능력치 5개: 뽑기 범위 안에서 −/+
  * - 특수능력: 없음 또는 19종 중 하나, 그 종류의 수치는 뽑기 후보(ROLL_TABLE) 중에서
  * - [총사령관]: 능력치 모두 최고 · [최저]: 모두 최소
  * 저장은 api.dev.setUnit (서버엔 없는 기능)
  */
-type StatKey = 'atk' | 'range' | 'attackSpeed' | 'agility'
+type StatKey = 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist'
 const STATS: [StatKey, string][] = [
   ['atk', '공격력'],
   ['range', '사거리'],
   ['attackSpeed', '공속'],
-  ['agility', '민첩'],
+  ['agility', '명중률'],
+  ['resist', '저항'],
 ]
 
 /** 종류별로 고를 수 있는 칸: [이름, 특수능력 객체의 키, 후보, 보여 줄 글자] */
@@ -59,8 +60,8 @@ function fieldsOf(kind: AbilityKind, a: Ability): Field[] {
 }
 
 export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseConfig; unit: UnitInstance; onSave: (u: UnitInstance) => void; onCancel: () => void }) {
-  const [u, setU] = useState<UnitInstance>(unit)
-  const range = { atk: cfg.atk, range: cfg.range, attackSpeed: cfg.attackSpeed, agility: cfg.agility }
+  const [u, setU] = useState<UnitInstance>({ ...unit, resist: unit.resist ?? 10 })
+  const range = { atk: cfg.atk, range: cfg.range, attackSpeed: cfg.attackSpeed, agility: cfg.agility, resist: cfg.resist }
   const setStat = (k: StatKey, v: number) => setU((x) => ({ ...x, [k]: Math.min(range[k].max, Math.max(range[k].min, v)) }))
   const setKind = (k: string) => setU((x) => ({ ...x, ability: k ? sampleAbility(k as AbilityKind) : null }))
   const setField = (key: string, v: number | string) =>
@@ -71,7 +72,7 @@ export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseCon
       if (next.kind === 'obstacle' && key === 'obstacle') next.amountBp = (v === 'damage' ? ROLL_TABLE.obstacle.damageBp : ROLL_TABLE.obstacle.slowBp)[0]!
       return { ...x, ability: next }
     })
-  const all = (pick: 'max' | 'min') => setU((x) => ({ ...x, atk: range.atk[pick], range: range.range[pick], attackSpeed: range.attackSpeed[pick], agility: range.agility[pick] }))
+  const all = (pick: 'max' | 'min') => setU((x) => ({ ...x, atk: range.atk[pick], range: range.range[pick], attackSpeed: range.attackSpeed[pick], agility: range.agility[pick], resist: range.resist[pick] }))
   const fields = u.ability ? fieldsOf(u.ability.kind, u.ability) : []
 
   return (
@@ -85,11 +86,11 @@ export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseCon
         {STATS.map(([k, label]) => (
           <div key={k} className="dev-stat">
             <span className="ds-name">{label}</span>
-            <button onClick={() => setStat(k, u[k] - 1)} disabled={u[k] <= range[k].min}>
+            <button onClick={() => setStat(k, (u[k] ?? 10) - 1)} disabled={(u[k] ?? 10) <= range[k].min}>
               −
             </button>
-            <b>{u[k]}</b>
-            <button onClick={() => setStat(k, u[k] + 1)} disabled={u[k] >= range[k].max}>
+            <b>{u[k] ?? 10}</b>
+            <button onClick={() => setStat(k, (u[k] ?? 10) + 1)} disabled={(u[k] ?? 10) >= range[k].max}>
               +
             </button>
             <small className="dim">

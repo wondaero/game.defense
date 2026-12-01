@@ -1,7 +1,7 @@
 import { rollAbility, type Ability } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
 import type { Rng } from './rng.ts'
-import { IMAGES, rollUnit, type UnitInstance } from './roster.ts'
+import { IMAGES, rollUnit, unitResist, type UnitInstance } from './roster.ts'
 
 /**
  * 막사 (2026-11-27): 캐릭 뽑기 · 능력치 변경 · 특수능력 변경 · 합성. 규칙은 docs/design.md 6장.
@@ -30,9 +30,9 @@ export const START_TICKETS: Readonly<Tickets> = { draw: 5, statNormal: 3, statHi
 export const barracksFull = (cfg: DefenseConfig, units: readonly UnitInstance[]) => units.length >= cfg.rosterSize
 
 /** 능력치 4개 */
-export type StatKey = 'atk' | 'range' | 'attackSpeed' | 'agility'
-export const STAT_KEYS: readonly StatKey[] = ['atk', 'range', 'attackSpeed', 'agility']
-export const STAT_KEY_NAMES: Readonly<Record<StatKey, string>> = { atk: '공격력', range: '사거리', attackSpeed: '공속', agility: '민첩' }
+export type StatKey = 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist'
+export const STAT_KEYS: readonly StatKey[] = ['atk', 'range', 'attackSpeed', 'agility', 'resist']
+export const STAT_KEY_NAMES: Readonly<Record<StatKey, string>> = { atk: '공격력', range: '사거리', attackSpeed: '공속', agility: '명중률', resist: '저항' }
 
 /** 능력치 변경권마다 골라서 유지하는 개수: 보통 0 · 상급 1 · 최상급 2 */
 export const STAT_TICKET_KEEP: Readonly<Record<'statNormal' | 'statHigh' | 'statTop', number>> = { statNormal: 0, statHigh: 1, statTop: 2 }
@@ -52,14 +52,14 @@ export function drawUnit(cfg: DefenseConfig, rng: Rng, id: string): UnitInstance
  * 특수능력은 그대로 (없어지지 않음). 없던 캐릭은 5% 확률로 새로 생김 (이건 한 번만 굴림)
  */
 export function rerollStats(cfg: DefenseConfig, rng: Rng, u: UnitInstance, keep: readonly StatKey[]): UnitInstance {
-  const range = { atk: cfg.atk, range: cfg.range, attackSpeed: cfg.attackSpeed, agility: cfg.agility }
-  const out: UnitInstance = { ...u }
+  const range = { atk: cfg.atk, range: cfg.range, attackSpeed: cfg.attackSpeed, agility: cfg.agility, resist: cfg.resist }
+  const out: UnitInstance = { ...u, resist: unitResist(u) }
   const rolled = STAT_KEYS.filter((k) => !keep.includes(k))
   // 바뀔 수 있는 능력치가 하나도 없으면(범위가 한 값뿐) 그냥 한 번만
   const canChange = rolled.some((k) => range[k].max > range[k].min)
   for (let tries = 0; tries < 100; tries++) {
     for (const k of rolled) out[k] = rng.range(range[k].min, range[k].max)
-    if (!canChange || rolled.some((k) => out[k] !== u[k])) break
+    if (!canChange || rolled.some((k) => out[k] !== (k === 'resist' ? unitResist(u) : u[k]))) break
   }
   if (!u.ability && rng.int(10_000) < STAT_TICKET_ABILITY_BP) out.ability = rollAbility(rng)
   return out

@@ -1,10 +1,33 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+// 설정 파일이 불러온 파일이라 고치면 개발 서버가 알아서 다시 읽음
+import NOTES from './src/updates.json'
+
+/**
+ * 업데이트 안내 (2026-12-01): src/updates.json 을 /updates.json 으로도 내보냄 (개발 서버 · 빌드).
+ * 앱은 새 버전이 받아지면 이 파일을 새로 받아 바뀐 내용을 보여 줌 — 서비스 워커가 미리 저장하지 않는 파일(json)
+ */
+const updateNotes = (): Plugin => ({
+  name: 'update-notes',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const url = (req as { url?: string }).url ?? ''
+      // 화면이 받는 /updates.json 만 (앱 코드가 불러오는 /src/updates.json 은 그대로 둬야 함)
+      if (url.split('?')[0] !== '/updates.json') return next()
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.end(JSON.stringify(NOTES))
+    })
+  },
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'updates.json', source: JSON.stringify(NOTES, null, 1) })
+  },
+})
 
 export default defineConfig({
   plugins: [
     react(),
+    updateNotes(),
     /**
      * PWA (2026-11-28): 홈 화면에 설치 · 오프라인으로도 열림.
      * - registerType 'prompt': 새 버전이 오면 바로 새로고침하지 않고 화면에 "새 버전" 띠 → 사용자가 누를 때 (게임 도중 끊기지 않게)

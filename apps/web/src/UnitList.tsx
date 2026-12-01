@@ -1,6 +1,6 @@
 import { Icon } from './Icon.tsx'
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { baseStats, statScore, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { baseStats, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { abilityText, unitLook } from './format.ts'
 import { faceUrl } from './sprites.ts'
 import { useOnScreen } from './onScreen.ts'
@@ -8,12 +8,13 @@ import { useOnScreen } from './onScreen.ts'
 /** 캐릭 목록 줄 · 필터 · 정렬 (막사와 탄 준비 화면이 같이 씀) */
 
 /** 캐릭 목록 보기: 필터(특수능력 있음/없음) + 정렬(높은 순) — 2026-11-27 */
-export type RosterView = { filter: 'all' | 'ability' | 'none'; sort: 'score' | 'atk' | 'attackSpeed' | 'agility' | 'range' }
+export type RosterView = { filter: 'all' | 'ability' | 'none'; sort: 'score' | 'atk' | 'attackSpeed' | 'agility' | 'resist' | 'range' }
 const SORT_LABELS: [RosterView['sort'], string][] = [
   ['score', '점수'],
   ['atk', '공격력'],
   ['attackSpeed', '공속'],
-  ['agility', '민첩'],
+  ['agility', '명중률'],
+  ['resist', '저항'],
   ['range', '사거리'],
 ]
 const FILTER_LABELS: [RosterView['filter'], string][] = [
@@ -128,7 +129,7 @@ function RainbowFrame({ children }: { children: ReactNode }) {
   )
 }
 
-/** 능력치 4개 (실제로 쓰는 값). 특수능력(전체 강화·호크아이)으로 올라간 값은 up */
+/** 능력치 5개 (실제로 쓰는 값, 2026-12-01 저항 추가). 꼬리표는 짧게: 공격·명중. 특수능력(전체 강화·호크아이)으로 올라간 값은 up */
 /** max = 원래 능력치(특수능력 빼고)가 뽑기 최고값 (2026-11-29 꼬리표 금색) */
 export function statTags(cfg: DefenseConfig, u: UnitInstance): { label: string; value: number; up: boolean; max: boolean }[] {
   const b = baseStats(cfg, u)
@@ -136,7 +137,8 @@ export function statTags(cfg: DefenseConfig, u: UnitInstance): { label: string; 
     { label: '공격', value: b.atk, up: b.atk !== u.atk, max: u.atk >= cfg.atk.max },
     { label: '사거리', value: b.range, up: b.range !== u.range, max: u.range >= cfg.range.max },
     { label: '공속', value: b.attackSpeed, up: b.attackSpeed !== u.attackSpeed, max: u.attackSpeed >= cfg.attackSpeed.max },
-    { label: '민첩', value: b.agility, up: b.agility !== u.agility, max: u.agility >= cfg.agility.max },
+    { label: '명중', value: b.agility, up: b.agility !== u.agility, max: u.agility >= cfg.agility.max },
+    { label: '저항', value: b.resist, up: b.resist !== unitResist(u), max: unitResist(u) >= cfg.resist.max },
   ]
 }
 
@@ -300,7 +302,7 @@ export function AbBox({ children, measureKey }: { children: ReactNode; measureKe
 }
 
 /**
- * 능력치 꼬리표 줄 (2026-11-29): 4개가 한 줄에 들어가면 4×1, 안 들어가면 2×2 (3+1 로 어정쩡하게 꺾이지 않게).
+ * 능력치 꼬리표 줄 (2026-11-29, 12-01 5개): 한 줄에 들어가면 5×1, 안 들어가면 3 + 2 (4+1 로 어정쩡하게 꺾이지 않게).
  * 꼬리표 폭 합 + 간격을 줄 폭과 비교해서 정함, 폭이 바뀌면 다시 잼
  */
 function StatTagRow({ children, measureKey }: { children: ReactNode; measureKey: string }) {

@@ -13,6 +13,13 @@ const listeners = new Set<Listener>()
 const emit = () => listeners.forEach((f) => f())
 
 let needRefresh = false
+/** 개발자 미리 보기 (2026-12-01): 새 버전 안내 창을 그냥 띄움 — 업데이트를 누르면 새로고침만 */
+let preview = false
+export function previewUpdate() {
+  preview = true
+  needRefresh = true
+  emit()
+}
 /** 판 진행 중 (이때는 새 버전 띠를 숨김) */
 let playing = false
 /** 새 버전 확인 최소 간격 (*임시* 2분) */
@@ -90,9 +97,12 @@ export function usePwa() {
     needRefresh,
     /** 띠를 지금 보여도 되나 (판 진행 중이면 숨김) */
     showBanner: needRefresh && !playing,
-    update: () => void applyUpdate?.(true),
+    /** 미리 보기면 모든 업데이트 내용을 보여 줌 */
+    preview,
+    update: () => (preview ? location.reload() : void applyUpdate?.(true)),
     later: () => {
       needRefresh = false
+      preview = false
       emit()
     },
     canInstall: !!installEvent,

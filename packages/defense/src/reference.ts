@@ -24,12 +24,14 @@ export function referencePasses(r: { cleared: boolean }): boolean {
  * 보통 흰색 = 공격 15 · 사거리 1 · 공속 2 · 민첩 7 (점수 약 22, 흰색 0~34)
  */
 export const WHITE_UNTIL = 20
-const WHITE = { atk: 15, attackSpeed: 2, agility: 7 }
+const WHITE = { atk: 15, attackSpeed: 2, agility: 7, resist: 4 }
 /** 21~50탄 합계 범위 [20탄 = 흰색 10명, 50탄 = 보통 무지개 10명] (끝 = 공격 27 · 공속 4.6 · 민첩 9.5 · 사거리 2) */
 const TOTALS = {
   atk: [WHITE.atk * REFERENCE_SIZE, 27 * REFERENCE_SIZE],
   attackSpeed: [WHITE.attackSpeed * REFERENCE_SIZE, 46],
   agility: [WHITE.agility * REFERENCE_SIZE, 95],
+  /** 저항 (2026-12-01 *임시*): 흰색 4 → 50탄 9.5 */
+  resist: [WHITE.resist * REFERENCE_SIZE, 95],
   range2: [0, REFERENCE_SIZE],
 } as const
 
@@ -47,11 +49,12 @@ export function referenceDeck(n: number): UnitInstance[] {
   // 1~20탄: 보통 흰색 5명 → 10명
   if (n <= WHITE_UNTIL) {
     const count = 5 + Math.round((5 * (Math.max(1, n) - 1)) / (WHITE_UNTIL - 1))
-    return Array.from({ length: count }, (_, i) => ({ id: `ref${i + 1}`, image: IMAGES[i % IMAGES.length]!, atk: WHITE.atk, range: 1, attackSpeed: WHITE.attackSpeed, agility: WHITE.agility, ability: null }))
+    return Array.from({ length: count }, (_, i) => ({ id: `ref${i + 1}`, image: IMAGES[i % IMAGES.length]!, atk: WHITE.atk, range: 1, attackSpeed: WHITE.attackSpeed, agility: WHITE.agility, resist: WHITE.resist, ability: null }))
   }
   const atk = lerp(...TOTALS.atk, n)
   const attackSpeed = lerp(...TOTALS.attackSpeed, n)
   const agility = lerp(...TOTALS.agility, n)
+  const resist = lerp(...TOTALS.resist, n)
   const range2 = lerp(...TOTALS.range2, n)
   return Array.from({ length: REFERENCE_SIZE }, (_, i) => ({
     id: `ref${i + 1}`,
@@ -60,6 +63,7 @@ export function referenceDeck(n: number): UnitInstance[] {
     range: (i + 5) % REFERENCE_SIZE < range2 ? 2 : 1,
     attackSpeed: share(attackSpeed, i, 3),
     agility: share(agility, i, 7),
+    resist: share(resist, i, 1),
     ability: null,
   }))
 }
@@ -68,7 +72,7 @@ export function referenceDeck(n: number): UnitInstance[] {
 export function referenceSummary(n: number): string {
   const d = referenceDeck(n)
   const avg = (f: (u: UnitInstance) => number) => (d.reduce((s, u) => s + f(u), 0) / d.length).toFixed(1)
-  return `${d.length}명 · 공격 ${avg((u) => u.atk)} · 사거리2 ${d.filter((u) => u.range === 2).length}명 · 공속 ${avg((u) => u.attackSpeed)} · 민첩 ${avg((u) => u.agility)}`
+  return `${d.length}명 · 공격 ${avg((u) => u.atk)} · 사거리2 ${d.filter((u) => u.range === 2).length}명 · 공속 ${avg((u) => u.attackSpeed)} · 명중률 ${avg((u) => u.agility)} · 저항 ${avg((u) => u.resist ?? 10)}`
 }
 
 /** 71~100탄 목표 덱 (2026-11-28 사용자: 100탄 = 무지개 10명 모두 특수능력 상급이어야 깸) */

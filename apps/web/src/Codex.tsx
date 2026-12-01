@@ -1,4 +1,4 @@
-import { ABILITY_KINDS, ABILITY_NAMES, MONSTER_ABILITIES, MONSTER_ABILITY_KINDS, monsterAbilityDesc, stageDef, type MonsterSpec } from '@def/defense'
+import { ABILITY_KINDS, ABILITY_NAMES, MONSTER_ABILITIES, MONSTER_ABILITY_KINDS, monsterAbilityDesc, SKILL_STAGE_DIV, stageDef, type MonsterSpec } from '@def/defense'
 import { AbilityRolls, sampleAbility } from './abilityRolls.tsx'
 import { splitDesc, UnitFace } from './UnitList.tsx'
 import { MonAbIcon } from './Icon.tsx'
@@ -32,7 +32,7 @@ export function Codex() {
       <section>
         <h3>슬라임 능력 도감 ({MONSTER_ABILITY_KINDS.length}종)</h3>
         <p className="dim" style={{ margin: '0 0 8px' }}>
-          병사에게 맞을 때마다 확률로 터져요. 10탄부터 붙기 시작
+          병사에게 맞을 때마다 확률로 터져요. 10탄부터 붙기 시작. 아래 확률은 기본값이고 탄이 오를수록 더 자주 터져요 (기본 × (1 + 탄/{SKILL_STAGE_DIV}) — 100탄이면 1.5배). 때린 병사의 저항 1점마다 3% 덜 터져요
         </p>
         <ul className="codex">
           {MONSTER_ABILITY_KINDS.map((k) => {

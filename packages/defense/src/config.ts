@@ -27,6 +27,8 @@ export interface DefenseConfig {
   range: Range
   /** 민첩 뽑기 범위 (최대 10, 레벨업으로 11~13 가능). 명중률 = 내 민첩 ÷ (내 민첩 + 몬스터 민첩) */
   agility: Range
+  /** 저항 뽑기 범위 (2026-12-01 사용자: 1~10, 예전 병사는 10). 슬라임 기술 발동 확률을 1점당 3% 깎음 — sim.ts resistCutBp */
+  resist: Range
   /** 공속 뽑기 범위 (1~5, 같은 확률). 공속 N = 1초에 N대 (레벨업 중엔 최대 8) */
   attackSpeed: Range
   /**
@@ -51,6 +53,7 @@ export const DEFAULT_CONFIG: Readonly<DefenseConfig> = Object.freeze({
   atk: { min: 10, max: 30 },
   range: { min: 1, max: 2 },
   agility: { min: 5, max: 10 },
+  resist: { min: 1, max: 10 },
   attackSpeed: { min: 1, max: 5 },
   startLives: 3,
   monsterSpeedBp: 10_000,

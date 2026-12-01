@@ -36,6 +36,7 @@ import {
   BANANA_SPEED_BP,
   BANANA_MAX,
   SAFE_ZONE_MAX,
+  monsterSkillChanceBp,
   type MonsterAbilityKind,
   type MonsterId,
   type MonsterSpec,
@@ -162,8 +163,10 @@ export type SimEvent =
   | { type: 'immune'; unitId: string; monsterId: number; dist: number; kind: AbilityKind }
   /** 흡수: 피해가 체력으로 */
   | { type: 'heal'; monsterId: number; dist: number; amount: number }
-  /** 몬스터 능력 발동. unitIds = 걸린 캐릭, dodgedIds = 민첩으로 피한 캐릭 */
+  /** 몬스터 능력 발동. unitIds = 걸린 캐릭, dodgedIds = 예전 민첩 피하기 자리 (2026-12-01 부터 늘 빈 배열) */
   | { type: 'mskill'; kind: MonsterAbilityKind; monsterId: number; dist: number; unitIds: string[]; dodgedIds: string[] }
+  /** 슬라임 기술이 터지려다 때린 병사의 저항에 막힘 (2026-12-01) */
+  | { type: 'mresist'; kind: MonsterAbilityKind; monsterId: number; dist: number; unitId: string }
 
 export interface WaveSim {
   cfg: DefenseConfig
@@ -291,12 +294,13 @@ export function moraleAt(sim: WaveSim, cell: Cell): boolean {
 /** 레벨업 버프를 반영한 능력치. plus = 사기 충전처럼 모든 능력치에 항상 더하는 값 */
 export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0) {
   // 강화 특수능력이면 올라간 능력치에서 시작 (봉인 중엔 원래 값)
-  let { atk, range, attackSpeed, agility } = baseStats(sim.cfg, inst, sealed)
+  let { atk, range, attackSpeed, agility, resist } = baseStats(sim.cfg, inst, sealed)
   if (plus > 0) {
     atk += plus
     range += plus
     attackSpeed += plus
     agility += plus
+    resist += plus
   }
   for (const b of sim.levelBuffs) {
     if (sim.tick >= b.until) continue
@@ -305,9 +309,10 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
     if (has('range')) range += levelBonus('range', b.level)
     if (has('speed')) attackSpeed += levelBonus('speed', b.level)
     if (has('agility')) agility += levelBonus('agility', b.level)
+    if (has('resist')) resist += levelBonus('resist', b.level)
   }
   // 한 틱에 두 번 치지 않게 windowTicks 이하로도 묶음 (초당 20틱이면 20)
-  return { atk, range, attackSpeed: Math.max(1, Math.min(MAX_ATTACK_SPEED, sim.windowTicks, attackSpeed)), agility }
+  return { atk, range, attackSpeed: Math.max(1, Math.min(MAX_ATTACK_SPEED, sim.windowTicks, attackSpeed)), agility, resist }
 }
 
 /** 지금 방어력 (단단해지기 반영) */
@@ -374,7 +379,10 @@ export function unitStatsNow(sim: WaveSim, u: SimUnit) {
   return st
 }
 
-const dodges = (sim: WaveSim, u: SimUnit, m: Monster) => sim.rng.int(BP) < agilityChanceBp(unitStatsNow(sim, u).agility, monsterAgility(sim, m))
+/** 저항 1점이 슬라임 기술 발동 확률을 깎는 비율 (2026-12-01 사용자 *임시*: 1점당 3% → 저항 10 = 30%) */
+export const RESIST_CUT_PER_POINT_BP = 300
+/** 저항이 슬라임 기술을 막는 확률 (basis point). 사기 충전 등으로 10 을 넘어도 됨, 최대 100% */
+export const resistCutBp = (resist: number) => Math.min(BP, Math.max(0, Math.floor(resist * RESIST_CUT_PER_POINT_BP)))
 
 /** 새 몬스터 (출현·분열) */
 function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: number, maxHp: number, speed: number, dist: number): Monster {
@@ -435,7 +443,14 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
     const d = MONSTER_ABILITIES[kind]
     if (sim.tick < (m.abilityReadyAt[kind] ?? 0)) continue
     if (d.uses && (m.abilityUsed[kind] ?? 0) >= d.uses) continue
-    if (d.chanceBp < BP && sim.rng.int(BP) >= d.chanceBp) continue
+    const chance = monsterSkillChanceBp(d.chanceBp, sim.stage.stage)
+    if (chance < BP && sim.rng.int(BP) >= chance) continue
+    // 저항 (2026-12-01): 때린 병사의 저항으로 발동을 한 번만 깎음 (슬라임 자기 기술 포함). 터지면 걸리는 병사는 100% (얼리기 주변도 연대책임)
+    // 늘 켜진 기술(헤드셋)은 여기 안 옴
+    if (sim.rng.int(BP) < resistCutBp(unitStatsNow(sim, u).resist)) {
+      sim.events.push({ type: 'mresist', kind, monsterId: m.id, dist: m.dist, unitId: u.inst.id })
+      continue
+    }
     const hitIds: string[] = []
     const dodgedIds: string[] = []
     let fired = true
@@ -466,19 +481,16 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         const targets = sim.units.filter((x) => sim.tick >= x.frozenUntil + immune && inRange(mc, x.cell, 1, 'square'))
         if (!targets.length) fired = false
         const until = sim.tick + msToTicks(cfg, d.durationMs)
+        // 연대책임 (2026-12-01 사용자): 발동하면 3×3 안 병사 모두 얼음 (저항은 발동 때 한 번만)
         for (const x of targets) {
-          if (dodges(sim, x, m)) dodgedIds.push(x.inst.id)
-          else {
-            x.frozenUntil = until
-            hitIds.push(x.inst.id)
-          }
+          x.frozenUntil = until
+          hitIds.push(x.inst.id)
         }
         break
       }
       case 'scatter': {
         const free = freeSlots(sim)
         if (!free.length || sim.bananas.length >= BANANA_MAX) fired = false
-        else if (dodges(sim, u, m)) dodgedIds.push(u.inst.id)
         else {
           u.cell = free[sim.rng.int(free.length)]!
           hitIds.push(u.inst.id)
@@ -486,33 +498,25 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         break
       }
       case 'weaken':
-        if (dodges(sim, u, m)) dodgedIds.push(u.inst.id)
-        else {
-          u.weakenedUntil = sim.tick + msToTicks(cfg, d.durationMs)
-          hitIds.push(u.inst.id)
-        }
+        u.weakenedUntil = sim.tick + msToTicks(cfg, d.durationMs)
+        hitIds.push(u.inst.id)
         break
       case 'armorUp':
         m.armorUpUntil = sim.tick + msToTicks(cfg, d.durationMs)
         break
       case 'seal':
-        if (dodges(sim, u, m)) dodgedIds.push(u.inst.id)
-        else {
-          u.sealedUntil = sim.tick + msToTicks(cfg, d.durationMs)
-          hitIds.push(u.inst.id)
-        }
+        u.sealedUntil = sim.tick + msToTicks(cfg, d.durationMs)
+        hitIds.push(u.inst.id)
         break
-      case 'agiSteal':
-        if (dodges(sim, u, m)) dodgedIds.push(u.inst.id)
-        else {
-          // 캐릭 민첩을 1로, 뺏은 만큼(지금 민첩 − 1) 몬스터 민첩에 +
-          const until = sim.tick + msToTicks(cfg, d.durationMs)
-          m.stolenAgi = Math.max(0, Math.floor(unitStatsNow(sim, u).agility) - 1)
-          m.stolenUntil = until
-          u.agiStolenUntil = until
-          hitIds.push(u.inst.id)
-        }
+      case 'agiSteal': {
+        // 캐릭 민첩을 1로, 뺏은 만큼(지금 민첩 − 1) 몬스터 민첩에 +
+        const until = sim.tick + msToTicks(cfg, d.durationMs)
+        m.stolenAgi = Math.max(0, Math.floor(unitStatsNow(sim, u).agility) - 1)
+        m.stolenUntil = until
+        u.agiStolenUntil = until
+        hitIds.push(u.inst.id)
         break
+      }
       case 'absorb':
         m.absorbUntil = sim.tick + msToTicks(cfg, d.durationMs)
         break

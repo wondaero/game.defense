@@ -15,8 +15,10 @@ export interface UnitInstance {
   range: number
   /** 공속 1~5: 1초에 이만큼 공격 */
   attackSpeed: number
-  /** 민첩 (명중 + 몬스터 기술 회피) */
+  /** 민첩 (명중) */
   agility: number
+  /** 저항 (슬라임 기술 덜 터지게, 2026-12-01). 없으면 예전 병사 → LEGACY_RESIST */
+  resist?: number
   /** 특수능력 0~1개 */
   ability: Ability | null
 }
@@ -26,8 +28,9 @@ export function rollUnit(cfg: DefenseConfig, rng: Rng, id: string, image: string
   const range = rng.range(cfg.range.min, cfg.range.max)
   const attackSpeed = rng.range(cfg.attackSpeed.min, cfg.attackSpeed.max)
   const agility = rng.range(cfg.agility.min, cfg.agility.max)
+  const resist = rng.range(cfg.resist.min, cfg.resist.max)
   const ability = rng.int(10_000) < cfg.abilityChanceBp ? rollAbility(rng) : null
-  return { id, image, atk, range, attackSpeed, agility, ability }
+  return { id, image, atk, range, attackSpeed, agility, resist, ability }
 }
 
 /** 시험판용 보관함: rosterSize 명. 그림은 8종을 한 바퀴씩 섞어 돌려 씀 (겹쳐도 됨) */
@@ -48,22 +51,31 @@ export function rollRoster(cfg: DefenseConfig, rngState: RngState): { units: Uni
  * 캐릭 헬멧 색 = 이 점수의 등급. 특수능력은 점수에 안 들어감 (손에 든 도구로 따로 표시)
  */
 /**
- * 실제로 쓰는 기본 능력치 (2026-11-27): 전체 강화 특수능력이 있으면 공격력·공속·민첩 모두 × 1.1/1.2/1.3 (최대를 넘을 수 있음, 사거리는 1~2칸이라 그대로).
- * 공격력은 내림(정수), 공속·민첩은 소수 첫째 자리까지. sealed(몬스터 "봉인") 중엔 원래 뽑힌 값
+ * 실제로 쓰는 기본 능력치: 전체 강화 특수능력이 있으면 공격력·사거리·공속·명중률·저항 모두 × 1.1/1.2/1.3, **반올림** (최대를 넘을 수 있음).
+ * 2026-12-01 사용자: 소수점은 반올림 + 사거리·저항도 → 사거리 2 × 1.3 = 2.6 → 3 (특별함). 예전: 공격력 내림 · 공속·민첩 소수 첫째 자리 · 사거리 제외.
+ * sealed(몬스터 "봉인") 중엔 원래 뽑힌 값
  */
-export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'ability'>, sealed = false) {
+/** 저항이 없던 예전 병사 (2026-12-01 사용자: 무조건 10 — 새 점수 = 0.8 × 예전 점수 + 20 이라 등급이 안 내려감) */
+export const LEGACY_RESIST = 10
+export const unitResist = (u: { resist?: number }) => u.resist ?? LEGACY_RESIST
+
+export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist' | 'ability'>, sealed = false) {
   let { atk, range, attackSpeed, agility } = u
+  let resist = unitResist(u)
   const a = sealed ? null : u.ability
   if (a && a.kind === 'boostAll') {
-    const tenth = (v: number) => Math.round((v * a.mulBp) / 1000) / 10
-    atk = Math.floor((atk * a.mulBp) / 10_000)
-    attackSpeed = tenth(attackSpeed)
-    agility = tenth(agility)
+    // 반올림 (정수 계산: .5 는 올림)
+    const rnd = (v: number) => Math.floor((v * a.mulBp + 5000) / 10_000)
+    atk = rnd(atk)
+    range = rnd(range)
+    attackSpeed = rnd(attackSpeed)
+    agility = rnd(agility)
+    resist = rnd(resist)
   }
   // 호크아이: 원래 사거리 + 1/2/3 (2026-11-27)
   if (a && a.kind === 'hawkeye') range += a.plus
   void cfg
-  return { atk, range, attackSpeed, agility }
+  return { atk, range, attackSpeed, agility, resist }
 }
 
 /** 병사가 from 에서 to 칸을 칠 수 있나 (사거리 오류면 네모 (2r+1)×(2r+1) — 레벨업·사기 충전으로 오른 사거리도 네모, 봉인 중이면 원래 모양) */
@@ -72,12 +84,13 @@ export function unitReaches(cfg: DefenseConfig, ability: UnitInstance['ability']
   return inRange(from, to, range, cfg.rangeShape)
 }
 
-export function statScore(cfg: DefenseConfig, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility'> & { ability?: UnitInstance['ability'] }): number {
+export function statScore(cfg: DefenseConfig, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist'> & { ability?: UnitInstance['ability'] }): number {
   // 원래 뽑은 능력치로 계산 (2026-11-28 사용자 결정): 특수능력(전체 강화·호크아이)이 올린 값은 넣지 않음
   // → 헬멧 색 · 이름(○○ n호 · 총사령관)은 특수능력을 바꿔도 그대로
   const u = baseStats(cfg, { ...unit, ability: null })
-  const part = (v: number, r: { min: number; max: number }) => (r.max > r.min ? (Math.min(Math.max(v, r.min), r.max) - r.min) / (r.max - r.min) : 1) * 25
-  return Math.round(part(u.atk, cfg.atk) + part(u.range, cfg.range) + part(u.attackSpeed, cfg.attackSpeed) + part(u.agility, cfg.agility))
+  // 2026-12-01: 저항이 생겨 5개 × 20점 (예전 4개 × 25점)
+  const part = (v: number, r: { min: number; max: number }) => (r.max > r.min ? (Math.min(Math.max(v, r.min), r.max) - r.min) / (r.max - r.min) : 1) * 20
+  return Math.round(part(u.atk, cfg.atk) + part(u.range, cfg.range) + part(u.attackSpeed, cfg.attackSpeed) + part(u.agility, cfg.agility) + part(u.resist, cfg.resist))
 }
 
 /**
@@ -92,7 +105,7 @@ export const STAT_TIERS = [
   { tier: 6, min: 88, name: '무지개', color: '#e040fb' },
 ] as const
 
-export function statTier(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility'> & { ability?: UnitInstance['ability'] }) {
+export function statTier(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist'> & { ability?: UnitInstance['ability'] }) {
   const s = statScore(cfg, u)
   let t: (typeof STAT_TIERS)[number] = STAT_TIERS[0]
   for (const x of STAT_TIERS) if (s >= x.min) t = x

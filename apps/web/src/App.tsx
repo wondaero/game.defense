@@ -7,6 +7,8 @@ import {
   MORALE_BONUS,
   smartPlace,
   RESIST_POWER,
+  RESIST_CUT_PER_POINT_BP,
+  SKILL_STAGE_DIV,
   STAT_TIERS,
   pierceLine,
   ABILITY_NAMES,
@@ -51,7 +53,7 @@ import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVer
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
-import { setPlaying, usePwa } from './pwa.ts'
+import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
@@ -675,6 +677,10 @@ export function App() {
           const p = unitPos(id)
           if (p) fxRef.current.push({ kind: 'text', born: now, life: 800, to: p, text: '피함!', color: '#a5d6a7' })
         }
+      } else if (ev.type === 'mresist') {
+        // 저항 (2026-12-01): 슬라임 기술이 터지려다 때린 병사의 저항에 막힘 → 병사 위에 "저항!" (기술 색 테두리 없이 연한 하늘색)
+        const p = unitPos(ev.unitId)
+        if (p) fxRef.current.push({ kind: 'text', born: now, life: 800, to: { x: p.x, y: p.y - 18 }, text: '저항!', color: '#81d4fa' })
       }
     }
     // 효과가 너무 많이 쌓이면 오래된 것부터 버림
@@ -1245,6 +1251,7 @@ export function App() {
                   setSave({ ...save, lastStage: undefined })
                   void api.dev?.resetStages().then(setAccount)
                 })}>스테이지 기록 지우기</button>
+                <button onClick={previewUpdate}>새 버전 안내 미리 보기</button>
               </div>
             </section>
             <section>
@@ -1709,7 +1716,7 @@ export function App() {
                 방어 <b>{monsterInfo.spec.armor}</b>
               </span>
               <span>
-                민첩 <b>{monsterInfo.spec.agility}</b>
+                회피 <b>{monsterInfo.spec.agility}</b>
               </span>
               <span>
                 속도 <b>{((monsterInfo.spec.speed * cfg.monsterSpeedBp) / 10000 / 1000).toFixed(1)}</b>칸/초
@@ -1718,7 +1725,7 @@ export function App() {
             {monsterInfo.spec.abilities.length === 0 && <p className="dim">특수능력 없음</p>}
             {monsterInfo.spec.abilities.map((k) => {
               const d = MONSTER_ABILITIES[k]
-              const { main, notes } = splitDesc(d.name, monsterAbilityDesc(k, monsterInfo.spec))
+              const { main, notes } = splitDesc(d.name, monsterAbilityDesc(k, monsterInfo.spec, stageNo))
               return (
                 <div key={k} className="ab mi-ab">
                   <b className="ab-name">
@@ -1833,11 +1840,11 @@ const BARRACKS_ACTIONS = [
 ]
 /** 상점 물건 (값은 엔진 SHOP_PRICES, 2026-11-28 *임시*) */
 const SHOP_ITEMS: { kind: TicketKind; icon: IconName; desc: string; detail: string[] }[] = [
-  { kind: 'statNormal', icon: 'rerollBronze', desc: '능력치 4개 모두 다시', detail: ['병사 한 명의 공격력·사거리·공속·민첩 4개를 모두 다시 뽑아요.', '전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.', '막사에서 병사를 눌러 쓸 수 있어요.'] },
+  { kind: 'statNormal', icon: 'rerollBronze', desc: '능력치 5개 모두 다시', detail: ['병사 한 명의 공격력·사거리·공속·명중률·저항 5개를 모두 다시 뽑아요.', '전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.', '막사에서 병사를 눌러 쓸 수 있어요.'] },
   { kind: 'draw', icon: 'ticket', desc: '병사 1명 뽑기', detail: ['새 병사를 한 명 뽑아요.', '능력치는 무작위이고, 30% 확률로 특수능력이 붙어요.', '뽑을 때마다 1% 확률로 능력치 변경 티켓(보통)을 덤으로 받아요.', '막사가 꽉 차면(100명) 뽑을 수 없어요.'] },
-  { kind: 'statHigh', icon: 'rerollSilver', desc: '1개 골라 유지, 나머지 다시', detail: ['능력치 4개 중 1개를 골라 그대로 두고, 나머지 3개를 다시 뽑아요.', '다시 뽑는 3개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '좋은 능력치 하나는 지키면서 나머지를 노릴 때 써요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
+  { kind: 'statHigh', icon: 'rerollSilver', desc: '1개 골라 유지, 나머지 다시', detail: ['능력치 5개 중 1개를 골라 그대로 두고, 나머지 4개를 다시 뽑아요.', '다시 뽑는 4개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '좋은 능력치 하나는 지키면서 나머지를 노릴 때 써요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
   { kind: 'ability', icon: 'sparkle', desc: '특수능력만 다시', detail: ['특수능력의 종류와 수치를 모두 다시 뽑아요.', '종류와 수치가 전과 똑같이 나오는 일은 없어요. (같은 종류에 수치만 다를 수는 있어요)', '능력치는 그대로예요.', '특수능력이 있는 병사에게만 쓸 수 있어요.'] },
-  { kind: 'statTop', icon: 'rerollGold', desc: '2개 골라 유지, 나머지 다시', detail: ['능력치 4개 중 2개를 골라 그대로 두고, 나머지 2개를 다시 뽑아요.', '다시 뽑는 2개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '거의 완성된 병사를 마무리할 때 써요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
+  { kind: 'statTop', icon: 'rerollGold', desc: '2개 골라 유지, 나머지 다시', detail: ['능력치 5개 중 2개를 골라 그대로 두고, 나머지 3개를 다시 뽑아요.', '다시 뽑는 3개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '거의 완성된 병사를 마무리할 때 써요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
   { kind: 'abilityGrant', icon: 'gift', desc: '특수능력 없는 병사에 하나 붙임', detail: ['특수능력이 없는 병사에게 특수능력을 하나 붙여요.', '종류와 수치는 무작위이고, 능력치는 그대로예요.', '이미 특수능력이 있는 병사에게는 쓸 수 없어요.'] },
 ]
 
@@ -2215,7 +2222,8 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
     { k: '공격력', r: `${cfg.atk.min} ~ ${cfg.atk.max}`, d: ['피해 = 공격력 − 슬라임 방어력 (최소 1)', '2배 데미지는 공격력 × 2 − 방어력'] },
     { k: '사거리', r: `${cfg.range.min} ~ ${cfg.range.max}칸`, d: [`이 칸 수 안의 슬라임을 공격 (${cfg.rangeShape === 'diamond' ? '마름모: 가로 + 세로 칸 수' : '네모: 대각선도 1칸'})`, '여러 마리면 도착에 가장 가까운 슬라임부터', '호크아이로 더 늘어날 수 있어요'] },
     { k: '공속', r: `${cfg.attackSpeed.min} ~ ${cfg.attackSpeed.max}`, d: ['1초에 공격하는 횟수'] },
-    { k: '민첩', r: `${cfg.agility.min} ~ ${cfg.agility.max}`, d: ['명중 = 내 민첩 ÷ (내 민첩 + 슬라임 민첩)', '슬라임 기술(얼림·봉인 등)을 피할 때도 같은 계산', `특수능력 저항: 슬라임에게 거는 능력은 ${RESIST_POWER} ÷ (${RESIST_POWER} + 슬라임 민첩) 확률로 걸림`] },
+    { k: '명중률', r: `${cfg.agility.min} ~ ${cfg.agility.max}`, d: ['예전 "민첩"이 이름이 바뀌었어요 (슬라임 쪽은 "회피")', '맞힐 확률 = 내 명중률 ÷ (내 명중률 + 슬라임 회피)', '예) 명중률 10 · 슬라임 회피 8 → 10/18 ≈ 56%', `슬라임에게 거는 특수능력(스턴 등)은 슬라임이 ${RESIST_POWER} ÷ (${RESIST_POWER} + 슬라임 회피) 확률로만 걸려요 (못 걸리면 "버팀!")`] },
+    { k: '저항', r: `${cfg.resist.min} ~ ${cfg.resist.max}`, d: [`슬라임 기술(회복·질주·순간이동·얼리기·봉인 등)이 터질 확률을 1점당 ${RESIST_CUT_PER_POINT_BP / 100}% 줄여요 — 저항 10이면 ${(RESIST_CUT_PER_POINT_BP * 10) / 100}%`, '그 슬라임을 때린 병사의 저항으로 한 번만 따져요. 터지면 걸리는 병사는 모두 걸려요 (얼리기는 슬라임 주변 3×3 함께)', `슬라임 기술은 탄이 오를수록 자주 터져요: 기본 × (1 + 탄/${SKILL_STAGE_DIV}) — 30% 기술이 100탄이면 45%, 200탄이면 60%`, '예) 100탄 30% 기술: 저항 1 → 43.6% · 저항 5 → 38.3% · 저항 10 → 31.5%', '막으면 병사 위에 "저항!"', '저항이 생기기 전에 뽑은 병사는 모두 저항 10이에요'] },
   ]
   return (
     <>
@@ -2240,7 +2248,7 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
           능력치 점수(0~100)로 정해져요. 특수능력으로 오른 값은 점수에 안 들어가요
         </p>
         <p className="dim" style={{ margin: '0 0 8px' }}>
-          점수 100점(능력치 모두 최고)은 <b>총사령관</b> — 선글라스를 쓰고, 고유 능력 <b>사기 충전</b>(자신과 주변 8칸 아군의 공격력 · 사거리 · 공속 · 민첩 모두 +1)이 있어요
+          점수 100점(능력치 모두 최고)은 <b>총사령관</b> — 선글라스를 쓰고, 고유 능력 <b>사기 충전</b>(자신과 주변 8칸 아군의 공격력 · 사거리 · 공속 · 명중률 · 저항 모두 +1)이 있어요
         </p>
         <ul className="guide-tiers">
           {STAT_TIERS.map((t) => (
@@ -2456,7 +2464,7 @@ function MonsterRow({ spec, count, cfg }: { spec: MonsterSpec; /** 없으면 마
         {count !== undefined && ` ×${count}`}
         <span className="dim">
           {' '}
-          체력 {hp} · 방어 {spec.armor} · 민첩 {spec.agility} · 속도 {speed.toFixed(1)}칸/초
+          체력 {hp} · 방어 {spec.armor} · 회피 {spec.agility} · 속도 {speed.toFixed(1)}칸/초
         </span>
       </div>
       {spec.abilities.map((a) => (
@@ -2499,8 +2507,10 @@ function Settings({ cfg, onChange }: { cfg: DefenseConfig; onChange: (p: Partial
       {range('사거리', 'range', 1, 1)}
       {num('공속 최소 (1초에 N대)', cfg.attackSpeed.min, (v) => ({ attackSpeed: { min: clampSpeed(v), max: Math.max(clampSpeed(v), cfg.attackSpeed.max) } }), 1, 1)}
       {num('공속 최대 (1초에 N대)', cfg.attackSpeed.max, (v) => ({ attackSpeed: { min: Math.min(clampSpeed(v), cfg.attackSpeed.min), max: clampSpeed(v) } }), 1, 1)}
-      {num('민첩 최소', cfg.agility.min, (v) => ({ agility: { min: v, max: Math.max(v, cfg.agility.max) } }), 1, 1)}
-      {num('민첩 최대', cfg.agility.max, (v) => ({ agility: { min: Math.min(v, cfg.agility.min), max: v } }), 1, 1)}
+      {num('명중률 최소', cfg.agility.min, (v) => ({ agility: { min: v, max: Math.max(v, cfg.agility.max) } }), 1, 1)}
+      {num('명중률 최대', cfg.agility.max, (v) => ({ agility: { min: Math.min(v, cfg.agility.min), max: v } }), 1, 1)}
+      {num('저항 최소', cfg.resist.min, (v) => ({ resist: { min: v, max: Math.max(v, cfg.resist.max) } }), 1, 1)}
+      {num('저항 최대', cfg.resist.max, (v) => ({ resist: { min: Math.min(v, cfg.resist.min), max: v } }), 1, 1)}
       {num('슬라임 속도 (%)', cfg.monsterSpeedBp / 100, (v) => ({ monsterSpeedBp: Math.max(10, v) * 100 }), 10, 10)}
       {num('슬라임 체력 (%)', cfg.monsterHpBp / 100, (v) => ({ monsterHpBp: Math.max(10, v) * 100 }), 10, 10)}
       {num('몇 마리 통과하면 실패', cfg.startLives, (v) => ({ startLives: Math.max(1, v) }), 1, 1)}

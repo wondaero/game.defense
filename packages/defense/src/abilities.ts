@@ -11,7 +11,7 @@
 import { Rng } from './rng.ts'
 
 export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger'
-export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'all'
+export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
 export type Ability =
@@ -89,7 +89,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   instakill: '즉사',
   iceTile: '빙결',
   lullaby: '자장가',
-  agiCopy: '민첩 복사',
+  agiCopy: '회피 복사',
   pierce: '관통',
   multishot: '멀티샷',
   danger: '위험지역',
@@ -134,7 +134,7 @@ export const ROLL_TABLE = {
   /** 2026-11-28: 확률은 10% 고정 (뽑는 숫자는 개수·수치 2개까지 규칙) */
   obstacle: { chanceBp: [1000], obstacle: ['damage', 'slow'] as ObstacleKind[], damageBp: [1000, 2000], slowBp: [4000, 5000, 6000], count: [1, 2] },
   recall: { chanceBp: [300, 500] },
-  teamLevel: { chanceBp: [500], stat: ['atk', 'range', 'speed', 'agility', 'all'] as BuffStat[], level: [1, 2, 3] },
+  teamLevel: { chanceBp: [500], stat: ['atk', 'range', 'speed', 'agility', 'resist', 'all'] as BuffStat[], level: [1, 2, 3] },
   allAttack: { chanceBp: [200, 300, 400, 500] },
   poison: { chanceBp: [500, 1000], pctBp: [2000, 3000, 4000] },
   boost: { mulBp: [11_000, 12_000, 13_000] },
@@ -216,7 +216,9 @@ export function levelBonus(stat: Exclude<BuffStat, 'all'>, level: number): numbe
     case 'speed':
       return level // 공속 +1씩 (뽑기 최대 5 → 레벨업으로 최대 8)
     case 'agility':
-      return level // 민첩 최대 10 → 레벨업으로 11~13
+      return level // 명중률 최대 10 → 레벨업으로 11~13
+    case 'resist':
+      return level // 저항 +1/+2/+3 (2026-12-01 사용자) — 1점당 3% 더 막음
   }
 }
 
@@ -280,14 +282,14 @@ export function rollAbility(rng: Rng): Ability {
 
 const pct = (bp: number) => `${bp / 100}%`
 const sec = (ms: number) => `${ms / 1000}초`
-export const STAT_NAMES: Readonly<Record<BuffStat, string>> = { atk: '공격력', range: '사거리', speed: '공속', agility: '민첩', all: '전체' }
+export const STAT_NAMES: Readonly<Record<BuffStat, string>> = { atk: '공격력', range: '사거리', speed: '공속', agility: '명중률', resist: '저항', all: '전체' }
 
 function levelText(stat: BuffStat, level: number): string {
   const one = (s: Exclude<BuffStat, 'all'>) => {
     const v = levelBonus(s, level)
     return `${STAT_NAMES[s]} +${v}`
   }
-  return stat === 'all' ? (['atk', 'range', 'speed', 'agility'] as const).map(one).join(', ') : one(stat)
+  return stat === 'all' ? (['atk', 'range', 'speed', 'agility', 'resist'] as const).map(one).join(', ') : one(stat)
 }
 
 export function abilityDesc(a: Ability): string {
@@ -313,9 +315,9 @@ export function abilityDesc(a: Ability): string {
     case 'poison':
       return `${pct(a.chanceBp)} 확률로 맹독: 죽을 때까지 1초마다 공격력의 ${pct(a.pctBp)} (방어 무시, 슬라임당 한 번)`
     case 'boostAll':
-      return `공격력·공속·민첩 모두 × ${a.mulBp / 10000} (최대를 넘을 수 있음, 사거리 제외, 봉인되면 원래 값)`
+      return `공격력·사거리·공속·명중률·저항 모두 × ${a.mulBp / 10000}, 반올림 (최대를 넘을 수 있음, 봉인되면 원래 값)`
     case 'frenzy':
-      return `${pct(a.chanceBp)} 확률로 ${sec(FRENZY_MS)} 동안 공속 2배 · 민첩 2배 (쿨타임 ${sec(a.cooldownMs)})`
+      return `${pct(a.chanceBp)} 확률로 ${sec(FRENZY_MS)} 동안 공속 2배 · 명중률 2배 (쿨타임 ${sec(a.cooldownMs)})`
     case 'hawkeye':
       return `사거리 +${a.plus} (항상, 봉인되면 원래 사거리)`
     case 'hypnosis':
@@ -327,7 +329,7 @@ export function abilityDesc(a: Ability): string {
     case 'lullaby':
       return `${pct(a.chanceBp)} 확률로 슬라임 모두 ${sec(LULLABY_MS)} 잠듦 (${LULLABY_WAKE_HITS}대 맞으면 깸)${tail}`
     case 'agiCopy':
-      return `${pct(a.chanceBp)} 확률로 때린 슬라임의 민첩을 ${sec(AGI_COPY_MS)} 동안 내 민첩에 더함${tail}`
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임의 회피를 ${sec(AGI_COPY_MS)} 동안 내 명중률에 더함${tail}`
     case 'pierce':
       return `${pct(a.chanceBp)} 확률로 관통: 가로·세로로 쏘면 곧게 이어진 길의 슬라임 모두, 대각선이면 그 칸의 슬라임 모두 피해 (피해 = 공격력 − 방어력, 슬라임마다 명중 판정)`
     case 'multishot':

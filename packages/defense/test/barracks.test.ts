@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRngState, drawUnit, makeConfig, mergeReward, rerollAbility, rerollStats, Rng, type UnitInstance } from '../src/index.ts'
+import { createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type UnitInstance } from '../src/index.ts'
 
 const cfg = makeConfig({})
 const base: UnitInstance = { id: 'u1', image: 'img1', atk: 10, range: 1, attackSpeed: 1, agility: 5, ability: null }
@@ -29,7 +29,7 @@ describe('막사', () => {
     const rng = new Rng(createRngState('nc'))
     for (let i = 0; i < 2000; i++) {
       const r = rerollStats(cfg, rng, { ...base, ability: { kind: 'crit', chanceBp: 500 } }, ['atk', 'agility'])
-      expect(r.range !== base.range || r.attackSpeed !== base.attackSpeed).toBe(true)
+      expect(r.range !== base.range || r.attackSpeed !== base.attackSpeed || r.resist !== 10).toBe(true)
     }
   })
 
@@ -63,5 +63,31 @@ describe('막사', () => {
     for (let i = 0; i < n; i++) c[mergeReward(rng, 3)!]!++
     expect(c.statTop! / n).toBeCloseTo(0.01, 2)
     expect(c.statHigh! / n).toBeCloseTo(0.05, 1)
+  })
+
+  it('저항 (2026-12-01): 예전 병사(저항 없음)는 10 으로 쳐서 등급이 안 내려감 · 새로 뽑으면 1~10', () => {
+    // 예전 점수(4개 × 25)로 무지개였던 병사 — 민첩이 낮아도 무지개 유지
+    for (const u of [
+      { atk: 30, range: 2, attackSpeed: 5, agility: 5 },
+      { atk: 28, range: 2, attackSpeed: 5, agility: 8 },
+      { atk: 10, range: 1, attackSpeed: 1, agility: 5 },
+    ]) {
+      const old4 = Math.round(((u.atk - 10) / 20) * 25 + (u.range - 1) * 25 + ((u.attackSpeed - 1) / 4) * 25 + ((u.agility - 5) / 5) * 25)
+      expect(statScore(cfg, u)).toBeGreaterThanOrEqual(old4)
+    }
+    expect(statTier(cfg, { atk: 30, range: 2, attackSpeed: 5, agility: 10 }).score).toBe(100)
+    const rng = new Rng(createRngState('res'))
+    const seen = new Set<number>()
+    for (let i = 0; i < 500; i++) seen.add(drawUnit(cfg, rng, 'x').resist!)
+    expect([...seen].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
+  it('저항 계산: 1점당 3% 깎음 · 슬라임 기술은 탄 따라 비례로 (× (1 + 탄/200))', () => {
+    expect([1, 5, 10].map(resistCutBp)).toEqual([300, 1500, 3000])
+    expect(resistCutBp(40)).toBe(10_000)
+    expect(monsterSkillChanceBp(3000, 0)).toBe(3000)
+    expect(monsterSkillChanceBp(3000, 100)).toBe(4500)
+    expect(monsterSkillChanceBp(2000, 1)).toBe(2010)
+    expect(monsterSkillChanceBp(10_000, 50)).toBe(10_000)
   })
 })

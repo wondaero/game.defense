@@ -58,9 +58,9 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'poison':
       return { main: [chance(t.poison.chanceBp), ' 확률로 죽을 때까지 1초마다 공격력의 ', o(t.poison.pctBp, a.pctBp, pct, '%')], notes: [['방어 무시'], ['슬라임당 한 번']] }
     case 'boostAll':
-      return { main: ['공격력·공속·민첩 모두 × ', o(t.boost.mulBp, a.mulBp, (m) => `${m / 10000}`)], notes: [['항상'], ['최대를 넘을 수 있음'], ['사거리 제외'], ['봉인되면 원래 값']] }
+      return { main: ['공격력·사거리·공속·명중률·저항 모두 × ', o(t.boost.mulBp, a.mulBp, (m) => `${m / 10000}`)], notes: [['항상'], ['반올림 (사거리 2 × 1.3 = 3칸)'], ['최대를 넘을 수 있음'], ['봉인되면 원래 값']] }
     case 'frenzy':
-      return { main: [chance(t.frenzy.chanceBp), ` 확률로 ${sec(FRENZY_MS)}초 동안 공속 2배 · 민첩 2배`], notes: [['쿨타임 ', o(t.frenzy.cooldownMs, a.cooldownMs, sec, '초')]] }
+      return { main: [chance(t.frenzy.chanceBp), ` 확률로 ${sec(FRENZY_MS)}초 동안 공속 2배 · 명중률 2배`], notes: [['쿨타임 ', o(t.frenzy.cooldownMs, a.cooldownMs, sec, '초')]] }
     case 'hawkeye':
       return { main: ['사거리 +', o(t.hawkeye.plus, a.plus, String)], notes: [['항상'], ['봉인되면 원래 사거리']] }
     case 'goldSpoon':
@@ -76,7 +76,7 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'lullaby':
       return { main: [chance(t.lullaby.chanceBp), ` 확률로 슬라임 모두 ${sec(LULLABY_MS)}초 잠듦`], notes: [[`${LULLABY_WAKE_HITS}대 맞으면 깸`], ...cd(a.kind).map((x) => [x])] }
     case 'agiCopy':
-      return { main: [chance(t.agiCopy.chanceBp), ` 확률로 때린 슬라임의 민첩을 ${sec(AGI_COPY_MS)}초 동안 내 민첩에 더함`], notes: cd(a.kind).map((x) => [x]) }
+      return { main: [chance(t.agiCopy.chanceBp), ` 확률로 때린 슬라임의 회피를 ${sec(AGI_COPY_MS)}초 동안 내 명중률에 더함`], notes: cd(a.kind).map((x) => [x]) }
     case 'pierce':
       return { main: [chance(t.pierce.chanceBp), ' 확률로 관통: 가로·세로로 쏘면 곧게 이어진 길의 슬라임 모두 피해'], notes: [['대각선이면 그 칸의 슬라임만'], ['피해 = 공격력 − 방어력'], ['슬라임마다 명중 판정'], ['길이 끊기면 멈춤']] }
     case 'multishot':

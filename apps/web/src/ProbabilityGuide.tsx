@@ -23,7 +23,7 @@ import {
 /**
  * 확률 안내 (2026-11-29, 설정 > 정보).
  * 숫자는 모두 게임 규칙(엔진) 값에서 바로 가져옴 → 규칙을 바꾸면 이 화면도 저절로 맞춰짐.
- * 등급 확률은 능력치 조합을 전부 세서 계산 (능력치 4개가 각각 균등이라 조합마다 확률이 같음)
+ * 등급 확률은 능력치 조합을 전부 세서 계산 (능력치 5개가 각각 균등이라 조합마다 확률이 같음)
  */
 const pct = (bp: number) => `${Number((bp / 100).toFixed(2))}%`
 const plain = (s: string) => s.replace(/ /g, ' ')
@@ -36,13 +36,16 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
     for (let atk = cfg.atk.min; atk <= cfg.atk.max; atk++)
       for (let range = cfg.range.min; range <= cfg.range.max; range++)
         for (let attackSpeed = cfg.attackSpeed.min; attackSpeed <= cfg.attackSpeed.max; attackSpeed++)
-          for (let agility = cfg.agility.min; agility <= cfg.agility.max; agility++) {
-            const t = statTier(cfg, { atk, range, attackSpeed, agility }).tier
-            count.set(t, (count.get(t) ?? 0) + 1)
-            total++
-          }
+          for (let agility = cfg.agility.min; agility <= cfg.agility.max; agility++)
+            for (let resist = cfg.resist.min; resist <= cfg.resist.max; resist++) {
+              const t = statTier(cfg, { atk, range, attackSpeed, agility, resist }).tier
+              count.set(t, (count.get(t) ?? 0) + 1)
+              total++
+            }
     return STAT_TIERS.map((t) => ({ ...t, bp: ((count.get(t.tier) ?? 0) * 10_000) / total }))
   }, [cfg])
+  // 총사령관 = 능력치 5개 모두 최고 (각각 균등이라 범위 크기를 곱한 것 중 1)
+  const commanderOdds = [cfg.atk, cfg.range, cfg.attackSpeed, cfg.agility, cfg.resist].reduce((p, r) => p / (r.max - r.min + 1), 1)
   const stars = ['실패', '★', '★★', '★★★']
   const ticketSum = FIRST_CLEAR_TICKET_TABLE.reduce((n, [, w]) => n + w, 0)
 
@@ -58,10 +61,10 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         <h3>병사 뽑기</h3>
         <ul className="guide-list">
           <li>
-            능력치 4개는 각각 따로, 범위 안의 값이 모두 같은 확률이에요.
+            능력치 5개는 각각 따로, 범위 안의 값이 모두 같은 확률이에요.
             <ul>
               <li>
-                공격력 {cfg.atk.min}~{cfg.atk.max} · 사거리 {cfg.range.min}~{cfg.range.max}칸 · 공속 {cfg.attackSpeed.min}~{cfg.attackSpeed.max} · 민첩 {cfg.agility.min}~{cfg.agility.max}
+                공격력 {cfg.atk.min}~{cfg.atk.max} · 사거리 {cfg.range.min}~{cfg.range.max}칸 · 공속 {cfg.attackSpeed.min}~{cfg.attackSpeed.max} · 명중률 {cfg.agility.min}~{cfg.agility.max} · 저항 {cfg.resist.min}~{cfg.resist.max}
               </li>
             </ul>
           </li>
@@ -84,7 +87,9 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
             ))}
           </tbody>
         </table>
-        <p className="dim prob-note">등급은 능력치 점수로 정해져요. 특수능력은 등급과 상관없어요.</p>
+        <p className="dim prob-note">
+          등급은 능력치 점수로 정해져요. 특수능력은 등급과 상관없어요. 능력치 5개가 모두 최고면 <b>총사령관</b> (약 {Math.round(1 / commanderOdds).toLocaleString()}명 중 1명)
+        </p>
       </section>
 
       <section>
@@ -102,7 +107,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         <h3>능력치 변경 티켓</h3>
         <ul className="guide-list">
           <li>바꾸는 능력치는 병사 뽑기와 같은 범위에서 같은 확률로 다시 뽑아요.</li>
-          <li>보통은 4개 모두, 상급은 1개 · 최상급은 2개를 골라 그대로 두고 나머지를 다시 뽑아요.</li>
+          <li>보통은 5개 모두, 상급은 1개 · 최상급은 2개를 골라 그대로 두고 나머지를 다시 뽑아요.</li>
           <li>특수능력이 없는 병사에 쓰면 {pct(STAT_TICKET_ABILITY_BP)} 확률로 특수능력이 생겨요. (보통·상급·최상급 모두)</li>
         </ul>
       </section>

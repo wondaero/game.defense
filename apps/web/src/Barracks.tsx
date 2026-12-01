@@ -8,6 +8,7 @@ import {
   STAT_KEYS,
   STAT_TICKET_KEEP,
   baseStats,
+  unitResist,
   statScore,
   statTier,
   STAT_TIERS,
@@ -273,7 +274,7 @@ function Modal({ title, children, onClose, sheet }: { title: string; children: R
   )
 }
 
-/** 캐릭 자세히 (창 위쪽): 큰 얼굴 · 이름 · 등급·점수 · 능력치 4개(뜻 포함) · 특수능력 전체 설명 */
+/** 캐릭 자세히 (창 위쪽): 큰 얼굴 · 이름 · 등급·점수 · 능력치 5개(뜻 포함) · 특수능력 전체 설명 */
 /** keep: 능력치 변경(상급·최상급)에서 유지할 능력치를 능력치 줄 체크로 고를 때 (2026-11-28) */
 export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string }) {
   const look = unitLook(cfg, u)
@@ -333,7 +334,8 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
         {row('atk', '공격력', b.atk, u.atk, '', cfg.atk.min, cfg.atk.max)}
         {row('range', '사거리', b.range, u.range, '칸', cfg.range.min, cfg.range.max)}
         {row('attackSpeed', '공속', b.attackSpeed, u.attackSpeed, '', cfg.attackSpeed.min, cfg.attackSpeed.max)}
-        {row('agility', '민첩', b.agility, u.agility, '', cfg.agility.min, cfg.agility.max)}
+        {row('agility', '명중률', b.agility, u.agility, '', cfg.agility.min, cfg.agility.max)}
+        {row('resist', '저항', b.resist, unitResist(u), '', cfg.resist.min, cfg.resist.max)}
       </ul>
       {stages !== undefined && (
         <p className={`ud-used ${stages ? '' : 'none'}`}>
@@ -361,7 +363,7 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
           </b>
           <p className="ab2-box">
             <span className="ab-desc">총사령관과 주변 8칸 아군의 모든 능력치 +1 (판 내내)</span>
-            <span className="ab-note">공격력 · 사거리 · 공속 · 민첩 모두 +1 · 총사령관이 여럿이어도 +1 · 봉인되면 꺼짐</span>
+            <span className="ab-note">공격력 · 사거리 · 공속 · 명중률 · 저항 모두 +1 · 총사령관이 여럿이어도 +1 · 봉인되면 꺼짐</span>
           </p>
         </div>
       )}
@@ -526,7 +528,7 @@ function BarracksPopup(props: {
                 <span className="a-main">
                   <Icon name={TICKET_ICON[g]} /> 능력치 · {GRADE_SHORT[g]}
                 </span>
-                <span className="a-sub">{STAT_TICKET_KEEP[g] ? `${STAT_TICKET_KEEP[g]}개 유지하고 ${4 - STAT_TICKET_KEEP[g]}개 변경` : '4개 모두 변경'}</span>
+                <span className="a-sub">{STAT_TICKET_KEEP[g] ? `${STAT_TICKET_KEEP[g]}개 유지하고 ${STAT_KEYS.length - STAT_TICKET_KEEP[g]}개 변경` : `${STAT_KEYS.length}개 모두 변경`}</span>
                 {props.tickets[g] > 0 && <b className="badge">{badgeText(props.tickets[g])}</b>}
               </button>
             ))}
@@ -591,7 +593,7 @@ function BarracksPopup(props: {
               return (
                 <button key={g} disabled={n < 1} onClick={() => (STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
                   <b>{GRADE_SHORT[g]}</b>
-                  <span>{keep ? `${keep}개 골라 유지, 나머지 다시` : '4개 모두 다시'}</span>
+                  <span>{keep ? `${keep}개 골라 유지, 나머지 다시` : `${STAT_KEYS.length}개 모두 다시`}</span>
                   <em>{n}장</em>
                 </button>
               )
@@ -645,7 +647,7 @@ function BarracksPopup(props: {
               유지할 능력치 {need}개를 <b>위에서 체크</b>하세요 <b className="keep-count">{pp.keep.length} / {need}</b>
             </p>
           ) : (
-            <p className="dim">공격력·사거리·공속·민첩을 모두 다시 뽑아요. 특수능력은 그대로 (없으면 5% 확률로 생김)</p>
+            <p className="dim">공격력·사거리·공속·명중률·저항을 모두 다시 뽑아요. 특수능력은 그대로 (없으면 5% 확률로 생김)</p>
           )}
           <div className="row end">
             <button onClick={onClose}>취소</button>
@@ -819,7 +821,7 @@ function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitI
         </div>
       </div>
       {/* 능력치가 하나도 안 바뀌었으면(특수능력 변경) 한 줄로 */}
-      {bb.atk === ba.atk && bb.range === ba.range && bb.attackSpeed === ba.attackSpeed && bb.agility === ba.agility ? (
+      {bb.atk === ba.atk && bb.range === ba.range && bb.attackSpeed === ba.attackSpeed && bb.agility === ba.agility && bb.resist === ba.resist ? (
         <p className="dim cd-same">능력치 그대로 (점수 {statScore(cfg, after)})</p>
       ) : (
         <ul className="cd-stats">
@@ -827,7 +829,8 @@ function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitI
           {line('공격력', bb.atk, ba.atk)}
           {line('사거리', bb.range, ba.range, '칸')}
           {line('공속', bb.attackSpeed, ba.attackSpeed)}
-          {line('민첩', bb.agility, ba.agility)}
+          {line('명중률', bb.agility, ba.agility)}
+          {line('저항', bb.resist, ba.resist)}
         </ul>
       )}
       {sameAbility ? (

@@ -360,13 +360,13 @@ describe('진행', () => {
     expect(stageHpBp(150)).toBeGreaterThan(stageHpBp(100))
   })
 
-  it('전체 강화: 공격력·공속·민첩 모두 × 1.1/1.2/1.3 (최대를 넘을 수 있음, 사거리 그대로, 봉인 중엔 원래 값), 헬멧 점수는 그대로', () => {
+  it('전체 강화: 공격력·사거리·공속·명중률·저항 모두 × 1.1/1.2/1.3 반올림 (2026-12-01, 최대를 넘을 수 있음, 봉인 중엔 원래 값), 헬멧 점수는 그대로', () => {
     const base = unit(0, 17, 1, 3, 7)
     const b = (mulBp: number) => ({ ...base, ability: { kind: 'boostAll', chanceBp: 0, mulBp } as Ability })
-    expect(baseStats(cfg, b(11_000))).toEqual({ atk: 18, range: 1, attackSpeed: 3.3, agility: 7.7 }) // 17 × 1.1 = 18.7 → 내림
-    expect(baseStats(cfg, b(12_000))).toEqual({ atk: 20, range: 1, attackSpeed: 3.6, agility: 8.4 })
-    expect(baseStats(cfg, { ...unit(0, 30, 2, 5, 10), ability: { kind: 'boostAll', chanceBp: 0, mulBp: 13_000 } })).toEqual({ atk: 39, range: 2, attackSpeed: 6.5, agility: 13 }) // 최대 초과
-    expect(baseStats(cfg, b(13_000), true)).toEqual({ atk: 17, range: 1, attackSpeed: 3, agility: 7 }) // 봉인
+    expect(baseStats(cfg, b(11_000))).toEqual({ atk: 19, range: 1, attackSpeed: 3, agility: 8, resist: 11 }) // 17 × 1.1 = 18.7 → 19, 3.3 → 3, 7.7 → 8
+    expect(baseStats(cfg, b(12_000))).toEqual({ atk: 20, range: 1, attackSpeed: 4, agility: 8, resist: 12 })
+    expect(baseStats(cfg, { ...unit(0, 30, 2, 5, 10), ability: { kind: 'boostAll', chanceBp: 0, mulBp: 13_000 } })).toEqual({ atk: 39, range: 3, attackSpeed: 7, agility: 13, resist: 13 }) // 최대 초과, 사거리 2.6 → 3
+    expect(baseStats(cfg, b(13_000), true)).toEqual({ atk: 17, range: 1, attackSpeed: 3, agility: 7, resist: 10 }) // 봉인
     // 헬멧 점수(이름)는 원래 뽑은 능력치 기준 — 강화해도 그대로 (2026-11-28)
     expect(statScore(cfg, b(13_000))).toBe(statScore(cfg, base))
   })
@@ -514,10 +514,12 @@ describe('새 능력 (2026-11-28: 캐릭 즉사·빙결·자장가·민첩 복�
     const st0 = stageDef(opts.boss ? 10 : 12)
     const map = maps[st0.mapId]!
     const type = opts.boss ? 'boss' : st0.groups[0]!.monster
-    const spec = { ...st0.monsters[type]!, agility: opts.agility ?? 0, armor: 0, abilities: [] as MonsterAbilityKind[] }
+    // 체력은 처음부터 많이 (보정 결과 10탄 보스 체력이 아주 작으면 준비 틱 첫 공격에 죽음, 2026-12-01)
+    const spec = { ...st0.monsters[type]!, hp: 1_000_000, agility: opts.agility ?? 0, armor: 0, abilities: [] as MonsterAbilityKind[] }
     const st = { ...st0, monsters: { [type]: spec }, groups: [{ monster: type, count: opts.count ?? 1, delayMs: 0, intervalMs: 0 }] }
     const spot = map.tiles.flat().indexOf('slot')
-    const ros = [{ ...unit(0, 10, 16, 5, opts.unitAgi ?? 10), ability }]
+    // 저항 0: 슬라임 기술이 막히지 않게 (2026-12-01 저항)
+    const ros = [{ ...unit(0, 10, 16, 5, opts.unitAgi ?? 10), resist: 0, ability }]
     const sim = createWave(makeConfig({ maxDeploy: 1 }), map, st, ros, { t0: { x: spot % map.width, y: Math.floor(spot / map.width) } }, 20)
     sim.monsters.length = 0
     stepWave(sim)

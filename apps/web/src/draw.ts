@@ -118,7 +118,7 @@ export async function warmBoardText(extra: readonly string[] = []) {
     ['bold 13px ' + FONT, extra.join(' ')],
     ['bold 16px ' + FONT, 'Z'],
     ['bold 18px ' + FONT, '?'],
-    ['bold 14px ' + FONT, '↓ ⇄ 민첩 1'],
+    ['bold 14px ' + FONT, '↓ ⇄ 명중 1'],
     ['bold 7px ' + FONT, Object.values(MONSTER_ABILITIES).map((a) => a.icon).join('')],
     ['16px serif', '🔒'],
   ]
@@ -915,7 +915,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     }
     if (agiStolen) {
       // 몬스터에게 민첩을 빼앗김: 민첩 1
-      drawGlyph(ctx, textGlyph('민첩 1', 'bold 11px ' + FONT, 11, '#80cbc4', '#000', 3, gres), cx, cy + CELL_PX * 0.5)
+      drawGlyph(ctx, textGlyph('명중 1', 'bold 11px ' + FONT, 11, '#80cbc4', '#000', 3, gres), cx, cy + CELL_PX * 0.5)
     }
     if (weakened) {
       // 약화: 보라 아래 화살표
