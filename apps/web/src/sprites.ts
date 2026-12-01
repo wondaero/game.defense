@@ -18,6 +18,59 @@ const meta = book.meta
  * 판에서 병사 한 명은 화면에 60~80 CSS px × 기기 배율 3 ≈ 200px 안팎이라 거의 같은 선명도 (명장면 2배 확대 때만 살짝 덜 또렷)
  */
 const RASTER_SCALE = 1.5
+/** 그림 범위를 찾을 때 시트를 이만큼 줄여서 봄 (2026-12-01 성능). 프레임 크기(frame × RASTER_SCALE = 192)가 이 수로 나뉘어야 함 */
+const SCAN_DOWN = 4
+/** 줄인 사본에서 찾은 범위에 더하는 여유(원래 크기 px). 모든 시트(82장)로 재 보니 2 면 정확한 범위를 다 덮음 (1·0 은 얼음·날개 몇 장이 1px 잘림) */
+const SCAN_PAD = 2
+
+/**
+ * 프레임(s×s)이 cols 칸씩 늘어선 픽셀(4바이트씩, 알파 = 위 8비트)에서, 모든 프레임의 그림이 닿는 범위를 프레임 안 좌표 [x0, y0, x1, y1] 로. 그림이 없으면 null.
+ * 줄마다 칸별로 지금 범위 밖(왼쪽 x0 앞 · 오른쪽 x1 뒤)만 살펴봄 → 이미 범위 안인 가운데 픽셀은 건너뜀
+ */
+function frameBounds(px: Uint32Array, width: number, height: number, s: number, cols: number): [number, number, number, number] | null {
+  const opaque = (i: number) => px[i]! >>> 24 !== 0
+  let x0 = s
+  let y0 = s
+  let x1 = -1
+  let y1 = -1
+  for (let y = 0; y < height; y++) {
+    const fy = y % s
+    const rowOff = y * width
+    let hit = false
+    for (let k = 0; k < cols; k++) {
+      const base = rowOff + k * s
+      for (let fx = 0; fx < Math.min(x0, s); fx++) {
+        if (opaque(base + fx)) {
+          x0 = fx
+          if (fx > x1) x1 = fx
+          hit = true
+          break
+        }
+      }
+      for (let fx = s - 1; fx > x1; fx--) {
+        if (opaque(base + fx)) {
+          x1 = fx
+          if (fx < x0) x0 = fx
+          hit = true
+          break
+        }
+      }
+      if (!hit && (fy < y0 || fy > y1)) {
+        for (let fx = Math.max(0, x0); fx <= x1; fx++) {
+          if (opaque(base + fx)) {
+            hit = true
+            break
+          }
+        }
+      }
+    }
+    if (hit) {
+      if (fy < y0) y0 = fy
+      if (fy > y1) y1 = fy
+    }
+  }
+  return x1 < 0 ? null : [x0, y0, x1, y1]
+}
 /** 이번 탄 목록(stageSprites)에 없는 시트는 이만큼만 남김 (배치 화면에서 새로 올린 병사 · 방금 전 탄의 그림) */
 const EXTRA_SHEETS = 4
 /** 맹독처럼 색을 입힌 시트는 따로 몇 장만 */
@@ -113,27 +166,35 @@ async function rasterize(file: string): Promise<Omit<Sheet, 'used'>> {
   full.height = e.rows * S
   const fc = full.getContext('2d', { willReadFrequently: true })!
   fc.drawImage(img, 0, 0, full.width, full.height)
-  // 모든 프레임에서 그림(투명하지 않은 픽셀)이 닿는 범위를 프레임 안 좌표로 합침
-  const data = fc.getImageData(0, 0, full.width, full.height).data
-  let x0 = S
-  let y0 = S
-  let x1 = -1
-  let y1 = -1
-  for (let y = 0; y < full.height; y++) {
-    const fy = y % S
-    const rowOff = y * full.width * 4
-    for (let x = 0; x < full.width; x++) {
-      if (data[rowOff + x * 4 + 3]! < 8) continue
-      const fx = x % S
-      if (fx < x0) x0 = fx
-      if (fx > x1) x1 = fx
-      if (fy < y0) y0 = fy
-      if (fy > y1) y1 = fy
-    }
-  }
-  if (x1 < 0) {
+  // 모든 프레임에서 그림(투명하지 않은 픽셀)이 닿는 범위를 프레임 안 좌표로 합침.
+  // (2026-12-01 성능) 큰 시트 전체 픽셀을 읽는 게 로딩에서 가장 무거웠음(4배 느린 CPU 에서 41장 1.1초) →
+  // 1/SCAN_DOWN 크기로 줄인 사본에서 찾고, 줄인 만큼 여유를 더해 원래 크기로 되돌림 (범위가 조금 넓어질 뿐 잘리지 않음)
+  // 반씩 두 번 줄임: 딱 절반이면 2×2 픽셀을 고르게 섞어서 가는 선·작은 반짝이도 빠지지 않음 (한 번에 1/4 로 줄이면 건너뛸 수 있음)
+  const s = S / SCAN_DOWN
+  const half = document.createElement('canvas')
+  half.width = e.cols * (S / 2)
+  half.height = e.rows * (S / 2)
+  half.getContext('2d', { willReadFrequently: true })!.drawImage(full, 0, 0, half.width, half.height)
+  const small = document.createElement('canvas')
+  small.width = e.cols * s
+  small.height = e.rows * s
+  const sc = small.getContext('2d', { willReadFrequently: true })!
+  sc.drawImage(half, 0, 0, small.width, small.height)
+  const px = new Uint32Array(sc.getImageData(0, 0, small.width, small.height).data.buffer)
+  // 폭은 비우기 전에 (freeCanvas 는 크기를 0 으로 만듦)
+  const b = frameBounds(px, small.width, small.height, s, e.cols)
+  freeCanvas(half)
+  freeCanvas(small)
+  let x0: number, y0: number, x1: number, y1: number
+  if (!b) {
     x0 = y0 = 0
     x1 = y1 = 0
+  } else {
+    const k = S / s
+    x0 = Math.max(0, Math.floor(b[0] * k) - SCAN_PAD)
+    y0 = Math.max(0, Math.floor(b[1] * k) - SCAN_PAD)
+    x1 = Math.min(S - 1, Math.ceil((b[2] + 1) * k) - 1 + SCAN_PAD)
+    y1 = Math.min(S - 1, Math.ceil((b[3] + 1) * k) - 1 + SCAN_PAD)
   }
   // 1px 여유 (부드러운 가장자리)
   x0 = Math.max(0, x0 - 1)

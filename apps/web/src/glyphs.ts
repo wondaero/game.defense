@@ -125,7 +125,7 @@ export function warmText(font: string, text: string) {
 /** 빛 구슬 머리: 가운데 흰색 → 색 → 투명 (반지름 r). 매 프레임 그라데이션을 새로 만들던 것 대신 */
 export function glowGlyph(color: string, r: number, res: number): Glyph {
   const key = `g|${color}|${r}|${res}`
-  const hit = cache.get(key)
+  const hit = touch(key)
   if (hit) return hit
   const size = r * 2
   return make(key, size, size, res, (c) => {

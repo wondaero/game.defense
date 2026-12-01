@@ -290,6 +290,11 @@ export function App() {
   const live = useRef({ cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo })
   live.current = { cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo }
 
+  /** 졸고 있는 그리기 루프를 바로 깨움 (배치·선택·화면이 바뀔 때) */
+  const wakeRef = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    wakeRef.current?.()
+  }, [placements, selectedId, screen, stageNo, roster, speed, paused])
   // 그리기 + 진행 루프 (판이 보이는 화면에서만)
   const showBoard = screen !== 'select' && screen !== 'bench'
   useEffect(() => {
@@ -322,6 +327,29 @@ export function App() {
     let resultDrawn: { w: string; sv: number; at: number } | null = null
     let perfCost = 0
     let perfAt = last
+    /**
+     * 졸기 (2026-12-01 성능): 배치·결과 화면에서 다시 그릴 게 없으면 매 화면 갱신(초당 60번)마다 깨어나지 않고 잠깐 쉼.
+     * 깨어나기만 해도 브라우저가 프레임을 만들어 휴대폰(4배 느린 CPU)에서 가만히 있어도 메인 스레드 20% 를 쓰던 것.
+     * 손가락·마우스·키 입력이나 배치·선택이 바뀌면(wakeRef) 바로 깨고, 그 밖의 변화(그림 준비 등)는 DOZE_MS 안에 알아챔
+     */
+    let dozeTimer = 0
+    const doze = () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(dozeTimer)
+      dozeTimer = window.setTimeout(() => {
+        dozeTimer = 0
+        raf = requestAnimationFrame(loop)
+      }, DOZE_MS)
+    }
+    const wake = () => {
+      if (!dozeTimer) return
+      clearTimeout(dozeTimer)
+      dozeTimer = 0
+      raf = requestAnimationFrame(loop)
+    }
+    wakeRef.current = wake
+    const wakeEvents = ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'resize'] as const
+    for (const e of wakeEvents) window.addEventListener(e, wake, { passive: true })
     const loop = (realNow: number) => {
       raf = requestAnimationFrame(loop)
       const L = live.current
@@ -429,14 +457,14 @@ export function App() {
       if (L.screen === 'prepare') {
         const sv = spriteVersion()
         const p = prepDrawn
-        if (p && p.placements === L.placements && p.sel === L.selectedId && p.hover === hoverRef.current && p.stage === L.stageNo && p.w === wantWidth && p.sv === sv && realNow - p.at < 1000) return
+        if (p && p.placements === L.placements && p.sel === L.selectedId && p.hover === hoverRef.current && p.stage === L.stageNo && p.w === wantWidth && p.sv === sv && realNow - p.at < 1000) return doze()
         prepDrawn = { placements: L.placements, sel: L.selectedId, hover: hoverRef.current, stage: L.stageNo, w: wantWidth, sv, at: realNow }
       } else prepDrawn = null
       // 결과 화면 (2026-11-30 성능): 쓰러지는 모습이 끝나면(RESULT_SETTLE_MS) 판은 결과 창 뒤에 멈춘 그림 → 폭·그림 준비가 바뀔 때만 (혹시 몰라 1초마다 한 번)
       if (resultSince && realNow - resultSince > RESULT_SETTLE_MS) {
         const sv = spriteVersion()
         const r = resultDrawn
-        if (r && r.w === wantWidth && r.sv === sv && realNow - r.at < 1000) return
+        if (r && r.w === wantWidth && r.sv === sv && realNow - r.at < 1000) return doze()
         resultDrawn = { w: wantWidth, sv, at: realNow }
       } else resultDrawn = null
       // (now = 화면 시간: 연출 중엔 느리게)
@@ -526,6 +554,9 @@ export function App() {
     raf = requestAnimationFrame(loop)
     return () => {
       cancelAnimationFrame(raf)
+      clearTimeout(dozeTimer)
+      for (const e of wakeEvents) window.removeEventListener(e, wake)
+      if (wakeRef.current === wake) wakeRef.current = null
       ro.disconnect()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1807,6 +1838,8 @@ const TIGHT_MIN_PX = 200
 const RESULT_FRAME_MS = 60
 /** 배치 화면 그리기 간격 (초당 약 30번, 2026-11-30) */
 const PREPARE_FRAME_MS = 31
+/** 배치·결과 화면에서 다시 그릴 게 없을 때 쉬는 시간 (입력이 오면 바로 깸) */
+const DOZE_MS = 200
 const RESULT_SETTLE_MS = 1500
 const MAX_DPR = 3
 /** 진행·결과 화면의 dpr 상한 (2026-11-30) */

@@ -1088,8 +1088,9 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       }
       if (d.sim.tick < m.stolenUntil && m.stolenAgi > 0) {
         // 민첩 빼앗기: 머리 옆 청록 ⇄
-        const px = Math.round(size * 0.28)
-        drawGlyph(ctx, textGlyph('⇄', `bold ${px}px ${FONT}`, px, '#4db6ac', 'rgba(0,0,0,0.55)', 3, gres), p.x - size * 0.42, foot - size * 0.78)
+        // 글자 그림은 16px 한 벌만 만들고 크기는 그릴 때 맞춤 (2026-12-01 성능: 등장 확대 중 크기가 매 프레임 달라 새 그림이 계속 생기던 것)
+        const arrows = textGlyph('⇄', 'bold 16px ' + FONT, 16, '#4db6ac', 'rgba(0,0,0,0.55)', 3, gres)
+        drawGlyph(ctx, arrows, p.x - size * 0.42, foot - size * 0.78, (size * 0.28) / 16)
       }
       if (m.hypnoLeft > 0) {
         // 최면: 머리 위에 물음표가 계속 퐁퐁 (세 개가 번갈아 올라가며 흐려짐)
