@@ -49,7 +49,7 @@ import {
   type UnitInstance,
   type WaveSim,
 } from '@def/defense'
-import { CELL_PX, draw, monsterScreenPos, monsterSprite, unitStrikeOrigin, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
+import { CELL_PX, draw, monsterImpactPos, monsterScreenPos, monsterSprite, unitStrikeOrigin, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
@@ -625,10 +625,14 @@ export function App() {
         const from = unitPos(ev.unitId)
         const u = sim.units.find((x) => x.inst.id === ev.unitId)
         if (!from || !u) continue
-        const to = monsterScreenPos(map, ev.dist, ev.monsterId)
+        const monster = sim.monsters.find((m) => m.id === ev.monsterId)
+        const kill = monster ? undefined : sim.events.find((event) => event.type === 'kill' && event.monsterId === ev.monsterId)
+        const spec = monster?.spec ?? (kill?.type === 'kill' ? sim.stage.monsters[kill.monsterType] : undefined)
+        const to = monsterImpactPos(map, ev.dist, ev.monsterId, spec?.size ?? 0.22, !!monster?.isClone)
+        const targetMonsterId = ev.type === 'hit' ? ev.monsterId : undefined
         // 평타 효과 (2026-11-27): 사거리 2 = 빛 구슬이 날아감 · 사거리 1 = 몬스터 앞에서 베기. 맞으면 팡, 숫자는 도착할 때
         if (ev.type === 'hit' && ev.splash) {
-          fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, color: '#ffb74d', size: 0.8 })
+          fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
           fxRef.current.push({ kind: 'text', born: now + 120, life: 600, to, text: `${ev.amount}`, color: '#ffb74d' })
           continue
         }
@@ -645,15 +649,15 @@ export function App() {
         if (ranged) {
           // 빗나가면 몬스터를 지나쳐 날아감
           const end = ev.type === 'miss' ? { x: to.x + ((to.x - hand.x) / d) * 26, y: to.y + ((to.y - hand.y) / d) * 26 } : to
-          fxRef.current.push({ kind: 'bolt', born: launchAt, life: travel, from: hand, to: end, color, size, rainbow })
+          fxRef.current.push({ kind: 'bolt', born: launchAt, life: travel, from: hand, to: end, targetMonsterId, color, size, rainbow })
         } else {
-          fxRef.current.push({ kind: 'slash', born: launchAt, life: 220, to, color, size, rainbow, angle: Math.atan2(to.y - from.y, to.x - from.x) })
+          fxRef.current.push({ kind: 'slash', born: launchAt, life: 220, to, targetMonsterId, color, size, rainbow, angle: Math.atan2(to.y - from.y, to.x - from.x) })
         }
         if (ev.type === 'miss') {
           fxRef.current.push({ kind: 'text', born: launchAt + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
           continue
         }
-        fxRef.current.push({ kind: 'burst', born: launchAt + travel, life: crit ? 380 : 260, to, color, size })
+        fxRef.current.push({ kind: 'burst', born: launchAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
         fxRef.current.push({ kind: 'text', born: launchAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
         if (crit) anim.shakeUntil = launchAt + travel + 160
       } else if (ev.type === 'leak') {

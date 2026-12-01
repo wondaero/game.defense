@@ -49,6 +49,7 @@ export interface Fx {
   life: number
   from?: { x: number; y: number }
   to: { x: number; y: number }
+  targetMonsterId?: number
   text?: string
   color?: string
   /** 무지개 병사 평타 (2026-12-01 사용자): 빛 구슬 꼬리 · 베기 반달을 무지개색으로 */
@@ -557,6 +558,17 @@ export function monsterScreenPos(map: GameMap, dist: number, id: number) {
   return { x: (p.x + j.x * e) * CELL_PX, y: (p.y + j.y * e) * CELL_PX }
 }
 
+function monsterDrawSize(baseSize: number, dist: number, isClone: boolean) {
+  return monsterSize(baseSize) * (0.25 + 0.75 * emergeT(dist)) * (isClone ? 0.85 : 1)
+}
+
+// 몸통은 스프라이트의 y=36~88. 장식이나 경로 중심 대신 몸통 중심을 겨냥한다.
+const monsterBodyY = (pathY: number, size: number) => pathY + size * (0.42 + (62 - 88) / 96)
+export function monsterImpactPos(map: GameMap, dist: number, id: number, baseSize: number, isClone = false) {
+  const p = monsterScreenPos(map, dist, id)
+  return { x: p.x, y: monsterBodyY(p.y, monsterDrawSize(baseSize, dist, isClone)) }
+}
+
 export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   const { map, cfg } = d
   // (판 지우기는 부르는 쪽이 캔버스 전체를 한 번 지움)
@@ -962,6 +974,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     drawSprite(ctx, facing(c.sprite, c.flip), 'die', d.anim.clock - c.at, c.x, c.y + size * 0.42, size, c.flip)
   }
 
+  const impactCenters = new Map<number, { x: number; y: number }>()
+  const tracksImpact = d.fx.some((f) => f.targetMonsterId !== undefined)
   // 몬스터 (직전 틱 ~ 현재 틱 사이를 보간). 뒤에 있는 것부터
   if (d.sim) {
     // 표적 특수능력이 찍은 슬라임 id (2026-11-29)
@@ -974,7 +988,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       const t = m.spec
       // 블랙홀에서 나오며 작게 → 원래 크기
       // 분열로 나온 쪽은 조금 작게 (2026-11-28)
-      const size = monsterSize(t.size) * (0.25 + 0.75 * emergeT(dist)) * (m.isClone ? 0.85 : 1)
+      const size = monsterDrawSize(t.size, dist, !!m.isClone)
+      if (tracksImpact) impactCenters.set(m.id, { x: p.x, y: monsterBodyY(p.y, size) })
       // 최면 중엔 뒤로 걸으니 반대쪽을 봄
       const flip = monsterFacesLeft(map, dist, m.id, d.anim.monsterFlip) !== m.hypnoLeft > 0
       const stunned = d.sim.tick < m.stunnedUntil
@@ -1154,22 +1169,23 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     if (lite && (f.kind === 'burst' || f.kind === 'skill' || f.kind === 'notes')) continue
     const k = (d.now - f.born) / f.life
     if (k < 0 || k > 1) continue
+    const to = f.targetMonsterId === undefined ? f.to : (impactCenters.get(f.targetMonsterId) ?? f.to)
     ctx.globalAlpha = 1 - k
     if (f.kind === 'shot' && f.from) {
       ctx.strokeStyle = f.color ?? '#fff'
       ctx.lineWidth = 2
       ctx.beginPath()
       ctx.moveTo(f.from.x, f.from.y)
-      ctx.lineTo(f.to.x, f.to.y)
+      ctx.lineTo(to.x, to.y)
       ctx.stroke()
       ctx.lineWidth = 1
     } else if (f.kind === 'text') {
       // 글자 그림을 한 번 만들어 두고 복사 (같은 숫자·색이 계속 나옴)
-      drawGlyph(ctx, textGlyph(f.text ?? '', 'bold 13px ' + FONT, 13, f.color ?? '#fff', '#000', 3, gres), f.to.x, f.to.y - 16 - k * 18)
+      drawGlyph(ctx, textGlyph(f.text ?? '', 'bold 13px ' + FONT, 13, f.color ?? '#fff', '#000', 3, gres), to.x, to.y - 16 - k * 18)
     } else if (f.kind === 'bolt' && f.from) {
       const sz = f.size ?? 1
-      const dx = f.to.x - f.from.x
-      const dy = f.to.y - f.from.y
+      const dx = to.x - f.from.x
+      const dy = to.y - f.from.y
       const distance = Math.hypot(dx, dy) || 1
       const x = f.from.x + dx * k
       const y = f.from.y + dy * k
@@ -1206,18 +1222,18 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         for (let i = 0; i < 6; i++) {
           ctx.strokeStyle = RAINBOW[i]!
           ctx.beginPath()
-          ctx.arc(f.to.x, f.to.y, 15 * sz, a0 + (2.1 * i) / 6, a0 + (2.1 * (i + 1)) / 6 + 0.02)
+          ctx.arc(to.x, to.y, 15 * sz, a0 + (2.1 * i) / 6, a0 + (2.1 * (i + 1)) / 6 + 0.02)
           ctx.stroke()
         }
       } else {
         ctx.beginPath()
-        ctx.arc(f.to.x, f.to.y, 15 * sz, a0, a0 + 2.1)
+        ctx.arc(to.x, to.y, 15 * sz, a0, a0 + 2.1)
         ctx.stroke()
       }
       ctx.strokeStyle = '#ffffff'
       ctx.lineWidth = 2 * sz
       ctx.beginPath()
-      ctx.arc(f.to.x, f.to.y, 15 * sz, a0 + 0.3, a0 + 1.8)
+      ctx.arc(to.x, to.y, 15 * sz, a0 + 0.3, a0 + 1.8)
       ctx.stroke()
       ctx.lineCap = 'butt'
       ctx.lineWidth = 1
@@ -1226,7 +1242,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.strokeStyle = f.color ?? '#fff'
       ctx.lineWidth = 1.6 * sz
       ctx.beginPath()
-      ctx.arc(f.to.x, f.to.y, (3 + k * 9) * sz, 0, Math.PI * 2)
+      ctx.arc(to.x, to.y, (3 + k * 9) * sz, 0, Math.PI * 2)
       ctx.stroke()
       ctx.lineWidth = 1
     } else if (f.kind === 'area') {
@@ -1244,7 +1260,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.strokeStyle = `rgba(255,214,90,${0.95 * flash})`
       ctx.lineWidth = 3
       ctx.beginPath()
-      ctx.roundRect(f.to.x - half, f.to.y - half, half * 2, half * 2, 12)
+      ctx.roundRect(to.x - half, to.y - half, half * 2, half * 2, 12)
       ctx.fill()
       ctx.stroke()
       // 칸 격자 (범위가 몇 칸인지 보이게)
@@ -1253,17 +1269,17 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       for (let i = 1; i < r * 2 + 1; i++) {
         const o = -half + i * CELL_PX
         ctx.beginPath()
-        ctx.moveTo(f.to.x + o, f.to.y - half)
-        ctx.lineTo(f.to.x + o, f.to.y + half)
-        ctx.moveTo(f.to.x - half, f.to.y + o)
-        ctx.lineTo(f.to.x + half, f.to.y + o)
+        ctx.moveTo(to.x + o, to.y - half)
+        ctx.lineTo(to.x + o, to.y + half)
+        ctx.moveTo(to.x - half, to.y + o)
+        ctx.lineTo(to.x + half, to.y + o)
         ctx.stroke()
       }
       // 충격파 고리
       ctx.strokeStyle = `rgba(255,120,20,${1 - k})`
       ctx.lineWidth = 5 * (1 - k) + 1
       ctx.beginPath()
-      ctx.arc(f.to.x, f.to.y, 8 + k * half * 1.2, 0, Math.PI * 2)
+      ctx.arc(to.x, to.y, 8 + k * half * 1.2, 0, Math.PI * 2)
       ctx.stroke()
       ctx.lineWidth = 1
       ctx.restore()
@@ -1273,7 +1289,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.globalAlpha = 1
       ctx.lineCap = 'round'
       const grad = (a: number) => {
-        const g = ctx.createLinearGradient(f.from!.x, f.from!.y, f.to.x, f.to.y)
+        const g = ctx.createLinearGradient(f.from!.x, f.from!.y, to.x, to.y)
         for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 60 + k * 720) % 360},100%,60%,${a})`)
         return g
       }
@@ -1286,7 +1302,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.lineWidth = w * (0.6 + 0.4 * fade)
         ctx.beginPath()
         ctx.moveTo(f.from.x, f.from.y)
-        ctx.lineTo(f.to.x, f.to.y)
+        ctx.lineTo(to.x, to.y)
         ctx.stroke()
       }
       ctx.lineCap = 'butt'
@@ -1303,8 +1319,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         const ang = i * 2.399963 // 황금각 → 고르게 퍼짐
         const ease = 1 - (1 - t) * (1 - t)
         const dist = ease * span * (0.45 + (i % 5) * 0.12)
-        const x = f.to.x + Math.cos(ang) * dist + Math.sin(t * 9 + i) * 8
-        const y = f.to.y + Math.sin(ang) * dist * 0.8 - t * CELL_PX * 1.2
+        const x = to.x + Math.cos(ang) * dist + Math.sin(t * 9 + i) * 8
+        const y = to.y + Math.sin(ang) * dist * 0.8 - t * CELL_PX * 1.2
         const px = 26 + (i % 4) * 7
         const note = textGlyph(NOTE_GLYPHS[i % 4]!, NOTE_FONT(px), px, NOTE_COLORS[i % NOTE_COLORS.length]!, 'rgba(255,255,255,0.95)', 4, gres)
         ctx.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1
@@ -1319,7 +1335,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.strokeStyle = f.color ?? '#f44336'
       ctx.lineWidth = 4
       ctx.beginPath()
-      ctx.arc(f.to.x, f.to.y, 10 + k * 40, 0, Math.PI * 2)
+      ctx.arc(to.x, to.y, 10 + k * 40, 0, Math.PI * 2)
       ctx.stroke()
       ctx.lineWidth = 1
     }

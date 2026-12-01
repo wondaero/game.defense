@@ -404,13 +404,22 @@ export const unitStrike = {
 // ── 몬스터: 슬라임 1종 + 소품(옷)으로 특성 구분 (2026-11-27 확정) ──
 // 오른쪽을 보고 그림. 소품은 겹 3개: back(몸 뒤) · face(몸 위, 눈 아래) · front(맨 앞)
 // p.phase = 걷기 프레임 번호(0~5) → 날개·망토·목도리가 흔들림
-function slimeBody(p, body) {
-  // 모찌처럼 아래 양쪽을 크게 둥글리고 바닥도 살짝 볼록 (2026-11-29 사용자). 발밑(88)은 그대로
-  let s = path('M30,88 Q10,88 9.5,70 Q11,42 48,36 Q85,42 86.5,70 Q86,88 66,88 Q48,89.5 30,88 Z', body)
-  s += path('M24,52 Q30,44 40,42', 'none', { stroke: '#ffffff', 'stroke-width': 3, opacity: 0.7 })
-  return s
+function slimeBody(color, T) {
+  // 모찌 윤곽과 발밑 기준은 유지하면서 둥근 윗면과 얕은 밑면을 그린다.
+  return path('M30,88 C15,88 9.5,82 9.5,71 C9.5,56 26,36 48,36 C70,36 86.5,56 86.5,71 C86.5,82 81,88 66,88 Q48,89 30,88 Z', T(color)) +
+    path('M15,76 Q24,84 48,84 Q72,84 81,76 Q78,87 66,87 H30 Q18,87 15,76 Z', T(mix(color, OUT, 0.13)), { 'stroke-width': 0 }) +
+    path('M24,54 Q30,46 40,43', 'none', { stroke: T('#ffffff'), 'stroke-width': 3.2, opacity: 0.62 })
 }
-const slimeFace = (p) => eyes(p, 54, 70, 60) + mouth(p, 63, 70, 4)
+
+function slimeFace(p, T) {
+  const eye = p.eyes && p.eyes !== 'open'
+    ? eyes(p, 53, 69, 60, 0.9)
+    : circ(53, 60, 2.9, T(OUT), { 'stroke-width': 0 }) + circ(69, 60, 2.9, T(OUT), { 'stroke-width': 0 })
+  return eye +
+    ell(47, 66, 3.3, 1.5, T('#ff9f9a'), { 'stroke-width': 0, opacity: 0.42 }) +
+    ell(75, 66, 3.3, 1.5, T('#ff9f9a'), { 'stroke-width': 0, opacity: 0.42 }) +
+    mouth(p, 62, 69, 3.7)
+}
 
 /** 소품 그리기. T = 물들이기(맞음·얼음) */
 const ACCESSORIES = {
@@ -629,7 +638,7 @@ function dressedSlime(p, m) {
   const ctx = { acc: m.acc, mirrorText: m.mirrorText }
   const parts = m.acc.map((a) => ACCESSORIES[a](p, T, ctx))
   const layer = (k) => parts.map((x) => x[k] ?? '').join('')
-  return layer('back') + slimeBody(p, T(m.body)) + layer('face') + slimeFace(p) + layer('front')
+  return layer('back') + slimeBody(m.body, T) + layer('face') + slimeFace(p, T) + layer('front')
 }
 
 const stunStars = (i) => {
