@@ -209,15 +209,16 @@ export const UnitRow = memo(function UnitRow(props: {
     </StatTagRow>
   )
   const abBox = ab && (
-    // 2026-11-28: "특수능력: 이름" 은 상자 밖, 설명만 상자(p) — 최대 3줄, 넘치면 상자 안에서 스크롤
+    // 2026-11-28: "특수능력: 이름" 은 상자 밖, 설명만 상자(p).
+    // 2026-12-01 사용자: 목록에선 상자 안 스크롤 없이 전부 펼침 — 목록을 내리다 상자에 걸려 멈추는 게 싫음. 스크롤 상자(AbBox)는 캐릭 창·변경 결과 창에서만
     <div className="ab2" title={ab.desc}>
       <b className="ab2-title">
         특수능력: <span>{ab.name}</span>
       </b>
       {/* 목록에서도 후보 전부 + 뽑힌 값 강조 (2026-12-01 사용자) */}
-      <AbBox measureKey={JSON.stringify(u.ability)}>
+      <p className="ab2-box">
         <AbilityRolls ability={u.ability!} />
-      </AbBox>
+      </p>
     </div>
   )
   if (props.stacked)

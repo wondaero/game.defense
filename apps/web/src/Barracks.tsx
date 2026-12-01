@@ -27,6 +27,7 @@ import {
   type StatKey,
   type TicketKind,
   type UnitInstance,
+  SHOP_PRICES,
 } from '@def/defense'
 import { AbBox, AbilityDesc, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { abilityText, unitLook } from './format.ts'
@@ -172,6 +173,10 @@ export function Barracks(props: {
     if (o?.type === 'changed') setPopup({ kind: 'changed', title: '특수능력 부여 티켓 사용', before: o.before, after: o.after, note: '특수능력이 생겼어요!', redo: { type: 'ability' } })
     else setPopup(null)
   }
+  /** 상세 창에서 바로 티켓 사기 (2026-12-01 사용자): 티켓이 없으면 버튼이 [골드로 사기] → 사면 배지 1, 한 번 더 누르면 사용. 창은 그대로 */
+  const doBuy = async (kind: TicketKind) => {
+    await send({ type: 'buy', kind })
+  }
   const devSave = async (u: UnitInstance) => {
     if (!props.api.dev) return
     const next = await props.api.dev.setUnit(u)
@@ -305,7 +310,7 @@ export function Barracks(props: {
         ))}
       </ul>
 
-      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
+      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
           }} onPromoteTarget={(to) => {
@@ -562,6 +567,8 @@ function BarracksPopup(props: {
   cfg: DefenseConfig
   units: UnitInstance[]
   tickets: Account['tickets']
+  gold: number
+  onBuy: (kind: TicketKind) => Promise<void>
   onClose: () => void
   onStat: (g: StatGrade, u: UnitInstance, keep: StatKey[]) => Promise<void>
   onAbility: (u: UnitInstance) => Promise<void>
@@ -587,6 +594,15 @@ function BarracksPopup(props: {
     case 'unit': {
       const u = props.units.find((x) => x.id === pp.unitId)
       if (!u) return null
+      // 티켓이 없으면 그 버튼은 [골드로 사기] (2026-12-01 사용자: 상점에 갔다 와서 병사를 다시 찾는 게 불편) — 사면 배지 1, 한 번 더 누르면 사용
+      const buying = (k: TicketKind) => props.tickets[k] < 1
+      const cantBuy = (k: TicketKind) => buying(k) && props.gold < SHOP_PRICES[k]
+      const buyLine = (k: TicketKind) => (
+        <span className="a-sub">
+          {props.gold < SHOP_PRICES[k] ? '골드 부족 · ' : '구매 · '}
+          <Icon name="coin" /> {SHOP_PRICES[k]}
+        </span>
+      )
       return (
         <Modal title="" onClose={onClose} sheet>
           <button className="sheet-close" aria-label="닫기" onClick={onClose}>
@@ -596,30 +612,30 @@ function BarracksPopup(props: {
           {/* 바로 쓰기 4개 (2026-11-28): 능력치 변경 보통·상급·최상급 · 특수능력 변경 — 등급 고르는 단계 없이 바로. 보통은 유지할 능력치가 없어 확인 단계 없이 바로 바뀜 (2026-11-29) */}
           <div className="ud-actions four">
             {STAT_GRADES.map((g) => (
-              <button key={g} className={`act stat grade-${g}`} disabled={props.tickets[g] < 1 || !!u.rank} onClick={() => (STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
-                {/* 문구 (2026-11-30 사용자: 더 분명하게): 윗줄 = 어떤 티켓, 아랫줄 = 무엇이 바뀌나 */}
+              <button key={g} className={`act stat grade-${g} ${buying(g) ? 'buy' : ''}`} disabled={!!u.rank || cantBuy(g)} onClick={() => (buying(g) ? void props.onBuy(g) : STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
+                {/* 문구 (2026-11-30 사용자: 더 분명하게): 윗줄 = 어떤 티켓, 아랫줄 = 무엇이 바뀌나 (티켓이 없으면 값) */}
                 <span className="a-main">
                   <Icon name={TICKET_ICON[g]} /> 능력치 · {GRADE_SHORT[g]}
                 </span>
-                <span className="a-sub">{STAT_TICKET_KEEP[g] ? `${STAT_TICKET_KEEP[g]}개 유지하고 ${STAT_KEYS.length - STAT_TICKET_KEEP[g]}개 변경` : `${STAT_KEYS.length}개 모두 변경`}</span>
+                {buying(g) && !u.rank ? buyLine(g) : <span className="a-sub">{STAT_TICKET_KEEP[g] ? `${STAT_TICKET_KEEP[g]}개 유지하고 ${STAT_KEYS.length - STAT_TICKET_KEEP[g]}개 변경` : `${STAT_KEYS.length}개 모두 변경`}</span>}
                 {props.tickets[g] > 0 && <b className="badge">{badgeText(props.tickets[g])}</b>}
               </button>
             ))}
             {/* 4번째 칸: 특수능력 있으면 "변경", 없으면 "부여" (2026-11-28). 누르면 확인 단계 없이 바로 (2026-11-29) */}
             {u.ability ? (
-              <button className="act ability" disabled={props.tickets.ability < 1} onClick={() => void props.onAbility(u)}>
+              <button className={`act ability ${buying('ability') ? 'buy' : ''}`} disabled={cantBuy('ability')} onClick={() => void (buying('ability') ? props.onBuy('ability') : props.onAbility(u))}>
                 <span className="a-main">
                   <Icon name="sparkle" /> 특수능력 변경
                 </span>
-                <span className="a-sub">무작위로 능력 변경</span>
+                {buying('ability') ? buyLine('ability') : <span className="a-sub">무작위로 능력 변경</span>}
                 {props.tickets.ability > 0 && <b className="badge">{badgeText(props.tickets.ability)}</b>}
               </button>
             ) : (
-              <button className="act grant" disabled={props.tickets.abilityGrant < 1} onClick={() => void props.onGrant(u)}>
+              <button className={`act grant ${buying('abilityGrant') ? 'buy' : ''}`} disabled={cantBuy('abilityGrant')} onClick={() => void (buying('abilityGrant') ? props.onBuy('abilityGrant') : props.onGrant(u))}>
                 <span className="a-main">
                   <Icon name="gift" /> 특수능력 부여
                 </span>
-                <span className="a-sub">무작위로 능력 부여</span>
+                {buying('abilityGrant') ? buyLine('abilityGrant') : <span className="a-sub">무작위로 능력 부여</span>}
                 {props.tickets.abilityGrant > 0 && <b className="badge">{badgeText(props.tickets.abilityGrant)}</b>}
               </button>
             )}
