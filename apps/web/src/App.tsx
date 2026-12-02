@@ -879,6 +879,7 @@ export function App() {
       if (look.tool) ids.push(look.tool)
       if (look.tool && freezes) ids.push(look.frozenBody)
     }
+    if (units.some((u) => u.ability?.kind === 'checkpoint')) ids.push('map_checkpoint')
     for (const { spec } of summary) {
       const id = monsterSprite(spec)
       ids.push(id)

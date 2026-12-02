@@ -268,6 +268,21 @@ const waterBalloon = (tier, T) => {
 const toolRect = (x, y, width, height, radius, fill) =>
   `<rect ${attrs({ x, y, width, height, rx: radius, fill, stroke: OUT, 'stroke-width': SW })}/>`
 
+// 검문 고깔. 원점은 병사가 잡는 검은 받침의 중앙이다.
+const checkpointCone = (T) =>
+  path('M-12,-3 H12 L15,3 Q15,5 12,5 H-12 Q-15,5 -15,3 Z', T('#302b34')) +
+  path('M-10,-2 L-3,-29 Q-2,-32 0,-32 Q2,-32 3,-29 L10,-2 Q0,2 -10,-2 Z', T('#f04b29')) +
+  path('M-4.7,-22 Q0,-20.5 4.7,-22 L5.9,-17.5 Q0,-15.7 -5.9,-17.5 Z', T('#fff7eb'), { 'stroke-width': 0 }) +
+  path('M-7.1,-13 Q0,-11 7.1,-13 L8.4,-8 Q0,-5.5 -8.4,-8 Z', T('#fff7eb'), { 'stroke-width': 0 })
+
+const checkpointBarrier = () =>
+  ell(0, 3, 37, 4.5, '#513c14', { 'stroke-width': 0, opacity: 0.18 }) +
+  path('M-25,-24 H25 V-14 H-25 Z', '#ed4929') +
+  path('M-23,-24 H-15 L-21,-14 H-25 V-20 Z M-7,-24 H1 L-5,-14 H-13 Z M9,-24 H17 L11,-14 H3 Z M25,-24 V-14 H19 Z', '#fff7eb', { 'stroke-width': 0 }) +
+  path('M-25,-24 H25 V-14 H-25 Z', 'none') +
+  g('translate(-24 0)', checkpointCone((color) => color)) +
+  g('translate(24 0)', checkpointCone((color) => color))
+
 const TOOLS = {
   ...Object.fromEntries(TIERS.filter((tier) => !['unit_cmd', 'unit_sup'].includes(tier.id)).map((tier) => [
     `water_${tier.id}`, { name: `물풍선 — ${tier.name}`, draw: (T) => waterBalloon(tier, T) },
@@ -357,6 +372,7 @@ const TOOLS = {
     path('M6,-18 H14', 'none', { stroke: T('#ffca28'), 'stroke-width': 2.5 }) +
     circ(10,-8,4,T('#ffca28'), { 'stroke-width': 1.5 }) },
   // 2026-12-01 spec 23: 위험 표지판 (노란 삼각형 + 느낌표) — 판 위 위험지역 칸에도 같은 표지판
+  checkpoint: { name: '교통 고깔 — 검문', draw: (T) => g('translate(2 -1)', checkpointCone(T)) },
   danger: { name: '위험 표지판 — 위험지역', draw: (T) => handle(T('#a36a40'), 'M0,7 L5,-17') + path('M6,-37 L21,-14 H-9 Z', T('#ffdb35'), { 'stroke-linejoin': 'round' }) + path('M6,-30 V-22', 'none', { 'stroke-width': 2.8 }) + circ(6,-18,1.6,OUT, { 'stroke-width': 0 }) },
   mark: { name: '과녁 깃발 — 표적', draw: (T) => handle(T('#9d6236'), 'M0,7 L6,-17') + circ(8,-25,11,T('#fff8ef')) + circ(8,-25,8,T('#e83133'), { 'stroke-width': 0 }) + circ(8,-25,5,T('#fff8ef'), { 'stroke-width': 0 }) + circ(8,-25,2.6,T('#e83133'), { 'stroke-width': 0 }) },
   pierce: { name: '레이저 총 — 관통', draw: (T) => toolRect(0,-11,7,15,2,T('#54616e')) + toolRect(-2,-20,22,12,4,T('#f1f5f8')) + toolRect(4,-16,10,4,2,T('#63d8f5')) + toolRect(20,-18,6,8,2,T('#75808b')) + circ(28,-14,3,T('#43dcf5')) },
@@ -842,8 +858,7 @@ function propLayer(p, acc) {
 }
 
 /** 별칭 (지금은 없음) */
-/** 그림이 아직 없는 소품은 비슷한 그림을 빌려 씀 — tool_checkpoint(검문, 2026-12-02)는 GPT 가 정지 표지판을 그릴 때까지 위험 표지판 */
-export const ALIASES = { tool_checkpoint: 'tool_danger' }
+export const ALIASES = {}
 
 /** 모든 개체 목록 */
 export function entities() {
@@ -860,6 +875,11 @@ export function entities() {
   // 도구 겹 그림: 몸과 같은 모션(대기·공격·얼음) — 얼음 모션에선 게임이 도구를 몸 뒤에 그림. 던지기·비행은 시트에 없음 (unitThrowTool)
   const { throw: _throw, ...TOOL_MOTIONS } = UNIT_MOTIONS
   for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: TOOL_MOTIONS, draw: (p) => toolLayer(kind, p) })
+  list.push({
+    id: 'map_checkpoint', name: '검문 가로대와 교통 고깔', kind: 'monster',
+    motions: { idle: { fps: 1, loop: false, frames: [{}] } },
+    draw: () => g('translate(48 88)', checkpointBarrier()),
+  })
   list.push({
     id: 'map_banana_peel', name: '길에 놓인 바나나 껍질', kind: 'monster',
     motions: { idle: { fps: 1, loop: false, frames: [{}] } },
