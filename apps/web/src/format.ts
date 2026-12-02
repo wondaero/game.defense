@@ -45,11 +45,12 @@ export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
   // 계급 (2026-12-01): 100점 = 사령관(예전 이름 총사령관), 사령관 3 합성 = 총사령관, 총사령관 5 합성 = 전설
   const special: 'legend' | 'supreme' | 'commander' | 'trainee' | null = u.rank ?? (t.score >= 100 ? 'commander' : t.score <= 0 ? 'trainee' : null)
   const body = special === 'legend' ? 'unit_leg' : special === 'supreme' ? 'unit_sup' : special === 'commander' ? 'unit_cmd' : `unit_t${t.tier}`
+  const balloonBody = special === 'commander' || special === 'supreme' ? 'unit_t6' : body
   return {
     // 사령관 = 선글라스 (2026-11-29) · 총사령관 = 금테 선글라스 + 망토 + 견장 · 전설 = + 빛 날개
     body,
-    frozenBody: u.ability ? `${body}_equipped_ice` : body,
-    tool: u.ability ? `tool_${u.ability.kind}` : null,
+    frozenBody: `${body}_equipped_ice`,
+    tool: u.ability ? `tool_${u.ability.kind}` : `tool_water_${balloonBody}`,
     color: t.color,
     tier: t.tier,
     tierName: t.name,
