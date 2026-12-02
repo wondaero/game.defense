@@ -1,4 +1,4 @@
-import { unitStrike, unitThrow } from '../../../scripts/sprites/sheet.mjs'
+import { unitThrow } from '../../../scripts/sprites/sheet.mjs'
 import { showAlert, showConfirm } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
@@ -592,9 +592,6 @@ export function App() {
     const anim = animRef.current
     const at = (sim.tick - 1) * (1000 / cfg.tickRate)
     // 대기에서 바로 한 프레임 준비한 뒤 타격. 배속은 시뮬레이션 시계에 맞춘다.
-    const windup = unitStrike.frameMs
-    const attackAt = at - (unitStrike.atMs - windup)
-    const launchAt = now + windup / (finaleRef.current ? 1 : live.current.speed)
     const unitPos = (id: string) => {
       const u = sim.units.find((x) => x.inst.id === id)
       return u ? { x: (u.cell.x + 0.5) * CELL_PX, y: (u.cell.y + 0.5) * CELL_PX } : null
@@ -652,16 +649,9 @@ export function App() {
             const to = { x: impact.x + ux * tf, y: impact.y + uy * tf }
             const from = { x: impact.x - ux * tb, y: impact.y - uy * tb }
             const center = impact
-            const tool = unitLook(live.current.cfg, su.inst).tool
-            if (!tool) {
-              anim.unitAttackAt.set(ev.unitId, { at: attackAt, motion: 'attack' })
-              fxRef.current.push({ kind: 'beam', born: launchAt, life: 380, from, to })
-            } else {
-              // 소품을 든 병사 (2026-12-02 사용자): 던진 소품이 슬라임에 맞는 순간, 맞은 자리에서 레이저가 양쪽으로 퍼짐.
-              // 나오는 순간과 퍼지기 시작하는 자리만 다름. 동작은 평타 쪽(hit/miss)이 던지기로 정함
-              const hand = unitStrikeOrigin(p, su.inst, sim, true)
-              fxRef.current.push({ kind: 'beam', born: throwFireAt + throwTravel(hand, impact), life: 460, from, to, center, lockMonsterId: ev.monsterId })
-            }
+            // 레이저는 던진 소품이 표적에 닿는 순간 표적 양쪽으로 퍼진다.
+            const hand = unitStrikeOrigin(p, su.inst, sim, true)
+            fxRef.current.push({ kind: 'beam', born: throwFireAt + throwTravel(hand, impact), life: 460, from, to, center, lockMonsterId: ev.monsterId })
           }
         }
         if (ev.kind === 'splash') {
@@ -707,31 +697,20 @@ export function App() {
         const crit = ev.type === 'hit' && ev.crit
         const look = unitLook(live.current.cfg, u.inst)
         const color = crit ? '#ff5252' : look.color
-        // 무지개 병사(총사령관 포함)는 평타가 무지개색 (2배 데미지는 그대로 빨강, 2026-12-01 사용자)
-        const rainbow = !crit && look.tier >= 6
         const size = crit ? 1.6 : 1
-        const throwing = !!look.tool
-        if (ev.type === 'block' && !throwing) {
-          anim.unitAttackAt.set(ev.unitId, { at: attackAt, motion: 'attack' })
-          fxRef.current.push({ kind: 'text', born: now, life: 600, to, targetMonsterId, text: '무적', color: '#ffd54f' })
-          continue
-        }
-        anim.unitAttackAt.set(ev.unitId, throwing ? { at, motion: 'throw' } : { at: attackAt, motion: 'attack' })
-        const fireAt = throwing ? throwFireAt : launchAt
-        const hand = unitStrikeOrigin(from, u.inst, sim, throwing)
-        const ranged = u.inst.range >= 2
+        const water = !u.inst.ability
+        anim.unitAttackAt.set(ev.unitId, { at, motion: 'throw' })
+        const fireAt = throwFireAt
+        const hand = unitStrikeOrigin(from, u.inst, sim, true)
+        const travel = throwTravel(hand, to)
         const d = Math.hypot(to.x - hand.x, to.y - hand.y) || 1
-        const travel = throwing ? throwTravel(hand, to) : ranged ? Math.min(200, Math.max(80, d * 0.9)) : 0
-        if (ranged || throwing) {
-          // 빗나가면 몬스터를 지나쳐 날아감
-          const end = ev.type === 'miss' ? { x: to.x + ((to.x - hand.x) / d) * 26, y: to.y + ((to.y - hand.y) / d) * 26 } : to
-          if (look.tool) {
-            fxRef.current.push({ kind: 'throw', born: fireAt, life: travel, from: hand, to: end, targetMonsterId, tool: look.tool, size: hand.size })
-          } else {
-            fxRef.current.push({ kind: 'bolt', born: fireAt, life: travel, from: hand, to: end, targetMonsterId, color, size, rainbow })
-          }
-        } else {
-          fxRef.current.push({ kind: 'slash', born: launchAt, life: 220, to, targetMonsterId, color, size, rainbow, angle: Math.atan2(to.y - from.y, to.x - from.x) })
+        // 빗나가면 슬라임을 지나 바닥에 떨어진다.
+        const end = ev.type === 'miss' ? { x: to.x + ((to.x - hand.x) / d) * 26, y: to.y + ((to.y - hand.y) / d) * 26 } : to
+        fxRef.current.push({ kind: 'throw', born: fireAt, life: travel, from: hand, to: end, targetMonsterId, tool: look.tool, size: hand.size })
+        if (water) {
+          const rainbow = ['unit_t6', 'unit_cmd', 'unit_sup'].includes(look.body)
+          const color = look.body === 'unit_leg' ? '#eef6ff' : look.color
+          fxRef.current.push({ kind: 'water', born: fireAt + travel, life: 260, to: end, targetMonsterId, color, rainbow, size: ev.type === 'miss' ? 0.72 : 1 })
         }
         if (ev.type === 'block') {
           fxRef.current.push({ kind: 'text', born: fireAt + travel, life: 600, to, targetMonsterId, text: '무적', color: '#ffd54f' })
@@ -741,7 +720,7 @@ export function App() {
           fxRef.current.push({ kind: 'text', born: fireAt + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
           continue
         }
-        fxRef.current.push({ kind: 'burst', born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
+        if (!water) fxRef.current.push({ kind: 'burst', born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
         fxRef.current.push({ kind: 'text', born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
         if (crit) anim.shakeUntil = fireAt + travel + 160
       } else if (ev.type === 'leak') {

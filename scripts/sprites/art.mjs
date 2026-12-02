@@ -250,10 +250,28 @@ const TIERS = [
 /** 특수능력 도구 (손 기준 좌표: 손 = 0,0 / 위쪽 = 음수). 오른팔과 같이 돌아감 */
 const handle = (color, d) => path(d, 'none', { 'stroke-width': 6 }) +
   path(d, 'none', { stroke: color, 'stroke-width': 3.4 })
+const waterBalloon = (tier, T) => {
+  const colors = ['#ff6a75', '#ffd65a', '#58c789', '#62b6ff', '#a37bf1']
+  const latex = tier.rainbow ? '#8a73ee' : tier.pearl ? '#eef6ff' : mix(tier.helmet, '#ffffff', 0.28)
+  const shape = 'M-1,-4 Q-8,-7 -6,-14 Q-4,-23 4,-23 Q13,-23 15,-15 Q17,-7 8,-5 Q4,-4 -1,-4Z'
+  const stripes = tier.rainbow
+    ? '<clipPath id="waterBalloonClip">' + path(shape, '#fff', { 'stroke-width': 0 }) + '</clipPath>' +
+      '<g clip-path="url(#waterBalloonClip)">' + colors.map((color, i) => `<rect x="${-10 + i * 5.5}" y="-25" width="5.6" height="24" fill="${T(color)}"/>`).join('') + '</g>'
+    : ''
+  return g('translate(-3 3)',
+    path('M2,-22 Q3,-25 1,-28 Q4,-30 8,-28 Q6,-25 7,-22Z', T(latex), { 'stroke-width': 1.8 }) +
+      (stripes || path(shape, T(latex), { 'stroke-width': 0 })) + path(shape, 'none', { 'stroke-width': 1.8 }) +
+      path('M-1,-17 Q1,-20 5,-20', 'none', { stroke: T('#ffffff'), 'stroke-width': 1.7, opacity: 0.92 }) +
+      (tier.pearl ? path('M8,-8 Q12,-11 12,-15', 'none', { stroke: T('#d5bfea'), 'stroke-width': 2 }) : ''),
+  )
+}
 const toolRect = (x, y, width, height, radius, fill) =>
   `<rect ${attrs({ x, y, width, height, rx: radius, fill, stroke: OUT, 'stroke-width': SW })}/>`
 
 const TOOLS = {
+  ...Object.fromEntries(TIERS.filter((tier) => !['unit_cmd', 'unit_sup'].includes(tier.id)).map((tier) => [
+    `water_${tier.id}`, { name: `물풍선 — ${tier.name}`, draw: (T) => waterBalloon(tier, T) },
+  ])),
   ghost: { name: '보랏빛 유리 가면 — 투명병사', draw: (T) =>
     g('rotate(-40 2 -6) translate(0 3)',
       path(

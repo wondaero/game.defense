@@ -70,7 +70,7 @@ function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: strin
 /** 화면 효과 (시간은 performance.now 밀리초) */
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw'
+  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
   /** 크기 배율 (2배 데미지는 크게) */
@@ -1198,7 +1198,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   const lite = isLite()
   for (const f of d.fx) {
     // 최적화 모드: 꾸밈 효과(팡 · 발동 고리 · 자장가 음표)는 안 그림
-    if (lite && (f.kind === 'burst' || f.kind === 'skill' || f.kind === 'notes')) continue
+    if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes')) continue
     const k = (d.now - f.born) / f.life
     if (k < 0 || k > 1) continue
     const to = f.targetMonsterId === undefined ? f.to : (impactCenters.get(f.targetMonsterId) ?? f.to)
@@ -1282,6 +1282,25 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.arc(to.x, to.y, 15 * sz, a0 + 0.3, a0 + 1.8)
       ctx.stroke()
       ctx.lineCap = 'butt'
+      ctx.lineWidth = 1
+    } else if (f.kind === 'water') {
+      const radius = (f.size ?? 1) * (4 + 13 * k)
+      ctx.strokeStyle = f.rainbow ? RAINBOW[Math.min(RAINBOW.length - 1, Math.floor(k * RAINBOW.length))]! : (f.color ?? '#aee8ff')
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.ellipse(to.x, to.y, radius, radius * 0.42, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.fillStyle = '#c8f4ff'
+      ctx.beginPath()
+      for (let i = 0; i < 6; i++) {
+        const angle = i * Math.PI / 3
+        const x = to.x + Math.cos(angle) * radius
+        const y = to.y + Math.sin(angle) * radius * 0.68 - 8 * k * (1 - k)
+        const drop = 1 + (1 - k) * (i % 2 ? 1.7 : 0.8)
+        ctx.moveTo(x + drop, y)
+        ctx.arc(x, y, drop, 0, Math.PI * 2)
+      }
+      ctx.fill()
       ctx.lineWidth = 1
     } else if (f.kind === 'burst') {
       const sz = f.size ?? 1
