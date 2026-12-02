@@ -100,7 +100,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   danger: '위험지역',
   mark: '표적',
   random: '흉내내기',
-  squareRange: '사거리 오류',
+  squareRange: '네모 사거리',
   goldSpoon: '금수저',
   ghost: '깍두기',
 }

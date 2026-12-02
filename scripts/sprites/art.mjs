@@ -306,7 +306,7 @@ const TOOLS = {
     circ(8,-31,4,'none', { stroke: T('#e1fbff'), 'stroke-width': 1.6 }) +
     circ(8,-31,1.5,T('#ffffff'), { 'stroke-width': 0 }) +
     path('M8,-43 V-40 M8,-22 V-19 M-4,-31 H-1 M17,-31 H20', 'none', { stroke: T('#ffe48c'), 'stroke-width': 1.7 }) },
-  squareRange: { name: '격자 레이더 — 사거리 오류', draw: (T) =>
+  squareRange: { name: '격자 레이더 — 네모 사거리', draw: (T) =>
     toolRect(-6,-22,24,23,3,T('#254f42')) +
     path('M2,-20 V-2 M10,-20 V-2 M-4,-14 H16 M-4,-8 H16', 'none', { stroke: T('#87d6a2'), 'stroke-width': 1 }) +
     path('M-2,-16 H14 V-4 H-2 Z', 'none', { stroke: T('#d3ffd9'), 'stroke-width': 1.7 }) +
