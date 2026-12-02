@@ -36,3 +36,11 @@ export declare function spriteBook(): {
 export declare const unitStrike: { x: number; y: number; frameMs: number; atMs: number }
 
 export declare const unitThrow: { x: number; y: number; atMs: number }
+
+export declare const unitThrowTool: {
+  hold: { x: number; y: number; angle: number }
+  frames: ({ x: number; y: number; angle: number } | null)[]
+  fps: number
+  flightAngle: number
+  fixed: string[]
+}

@@ -1,4 +1,4 @@
-import { unitStrike, unitThrow } from '../../../scripts/sprites/sheet.mjs'
+import { unitStrike, unitThrow, unitThrowTool } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
 import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, moraleBonusAt, unitStatsNow, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
@@ -35,6 +35,37 @@ export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitIns
   return { x: center.x + pose.x * size, y: center.y + UNIT_FOOT_OFFSET + pose.y * size, size }
 }
 
+
+const THROW_FIXED = new Set(unitThrowTool.fixed)
+const DEG = Math.PI / 180
+/**
+ * 소품을 손 자리 (hx, hy)(프레임 96 안 좌표) · 각도 angle(도)로 그림 — 시트의 대기 첫 프레임(오른손 자리)을 옮기고 돌려서 (2026-12-02 성능).
+ * 발밑이 (footX, footY), size = 병사 그림 크기. 옮길 것도 돌릴 것도 없으면 그냥 그림
+ */
+function drawToolAt(ctx: CanvasRenderingContext2D, tool: string, footX: number, footY: number, size: number, hx: number, hy: number, angle: number) {
+  const { hold } = unitThrowTool
+  const s = size / 96
+  const rot = THROW_FIXED.has(tool) ? 0 : angle - hold.angle
+  if (rot === 0 && hx === hold.x && hy === hold.y) {
+    drawSprite(ctx, tool, 'idle', 0, footX, footY, size)
+    return
+  }
+  ctx.save()
+  ctx.translate(footX + (hx - 48) * s, footY + (hy - 88) * s)
+  if (rot) ctx.rotate(rot * DEG)
+  drawSprite(ctx, tool, 'idle', 0, (48 - hold.x) * s, (88 - hold.y) * s, size)
+  ctx.restore()
+}
+/** 병사 손의 소품: 던지기 모션이면 프레임마다 정해진 손 자리에 (손을 떠난 프레임엔 안 그림), 아니면 시트의 그 모션 그대로 */
+function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: string, t: number, footX: number, footY: number, size: number) {
+  if (motion !== 'throw') {
+    drawSprite(ctx, tool, motion, t, footX, footY, size)
+    return
+  }
+  const fr = unitThrowTool.frames
+  const at = fr[Math.min(fr.length - 1, Math.floor((Math.max(0, t) * unitThrowTool.fps) / 1000))]
+  if (at) drawToolAt(ctx, tool, footX, footY, size, at.x, at.y, at.angle)
+}
 
 /** 화면 효과 (시간은 performance.now 밀리초) */
 export interface Fx {
@@ -950,14 +981,14 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     const size = unitDrawSize(u, levelScale)
     // 유리 가면은 빙결 중에도 얼음 앞에서 보이게 한다.
     const toolBehindIce = frozen && look.tool !== 'tool_ghost'
-    if (toolBehindIce && look.tool) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
+    if (toolBehindIce && look.tool) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size)
     const bodySprite = frozen ? look.frozenBody : look.body
     // 깍두기(spec 24): 몸만 반투명 (소품 유리 가면은 그대로, 얼었을 땐 얼음이 보이게 그대로) — 불투명도 0.6 은 GPT 시안 추천값
     const ghost = u.ability?.kind === 'ghost' && !frozen
     if (ghost) ctx.globalAlpha = GHOST_BODY_ALPHA
     const drawn = drawSprite(ctx, bodySprite, motion, t, cx, foot, size)
     if (ghost) ctx.globalAlpha = 1
-    if (!toolBehindIce && look.tool && drawn) drawSprite(ctx, look.tool, motion, t, cx, foot, size)
+    if (!toolBehindIce && look.tool && drawn) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size)
     // 그림을 준비하는 잠깐은 그냥 안 그림 (곧 나옴). 그림 자체가 없거나 1.5초 넘게 못 그리면 동그라미로 대신 (병사가 안 보이는 일 없게, 2026-11-30)
     if (!drawn && (spriteMissing(bodySprite) || spriteWaitMs(bodySprite) > 1500)) {
       ctx.fillStyle = look.color
@@ -1200,7 +1231,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.globalAlpha = 1
       ctx.translate(x, y)
       ctx.rotate((dx < 0 ? -1 : 1) * Math.PI * 2 * k)
-      drawSprite(ctx, f.tool, 'flight', 0, 0, 0, f.size ?? CELL_PX * UNIT_SCALE)
+      // 손잡이(손 자리)가 회전 중심 — 시트의 대기 그림을 그대로 씀
+      drawToolAt(ctx, f.tool, 0, 0, f.size ?? CELL_PX * UNIT_SCALE, 48, 88, unitThrowTool.flightAngle)
       ctx.restore()
     } else if (f.kind === 'shot' && f.from) {
       ctx.strokeStyle = f.color ?? '#fff'

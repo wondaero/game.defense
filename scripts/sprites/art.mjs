@@ -426,6 +426,25 @@ export const unitThrow = {
 }
 
 
+/**
+ * 던지기 모션에서 소품이 있는 자리 (2026-12-02 성능): 소품 시트에 던지기·비행 줄을 따로 그리면
+ * 소품이 손 밖(왼손·발밑)까지 움직여 시트의 잘라 낸 칸이 커지고 줄도 늘어 그림 메모리가 크게 늚 →
+ * 시트엔 안 그리고, 게임이 대기 첫 프레임(오른손 HOLD 자리)을 옮기고 돌려서 그림. 좌표는 프레임(96) 안, 각도는 도.
+ * frames[i] = 그 프레임의 손 자리·각도 (null = 손에 없음 — 날아가는 중). fixed = 손목이 돌아도 안 도는 소품(불꽃)
+ */
+export const unitThrowTool = {
+  hold: { x: HOLD.hand[0], y: HOLD.hand[1], angle: HOLD.angle },
+  frames: UNIT_MOTIONS.throw.frames.map((f) => {
+    if (f.toolHidden) return null
+    const a = f.toolArm ?? HOLD
+    return { x: a.hand[0], y: a.hand[1], angle: a.angle }
+  }),
+  fps: UNIT_MOTIONS.throw.fps,
+  /** 날아갈 때 처음 각도 */
+  flightAngle: -25,
+  fixed: Object.entries(TOOLS).filter(([, t]) => t.fixed).map(([k]) => `tool_${k}`),
+}
+
 // ── 몬스터: 슬라임 1종 + 소품(옷)으로 특성 구분 (2026-11-27 확정) ──
 // 오른쪽을 보고 그림. 소품은 겹 3개: back(몸 뒤) · face(몸 위, 눈 아래) · front(맨 앞)
 // p.phase = 걷기 프레임 번호(0~5) → 날개·망토·목도리가 흔들림
@@ -796,8 +815,9 @@ export function entities() {
     motions: { frozen: UNIT_MOTIONS.frozen },
     draw: (p) => human(t, { ...p, fx: equippedIce }),
   })
-  // 도구 겹 그림: 몸과 같은 모션(대기·공격·얼음) — 얼음 모션에선 게임이 도구를 몸 뒤에 그림
-  for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: { ...UNIT_MOTIONS, flight: { fps: 1, loop: false, frames: [{ toolArm: { hand: [48, 88], angle: -25 } }] } }, draw: (p) => toolLayer(kind, p) })
+  // 도구 겹 그림: 몸과 같은 모션(대기·공격·얼음) — 얼음 모션에선 게임이 도구를 몸 뒤에 그림. 던지기·비행은 시트에 없음 (unitThrowTool)
+  const { throw: _throw, ...TOOL_MOTIONS } = UNIT_MOTIONS
+  for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: TOOL_MOTIONS, draw: (p) => toolLayer(kind, p) })
   for (const [kind, acc] of Object.entries(MON_AB_PROPS)) {
     list.push({ id: `mab_${kind}`, name: `[슬라임 기술 소품] ${MON_AB_NAMES[kind]}`, kind: 'monster', motions: monsterMotions((i) => ({ phase: i })), draw: (p) => posed(p, propLayer(p, acc)) })
   }
