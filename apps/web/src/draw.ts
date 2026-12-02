@@ -303,6 +303,8 @@ const BLESS_SPARKLES = [
   { x: -0.92, y: -0.39, rise: 0.33 },
   { x: 0.88, y: 0.48, rise: 0.38 },
   { x: -0.32, y: 0.95, rise: 0.19 },
+  { x: 0.47, y: 0.88, rise: 0.26 },
+  { x: -0.73, y: 0.68, rise: 0.32 },
 ]
 const auraCache = new Map<string, HTMLCanvasElement>()
 onCanvasWipe(() => freeCanvasMap(auraCache))
@@ -982,10 +984,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     if (!toolBehindIce && look.tool && drawn) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size)
     if (aura && drawn && !isLite()) {
       // 둥근 빛 알갱이가 서로 다른 속도로 떠오르며 밝아졌다 옅어진다.
-      const glow = glowGlyph(AURA_COLORS[aura].ring, 6, gres)
+      const glow = glowGlyph(AURA_COLORS[aura].ring, 4, gres)
       for (let k = 0; k < BLESS_SPARKLES.length; k++) {
         const p = BLESS_SPARKLES[k]!
-        const t = (d.now / (2250 + k * 360) + k / 3 + x * 0.21 + y * 0.37) % 1
+        const t = (d.now / (2250 + k * 360) + k / BLESS_SPARKLES.length + x * 0.21 + y * 0.37) % 1
         const fade = Math.sin(t * Math.PI)
         const sx = cx + p.x * BLESS_RING_RX + p.x * t * 4 + Math.sin(t * Math.PI * 2) * 2
         const sy = foot + p.y * BLESS_RING_RY - t * CELL_PX * p.rise
