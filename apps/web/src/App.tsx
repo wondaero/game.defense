@@ -620,7 +620,7 @@ export function App() {
         if (p) fxRef.current.push({ kind: 'skill', born: now, life: 500, to: p, color: '#ffeb3b' })
         if (ev.kind === 'lullaby' && p) fxRef.current.push({ kind: 'notes', born: now, life: 2400, to: p })
         if (ev.kind === 'pierce') {
-          // 관통 레이저 (피해 판정은 엔진 pierceLine — 화면은 판 끝까지 그음)
+          // 관통 레이저 (피해 = 엔진 pierceLine: 레이저가 지나가는 길 칸 전부, 화면도 판 끝까지)
           const su = sim.units.find((x) => x.inst.id === ev.unitId)
           const line = su ? pierceLine(map, su.cell, map.path[pathIndexAt(map, ev.dist)]!) : []
           const end = line[line.length - 1]

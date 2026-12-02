@@ -340,7 +340,7 @@ export function abilityDesc(a: Ability): string {
     case 'agiCopy':
       return `${pct(a.chanceBp)} 확률로 때린 슬라임의 회피를 ${sec(AGI_COPY_MS)} 동안 내 명중률에 더함${tail}`
     case 'pierce':
-      return `${pct(a.chanceBp)} 확률로 관통: 가로·세로로 쏘면 곧게 이어진 길의 슬라임 모두, 대각선이면 그 칸의 슬라임 모두 피해 (피해 = 공격력 − 방어력, 슬라임마다 명중 판정)`
+      return `${pct(a.chanceBp)} 확률로 관통: 병사 → 맞은 슬라임 방향 레이저가 판 끝까지 양쪽으로 — 레이저가 지나가는 칸의 슬라임 모두 피해 (피해 = 공격력 − 방어력, 슬라임마다 명중 판정)`
     case 'multishot':
       return `${pct(a.chanceBp)} 확률로 멀티샷: 사거리 안 슬라임을 최대 ${a.count}마리 함께 공격 (맞힌 대상 포함, 슬라임마다 명중 판정, 피해 = 공격력 − 방어력)`
     case 'mark':

@@ -123,19 +123,21 @@ export function inRange(a: Cell, b: Cell, range: number, shape: 'diamond' | 'squ
 }
 
 /**
- * 관통 줄 (2026-11-28 spec 17): from(캐릭) → to(맞힌 칸).
- * - 가로·세로로 쏘면: to 부터 같은 방향으로 한 칸씩, 길 칸이 이어지는 동안 전부 (풀밭·판 밖에서 멈춤)
- * - 대각선·비스듬히 쏘면: 맞힌 그 한 칸만 (그 칸을 지나가는 슬라임들) — 2026-11-28 사용자 결정
+ * 관통 줄 (spec 17). from(캐릭) → to(맞힌 칸).
+ * 2026-12-02 사용자: 레이저가 지나가는 칸 전부 — 병사 칸 → 맞힌 칸 방향의 직선이 맞힌 칸 가운데를 지나 양쪽으로 판 끝까지,
+ * 그 직선에서 칸 가운데까지 거리가 반 칸 이하인 길 칸 모두 (내 쪽 · 길이 꺾인 너머 다른 길 · 대각선 줄도).
+ * 정수 계산: (외적)² × 4 ≤ |방향|². 순서는 map.path 순서.
+ * (예전 2026-11-28: 가로·세로면 맞힌 칸부터 내 반대쪽으로 곧은 길이 이어지는 동안만, 대각선이면 맞힌 칸 하나만)
  */
 export function pierceLine(map: GameMap, from: Cell, to: Cell): Cell[] {
   const dx = to.x - from.x
   const dy = to.y - from.y
   if (dx === 0 && dy === 0) return []
-  if (dx !== 0 && dy !== 0) return [{ x: to.x, y: to.y }]
-  const sx = Math.sign(dx)
-  const sy = Math.sign(dy)
-  const onPath = (x: number, y: number) => map.path.some((c) => c.x === x && c.y === y)
+  const d2 = dx * dx + dy * dy
   const out: Cell[] = []
-  for (let x = to.x, y = to.y; onPath(x, y); x += sx, y += sy) out.push({ x, y })
+  for (const c of map.path) {
+    const cr = (c.x - to.x) * dy - (c.y - to.y) * dx
+    if (cr * cr * 4 <= d2) out.push({ x: c.x, y: c.y })
+  }
   return out
 }

@@ -80,7 +80,7 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'agiCopy':
       return { main: [chance(t.agiCopy.chanceBp), ` 확률로 때린 슬라임의 회피를 ${sec(AGI_COPY_MS)}초 동안 내 명중률에 더함`], notes: cd(a.kind).map((x) => [x]) }
     case 'pierce':
-      return { main: [chance(t.pierce.chanceBp), ' 확률로 관통: 가로·세로로 쏘면 곧게 이어진 길의 슬라임 모두 피해'], notes: [['대각선이면 그 칸의 슬라임만'], ['피해 = 공격력 − 방어력'], ['슬라임마다 명중 판정'], ['길이 끊기면 멈춤']] }
+      return { main: [chance(t.pierce.chanceBp), ' 확률로 관통: 레이저가 지나가는 칸의 슬라임 모두 피해'], notes: [['병사 → 맞은 슬라임 방향으로 판 끝까지 양쪽'], ['피해 = 공격력 − 방어력'], ['슬라임마다 명중 판정']] }
     case 'multishot':
       return { main: [chance(t.multishot.chanceBp), ' 확률로 사거리 안 슬라임 최대 ', o(t.multishot.count, a.count, String, '마리'), ' 함께 공격'], notes: [['맞힌 대상 포함'], ['출구에 가까운 순'], ['슬라임마다 명중 판정'], ['피해 = 공격력 − 방어력']] }
     case 'mark':

@@ -725,7 +725,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       }
       break
     case 'pierce': {
-      // 캐릭 → 맞힌 칸 방향으로 길이 곧게 이어지는 칸들 (map.ts pierceLine)
+      // 레이저가 지나가는 길 칸 전부 (map.ts pierceLine, 2026-12-02)
       const line = new Set(pierceLine(map, u.cell, cellOfMonster(sim, target)).map((c) => c.y * 1000 + c.x))
       const st = unitStatsNow(sim, u)
       const weak = sim.tick < u.weakenedUntil
