@@ -241,8 +241,8 @@ export interface StageDef {
 }
 
 export const LAST_NORMAL_STAGE = 100
-/** 무한 탄(101~)부터 체력이 탄마다 오르는 비율 — 2026-11-30 사용자: ×1.1 (예전 +3%) */
-export const HP_GROWTH_AFTER_BP = 11_000
+/** 무한 탄(101~)부터 체력이 탄마다 오르는 비율 — 2026-12-02 사용자: ×1.025 (11-30 ×1.1 은 무한이 너무 셈, 그 전엔 +3%) */
+export const HP_GROWTH_AFTER_BP = 10_250
 /** 체력 배율 상한 (정수 범위 안전) */
 const HP_BP_CAP = 1e13
 
@@ -253,7 +253,7 @@ const HP_BP_CAP = 1e13
  * 체력이 낮게 잡혀 71탄부터 너무 쉬웠음 — 2026-11-27 수정)
  */
 export function stageHpBp(n: number): number {
-  // 표(1~100탄, npm run calibrate)에 있으면 그대로. 그 뒤(무한 탄)는 마지막 10탄 평균에서 탄마다 ×1.1
+  // 표(1~100탄, npm run calibrate)에 있으면 그대로. 그 뒤(무한 탄)는 마지막 10탄 평균에서 탄마다 × HP_GROWTH_AFTER_BP
   const last = STAGE_HP_BP.length
   if (n <= last || !last) return STAGE_HP_BP[Math.min(n, last) - 1] ?? 10_000
   const tail = STAGE_HP_BP.slice(last - 10, last - 1)
@@ -269,7 +269,7 @@ const grow = (bp: number, from: number, n: number) => {
 /**
  * 보스 탄의 **보스** 체력 배율 (2026-11-30 사용자: 보스 탄 = 평소 탄 + 보스). 잔몹은 stageHpBp, 보스만 이 값.
  * 표(BOSS_HP_BP, 10·20·…·100탄)는 npm run calibrate 가 만듦: 1~50탄은 5탄 뒤 기준 덱이 겨우 깸, 51~100탄은 무지개 덱의 35% 가 깸.
- * 무한은 마지막 보스 값에서 탄마다 ×1.1 (잔몹과 같이)
+ * 무한은 마지막 보스 값에서 탄마다 × HP_GROWTH_AFTER_BP (잔몹과 같이)
  */
 export function bossHpBp(n: number): number {
   const k = Math.floor(n / 10)

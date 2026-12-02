@@ -43,6 +43,7 @@ import {
   STAGE_HP_BP,
   stageHpBp,
   stageDefWithHp,
+  HP_GROWTH_AFTER_BP,
 } from '../src/index.ts'
 
 const unitStatsOf = (sim: WaveSim, speed: number) => unitStats(sim, unit(0, 1, 1, speed, 5)).attackSpeed
@@ -350,13 +351,13 @@ describe('진행', () => {
     expect(stageDef(30).monsters.boss!.hp).toBeLessThan(stageDefWithHp(30, stageHpBp(30)).monsters.boss!.hp)
     expect(bossHpBp(100)).toBe(BOSS_HP_BP[9])
     let b = BOSS_HP_BP[9]!
-    for (let k = 0; k < 10; k++) b = Math.floor((b * 11000) / 10000)
+    for (let k = 0; k < 10; k++) b = Math.floor((b * HP_GROWTH_AFTER_BP) / 10000)
     expect(bossHpBp(110)).toBe(b)
-    // 101탄부터(무한): 91~99탄 평균 바탕으로 탄마다 ×1.1 (정수, 2026-11-30, 보스 탄 잔몹도 같음)
+    // 101탄부터(무한): 91~99탄 평균 바탕으로 탄마다 × HP_GROWTH_AFTER_BP (정수, 2026-11-30 ×1.1 → 12-02 ×1.025, 보스 탄 잔몹도 같음)
     const tail = STAGE_HP_BP.slice(90, 99)
     const normalBase = Math.floor(tail.reduce((a, b) => a + b, 0) / tail.length)
     expect(stageHpBp(100)).toBe(STAGE_HP_BP[99])
-    expect(stageHpBp(101)).toBe(Math.floor((normalBase * 11000) / 10000))
+    expect(stageHpBp(101)).toBe(Math.floor((normalBase * HP_GROWTH_AFTER_BP) / 10000))
     expect(stageHpBp(150)).toBeGreaterThan(stageHpBp(100))
   })
 
