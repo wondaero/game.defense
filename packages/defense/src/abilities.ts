@@ -166,6 +166,9 @@ export const ROLL_TABLE = {
   /** spec 23 위험지역: 10% 고정, 1칸 고정 (원안 1/2칸 → 시뮬레이션 보고 2026-12-01 사용자 A안) */
   danger: { chanceBp: [1000] },
 } as const
+/** 가시 장애물 (2026-12-02 사용자 결정): 판 전체 최대 SPIKE_MAX 개 · 밟을 때 SPIKE_HIT_BP 확률로만 깎임 — 예전엔 상한 없이 무조건이라 가시 병사 5명이면 1~100탄 95개를 깼음 */
+export const SPIKE_MAX = 4
+export const SPIKE_HIT_BP = 8000
 /** 위험지역: 판 전체 최대 칸 수 (*임시* 2, 2026-12-01) — 여럿이 가져도 길이 위험지역으로 덮이지 않게 */
 export const DANGER_MAX = 2
 
@@ -313,7 +316,7 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 2배 데미지 (피해 = 공격력×2 − 방어력)`
     case 'obstacle':
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 ${a.count ?? 1}개 ${
-        a.obstacle === 'damage' ? `가시 장애물 (슬라임이 처음 밟을 때 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번)` : `늪 장애물 (밟으면 속도 −${pct(a.amountBp)})`
+        a.obstacle === 'damage' ? `가시 장애물 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `늪 장애물 (밟으면 속도 −${pct(a.amountBp)})`
       } · 판당 1회`
     case 'recall':
       return `${pct(a.chanceBp)} 확률로 때린 슬라임을 출발지로${tail}`

@@ -19,6 +19,8 @@ import {
   type BuffStat,
   type ObstacleKind,
   deployCount,
+  SPIKE_HIT_BP,
+  SPIKE_MAX,
 } from './abilities.ts'
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
@@ -664,6 +666,8 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       for (let c = 0; c < (proc.count ?? 1); c++) {
         const free = map.path.map((_, i) => i).filter((i) => !sim.obstacles.some((o) => o.index === i))
         if (!free.length) break
+        // 가시는 판 전체 최대 SPIKE_MAX 개 (2026-12-02, 늪은 상한 없음)
+        if (proc.obstacle === 'damage' && sim.obstacles.filter((o) => o.kind === 'damage').length >= SPIKE_MAX) break
         const index = free[sim.rng.int(free.length)]!
         sim.obstacles.push({ index, kind: proc.obstacle, amountBp: proc.amountBp, ownerId: u.inst.id })
       }
@@ -838,11 +842,13 @@ export function stepWave(sim: WaveSim) {
   sim.monsters = sim.monsters.filter((m) => m.dist < map.length)
 
   // 가시 장애물: 처음 밟는 순간 한 번만 최대 체력의 % (방어 무시). 그 몬스터는 다시 밟아도 안 깎임 (2026-11-27)
+  //   2026-12-02: 밟을 때 SPIKE_HIT_BP(80%) 확률로만 — 빗나가도 그 가시는 다시 안 굴림
   for (const m of sim.monsters) {
     const o = obstacleAt(m)
     if (o?.kind !== 'damage' || m.thornHit.includes(o.index) || inSafeZone(sim, m)) continue
     m.thornHit.push(o.index)
     if (isInvincible(sim, m)) continue
+    if (sim.rng.int(10_000) >= SPIKE_HIT_BP) continue
     const dmg = Math.max(1, applyBp(m.maxHp, o.amountBp))
     if (hurt(sim, m, dmg)) sim.events.push({ type: 'thorn', monsterId: m.id, dist: m.dist, amount: dmg })
   }

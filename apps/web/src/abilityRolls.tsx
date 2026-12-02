@@ -13,6 +13,8 @@ import {
   TEAM_LEVEL_MS,
   type Ability,
   type BuffStat,
+  SPIKE_HIT_BP,
+  SPIKE_MAX,
 } from '@def/defense'
 
 /**
@@ -43,7 +45,7 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       const amount = a.obstacle === 'damage' ? o(t.obstacle.damageBp, a.amountBp, pct, '%') : o(t.obstacle.slowBp, a.amountBp, pct, '%')
       return {
         main: [chance(t.obstacle.chanceBp), ' 확률로 길 무작위 칸에 ', o(t.obstacle.count, a.count ?? 1, String, '개'), ' ', o(t.obstacle.obstacle, a.obstacle, (k) => kindNames[k]), ' 장애물'],
-        notes: [a.obstacle === 'damage' ? ['슬라임이 처음 밟을 때 최대 체력의 ', amount] : ['밟으면 속도 −', amount], ['판당 1회']],
+        notes: a.obstacle === 'damage' ? [['슬라임이 처음 밟을 때 ', `${SPIKE_HIT_BP / 100}%`, ' 확률로 최대 체력의 ', amount], ['판 전체 최대 ', `${SPIKE_MAX}개`], ['판당 1회']] : [['밟으면 속도 −', amount], ['판당 1회']],
       }
     }
     case 'recall':
