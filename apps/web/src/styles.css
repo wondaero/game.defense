@@ -1020,6 +1020,8 @@ svg.icon { display: inline-block; vertical-align: -0.2em; flex: none; overflow: 
 /* 아래 화면 머리 (2026-11-28): 제목은 버튼과 상관없이 정가운데, 뒤로 버튼은 왼쪽 끝 */
 .settings-sub-head { position: relative; justify-content: center; min-height: 36px; }
 .settings-sub-head .back-btn { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+/* 누를 때: 모든 버튼 공통 눌림(translateY(1px))이 위치 맞춤(-50%)을 덮어써서 버튼이 반 높이만큼 아래로 튀었음 → 손가락이 버튼 밖에서 떼져 안 눌리던 것 (2026-12-02 사용자) */
+.settings-sub-head .back-btn:active:not(:disabled) { transform: translateY(calc(-50% + 1px)); }
 .settings-sub-head b { font-size: 17px; }
 
 /* 개발자: 상태 저장 목록 (2026-11-28) */
