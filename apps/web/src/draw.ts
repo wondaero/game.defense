@@ -6,7 +6,7 @@ import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
 import { drawSprite, drawSpriteTinted, motionDuration, spriteMissing, type SpriteTint, spriteWaitMs } from './sprites.ts'
-import { drawGlyph, glyphRes, textGlyph, warmText, badgeGlyph } from './glyphs.ts'
+import { drawGlyph, glyphRes, textGlyph, warmText, badgeGlyph, glowGlyph } from './glyphs.ts'
 import { drawBlackHole, drawFinishFlag, groundImage, type GroundMode } from './ground.ts'
 import type { StageTheme } from './format.ts'
 
@@ -293,83 +293,47 @@ export function prepMorale(cfg: DefenseConfig, roster: readonly UnitInstance[], 
   return b
 }
 
-/** 발밑 고리 둘레에서 올라오는 금빛. 배율마다 한 장, 최대 두 장만 보관. */
+/** 사기 충전의 발밑 고리와 빛. 그림은 색 세 가지 × 배율 두 가지까지 보관. */
 const BLESS_WIDTH = CELL_PX * 0.95
-const BLESS_HEIGHT = CELL_PX * 0.92
+const BLESS_HEIGHT = CELL_PX * 0.86
 const BLESS_FOOT_Y = BLESS_HEIGHT - CELL_PX * 0.14
 const BLESS_RING_RX = BLESS_WIDTH * 0.41
 const BLESS_RING_RY = CELL_PX * 0.095
-const BLESS_RAYS = [0.83, 0.58, 0.68, 0.53, 0.90, 0.74, 0.86, 0.64].map((height, i, rays) => {
-  const angle = Math.PI * 2 * i / rays.length
-  return {
-    x: Math.cos(angle) * BLESS_RING_RX,
-    y: Math.sin(angle) * BLESS_RING_RY,
-    height: BLESS_FOOT_Y * height,
-  }
-})
-const beamCache = new Map<string, HTMLCanvasElement>()
-onCanvasWipe(() => freeCanvasMap(beamCache))
+const BLESS_SPARKLES = [
+  { x: -0.92, y: -0.39, rise: 0.33 },
+  { x: 0.88, y: 0.48, rise: 0.38 },
+  { x: -0.32, y: 0.95, rise: 0.19 },
+]
+const auraCache = new Map<string, HTMLCanvasElement>()
+onCanvasWipe(() => freeCanvasMap(auraCache))
 
 type AuraRank = 'commander' | 'supreme' | 'legend'
 const AURA_PRIORITY = { commander: 0, supreme: 1, legend: 2 }
 const AURA_COLORS = {
   commander: {
-    glowTop: 'rgba(0,191,166,0)',
-    glowMid: 'rgba(28,220,200,0.36)',
-    glowBase: 'rgba(0,210,179,0.85)',
-    coreTop: 'rgba(153,255,242,0)',
-    coreMid: 'rgba(153,255,242,0.72)',
-    coreBase: '#e0fff8',
     fill: 'rgba(77,246,217,0.43)',
+    light: '0,207,179',
     edge: 'rgba(12,91,88,0.9)',
     ring: '#9affed',
-    frontTop: 'rgba(0,208,182,0)',
-    frontMid: 'rgba(0,208,182,0.52)',
-    frontBase: 'rgba(0,208,182,0.85)',
-    frontCoreTop: 'rgba(159,255,241,0)',
-    frontCoreMid: 'rgba(159,255,241,0.36)',
-    frontCoreBase: 'rgb(159,255,241)',
   },
   supreme: {
-    glowTop: 'rgba(150,61,255,0)',
-    glowMid: 'rgba(164,96,255,0.36)',
-    glowBase: 'rgba(155,70,247,0.85)',
-    coreTop: 'rgba(211,175,255,0)',
-    coreMid: 'rgba(216,181,255,0.72)',
-    coreBase: '#fae9ff',
     fill: 'rgba(194,136,253,0.43)',
+    light: '153,72,248',
     edge: 'rgba(78,35,122,0.9)',
     ring: '#e9bcff',
-    frontTop: 'rgba(151,69,244,0)',
-    frontMid: 'rgba(151,69,244,0.52)',
-    frontBase: 'rgba(151,69,244,0.85)',
-    frontCoreTop: 'rgba(233,198,255,0)',
-    frontCoreMid: 'rgba(233,198,255,0.36)',
-    frontCoreBase: 'rgb(233,198,255)',
   },
   legend: {
-    glowTop: 'rgba(241,105,10,0)',
-    glowMid: 'rgba(213,97,11,0.60)',
-    glowBase: 'rgba(239,109,13,0.98)',
-    coreTop: 'rgba(255,225,107,0)',
-    coreMid: 'rgba(255,189,48,0.91)',
-    coreBase: '#fff3ae',
     fill: 'rgba(242,146,24,0.58)',
+    light: '239,113,13',
     edge: 'rgba(125,49,12,1)',
     ring: '#ffca55',
-    frontTop: 'rgba(243,120,12,0)',
-    frontMid: 'rgba(243,120,12,0.52)',
-    frontBase: 'rgba(243,120,12,0.85)',
-    frontCoreTop: 'rgba(255,222,104,0)',
-    frontCoreMid: 'rgba(255,222,104,0.36)',
-    frontCoreBase: 'rgb(255,222,104)',
   },
 }
 
-function blessBeam(res: number, rank: AuraRank, front = false): HTMLCanvasElement {
+function blessAura(res: number, rank: AuraRank): HTMLCanvasElement {
   const r = Math.max(1, Math.min(4, Math.ceil(res * 2) / 2))
-  const ck = [rank, r, front].join(':')
-  const hit = beamCache.get(ck)
+  const ck = [rank, r].join(':')
+  const hit = auraCache.get(ck)
   if (hit) return hit
   const w = BLESS_WIDTH
   const h = BLESS_HEIGHT
@@ -383,69 +347,46 @@ function blessBeam(res: number, rank: AuraRank, front = false): HTMLCanvasElemen
   c.scale(r, r)
 
   const palette = AURA_COLORS[rank]
-  if (front) {
-    // 낮은 빛줄기가 고리 앞쪽에서 발끝 위로 올라온다.
-    for (const portion of [-0.69, 0, 0.69]) {
-      const x = cx + portion * BLESS_RING_RX
-      const base = foot + Math.sqrt(1 - portion * portion) * BLESS_RING_RY
-      const top = foot - CELL_PX * 0.21
-      const height = base - top
-      const glow = c.createLinearGradient(x, top, x, base)
-      glow.addColorStop(0, palette.frontTop)
-      glow.addColorStop(0.24, 'transparent')
-      glow.addColorStop(0.70, palette.frontMid)
-      glow.addColorStop(1, palette.frontBase)
-      c.fillStyle = glow
-      c.beginPath()
-      c.moveTo(x - 0.75, top)
-      c.quadraticCurveTo(x - 1.25, top + height * 0.62, x - 3.1, base)
-      c.lineTo(x + 3.1, base)
-      c.quadraticCurveTo(x + 1.25, top + height * 0.62, x + 0.75, top)
-      c.closePath()
-      c.fill()
-      const line = c.createLinearGradient(x, top, x, base)
-      line.addColorStop(0, palette.frontCoreTop)
-      line.addColorStop(0.44, palette.frontCoreMid)
-      line.addColorStop(1, palette.frontCoreBase)
-      c.fillStyle = line
-      c.fillRect(x - 0.8, top, 1.6, height)
-    }
-  } else {
-    // 고리 둘레에서 빛줄기가 수직으로 올라온다.
-    for (const ray of BLESS_RAYS) {
-      const x = cx + ray.x
-      const base = foot + ray.y
-      const top = base - ray.height
-      const glow = c.createLinearGradient(x, top, x, base)
-      glow.addColorStop(0, palette.glowTop)
-      glow.addColorStop(0.35, palette.glowMid)
-      glow.addColorStop(1, palette.glowBase)
-      c.fillStyle = glow
-      c.fillRect(x - 3.5, top, 7, ray.height)
-      const core = c.createLinearGradient(x, top, x, base)
-      core.addColorStop(0, palette.coreTop)
-      core.addColorStop(0.42, palette.coreMid)
-      core.addColorStop(1, palette.coreBase)
-      c.fillStyle = core
-      c.fillRect(x - 1.1, top, 2.2, ray.height)
-    }
+  // 고리 폭 전체를 한 색으로 채우고 위와 양옆만 서서히 흐린다.
+  const glow = c.createLinearGradient(0, 0, 0, foot)
+  glow.addColorStop(0, `rgba(${palette.light},0)`)
+  glow.addColorStop(0.24, `rgba(${palette.light},0.30)`)
+  glow.addColorStop(0.58, `rgba(${palette.light},0.69)`)
+  glow.addColorStop(1, `rgba(${palette.light},0.94)`)
+  c.fillStyle = glow
+  c.beginPath()
+  c.moveTo(cx - BLESS_RING_RX, 0)
+  c.lineTo(cx + BLESS_RING_RX, 0)
+  c.lineTo(cx + BLESS_RING_RX, foot)
+  c.ellipse(cx, foot, BLESS_RING_RX, BLESS_RING_RY, 0, 0, Math.PI)
+  c.closePath()
+  c.fill()
 
-    c.beginPath()
-    c.ellipse(cx, foot, BLESS_RING_RX, BLESS_RING_RY, 0, 0, Math.PI * 2)
-    c.fillStyle = palette.fill
-    c.fill()
-    c.strokeStyle = palette.edge
-    c.lineWidth = 3.5
-    c.stroke()
-    c.strokeStyle = palette.ring
-    c.lineWidth = 2
-    c.stroke()
-  }
-  beamCache.set(ck, cv)
-  while (beamCache.size > 12) {
-    const k = beamCache.keys().next().value as string
-    freeCanvas(beamCache.get(k)!)
-    beamCache.delete(k)
+  const sides = c.createLinearGradient(cx - BLESS_RING_RX, 0, cx + BLESS_RING_RX, 0)
+  sides.addColorStop(0, 'transparent')
+  sides.addColorStop(0.14, '#000')
+  sides.addColorStop(0.86, '#000')
+  sides.addColorStop(1, 'transparent')
+  c.globalCompositeOperation = 'destination-in'
+  c.fillStyle = sides
+  c.fillRect(0, 0, w, h)
+  c.globalCompositeOperation = 'source-over'
+
+  c.beginPath()
+  c.ellipse(cx, foot, BLESS_RING_RX, BLESS_RING_RY, 0, 0, Math.PI * 2)
+  c.fillStyle = palette.fill
+  c.fill()
+  c.strokeStyle = palette.edge
+  c.lineWidth = 3.5
+  c.stroke()
+  c.strokeStyle = palette.ring
+  c.lineWidth = 2
+  c.stroke()
+  auraCache.set(ck, cv)
+  while (auraCache.size > 6) {
+    const k = auraCache.keys().next().value as string
+    freeCanvas(auraCache.get(k)!)
+    auraCache.delete(k)
   }
   return cv
 }
@@ -969,7 +910,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     const cx = (x + 0.5) * CELL_PX
     const foot = (y + 0.5) * CELL_PX + UNIT_FOOT_OFFSET
     ctx.globalAlpha = 0.95 + 0.05 * Math.sin(d.now / 520 + x * 1.7 + y)
-    ctx.drawImage(blessBeam(d.res, aura), cx - BLESS_WIDTH / 2, foot - BLESS_FOOT_Y, BLESS_WIDTH, BLESS_HEIGHT)
+    ctx.drawImage(blessAura(d.res, aura), cx - BLESS_WIDTH / 2, foot - BLESS_FOOT_Y, BLESS_WIDTH, BLESS_HEIGHT)
   }
   ctx.globalAlpha = 1
   let bi = 0
@@ -978,27 +919,6 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     const cy = (y + 0.5) * CELL_PX
     const look = unitLook(cfg, u)
     const aura = blessed[bi++]
-    if (aura) {
-      if (!isLite()) {
-        // 발밑 고리에서 빛줄기를 따라 반짝이가 올라오며 사라짐
-        for (let k = 0; k < 2; k++) {
-          const t = ((d.now / 2100 + k / 2 + (x * 0.37 + y * 0.61)) % 1 + 1) % 1
-          const ray = BLESS_RAYS[k * 4]!
-          const sx = cx + ray.x
-          const sy = cy + UNIT_FOOT_OFFSET + ray.y - t * ray.height
-          const a = Math.sin(t * Math.PI)
-          const rr = 1.0 + 1.2 * a
-          ctx.fillStyle = `rgba(255,248,200,${0.95 * a})`
-          ctx.beginPath()
-          ctx.moveTo(sx, sy - rr * 2)
-          ctx.lineTo(sx + rr * 0.6, sy)
-          ctx.lineTo(sx, sy + rr * 2)
-          ctx.lineTo(sx - rr * 0.6, sy)
-          ctx.closePath()
-          ctx.fill()
-        }
-      }
-    }
     const frozen = !!(su && d.sim && d.sim.tick < su.frozenUntil)
     const weakened = !!(su && d.sim && d.sim.tick < su.weakenedUntil)
     const sealed = !!(su && d.sim && d.sim.tick < su.sealedUntil)
@@ -1060,7 +980,20 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     const drawn = drawSprite(ctx, bodySprite, motion, t, cx, foot, size)
     if (ghost) ctx.globalAlpha = 1
     if (!toolBehindIce && look.tool && drawn) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size)
-    if (aura && drawn) ctx.drawImage(blessBeam(d.res, aura, true), cx - BLESS_WIDTH / 2, foot - BLESS_FOOT_Y, BLESS_WIDTH, BLESS_HEIGHT)
+    if (aura && drawn && !isLite()) {
+      // 둥근 빛 알갱이가 서로 다른 속도로 떠오르며 밝아졌다 옅어진다.
+      const glow = glowGlyph(AURA_COLORS[aura].ring, 6, gres)
+      for (let k = 0; k < BLESS_SPARKLES.length; k++) {
+        const p = BLESS_SPARKLES[k]!
+        const t = (d.now / (2250 + k * 360) + k / 3 + x * 0.21 + y * 0.37) % 1
+        const fade = Math.sin(t * Math.PI)
+        const sx = cx + p.x * BLESS_RING_RX + p.x * t * 4 + Math.sin(t * Math.PI * 2) * 2
+        const sy = foot + p.y * BLESS_RING_RY - t * CELL_PX * p.rise
+        ctx.globalAlpha = fade * 0.92
+        drawGlyph(ctx, glow, sx, sy, (k === 2 ? 0.56 : 0.79) + fade * 0.25)
+      }
+      ctx.globalAlpha = 1
+    }
     // 그림을 준비하는 잠깐은 그냥 안 그림 (곧 나옴). 그림 자체가 없거나 1.5초 넘게 못 그리면 동그라미로 대신 (병사가 안 보이는 일 없게, 2026-11-30)
     if (!drawn && (spriteMissing(bodySprite) || spriteWaitMs(bodySprite) > 1500)) {
       ctx.fillStyle = look.color
