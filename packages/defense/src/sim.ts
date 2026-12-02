@@ -21,6 +21,11 @@ import {
   deployCount,
   SPIKE_HIT_BP,
   SPIKE_MAX,
+  SWAMP_HIT_BP,
+  SWAMP_MAX,
+  CHECKPOINT_HIT_BP,
+  CHECKPOINT_MAX,
+  CHECKPOINT_MS,
 } from './abilities.ts'
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
@@ -81,6 +86,13 @@ export interface Monster {
   poisonDmg: number
   /** 이미 밟은 가시 장애물 (길 칸 번호) — 가시는 몬스터마다 한 번만 */
   thornHit: number[]
+  /** 늪 칸마다 들어갈 때 굴린 결과 (길 칸 번호): 걸림 / 빗나감 */
+  swampCaught: number[]
+  swampMissed: number[]
+  /** 이미 지난 검문 표지판 (길 칸 번호) — 표지판마다 한 번 (spec 25) */
+  checkpointHit: number[]
+  /** 검문에 걸려 능력치(방어·민첩·속도) 절반인 끝 틱 */
+  checkedUntil: number
   /** 최면: 아직 뒤로 가야 할 거리 (0 = 앞으로 감) */
   hypnoLeft: number
   /** 최면에 걸린 적 있음 (몬스터당 한 번) */
@@ -125,6 +137,7 @@ export interface SimUnit {
   obstacleUsed: boolean
   /** 위험지역을 이미 놓았나 (판당 1회) */
   dangerUsed: boolean
+  checkpointUsed: boolean
   /** 이 틱까지 얼어서 공격 못 함 */
   frozenUntil: number
   /** 이 틱까지 봉인 — 특수능력 발동 안 됨, 강화 효과 꺼짐 (몬스터 "봉인") */
@@ -156,6 +169,8 @@ export type SimEvent =
   | { type: 'miss'; unitId: string; monsterId: number; dist: number }
   | { type: 'proc'; unitId: string; kind: AbilityKind; monsterId: number; dist: number; via?: AbilityKind }
   | { type: 'thorn'; monsterId: number; dist: number; amount: number }
+  /** 검문에 걸림 (spec 25) */
+  | { type: 'checkpoint'; monsterId: number; dist: number }
   | { type: 'poison'; monsterId: number; dist: number; amount: number }
   | { type: 'kill'; monsterId: number; monsterType: MonsterId; dist: number }
   | { type: 'leak'; monsterId: number; lives: number }
@@ -187,6 +202,8 @@ export interface WaveSim {
   obstacles: Obstacle[]
   /** 위험지역 칸 (길 칸 번호, spec 23) — 그 칸 슬라임은 모든 병사 공격이 무조건 명중. 최대 DANGER_MAX */
   dangers: number[]
+  /** 검문 표지판 (길 칸 번호, spec 25) */
+  checkpoints: number[]
   /** 차원이동 통로: 길 칸 번호 from 에 닿으면 to 칸 가운데로 (판이 끝날 때까지) */
   portals: { from: number; to: number }[]
   /** 바나나 껍질이 놓인 길 칸 (판 끝까지) */
@@ -252,7 +269,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, obstacleUsed: false, dangerUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, obstacleUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   return {
     cfg,
@@ -267,6 +284,7 @@ export function createWave(
     units,
     obstacles: [],
     dangers: [],
+    checkpoints: [],
     portals: [],
     bananas: [],
     safeZones: [],
@@ -330,7 +348,11 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
 }
 
 /** 지금 방어력 (단단해지기 반영) */
-export const monsterArmor = (sim: WaveSim, m: Monster) => m.spec.armor + (sim.tick < m.armorUpUntil ? m.spec.armorUpAmount : 0)
+export const monsterArmor = (sim: WaveSim, m: Monster) => {
+  const a = m.spec.armor + (sim.tick < m.armorUpUntil ? m.spec.armorUpAmount : 0)
+  // 검문에 걸린 동안 절반 (spec 25)
+  return sim.tick < m.checkedUntil ? Math.floor(a / 2) : a
+}
 
 /**
  * 민첩 대결 (basis point): 내 민첩 ÷ (내 민첩 + 상대 민첩).
@@ -348,7 +370,10 @@ export const inSafeZone = (sim: WaveSim, m: Monster) => sim.safeZones.length > 0
 export const inDanger = (sim: WaveSim, m: Monster) => sim.dangers.length > 0 && sim.dangers.includes(pathIndexAt(sim.map, m.dist))
 
 /** 지금 몬스터 민첩 (민첩 빼앗기 반영). 명중·몬스터 기술 피하기·저항 모두 이 값 */
-export const monsterAgility = (sim: WaveSim, m: Monster) => m.spec.agility + (sim.tick < m.stolenUntil ? m.stolenAgi : 0)
+export const monsterAgility = (sim: WaveSim, m: Monster) => {
+  const g = m.spec.agility + (sim.tick < m.stolenUntil ? m.stolenAgi : 0)
+  return sim.tick < m.checkedUntil ? Math.floor(g / 2) : g
+}
 
 /**
  * 몬스터 체력 깎기 (방어 계산 끝난 값). 흡수 중이면 체력으로 (최대 체력까지).
@@ -416,6 +441,10 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
     invincibleUntil: 0,
     poisonDmg: 0,
     thornHit: [],
+    swampCaught: [],
+    swampMissed: [],
+    checkpointHit: [],
+    checkedUntil: 0,
     hypnoLeft: 0,
     hypnotized: false,
     iceUntil: 0,
@@ -618,6 +647,7 @@ function rollProc(sim: WaveSim, u: SimUnit): boolean {
   if (!a || sim.tick < u.abilityReadyAt || sim.tick < u.sealedUntil || a.chanceBp <= 0) return false
   if (a.kind === 'obstacle' && u.obstacleUsed) return false
   if (a.kind === 'danger' && (u.dangerUsed || sim.dangers.length >= DANGER_MAX)) return false
+  if (a.kind === 'checkpoint' && (u.checkpointUsed || sim.checkpoints.length >= CHECKPOINT_MAX)) return false
   // 표적: 찍어 둔 슬라임이 살아 있는 동안은 다시 안 걸림
   if (a.kind === 'mark' && u.markId && sim.monsters.some((m) => m.id === u.markId && m.hp > 0)) return false
   // 시험용 확률 100% 여도 난수는 똑같이 한 번 씀 (켜고 끄는 것 말고는 결과 흐름이 같게)
@@ -666,8 +696,10 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       for (let c = 0; c < (proc.count ?? 1); c++) {
         const free = map.path.map((_, i) => i).filter((i) => !sim.obstacles.some((o) => o.index === i))
         if (!free.length) break
-        // 가시는 판 전체 최대 SPIKE_MAX 개 (2026-12-02, 늪은 상한 없음)
+        // 가시는 판 전체 최대 SPIKE_MAX 개 (2026-12-02)
         if (proc.obstacle === 'damage' && sim.obstacles.filter((o) => o.kind === 'damage').length >= SPIKE_MAX) break
+        // 늪도 판 전체 최대 SWAMP_MAX 개 (2026-12-02 사용자)
+        if (proc.obstacle === 'slow' && sim.obstacles.filter((o) => o.kind === 'slow').length >= SWAMP_MAX) break
         const index = free[sim.rng.int(free.length)]!
         sim.obstacles.push({ index, kind: proc.obstacle, amountBp: proc.amountBp, ownerId: u.inst.id })
       }
@@ -680,6 +712,17 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       for (let i = 1; i < map.path.length - 1; i++) if (!sim.dangers.includes(i)) free.push(i)
       if (free.length && sim.dangers.length < DANGER_MAX) sim.dangers.push(free[sim.rng.int(free.length)]!)
       u.dangerUsed = true
+      break
+    }
+    case 'checkpoint': {
+      // 검문 (spec 25): 길 무작위 빈칸 count 개 (출발·도착 칸 제외, 표지판끼리만 안 겹침), 판 전체 최대 CHECKPOINT_MAX
+      for (let c = 0; c < proc.count && sim.checkpoints.length < CHECKPOINT_MAX; c++) {
+        const free: number[] = []
+        for (let i = 1; i < map.path.length - 1; i++) if (!sim.checkpoints.includes(i)) free.push(i)
+        if (!free.length) break
+        sim.checkpoints.push(free[sim.rng.int(free.length)]!)
+      }
+      u.checkpointUsed = true
       break
     }
     case 'allAttack':
@@ -799,11 +842,18 @@ export function stepWave(sim: WaveSim) {
     m.prevDist = m.dist
     if (sim.tick < m.stunnedUntil || sim.tick < m.sleepUntil) continue
     const o = obstacleAt(m)
-    const slow = o?.kind === 'slow' ? o.amountBp : 0
+    // 늪: 그 늪 칸에 처음 들어갈 때 SWAMP_HIT_BP 확률로 굴려, 걸리면 그 칸에 있는 동안 느림 (2026-12-02 사용자 — 예전엔 무조건)
+    if (o?.kind === 'slow' && !m.swampCaught.includes(o.index) && !m.swampMissed.includes(o.index)) {
+      if (sim.rng.int(BP) < SWAMP_HIT_BP) m.swampCaught.push(o.index)
+      else m.swampMissed.push(o.index)
+    }
+    const slow = o?.kind === 'slow' && m.swampCaught.includes(o.index) ? o.amountBp : 0
     const base = sim.tick < m.sirenUntil ? m.speed * SIREN_SPEED_MUL : sim.tick < m.hasteUntil ? m.speed * 2 : m.speed
     // 바나나: 밟은 뒤 3칸 동안 1.5배 (질주·사이렌과 곱함)
     const speed = m.bananaLeft > 0 ? applyBp(base, BANANA_SPEED_BP) : base
-    const step = Math.max(1, speed - applyBp(speed, slow))
+    const step0 = Math.max(1, speed - applyBp(speed, slow))
+    // 검문에 걸린 동안 속도 절반 (spec 25 — 멈춤과 같은 시간이라 지금은 멈춘 뒤엔 안 남지만, 시간을 따로 바꿀 때를 위해)
+    const step = sim.tick < m.checkedUntil ? Math.max(1, Math.floor(step0 / 2)) : step0
     if (m.hypnoLeft > 0) {
       // 최면: 뒤로 걸어감 → 다 가면 다시 앞으로
       const back = Math.min(step, m.hypnoLeft, m.dist)
@@ -851,6 +901,21 @@ export function stepWave(sim: WaveSim) {
     if (sim.rng.int(10_000) >= SPIKE_HIT_BP) continue
     const dmg = Math.max(1, applyBp(m.maxHp, o.amountBp))
     if (hurt(sim, m, dmg)) sim.events.push({ type: 'thorn', monsterId: m.id, dist: m.dist, amount: dmg })
+  }
+
+  // 검문 (spec 25): 표지판 칸을 처음 지나는 슬라임마다 CHECKPOINT_HIT_BP 확률로 CHECKPOINT_MS 멈춤 + 그동안 방어·민첩·속도 절반.
+  //   보스도 걸림 · 민첩 저항 없음(구조물) · 무적·안전공간이면 안 걸림. 빗나가도 그 표지판은 다시 안 굴림
+  if (sim.checkpoints.length) {
+    for (const m of sim.monsters) {
+      const i = pathIndexAt(map, m.dist)
+      if (!sim.checkpoints.includes(i) || m.checkpointHit.includes(i) || inSafeZone(sim, m)) continue
+      m.checkpointHit.push(i)
+      if (isInvincible(sim, m) || sim.rng.int(BP) >= CHECKPOINT_HIT_BP) continue
+      const until = sim.tick + msToTicks(cfg, CHECKPOINT_MS)
+      m.stunnedUntil = Math.max(m.stunnedUntil, until)
+      m.checkedUntil = until
+      sim.events.push({ type: 'checkpoint', monsterId: m.id, dist: m.dist })
+    }
   }
 
   // 1초마다: 맹독 (방어 무시, 무적이면 안 들어감)

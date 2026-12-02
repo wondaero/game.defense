@@ -15,6 +15,11 @@ import {
   type BuffStat,
   SPIKE_HIT_BP,
   SPIKE_MAX,
+  SWAMP_HIT_BP,
+  SWAMP_MAX,
+  CHECKPOINT_HIT_BP,
+  CHECKPOINT_MAX,
+  CHECKPOINT_MS,
 } from '@def/defense'
 
 /**
@@ -45,7 +50,7 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       const amount = a.obstacle === 'damage' ? o(t.obstacle.damageBp, a.amountBp, pct, '%') : o(t.obstacle.slowBp, a.amountBp, pct, '%')
       return {
         main: [chance(t.obstacle.chanceBp), ' 확률로 길 무작위 칸에 ', o(t.obstacle.count, a.count ?? 1, String, '개'), ' ', o(t.obstacle.obstacle, a.obstacle, (k) => kindNames[k]), ' 장애물'],
-        notes: a.obstacle === 'damage' ? [['슬라임이 처음 밟을 때 ', `${SPIKE_HIT_BP / 100}%`, ' 확률로 최대 체력의 ', amount], ['판 전체 최대 ', `${SPIKE_MAX}개`], ['판당 1회']] : [['밟으면 속도 −', amount], ['판당 1회']],
+        notes: a.obstacle === 'damage' ? [['슬라임이 처음 밟을 때 ', `${SPIKE_HIT_BP / 100}%`, ' 확률로 최대 체력의 ', amount], ['판 전체 최대 ', `${SPIKE_MAX}개`], ['판당 1회']] : [['늪에 들어갈 때 ', `${SWAMP_HIT_BP / 100}%`, ' 확률로 밟는 동안 속도 −', amount], ['판 전체 최대 ', `${SWAMP_MAX}개`], ['판당 1회']],
       }
     }
     case 'recall':
@@ -89,6 +94,11 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       return { main: [chance(t.mark.chanceBp), ' 확률로 때린 슬라임에 표적: 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격'], notes: [['표적이 있는 동안 다시 안 걸림']] }
     case 'danger':
       return { main: [chance(t.danger.chanceBp), ' 확률로 길 무작위 빈칸에 위험지역 1칸: 그 칸의 슬라임은 모든 병사의 공격이 무조건 명중'], notes: [['판 끝까지'], ['판당 1회'], [`판 전체 최대 ${DANGER_MAX}칸`], ['특수능력 저항은 그대로']] }
+    case 'checkpoint':
+      return {
+        main: [chance(t.checkpoint.chanceBp), ' 확률로 길 무작위 빈칸에 검문 표지판 ', o(t.checkpoint.count, a.count, String, '개'), `: 지나가는 슬라임마다 ${CHECKPOINT_HIT_BP / 100}% 확률로 ${CHECKPOINT_MS / 1000}초 멈추고 그동안 방어·민첩·속도 절반`],
+        notes: [['판당 1회'], [`판 전체 최대 ${CHECKPOINT_MAX}개`], ['보스도 걸림']],
+      }
     case 'random':
       return { main: [chance(t.random.chanceBp), ' 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나'], notes: [['나온 능력은 가장 낮은 수치'], ['쿨타임 없는 능력만']] }
   }
@@ -168,6 +178,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: 0, mulBp: t.goldSpoon.mulBp[0] }
     case 'multishot':
       return { kind, chanceBp: t.multishot.chanceBp[0], count: t.multishot.count[0] }
+    case 'checkpoint':
+      return { kind, chanceBp: t.checkpoint.chanceBp[0], count: t.checkpoint.count[0] }
     default:
       return { kind, chanceBp: (t[kind] as { chanceBp: readonly number[] }).chanceBp[0]! } as Ability
   }

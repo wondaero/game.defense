@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -75,8 +75,13 @@ export type Ability =
    * 다른 효과 없음, 공격력 그대로(×1), 계급 병사도 가능. 배치 칸은 그대로 필요
    */
   | { kind: 'ghost'; chanceBp: 0 }
+  /**
+   * 검문 (2026-12-02 spec 25, 사용자 결정): 공격할 때 확률로 길 무작위 빈칸에 검문 표지판 count(1/2)개 — 병사당 판에 1번, 판 전체 최대 CHECKPOINT_MAX 개.
+   * 표지판을 처음 지나는 슬라임마다 CHECKPOINT_HIT_BP 확률로 CHECKPOINT_MS 동안 멈춤 + 체력 뺀 능력치(방어·민첩·속도) 절반. 보스도 걸림, 민첩 저항 없음(구조물)
+   */
+  | { kind: 'checkpoint'; chanceBp: number; count: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -103,6 +108,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   squareRange: '네모 사거리',
   goldSpoon: '금수저',
   ghost: '깍두기',
+  checkpoint: '검문',
 }
 
 /** 쿨타임 (0 = 없음). 장애물은 판당 1회라 따로 */
@@ -131,6 +137,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   squareRange: 0,
   goldSpoon: 0,
   ghost: 0,
+  checkpoint: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -165,10 +172,19 @@ export const ROLL_TABLE = {
   goldSpoon: { mulBp: [12_000, 13_000, 14_000, 15_000] },
   /** spec 23 위험지역: 10% 고정, 1칸 고정 (원안 1/2칸 → 시뮬레이션 보고 2026-12-01 사용자 A안) */
   danger: { chanceBp: [1000] },
+  /** spec 25 검문: 10% 고정(장애물처럼), 표지판 1/2개 */
+  checkpoint: { chanceBp: [1000], count: [1, 2] },
 } as const
+/** 검문 (2026-12-02 spec 25): 판 전체 최대 표지판 수 · 지나갈 때 걸릴 확률 · 멈춤(과 능력치 절반) 시간 */
+export const CHECKPOINT_MAX = 2
+export const CHECKPOINT_HIT_BP = 8000
+export const CHECKPOINT_MS = 1000
 /** 가시 장애물 (2026-12-02 사용자 결정): 판 전체 최대 SPIKE_MAX 개 · 밟을 때 SPIKE_HIT_BP 확률로만 깎임 — 예전엔 상한 없이 무조건이라 가시 병사 5명이면 1~100탄 95개를 깼음 */
 export const SPIKE_MAX = 4
 export const SPIKE_HIT_BP = 8000
+/** 늪 장애물 (2026-12-02 사용자: 가시처럼) — 판 전체 최대 SWAMP_MAX 개 · 슬라임이 늪에 들어갈 때 SWAMP_HIT_BP 확률로만 느려짐 */
+export const SWAMP_MAX = 4
+export const SWAMP_HIT_BP = 8000
 /** 위험지역: 판 전체 최대 칸 수 (*임시* 2, 2026-12-01) — 여럿이 가져도 길이 위험지역으로 덮이지 않게 */
 export const DANGER_MAX = 2
 
@@ -289,6 +305,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: 0, mulBp: pick(rng, t.goldSpoon.mulBp) }
     case 'ghost':
       return { kind, chanceBp: 0 }
+    case 'checkpoint':
+      return { kind, chanceBp: pick(rng, t.checkpoint.chanceBp), count: pick(rng, t.checkpoint.count) }
   }
 }
 
@@ -316,7 +334,7 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 2배 데미지 (피해 = 공격력×2 − 방어력)`
     case 'obstacle':
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 ${a.count ?? 1}개 ${
-        a.obstacle === 'damage' ? `가시 장애물 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `늪 장애물 (밟으면 속도 −${pct(a.amountBp)})`
+        a.obstacle === 'damage' ? `가시 장애물 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `늪 장애물 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 밟는 동안 속도 −${pct(a.amountBp)}, 판 전체 최대 ${SWAMP_MAX}개)`
       } · 판당 1회`
     case 'recall':
       return `${pct(a.chanceBp)} 확률로 때린 슬라임을 출발지로${tail}`
@@ -356,6 +374,8 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 길 무작위 빈칸에 위험지역 1칸: 판 끝까지 그 칸의 슬라임은 모든 병사의 공격이 무조건 명중 (판당 1회, 판 전체 최대 ${DANGER_MAX}칸)`
     case 'goldSpoon':
       return `전투 효과 없음. 출전해서 탄을 깨면 탄 골드 × ${a.mulBp / 10000} (금수저가 여럿이면 가장 높은 것 하나)`
+    case 'checkpoint':
+      return `${pct(a.chanceBp)} 확률로 길 무작위 빈칸에 검문 표지판 ${a.count}개: 지나가는 슬라임마다 ${pct(CHECKPOINT_HIT_BP)} 확률로 ${sec(CHECKPOINT_MS)} 멈추고 그동안 방어·민첩·속도 절반 (판당 1회, 판 전체 최대 ${CHECKPOINT_MAX}개, 보스도)`
     case 'ghost':
       return `출전 인원에 세지 않아요 (한 명 더 출전, 깍두기가 여럿이면 한 명만). 다른 효과 없음`
   }

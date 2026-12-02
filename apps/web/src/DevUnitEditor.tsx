@@ -55,6 +55,8 @@ function fieldsOf(kind: AbilityKind, a: Ability): Field[] {
       return [{ label: '배율', key: 'mulBp', opts: t.goldSpoon!.mulBp!, fmt: (v) => `×${Number(v) / 10000}` }]
     case 'multishot':
       return [...chance('multishot'), { label: '마릿수', key: 'count', opts: t.multishot!.count!, fmt: (v) => `${v}마리` }]
+    case 'checkpoint':
+      return [...chance('checkpoint'), { label: '표지판', key: 'count', opts: t.checkpoint!.count!, fmt: (v) => `${v}개` }]
     default:
       return chance(kind)
   }

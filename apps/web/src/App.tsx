@@ -666,6 +666,11 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: `${ev.amount}`, color: '#ce93d8' })
         continue
       }
+      // 검문에 걸림 (spec 25): 머리 위에 "검문!"
+      if (ev.type === 'checkpoint') {
+        fxRef.current.push({ kind: 'text', born: now, life: 700, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '검문!', color: '#ef5350' })
+        continue
+      }
       if (ev.type === 'thorn') {
         fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: `${ev.amount}`, color: '#ef9a9a' })
         continue

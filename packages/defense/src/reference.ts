@@ -119,6 +119,8 @@ export function topAbilityOf(kind: Ability['kind']): Ability {
       return { kind, chanceBp: 0, mulBp: max(t.goldSpoon.mulBp) }
     case 'ghost':
       return { kind, chanceBp: 0 }
+    case 'checkpoint':
+      return { kind, chanceBp: max(t.checkpoint.chanceBp), count: max(t.checkpoint.count) }
     case 'multishot':
       return { kind, chanceBp: max(t.multishot.chanceBp), count: max(t.multishot.count) }
     default:

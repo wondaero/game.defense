@@ -842,7 +842,8 @@ function propLayer(p, acc) {
 }
 
 /** 별칭 (지금은 없음) */
-export const ALIASES = {}
+/** 그림이 아직 없는 소품은 비슷한 그림을 빌려 씀 — tool_checkpoint(검문, 2026-12-02)는 GPT 가 정지 표지판을 그릴 때까지 위험 표지판 */
+export const ALIASES = { tool_checkpoint: 'tool_danger' }
 
 /** 모든 개체 목록 */
 export function entities() {

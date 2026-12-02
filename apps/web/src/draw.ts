@@ -821,6 +821,35 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     ctx.lineCap = 'butt'
     ctx.lineJoin = 'miter'
   }
+  // 검문 (2026-12-02 spec 25): 칸 가운데 위쪽에 기둥 + 빨간 팔각 표지판(흰 가로줄). 그림은 임시 — GPT 가 다듬을 자리
+  for (const ci of d.sim?.checkpoints ?? []) {
+    const c = map.path[ci]!
+    const sx = (c.x + 0.5) * CELL_PX
+    const sy = (c.y + 0.4) * CELL_PX
+    const r = CELL_PX * 0.2
+    ctx.strokeStyle = '#5d4037'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(sx, sy)
+    ctx.lineTo(sx, sy + r * 1.9)
+    ctx.stroke()
+    ctx.fillStyle = '#e53935'
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    for (let k = 0; k < 8; k++) {
+      const ang = Math.PI / 8 + (k * Math.PI) / 4
+      const px = sx + Math.cos(ang) * r
+      const py = sy + Math.sin(ang) * r
+      if (k) ctx.lineTo(px, py)
+      else ctx.moveTo(px, py)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(sx - r * 0.55, sy - r * 0.14, r * 1.1, r * 0.28)
+  }
   ctx.lineWidth = 1
 
   // 바나나 껍질은 길 위에 놓이는 정적 스프라이트로 그림.
