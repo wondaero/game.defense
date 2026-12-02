@@ -16,8 +16,6 @@ export interface Glyph {
 /** 들고 있을 최대 개수. 넘으면 오래전에 만든 것부터 1/4 을 버림 (작은 캔버스라 다 합쳐 몇 MB) */
 const MAX_GLYPHS = 400
 const cache = new Map<string, Glyph>()
-// 캔버스가 통째로 지워지면 글자 그림도 다시 (2026-11-30)
-onCanvasWipe(() => cache.clear())
 let measureCtx: CanvasRenderingContext2D | null = null
 
 /** 모두 버림 */
@@ -25,6 +23,8 @@ function clearGlyphs() {
   for (const g of cache.values()) freeCanvas(g.cv)
   cache.clear()
 }
+// 캔버스가 통째로 지워지면 글자 그림도 다시 (2026-11-30). 버릴 때 freeCanvas 도 (2026-12-02: 예전엔 목록만 비워 캔버스 메모리를 안 돌려줌)
+onCanvasWipe(clearGlyphs)
 // 글꼴(Pretendard 조각)이 늦게 받아지면 그 전에 만든 글자 그림은 대체 글꼴로 굳어 있음 → 글꼴을 다 받으면 버리고 다시 만듦
 document.fonts?.addEventListener?.('loadingdone', clearGlyphs)
 

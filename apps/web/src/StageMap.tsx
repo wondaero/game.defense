@@ -174,25 +174,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const left = nodeX(topPos) > 0
           return (
             <div key={c} className={`chapter ${chapterTheme(c)}`} style={{ top, height: bottom - top }}>
-              {/* 얼음 맵: 눈송이가 천천히 내림 (2026-11-28, CSS 애니메이션 · 위치·속도는 매번 같게) */}
-              {chapterTheme(c) === 'ice' && (
-                <span className="snow" aria-hidden>
-                  {Array.from({ length: 14 }, (_, k) => (
-                    <i
-                      key={k}
-                      style={{
-                        left: `${4 + rand(c * 31 + k) * 92}%`,
-                        animationDuration: `${5 + rand(c * 17 + k + 5) * 5}s`,
-                        animationDelay: `${-rand(c * 13 + k + 9) * 10}s`,
-                        fontSize: `${9 + Math.floor(rand(c * 7 + k + 3) * 9)}px`,
-                        ['--sway' as string]: `${(rand(c * 5 + k) - 0.5) * 40}px`,
-                      }}
-                    >
-                      {k % 3 === 0 ? '❄' : '•'}
-                    </i>
-                  ))}
-                </span>
-              )}
+              {/* (얼음 맵 눈송이는 2026-12-02 뺌: 설원 디자인 뒤로 CSS 에서 늘 숨겨져 있어 DOM 만 182개 남아 있었음) */}
               {/* 우주 맵 (2026-11-30): 정적인 배경 별 사이로 큰 별 세 개가 반짝 (보일 때만, opacity·transform 만) */}
               {chapterTheme(c) === 'space' && (
                 <span

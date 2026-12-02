@@ -865,12 +865,16 @@ export function App() {
    */
   const spriteIdsFor = (st: StageDef, units: readonly UnitInstance[]) => {
     const ids: string[] = []
+    const summary = stageSummary(st)
+    // 얼음 그림은 병사를 얼리는 슬라임(freeze)이 나오는 탄에서만 (2026-12-02 성능: 물풍선 이후 모든 병사가 소품을 들어서 막사 전원의 얼음 그림까지 준비하느라 배치 화면 그림 메모리 43 → 54MB)
+    const freezes = summary.some(({ spec }) => spec.abilities.includes('freeze'))
     for (const u of units) {
       const look = unitLook(cfg, u)
       ids.push(look.body)
-      if (look.tool) ids.push(look.tool, look.frozenBody)
+      if (look.tool) ids.push(look.tool)
+      if (look.tool && freezes) ids.push(look.frozenBody)
     }
-    for (const { spec } of stageSummary(st)) {
+    for (const { spec } of summary) {
       const id = monsterSprite(spec)
       ids.push(id)
       if (id.startsWith('mon_boss')) ids.push(`${id}_m`)
