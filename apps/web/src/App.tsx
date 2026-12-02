@@ -620,27 +620,47 @@ export function App() {
         if (p) fxRef.current.push({ kind: 'skill', born: now, life: 500, to: p, color: '#ffeb3b' })
         if (ev.kind === 'lullaby' && p) fxRef.current.push({ kind: 'notes', born: now, life: 2400, to: p })
         if (ev.kind === 'pierce') {
-          // 관통: 캐릭 → 줄 끝 칸 중심까지 레이저 (엔진과 같은 pierceLine 으로 줄을 구함)
+          // 관통 레이저 (피해 판정은 엔진 pierceLine — 화면은 판 끝까지 그음)
           const su = sim.units.find((x) => x.inst.id === ev.unitId)
           const line = su ? pierceLine(map, su.cell, map.path[pathIndexAt(map, ev.dist)]!) : []
           const end = line[line.length - 1]
           if (p && end && su) {
-            const dx = end.x - su.cell.x
-            const dy = end.y - su.cell.y
-            const len = Math.hypot(dx, dy) || 1
-            // 줄 끝 칸 가장자리까지 조금 더 뻗게
-            const to = { x: (end.x + 0.5 + (dx / len) * 0.45) * CELL_PX, y: (end.y + 0.5 + (dy / len) * 0.45) * CELL_PX }
+            // 레이저 (2026-12-02 사용자): 각도 = 병사 칸 → 맞은 칸 (칸 가운데끼리 — 사거리 1 은 가로·세로, 사거리 2 는 45° 도),
+            // 자리 = 총이 맞은 부위(슬라임 몸)를 지나는 그 각도의 직선, 길이 = 맞은 부위에서 양쪽으로 판 끝까지.
+            // (예전: 주먹 자리 → 줄 끝 칸 가운데라 비스듬했음)
+            const hitCell = map.path[pathIndexAt(map, ev.dist)]!
+            const ax = hitCell.x - su.cell.x
+            const ay = hitCell.y - su.cell.y
+            const alen = Math.hypot(ax, ay) || 1
+            const ux = ax / alen
+            const uy = ay / alen
+            const m = sim.monsters.find((x) => x.id === ev.monsterId)
+            const impact = monsterImpactPos(map, ev.dist, ev.monsterId, m?.spec.size ?? 0.22, !!m?.isClone)
+            // 맞은 부위에서 방향 (sx, sy) 로 판(0~W, 0~H) 끝까지 가는 거리
+            const W = map.width * CELL_PX
+            const H = map.height * CELL_PX
+            const reach = (sx: number, sy: number) => {
+              let t = Infinity
+              if (sx > 0) t = Math.min(t, (W - impact.x) / sx)
+              if (sx < 0) t = Math.min(t, -impact.x / sx)
+              if (sy > 0) t = Math.min(t, (H - impact.y) / sy)
+              if (sy < 0) t = Math.min(t, -impact.y / sy)
+              return Number.isFinite(t) ? Math.max(0, t) : 0
+            }
+            const tf = reach(ux, uy)
+            const tb = reach(-ux, -uy)
+            const to = { x: impact.x + ux * tf, y: impact.y + uy * tf }
+            const from = { x: impact.x - ux * tb, y: impact.y - uy * tb }
+            const center = impact
             const tool = unitLook(live.current.cfg, su.inst).tool
             if (!tool) {
               anim.unitAttackAt.set(ev.unitId, { at: attackAt, motion: 'attack' })
-              fxRef.current.push({ kind: 'beam', born: launchAt, life: 380, from: unitStrikeOrigin(p, su.inst, sim), to })
+              fxRef.current.push({ kind: 'beam', born: launchAt, life: 380, from, to })
             } else {
               // 소품을 든 병사 (2026-12-02 사용자): 던진 소품이 슬라임에 맞는 순간, 맞은 자리에서 레이저가 양쪽으로 퍼짐.
-              // 그려지는 줄은 예전과 같음(병사 → 줄 끝), 나오는 순간과 퍼지기 시작하는 자리만 다름. 동작은 평타 쪽(hit/miss)이 던지기로 정함
-              const m = sim.monsters.find((x) => x.id === ev.monsterId)
-              const impact = monsterImpactPos(map, ev.dist, ev.monsterId, m?.spec.size ?? 0.22, !!m?.isClone)
+              // 나오는 순간과 퍼지기 시작하는 자리만 다름. 동작은 평타 쪽(hit/miss)이 던지기로 정함
               const hand = unitStrikeOrigin(p, su.inst, sim, true)
-              fxRef.current.push({ kind: 'beam', born: throwFireAt + throwTravel(hand, impact), life: 460, from: unitStrikeOrigin(p, su.inst, sim), to, center: impact })
+              fxRef.current.push({ kind: 'beam', born: throwFireAt + throwTravel(hand, impact), life: 460, from, to, center, lockMonsterId: ev.monsterId })
             }
           }
         }

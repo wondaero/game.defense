@@ -85,6 +85,8 @@ export interface Fx {
   tool?: string
   /** beam: 레이저가 퍼지기 시작하는 자리 (던진 소품이 맞은 곳) — 있으면 여기서 양쪽(from · to)으로 뻗어 나감 */
   center?: { x: number; y: number }
+  /** beam: 나오는 순간 이 슬라임의 지금 자리로 줄 전체를 한 번 옮김 (총이 날아가는 동안 슬라임이 움직여서) — 옮긴 뒤엔 지움 */
+  lockMonsterId?: number
   text?: string
   color?: string
   /** 무지개 병사 평타 (2026-12-01 사용자): 빛 구슬 꼬리 · 베기 반달을 무지개색으로 */
@@ -1003,7 +1005,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   }
 
   const impactCenters = new Map<number, { x: number; y: number }>()
-  const tracksImpact = d.fx.some((f) => f.targetMonsterId !== undefined)
+  const tracksImpact = d.fx.some((f) => f.targetMonsterId !== undefined || f.lockMonsterId !== undefined)
   // 몬스터 (직전 틱 ~ 현재 틱 사이를 보간). 뒤에 있는 것부터
   if (d.sim) {
     // 표적 특수능력이 찍은 슬라임 id (2026-11-29)
@@ -1328,24 +1330,35 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.lineWidth = 1
       ctx.restore()
     } else if (f.kind === 'beam' && f.from) {
+      if (f.lockMonsterId !== undefined && f.center) {
+        const live = impactCenters.get(f.lockMonsterId)
+        if (live) {
+          const sx = live.x - f.center.x
+          const sy = live.y - f.center.y
+          f.from = { x: f.from.x + sx, y: f.from.y + sy }
+          f.to = { x: f.to.x + sx, y: f.to.y + sy }
+          f.center = live
+        }
+        f.lockMonsterId = undefined
+      }
       // 관통 레이저 (2026-11-28): 무지개 빛줄기 — 색이 빔을 따라 흘러가며 번쩍했다 가늘어짐
       const fade = 1 - k
       ctx.globalAlpha = 1
       ctx.lineCap = 'round'
       const grad = (a: number) => {
-        const g = ctx.createLinearGradient(f.from!.x, f.from!.y, to.x, to.y)
+        const g = ctx.createLinearGradient(f.from!.x, f.from!.y, f.to.x, f.to.y)
         for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 60 + k * 720) % 360},100%,60%,${a})`)
         return g
       }
       // 맞은 자리(center)에서 시작하면: 처음 30% 동안 양쪽으로 뻗어 나감 (2026-12-02 사용자)
       let a = f.from
-      let b = to
+      let b = f.to
       if (f.center) {
         const grow = Math.min(1, k / 0.3)
         const e = 1 - (1 - grow) * (1 - grow)
         const c = f.center
         a = { x: c.x + (f.from.x - c.x) * e, y: c.y + (f.from.y - c.y) * e }
-        b = { x: c.x + (to.x - c.x) * e, y: c.y + (to.y - c.y) * e }
+        b = { x: c.x + (f.to.x - c.x) * e, y: c.y + (f.to.y - c.y) * e }
       }
       for (const [w, style] of [
         [16, grad(0.3 * fade)],
