@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 840" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#fff4d7"/>
+      <stop offset="1" stop-color="#e5f1cb"/>
+    </linearGradient>
+    <linearGradient id="field" x2="0" y2="1">
+      <stop stop-color="#b4d979"/>
+      <stop offset="1" stop-color="#83ba54"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h420v840H0z"/>
+  <circle cx="324" cy="198" r="69" fill="#fff7de" opacity=".8"/>
+  <path d="M0 212c33-26 57-17 78-7 21-14 53-10 71 3-30 12-103 15-149 11zm246 25c42-27 53-21 79-10 29-13 63-7 95 4v18c-55 7-128 5-174-12z" fill="#fffdf1" opacity=".72"/>
+  <path d="M0 358q58-70 122-32 51-52 110-5 34-48 95-20 43-39 93-14v553H0z" fill="#c6dfa1"/>
+  <path d="M0 393q48-42 101-21 53-41 105-17 61-46 115-12 41-35 99-15v512H0z" fill="#a4cc77"/>
+  <path d="M0 408q99-44 202-20 114 23 218-14v466H0z" fill="url(#field)"/>
+  <path d="M420 460q-144-44-235 14C100 533 95 586 0 609v99c143-51 139-106 231-159q76-46 189-6z" fill="#e8cd97"/>
+  <path d="M420 475q-114-29-204 18C122 543 101 614 0 638" fill="none" stroke="#f4dfac" stroke-width="5" opacity=".72" stroke-dasharray="4 10" stroke-linecap="round"/>
+  <path d="M2 778q23-31 46-9 19-17 39 10 25-12 44 20 56-8 85 41H0zM420 759q-27-15-44 12-24-13-44 14-49-2-67 55h155z" fill="#74a84c"/>
+  <g stroke="#619746" stroke-width="2.7" stroke-linecap="round" fill="none" opacity=".75">
+    <path d="m26 449 4 6 3-8m47 31 4 5 4-8m250 93 4 5 5-9m30 29 3 5 4-8m-336 62 4 5 5-9m243 14 4 5 5-7m-93-229 4 5 4-6m-78 238 4 5 5-6"/>
+  </g>
+  <g fill="#fff3bf">
+    <circle cx="43" cy="476" r="3"/><circle cx="112" cy="433" r="2.5"/><circle cx="355" cy="606" r="3"/><circle cx="385" cy="561" r="2.7"/><circle cx="78" cy="670" r="3"/><circle cx="299" cy="630" r="2.5"/>
+  </g>
+</svg>

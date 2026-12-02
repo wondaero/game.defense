@@ -1645,12 +1645,44 @@ img, svg, canvas { -webkit-user-drag: none; }
   z-index: -1;
   width: min(100%, 560px);
   margin-inline: auto;
-  background: url('./assets/title-battle.webp') center / 100% 100% no-repeat;
+  background: url('./assets/title-field.svg') center / 100% 100% no-repeat;
   pointer-events: none;
 }
 @media (min-width: 600px) {
   .title-screen::before { mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent); }
 }
+.title-scene {
+  position: relative;
+  width: min(100%, 450px);
+  height: clamp(202px, 46dvh, 382px);
+  margin: auto 0;
+  flex: none;
+  pointer-events: none;
+}
+.title-actor {
+  position: absolute;
+  width: var(--span);
+  aspect-ratio: 1;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+}
+.title-actor img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.title-actor.soldier-back { --x: 21%; --y: 46%; --span: 36%; }
+.title-actor.soldier-side { --x: 13%; --y: 65%; --span: 39%; }
+.title-actor.soldier-lead { --x: 35%; --y: 70%; --span: 46%; }
+.title-actor.soldier-lead img { transform: scaleX(-1); }
+.title-impact {
+  position: absolute;
+  width: 18%;
+  left: 54%;
+  top: 56%;
+  transform: translate(-50%, -50%) rotate(-9deg);
+}
+.title-actor.slime-wing { --x: 78%; --y: 35%; --span: 30%; }
+.title-actor.slime-armor { --x: 85%; --y: 55%; --span: 39%; }
+.title-actor.slime-boss { --x: 67%; --y: 54%; --span: 47%; }
+.title-actor.slime-front { --x: 74%; --y: 74%; --span: 30%; }
 .title-logo { margin: 0; text-align: center; line-height: 1; }
 .title-logo .tl-ko {
   display: block;

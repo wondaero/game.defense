@@ -52,17 +52,20 @@ export function spriteBook() {
   }
   const faces = new Map()
   /**
-   * 첫 프레임 한 칸만 든 SVG (2026-11-29): 목록의 얼굴 그림용.
+   * 스프라이트 프레임 한 칸만 든 SVG (2026-11-29): 목록의 얼굴 그림용.
    * 시트 전체(프레임 18~24칸)를 배경으로 깔면 얼굴 하나 칠할 때마다 안 보이는 칸까지 다 그려야 해서 목록이 무거움
    */
-  function faceSvg(id) {
+  function faceSvg(id, motion, frame = 0) {
     const file = meta.entities[id]?.file ?? id
-    if (faces.has(file)) return faces.get(file)
+    const key = motion === undefined && frame === 0 ? file : `${file}:${motion}:${frame}`
+    if (faces.has(key)) return faces.get(key)
     const e = byId.get(file)
     if (!e) return null
-    const first = Object.keys(e.motions)[0]
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${FRAME}" height="${FRAME}" viewBox="0 0 ${FRAME} ${FRAME}"><g transform="translate(${PAD} ${PAD})">${e.draw(e.motions[first].frames[0])}</g></svg>\n`
-    faces.set(file, svg)
+    const move = e.motions[motion ?? Object.keys(e.motions)[0]]
+    const pose = move?.frames[frame]
+    if (!pose) return null
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${FRAME}" height="${FRAME}" viewBox="0 0 ${FRAME} ${FRAME}"><g transform="translate(${PAD} ${PAD})">${e.draw(pose)}</g></svg>\n`
+    faces.set(key, svg)
     return svg
   }
   return { meta, sheetSvg, faceSvg, ids: list.map((e) => e.id) }
