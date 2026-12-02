@@ -863,6 +863,7 @@ export function App() {
       ids.push(id)
       if (id.startsWith('mon_boss')) ids.push(`${id}_m`)
       for (const k of MON_AB_PROPS) if (spec.abilities.includes(k)) ids.push(`mab_${k}`)
+      if (spec.abilities.includes('banana')) ids.push('map_banana_peel')
     }
     return ids
   }

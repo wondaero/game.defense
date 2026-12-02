@@ -461,9 +461,17 @@ function slimeFace(p, T) {
   return eye + mouth(p, 50, 69, 3.7)
 }
 
+/** 길 위에 놓이는 바나나 껍질. 접힌 안쪽은 연노랑. */
+const bananaPeel = (T) =>
+  path('M-5,-2 Q-13,-7 -15,-3 Q-10,2 -5,3 L7,4 Q11,4 16,1 Q16,-3 11,-2 Q8,-1 5,-3Z', T('#ffc34b')) +
+  path('M0,-15 Q6,-16 8,-12 Q9,-8 7,-3 Q4,3 8,6 Q14,8 16,13 Q9,14 4,11 Q-2,8 -2,2 Q-3,-8 0,-15Z', T('#ffc14c')) +
+  path('M1,-15 L2,-19 Q4,-20 7,-18 L6,-14 Q5,-7 1,0 Q-2,8 -8,11 Q-14,14 -20,12 Q-19,9 -13,7 Q-8,5 -6,-1 Q-3,-11 1,-15Z', T('#ffda50')) +
+  path('M-17,11 Q-8,9 -4,2 Q-2,-4 1,-9 M3,-1 Q0,7 7,10 M3,-17 L5,-16.5', 'none', { stroke: T('#fff1a0'), 'stroke-width': 1.5 })
+
 /** 소품 그리기. T = 물들이기(맞음·얼음) */
 const ACCESSORIES = {
   plain: () => ({}),
+  banana: (p, T) => ({ front: g('translate(44 32) rotate(-8) scale(.88)', bananaPeel(T)) }),
   cape: (p, T) => {
     const f = [0, 1, 2, 1, 0, -1][p.phase ?? 0]
     return {
@@ -792,8 +800,8 @@ const ACC_SAMPLES = {
  * 슬라임 기술 소품 (2026-11-30 사용자): 그 기술을 가진 슬라임 위에 겹쳐 그리는 그림 (몸 없이 소품만, 슬라임과 같은 모션·같은 들썩임).
  * 게임은 apps/web/src/draw.ts MON_AB_PROPS 로 그림. 짝을 바꾸려면 여기와 draw.ts 둘 다
  */
-const MON_AB_PROPS = { invincible: ['halo'], scatter: ['fan'], freeze: ['snowpin'] }
-const MON_AB_NAMES = { invincible: '천사 고리 — 무적', scatter: '부채 — 날려 보내기', freeze: '눈꽃 삔 — 얼리기' }
+const MON_AB_PROPS = { invincible: ['halo'], scatter: ['fan'], freeze: ['snowpin'], banana: ['banana'] }
+const MON_AB_NAMES = { invincible: '천사 고리 — 무적', scatter: '부채 — 날려 보내기', freeze: '눈꽃 삔 — 얼리기', banana: '바나나 껍질 — 이동속도 증가' }
 function propLayer(p, acc) {
   const T = tinter(p)
   const parts = acc.map((a) => ACCESSORIES[a](p, T, { acc }))
@@ -818,6 +826,11 @@ export function entities() {
   // 도구 겹 그림: 몸과 같은 모션(대기·공격·얼음) — 얼음 모션에선 게임이 도구를 몸 뒤에 그림. 던지기·비행은 시트에 없음 (unitThrowTool)
   const { throw: _throw, ...TOOL_MOTIONS } = UNIT_MOTIONS
   for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: TOOL_MOTIONS, draw: (p) => toolLayer(kind, p) })
+  list.push({
+    id: 'map_banana_peel', name: '길에 놓인 바나나 껍질', kind: 'monster',
+    motions: { idle: { fps: 1, loop: false, frames: [{}] } },
+    draw: () => g('translate(48 88)', ell(0, 6, 19, 4, '#513c14', { 'stroke-width': 0, opacity: 0.17 }) + bananaPeel((color) => color)),
+  })
   for (const [kind, acc] of Object.entries(MON_AB_PROPS)) {
     list.push({ id: `mab_${kind}`, name: `[슬라임 기술 소품] ${MON_AB_NAMES[kind]}`, kind: 'monster', motions: monsterMotions((i) => ({ phase: i })), draw: (p) => posed(p, propLayer(p, acc)) })
   }
