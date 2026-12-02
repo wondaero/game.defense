@@ -530,7 +530,7 @@ function rangeOverlay(map: GameMap, cfg: DefenseConfig, ability: UnitInstance['a
 }
 
 /** 슬라임 기술 소품을 겹쳐 그리는 기술 (그림은 art.mjs MON_AB_PROPS → 시트 mab_<기술>) */
-export const MON_AB_PROPS = ['invincible', 'scatter', 'freeze'] as const
+export const MON_AB_PROPS = ['invincible', 'scatter', 'freeze', 'banana'] as const
 /** 천사 고리를 올릴 높이 (몸 크기 비율): 보스 왕 모자(투구 위면 더) · 투구·깃털 모자 */
 function haloLift(spec: { id: string; traits: readonly string[] }): number {
   if (spec.id === 'boss') return spec.traits.includes('armor') ? 0.42 : 0.28
@@ -798,32 +798,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   }
   ctx.lineWidth = 1
 
-  // 바나나 껍질 (2026-11-30 슬라임 20): 길 칸에 노란 껍질 세 갈래
+  // 바나나 껍질은 길 위에 놓이는 정적 스프라이트로 그림.
   for (const bi of d.sim?.bananas ?? []) {
     const c = map.path[bi]!
-    const bx = (c.x + 0.5) * CELL_PX
-    const by = (c.y + 0.55) * CELL_PX
-    const L = CELL_PX * 0.2
-    ctx.fillStyle = 'rgba(0,0,0,0.15)'
-    ctx.beginPath()
-    ctx.ellipse(bx, by + L * 0.55, L * 1.2, L * 0.35, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = '#6d4c00'
-    ctx.lineWidth = 1.5
-    for (const a of [-2.3, -0.85, 0.75]) {
-      ctx.fillStyle = '#ffd54f'
-      ctx.beginPath()
-      ctx.ellipse(bx + Math.cos(a) * L * 0.55, by + Math.sin(a) * L * 0.35, L * 0.62, L * 0.24, a, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-    }
-    ctx.fillStyle = '#fff59d'
-    ctx.beginPath()
-    ctx.arc(bx, by, L * 0.3, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = '#5d4037'
-    ctx.fillRect(bx - 1.5, by - L * 0.55, 3, L * 0.3)
+    drawSprite(ctx, 'map_banana_peel', 'idle', 0, (c.x + 0.5) * CELL_PX, (c.y + 0.55) * CELL_PX, CELL_PX)
   }
   ctx.lineWidth = 1
 
@@ -1097,7 +1075,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         for (const k of MON_AB_PROPS) {
           if (!t.abilities.includes(k)) continue
           // 천사 고리는 머리 위라 투구·모자·왕 모자를 쓰면 그만큼 위로
-          const up = k === 'invincible' ? haloLift(t) * size : 0
+          const up = k === 'invincible' ? haloLift(t) * size
+            : k === 'banana' ? (headTop(t) - 0.57) * size : 0
           drawSprite(ctx, `mab_${k}`, motion, mt, p.x, foot - up, size, flip)
         }
       // 헤드셋 슬라임 (2026-11-30): 자장가 면역이 눈에 보이게 머리에 헤드셋
