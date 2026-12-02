@@ -3,12 +3,12 @@ import { IMAGES, type UnitInstance } from './roster.ts'
 
 /**
  * 탄 난이도의 기준이 되는 덱 (2026-11-26 사용자 결정).
- * - 특수능력 없는 10명. 1탄 = 능력치 모두 최하, REFERENCE_MAX_STAGE 탄 = 보통 무지개(아래 TOTALS)
+ * - 특수능력 없는 10명. 1탄 = 능력치 모두 최하, REFERENCE_MAX_STAGE 탄 = 보통 무지개 5 + 보통 보라 5 (아래 TOTALS, 2026-12-02)
  * - 그 사이는 10명 **합계**가 고르게 오름 (사거리는 2칸짜리 인원이 한 명씩 늘어남)
  * - n탄 몬스터 체력 = "n탄 기준 덱이 겨우 깨는(2마리까지 통과) 최대 체력" (scripts/calibrate.ts)
  */
 export const REFERENCE_SIZE = 10
-/** 2026-11-30 사용자: 70 → 50 — 50탄 = 무지개 10명(특수능력 없이)이 겨우 깸 (맵 테마가 바뀌는 곳) */
+/** 2026-11-30 사용자: 70 → 50 — 50탄 = 특수능력 없는 기준 덱이 겨우 깸 (맵 테마가 바뀌는 곳). 2026-12-02: 무지개 10 → 무지개 5 · 보라 5 */
 export const REFERENCE_MAX_STAGE = 50
 /**
  * "겨우 깬다" = 깸 (2마리까지 통과, 별 1개 이상). 2026-11-27 몬스터 수 규칙으로 바뀜 (예전: 목숨 20 중 절반)
@@ -20,18 +20,22 @@ export function referencePasses(r: { cleared: boolean }): boolean {
 
 /**
  * 2026-11-30 사용자: **1~20탄은 흰색 병사 5~10명으로 깰 수 있게** — 1탄 = 보통 흰색 5명 → 20탄 = 보통 흰색 10명 (인원만 늘어남).
- * 21탄부터 50탄까지 합계가 고르게 올라 50탄 = 보통 무지개 10명.
+ * 21탄부터 50탄까지 합계가 고르게 올라 50탄 = 보통 무지개 5 + 보통 보라 5 (2026-12-02 사용자: 무과금 경제 시뮬레이션에서 보통 사람이 48~49탄에서 끝남 → 50탄 벽 낮춤).
  * 보통 흰색 = 공격 15 · 사거리 1 · 공속 2 · 민첩 7 (점수 약 22, 흰색 0~34)
  */
 export const WHITE_UNTIL = 20
 const WHITE = { atk: 15, attackSpeed: 2, agility: 7, resist: 4 }
-/** 21~50탄 합계 범위 [20탄 = 흰색 10명, 50탄 = 보통 무지개 10명] (끝 = 공격 27 · 공속 4.6 · 민첩 9.5 · 사거리 2) */
+/**
+ * 21~50탄 합계 범위 [20탄 = 흰색 10명, 50탄 = 보통 무지개 5 + 보통 보라 5].
+ * 등급별 실제 평균(뽑기 15만 명, 2026-12-02): 무지개 공격 26.9 · 공속 4.69 · 명중 9.53 · 저항 8.86 · 사거리 2 100% / 보라 24.1 · 4.13 · 8.81 · 7.62 · 98%
+ * → 5명씩 합계 공격 255 · 공속 44 · 명중 92 · 저항 82 · 사거리 2 열 명 (예전 무지개 10 기준: 270 · 46 · 95 · 95)
+ */
 const TOTALS = {
-  atk: [WHITE.atk * REFERENCE_SIZE, 27 * REFERENCE_SIZE],
-  attackSpeed: [WHITE.attackSpeed * REFERENCE_SIZE, 46],
-  agility: [WHITE.agility * REFERENCE_SIZE, 95],
-  /** 저항 (2026-12-01 *임시*): 흰색 4 → 50탄 9.5 */
-  resist: [WHITE.resist * REFERENCE_SIZE, 95],
+  atk: [WHITE.atk * REFERENCE_SIZE, 255],
+  attackSpeed: [WHITE.attackSpeed * REFERENCE_SIZE, 44],
+  agility: [WHITE.agility * REFERENCE_SIZE, 92],
+  /** 저항: 흰색 4 → 50탄 8.2 */
+  resist: [WHITE.resist * REFERENCE_SIZE, 82],
   range2: [0, REFERENCE_SIZE],
 } as const
 

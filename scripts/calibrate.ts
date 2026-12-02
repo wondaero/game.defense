@@ -5,8 +5,9 @@
  * n탄 체력 배율 = n탄 기준 덱(reference.ts)이 자동 배치(autoplace.ts)로
  *   겨우 깨는(2마리까지 통과) 최대 배율.
  *   0.5% 정밀도 이진 탐색.
- * 71~100탄 (2026-11-28): 무지개 덱 여러 개 × 판 씨앗 여러 개로, 깨는 비율이 절반이 되는 배율.
- *   덱 = 무작위 무지개 10명, 그중 k = (n − 50) × 10 / 50 명(반올림)이 특수능력 상급 → 100탄 = 10명 모두 상급 (2026-11-30 기준 50탄으로).
+ * 51~100탄 (2026-11-28): 덱 여러 개 × 판 씨앗 여러 개로, 깨는 비율이 절반이 되는 배율.
+ *   덱 = 무작위 무지개 r명 + 보라 (10 − r)명, 그중 k = (n − 50) × 10 / 50 명(반올림)이 특수능력 상급 → 100탄 = 무지개 10명 모두 상급.
+ *   r (2026-12-02 사용자: 50탄 = 무지개 5 · 보라 5): 50탄 5명 → RAINBOW_FULL_STAGE 탄 10명 고르게 (*임시* 70탄). 특수능력은 무지개부터
  * 보스 탄 (2026-11-30 사용자): **보스를 뺀 잔몹만으로** 맞춤 → 보스 탄 = 평소 탄 + 보스 (보스는 같은 배율의 보스 체력, 따로 안 맞춤 → 옆 탄보다 어려움).
  * 엔진이 결정적이라 같은 규칙이면 항상 같은 표가 나온다.
  */
@@ -80,6 +81,17 @@ for (let n = 1; n <= REFERENCE_MAX_STAGE; n++) {
 // ── 71~100탄: 무지개 + 특수능력 상급 k명 ──
 const rainbow: UnitInstance[] = []
 for (let sd = 1; rainbow.length < 60 && sd < 4000; sd++) for (const u of rollRoster(cfg, createRngState(`cal-rb-${sd}`)).units) if (statScore(cfg, { ...u, ability: null }) >= 88) rainbow.push({ ...u, ability: null, id: `c${rainbow.length}` })
+/** 보라 (점수 75~87) — 51~69탄 덱의 나머지 자리 */
+const purple: UnitInstance[] = []
+for (let sd = 1; purple.length < 60 && sd < 4000; sd++)
+  for (const u of rollRoster(cfg, createRngState(`cal-pp-${sd}`)).units) {
+    const sc = statScore(cfg, { ...u, ability: null })
+    if (sc >= 75 && sc < 88 && purple.length < 60) purple.push({ ...u, ability: null, id: `p${purple.length}` })
+  }
+/** 무지개가 10명이 되는 탄 (*임시*, 2026-12-02) */
+const RAINBOW_FULL_STAGE = 70
+/** n탄 덱의 무지개 인원: 50탄 5명 → RAINBOW_FULL_STAGE 탄 10명 */
+const rainbowCount = (n: number) => Math.min(10, 5 + Math.round(((n - REFERENCE_MAX_STAGE) * 5) / (RAINBOW_FULL_STAGE - REFERENCE_MAX_STAGE)))
 /** 51~100탄 덱의 상급 특수능력 인원: 51탄 0명 → 100탄 10명 고르게 (2026-11-30 사용자: 100탄 = 무지개 10명 모두 능력) */
 const topK = (n: number) => Math.min(10, Math.round(((n - REFERENCE_MAX_STAGE) * 10) / (TOP_TARGET_STAGE - REFERENCE_MAX_STAGE)))
 const DECKS = 5
@@ -87,7 +99,8 @@ const SEEDS = 3
 function topDecks(n: number): UnitInstance[][] {
   n = Math.min(n, TOP_TARGET_STAGE)
   const k = topK(n)
-  return Array.from({ length: DECKS }, (_, d) => rainbow.slice(d * 10, d * 10 + 10).map((u, i) => (i < k ? { ...u, ability: topAbility(d * 7 + i * 3) } : u)))
+  const r = rainbowCount(n)
+  return Array.from({ length: DECKS }, (_, d) => [...rainbow.slice(d * 10, d * 10 + r), ...purple.slice(d * 10, d * 10 + 10 - r)].map((u, i) => (i < k ? { ...u, ability: topAbility(d * 7 + i * 3) } : u)))
 }
 function passRate(n: number, hpBp: number): number {
   const st = stageForCal(n, hpBp)
@@ -116,7 +129,7 @@ function calibrateTop(n: number): number {
 for (let n = REFERENCE_MAX_STAGE + 1; n <= TOP_TARGET_STAGE; n++) {
   const bp = calibrateTop(n)
   table.push(bp)
-  console.log(`${String(n).padStart(3)}탄  체력 ${(bp / 100).toFixed(1).padStart(8)}%   무지개 + 상급 ${topK(n)}명 (절반이 깸)`)
+  console.log(`${String(n).padStart(3)}탄  체력 ${(bp / 100).toFixed(1).padStart(8)}%   무지개 ${rainbowCount(Math.min(n, TOP_TARGET_STAGE))} · 보라 ${10 - rainbowCount(Math.min(n, TOP_TARGET_STAGE))} + 상급 ${topK(n)}명 (절반이 깸)`)
 }
 
 // ── 보스 탄의 보스 체력 (2026-11-30 사용자: 보스 탄 = 평소 탄 + 보스) ──
@@ -130,7 +143,8 @@ const BOSS_REF_SEEDS = 6
 function bossPasses(n: number, bossBp: number): boolean {
   const st = stageDefWithHp(n, table[n - 1]!, bossBp)
   const map = maps[st.mapId]!
-  if (n < REFERENCE_MAX_STAGE) {
+  // 50탄 보스도 기준 덱으로 (2026-12-02 사용자: 무과금 보통 사람이 50탄 보스에서 막힘 — 예전엔 51탄 이후처럼 무지개 덱 35% 기준). 기준 덱은 50탄에서 멈춤
+  if (n <= REFERENCE_MAX_STAGE) {
     // 보스는 판마다 운(능력 발동)이 커서 판 하나로 맞추면 운 좋은 판에 맞춰짐 → 판 BOSS_REF_SEEDS 개 중 절반 이상
     const deck = referenceDeck(n + bossAhead(n))
     const p = autoPlace(cfg, map, deck)
