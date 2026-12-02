@@ -537,6 +537,15 @@ const ACCESSORIES = {
     const wing = path('M25,49 Q13,48 11,42 Q4,40 7,35 Q0,31 5,25 Q11,19 26,30 L39,43Z', T('#fffaf7'))
     return { back: g(`rotate(${f} 27 44)`, wing) + g(`translate(96 0) scale(-1 1) rotate(${f} 27 44)`, wing) }
   },
+  speedPin: (p, T, ctx) => {
+    const spot = ctx.acc.includes('helmet') ? '66 31' : '70 45'
+    return {
+      front: g(`translate(${spot}) rotate(21) scale(.79)`,
+        path('M3,-17 L-9,0 H-1 L-4,13 L11,-4 H3 L7,-17Z', T('#ffd557'), { 'stroke-linejoin': 'round' }) +
+          path('M3,-12 L-3,-4', 'none', { stroke: T('#fff3a0'), 'stroke-width': 1.8 }),
+      ),
+    }
+  },
   ribbon: (p, T) => ({
     front: path('M38,40 L24,30 L26,48 Z', T('#e91e63')) + path('M38,40 L52,28 L54,46 Z', T('#e91e63')) + circ(38, 40, 4.5, T('#f06292')),
   }),
@@ -757,7 +766,7 @@ function monsterMotions(extraWalk) {
  * 몸 색은 packages/defense/src/stages.ts 의 MONSTER_BASES 와 같게
  */
 /** 소품 겹치는 순서 (뒤 → 앞) */
-const ACC_ORDER = ['wings', 'cape', 'backpack', 'armor', 'sneakers', 'skateboard', 'hat', 'helmet', 'crown', 'kingHat', 'plume']
+const ACC_ORDER = ['cape', 'backpack', 'armor', 'sneakers', 'skateboard', 'hat', 'helmet', 'crown', 'kingHat', 'plume', 'speedPin']
 const TRAIT_ACC = { hp: 'backpack', armor: 'helmet', agi: 'cape' }
 const GAME_MONSTERS = {
   normal: { name: '보통', body: '#b3db65', traits: [] },
@@ -775,7 +784,7 @@ const GAME_MONSTERS = {
 }
 /** 특성에 맞는 소품을 뒤에서 앞으로 겹친다. */
 function accFor(traits, extra = []) {
-  const speedProp = traits.includes('hp') ? 'skateboard' : 'wings'
+  const speedProp = traits.includes('hp') ? 'skateboard' : 'speedPin'
   return [...traits.map((trait) => trait === 'spd' ? speedProp : TRAIT_ACC[trait]), ...extra]
     .sort((a, b) => ACC_ORDER.indexOf(a) - ACC_ORDER.indexOf(b))
 }
@@ -808,7 +817,7 @@ const ACC_SAMPLES = {
   acc_scarf: { name: '[대기] 목도리', body: '#b3e5fc', acc: ['scarf'] },
   acc_flower: { name: '[대기] 꽃 머리핀 — 완전 회복', body: '#c5e1a5', acc: ['flower'] },
   acc_mushroom: { name: '[대기] 버섯 모자 — 전체 회복', body: '#ffe0b2', acc: ['mushroom'] },
-  acc_wings: { name: '[사용] 날개 — 속도', body: '#fff176', acc: ['wings'] },
+  acc_wings: { name: '[대기] 날개', body: '#fff176', acc: ['wings'] },
   acc_spring: { name: '[대기] 스프링 — 순간이동', body: '#9ccc65', acc: ['spring'] },
   acc_halo: { name: '[사용] 천사 고리 — 무적', body: '#e1bee7', acc: ['halo'] },
   acc_fan: { name: '[사용] 부채 — 날려 보내기', body: '#81d4fa', acc: ['fan'] },

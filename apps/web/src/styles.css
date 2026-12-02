@@ -1681,7 +1681,7 @@ img, svg, canvas { -webkit-user-drag: none; }
   top: 56%;
   transform: translate(-50%, -50%) rotate(-9deg);
 }
-.title-actor.slime-wing { --x: 78%; --y: 35%; --span: 30%; }
+.title-actor.slime-speed { --x: 78%; --y: 35%; --span: 30%; }
 .title-actor.slime-armor { --x: 85%; --y: 55%; --span: 39%; }
 .title-actor.slime-boss { --x: 67%; --y: 54%; --span: 47%; }
 .title-actor.slime-front { --x: 74%; --y: 74%; --span: 30%; }

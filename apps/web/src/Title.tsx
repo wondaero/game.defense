@@ -7,7 +7,7 @@ const TITLE_SPRITES = [
   { body: 'unit_t3', tool: 'tool_water_unit_t3', position: 'soldier-back' },
   { body: 'unit_t4', tool: 'tool_water_unit_t4', position: 'soldier-side' },
   { body: 'unit_t6', motion: 'throw', frame: 2, position: 'soldier-lead' },
-  { body: 'mon_spd', position: 'slime-wing' },
+  { body: 'mon_spd', position: 'slime-speed' },
   { body: 'mon_armor', position: 'slime-armor' },
   { body: 'mon_boss', motion: 'hit', frame: 1, position: 'slime-boss' },
   { body: 'mon_normal', position: 'slime-front' },
