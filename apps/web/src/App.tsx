@@ -599,6 +599,9 @@ export function App() {
       const u = sim.units.find((x) => x.inst.id === id)
       return u ? { x: (u.cell.x + 0.5) * CELL_PX, y: (u.cell.y + 0.5) * CELL_PX } : null
     }
+    /** 소품 던지기: 손을 떠나는 시각 · 날아가는 시간 (평타 효과와 관통 레이저가 같이 씀) */
+    const throwFireAt = now + unitThrow.atMs / (finaleRef.current ? 1 : live.current.speed)
+    const throwTravel = (hand: { x: number; y: number }, to: { x: number; y: number }) => Math.min(270, Math.max(155, (Math.hypot(to.x - hand.x, to.y - hand.y) || 1) * 1.4))
     for (const ev of sim.events) {
       // 효과음 (2026-11-28): 맞을 때만(때리는 순간·빗나감은 소리 없음) + 처치·특수능력·통과
       if (ev.type === 'hit') ev.crit ? sfx.crit() : sfx.hit()
@@ -627,8 +630,18 @@ export function App() {
             const len = Math.hypot(dx, dy) || 1
             // 줄 끝 칸 가장자리까지 조금 더 뻗게
             const to = { x: (end.x + 0.5 + (dx / len) * 0.45) * CELL_PX, y: (end.y + 0.5 + (dy / len) * 0.45) * CELL_PX }
-            anim.unitAttackAt.set(ev.unitId, { at: attackAt, motion: 'attack' })
-            fxRef.current.push({ kind: 'beam', born: launchAt, life: 380, from: unitStrikeOrigin(p, su.inst, sim), to })
+            const tool = unitLook(live.current.cfg, su.inst).tool
+            if (!tool) {
+              anim.unitAttackAt.set(ev.unitId, { at: attackAt, motion: 'attack' })
+              fxRef.current.push({ kind: 'beam', born: launchAt, life: 380, from: unitStrikeOrigin(p, su.inst, sim), to })
+            } else {
+              // 소품을 든 병사 (2026-12-02 사용자): 던진 소품이 슬라임에 맞는 순간, 맞은 자리에서 레이저가 양쪽으로 퍼짐.
+              // 그려지는 줄은 예전과 같음(병사 → 줄 끝), 나오는 순간과 퍼지기 시작하는 자리만 다름. 동작은 평타 쪽(hit/miss)이 던지기로 정함
+              const m = sim.monsters.find((x) => x.id === ev.monsterId)
+              const impact = monsterImpactPos(map, ev.dist, ev.monsterId, m?.spec.size ?? 0.22, !!m?.isClone)
+              const hand = unitStrikeOrigin(p, su.inst, sim, true)
+              fxRef.current.push({ kind: 'beam', born: throwFireAt + throwTravel(hand, impact), life: 460, from: unitStrikeOrigin(p, su.inst, sim), to, center: impact })
+            }
           }
         }
         if (ev.kind === 'splash') {
@@ -684,11 +697,11 @@ export function App() {
           continue
         }
         anim.unitAttackAt.set(ev.unitId, throwing ? { at, motion: 'throw' } : { at: attackAt, motion: 'attack' })
-        const fireAt = throwing ? now + unitThrow.atMs / (finaleRef.current ? 1 : live.current.speed) : launchAt
+        const fireAt = throwing ? throwFireAt : launchAt
         const hand = unitStrikeOrigin(from, u.inst, sim, throwing)
         const ranged = u.inst.range >= 2
         const d = Math.hypot(to.x - hand.x, to.y - hand.y) || 1
-        const travel = throwing ? Math.min(270, Math.max(155, d * 1.4)) : ranged ? Math.min(200, Math.max(80, d * 0.9)) : 0
+        const travel = throwing ? throwTravel(hand, to) : ranged ? Math.min(200, Math.max(80, d * 0.9)) : 0
         if (ranged || throwing) {
           // 빗나가면 몬스터를 지나쳐 날아감
           const end = ev.type === 'miss' ? { x: to.x + ((to.x - hand.x) / d) * 26, y: to.y + ((to.y - hand.y) / d) * 26 } : to

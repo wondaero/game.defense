@@ -83,6 +83,8 @@ export interface Fx {
   to: { x: number; y: number }
   targetMonsterId?: number
   tool?: string
+  /** beam: 레이저가 퍼지기 시작하는 자리 (던진 소품이 맞은 곳) — 있으면 여기서 양쪽(from · to)으로 뻗어 나감 */
+  center?: { x: number; y: number }
   text?: string
   color?: string
   /** 무지개 병사 평타 (2026-12-01 사용자): 빛 구슬 꼬리 · 베기 반달을 무지개색으로 */
@@ -1356,6 +1358,16 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 60 + k * 720) % 360},100%,60%,${a})`)
         return g
       }
+      // 맞은 자리(center)에서 시작하면: 처음 30% 동안 양쪽으로 뻗어 나감 (2026-12-02 사용자)
+      let a = f.from
+      let b = to
+      if (f.center) {
+        const grow = Math.min(1, k / 0.3)
+        const e = 1 - (1 - grow) * (1 - grow)
+        const c = f.center
+        a = { x: c.x + (f.from.x - c.x) * e, y: c.y + (f.from.y - c.y) * e }
+        b = { x: c.x + (to.x - c.x) * e, y: c.y + (to.y - c.y) * e }
+      }
       for (const [w, style] of [
         [16, grad(0.3 * fade)],
         [8, grad(0.95 * fade)],
@@ -1364,9 +1376,19 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.strokeStyle = style
         ctx.lineWidth = w * (0.6 + 0.4 * fade)
         ctx.beginPath()
-        ctx.moveTo(f.from.x, f.from.y)
-        ctx.lineTo(to.x, to.y)
+        ctx.moveTo(a.x, a.y)
+        ctx.lineTo(b.x, b.y)
         ctx.stroke()
+      }
+      if (f.center && k < 0.35) {
+        // 맞은 자리 번쩍
+        const r = CELL_PX * (0.18 + k * 0.9)
+        ctx.globalAlpha = 1 - k / 0.35
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.arc(f.center.x, f.center.y, r, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.globalAlpha = 1
       }
       ctx.lineCap = 'butt'
       ctx.lineWidth = 1
