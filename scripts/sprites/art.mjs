@@ -315,7 +315,13 @@ const TOOLS = {
     toolRect(-4,-11,25,12,4,T('#34485a')) +
     circ(1,-1,5.8,T('#7bd0ef')) + circ(16,-1,5.8,T('#7bd0ef')) +
     path('M-1,-2 L1,-4 M14,-2 L16,-4', 'none', { stroke: '#e5faff', 'stroke-width': 1.4 }) },
-  hypnosis: { name: '최면 추 — 최면', draw: (T) => path('M0,-2 L5,7', 'none', { stroke: T('#86502a'), 'stroke-width': 2.6 }) + circ(5,8,2.3,T('#ffcb44')) + circ(6,17,7,T('#ab3ccb')) + path('M9.5,17 A3.8,3.8 0 1,1 5,13.5 Q8,13 7.5,16 Q7,18.5 5,17', 'none', { stroke: '#ffffff', 'stroke-width': 1.6 }) },
+  hypnosis: { name: '소용돌이 최면판 — 최면', draw: (T) =>
+    handle(T('#584478'), 'M0,5 L5,-12') +
+    circ(8,-18,12,T('#7c51a5')) +
+    circ(8,-18,9.8,T('#f6deff'), { 'stroke-width': 1.3 }) +
+    path('M15,-17 C15,-23 9,-26 4,-23 C-1,-19 1,-12 7,-11 C12,-10 15,-14 13,-18 C12,-21 8,-22 6,-19 C4,-16 7,-14 9,-16', 'none', {
+      stroke: T('#674099'), 'stroke-width': 2.7,
+    }) },
   // 불꽃은 손을 따라 이동하되 각도는 세워 둔다.
   frenzy: { name: '불꽃 — 광폭화', fixed: true, draw: (T) => path('M3,0 Q-7,-7 -2,-18 Q0,-11 4,-16 Q4,-26 13,-31 Q11,-23 17,-20 Q26,-14 19,-5 Q14,3 3,0 Z', T('#ff782b')) + path('M6,-2 Q0,-7 6,-15 Q7,-10 11,-13 Q16,-8 12,-3 Z', T('#ffd63b'), { 'stroke-width': 0 }) },
   boostAll: { name: '산호빛 강화제 — 전체 강화', draw: (T) =>
