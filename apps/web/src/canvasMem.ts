@@ -24,6 +24,11 @@ export let wipeCount = 0
 export function onCanvasWipe(fn: () => void) {
   wipeHandlers.add(fn)
 }
+/** 캔버스 캐시(이름 → 캔버스)를 비울 때: 메모리도 돌려주고 비움 (2026-12-02 — 예전엔 clear() 만 해서 지워진 캔버스 메모리가 남았음) */
+export function freeCanvasMap(map: Map<unknown, HTMLCanvasElement>) {
+  for (const cv of map.values()) freeCanvas(cv)
+  map.clear()
+}
 let probe: HTMLCanvasElement | null = null
 const paintProbe = () => {
   const c = probe?.getContext('2d')

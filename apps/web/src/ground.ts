@@ -1,7 +1,7 @@
 import { FONT } from './format.ts'
 import { positionAt, type GameMap } from '@def/defense'
 import type { StageTheme } from './format.ts'
-import { canvasMb, freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
+import { canvasMb, freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 
 /**
  * 판 바닥 그림 (풀밭 또는 얼음 + 부드러운 길 + 입구·출구). 맵·스킨마다 한 번 그려 두고 재사용.
@@ -22,7 +22,7 @@ const GROUND_KEEP = 2 // 2026-11-30 3 → 2 (배치용·진행용 한 장씩이�
 const GROUND_MAX_SCALE = 4
 const cache = new Map<string, HTMLCanvasElement>()
 // 캔버스가 통째로 지워지면 바닥 그림도 다시 (2026-11-30)
-onCanvasWipe(() => cache.clear())
+onCanvasWipe(() => freeCanvasMap(cache))
 /** 바로 앞에 쓴 그림 (거의 매 프레임 같은 그림이라 순서 바꾸기를 건너뜀) */
 let lastKey = ''
 

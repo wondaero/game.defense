@@ -292,6 +292,12 @@ export type TrackName = keyof typeof TRACKS
 let bgmTimer: number | null = null
 /** 배경음 예약이 이만큼(초) 넘게 밀리면 따라잡지 않고 지금부터 다시 */
 const BGM_LATE_SEC = 0.3
+/**
+ * 배경음 예약 (2026-12-02 성능): 예전엔 0.025초마다 깨어나 0.12초 앞까지 예약 → 가만히 있는 화면에서도 초당 40번 깨어남.
+ * 0.1초마다 깨어나 0.3초 앞까지 예약해도 박자는 오디오 시계로 정확함 (타이머가 조금 늦어도 미리 예약해 둔 만큼은 그대로)
+ */
+const BGM_TICK_MS = 100
+const BGM_AHEAD_SEC = 0.3
 let nextTime = 0
 let step = 0
 let track: TrackName = 'town'
@@ -307,7 +313,7 @@ export const bgm = {
       // 많이 늦었으면(타이머가 멈췄다 돌아옴 — 화면이 잠깐 얼었거나 앱이 뒤에 있었음) 밀린 박자는 건너뜀.
       // 안 그러면 밀린 만큼을 한꺼번에 예약해서 소리 수백~수천 개가 동시에 나고 그 순간 멈칫함
       if (nextTime < ctx!.currentTime - BGM_LATE_SEC) nextTime = ctx!.currentTime + 0.05
-      while (nextTime < ctx!.currentTime + 0.12) {
+      while (nextTime < ctx!.currentTime + BGM_AHEAD_SEC) {
         // 곡 바꾸기는 박(짝수 칸)에서, 새 곡은 처음부터
         if (pendingTrack && step % 2 === 0) {
           track = pendingTrack
@@ -320,7 +326,7 @@ export const bgm = {
         nextTime += stepSec
         step = (step + 1) % 64
       }
-    }, 25)
+    }, BGM_TICK_MS)
   },
   stop() {
     if (bgmTimer != null) window.clearInterval(bgmTimer)

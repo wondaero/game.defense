@@ -1,5 +1,5 @@
 import { unitStrike, unitThrow, unitThrowTool } from '../../../scripts/sprites/sheet.mjs'
-import { freeCanvas, onCanvasWipe, watchCanvas } from './canvasMem.ts'
+import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
@@ -308,7 +308,7 @@ const BLESS_RAYS = [0.83, 0.58, 0.68, 0.53, 0.90, 0.74, 0.86, 0.64].map((height,
   }
 })
 const beamCache = new Map<string, HTMLCanvasElement>()
-onCanvasWipe(() => beamCache.clear())
+onCanvasWipe(() => freeCanvasMap(beamCache))
 
 type AuraRank = 'commander' | 'supreme' | 'legend'
 const AURA_PRIORITY = { commander: 0, supreme: 1, legend: 2 }
@@ -452,7 +452,7 @@ function blessBeam(res: number, rank: AuraRank, front = false): HTMLCanvasElemen
 
 /** 사기 충전 범위 그림 (최근 2장, 2026-11-30) — 판 + 여백(PAD) 크기, 바깥 번짐이 여백까지 나가도 되게 */
 const zoneCache = new Map<string, HTMLCanvasElement>()
-onCanvasWipe(() => zoneCache.clear())
+onCanvasWipe(() => freeCanvasMap(zoneCache))
 /** cmds: 사기 충전을 가진 병사 칸 + 범위 r (사령관·총사령관 1 = 3×3, 전설 2 = 5×5) */
 function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number): HTMLCanvasElement {
   const key = `${map.id}|${cmds.map((c) => c.x + ',' + c.y + ',' + c.r).sort().join(';')}|${res}`
@@ -548,7 +548,7 @@ function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number): 
 
 /** 사거리 미리 보기 그림 (최근 2장만, 2026-11-30 성능) */
 const rangeCache = new Map<string, HTMLCanvasElement>()
-onCanvasWipe(() => rangeCache.clear())
+onCanvasWipe(() => freeCanvasMap(rangeCache))
 function rangeOverlay(map: GameMap, cfg: DefenseConfig, ability: UnitInstance['ability'], origin: Cell, r: number, res: number): HTMLCanvasElement {
   const key = `${map.id}|${origin.x},${origin.y}|${r}|${ability?.kind === 'squareRange' ? 'sq' : ''}|${cfg.rangeShape}|${res}`
   const hit = rangeCache.get(key)

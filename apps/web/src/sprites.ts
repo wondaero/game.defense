@@ -338,6 +338,9 @@ if (typeof document !== 'undefined')
 // 캔버스가 통째로 지워지면(canvasMem 감시) 시트를 모두 버리고 다시 준비 — 지워진 시트는 그려도 아무것도 안 나옴
 onCanvasWipe(() => {
   version++
+  // 메모리도 돌려주고 비움 (2026-12-02)
+  for (const sh of sheets.values()) freeCanvas(sh.cv)
+  for (const sh of tinted.values()) freeCanvas(sh.cv)
   sheets.clear()
   tinted.clear()
   waitingSince.clear()
