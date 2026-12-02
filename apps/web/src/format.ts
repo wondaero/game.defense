@@ -56,7 +56,7 @@ export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
     tierName: t.name,
     score: t.score,
     /**
-     * 캐릭 이름 (2026-11-27): 색 + (100 − 점수) + "호" — 번호가 작을수록 좋음. 99점 = 무지개 1호(총사령관 바로 아래), 1점 = 흰색 99호.
+     * 캐릭 이름 (2026-11-27): 색 + (100 − 점수) + "호" — 번호가 작을수록 좋음. 99점 = 무지개 1호(총사령관 바로 아래), 1점 = 하양 99호.
      * 100점은 "사령관"(2026-12-01, 예전 총사령관), 0점은 "훈련병", 계급은 그 이름
      */
     title: u.rank === 'legend' && u.name ? u.name : u.rank ? RANK_NAMES[u.rank] : t.score >= 100 ? '사령관' : t.score <= 0 ? '훈련병' : `${t.name} ${100 - t.score}호`,

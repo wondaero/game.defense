@@ -135,7 +135,7 @@ export function statScore(cfg: DefenseConfig, unit: Pick<UnitInstance, 'atk' | '
  * 능력치 등급 = 헬멧 색. 기본 범위에서 뽑으면 대략 흰색 22% · 노랑 27% · 초록 23% · 파랑 17% · 보라 8.5% · 무지개 2.4% (2026-11-27 색 바꿈, 기준 점수·확률은 그대로)
  */
 export const STAT_TIERS = [
-  { tier: 1, min: 0, name: '흰색', color: '#eeeeee' },
+  { tier: 1, min: 0, name: '하양', color: '#eeeeee' },
   { tier: 2, min: 35, name: '노랑', color: '#fdd835' },
   { tier: 3, min: 50, name: '초록', color: '#43a047' },
   { tier: 4, min: 62, name: '파랑', color: '#1e88e5' },
