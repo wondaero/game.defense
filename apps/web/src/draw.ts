@@ -1374,14 +1374,30 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     } else if (f.kind === 'beam' && f.from) {
       if (f.lockMonsterId !== undefined && f.center) {
         const live = impactCenters.get(f.lockMonsterId)
-        if (live) {
-          const sx = live.x - f.center.x
-          const sy = live.y - f.center.y
-          f.from = { x: f.from.x + sx, y: f.from.y + sy }
-          f.to = { x: f.to.x + sx, y: f.to.y + sy }
-          f.center = live
-        }
+        if (live) f.center = live
         f.lockMonsterId = undefined
+        // 끝점은 맞은 자리에서 같은 방향으로 화면(판 + 둘레 테두리 PAD) 끝까지 다시 잼 (2026-12-02 사용자: 대각선 레이저가 화면 끝까지 안 닿음 —
+        // 예전엔 칸 영역 끝까지만 재고, 슬라임을 따라 옮길 때 끝점까지 통째로 밀어서 한쪽이 짧아졌음)
+        const dx = f.to.x - f.from.x
+        const dy = f.to.y - f.from.y
+        const len = Math.hypot(dx, dy) || 1
+        const ux = dx / len
+        const uy = dy / len
+        const W = d.map.width * CELL_PX
+        const H = d.map.height * CELL_PX
+        const c = f.center
+        const reach = (sx: number, sy: number) => {
+          let t = Infinity
+          if (sx > 0) t = Math.min(t, (W + PAD - c.x) / sx)
+          if (sx < 0) t = Math.min(t, (-PAD - c.x) / sx)
+          if (sy > 0) t = Math.min(t, (H + PAD - c.y) / sy)
+          if (sy < 0) t = Math.min(t, (-PAD - c.y) / sy)
+          return Number.isFinite(t) ? Math.max(0, t) : 0
+        }
+        const tf = reach(ux, uy)
+        const tb = reach(-ux, -uy)
+        f.to = { x: c.x + ux * tf, y: c.y + uy * tf }
+        f.from = { x: c.x - ux * tb, y: c.y - uy * tb }
       }
       // 관통 레이저 (2026-11-28): 무지개 빛줄기 — 색이 빔을 따라 흘러가며 번쩍했다 가늘어짐
       const fade = 1 - k
