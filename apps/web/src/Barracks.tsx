@@ -64,6 +64,8 @@ type Popup =
   /** 전설 이름 짓기 (2026-12-01 사용자: 최대 6글자, 한 번 정하면 못 바꿈) */
   | { kind: 'legendName'; ids: string[] }
 
+/** 특수조합 재료 문구 (barracks.ts promoteInput 과 같은 기준) */
+const PROMOTE_INPUT_TEXT: Record<PromoteTo, string> = { commander: '무지개 이상', supreme: '사령관', legend: '총사령관' }
 type Redo = { type: 'stat'; grade: StatGrade; keep: StatKey[] } | { type: 'ability' }
 const STAT_GRADES: StatGrade[] = ['statNormal', 'statHigh', 'statTop']
 const GRADE_SHORT: Record<StatGrade, string> = { statNormal: '보통', statHigh: '상급', statTop: '최상급' }
@@ -862,11 +864,16 @@ function BarracksPopup(props: {
                   </b>
                   <span>
                     {p.name}
+                    {/* 문구 (2026-12-02 사용자: 헷갈림): 무엇을 몇 명 넣는지만 왼쪽에, 가진 재료/필요 수는 오른쪽에 "14/10" 으로.
+                        사령관 재료엔 사령관(100점)도 들어감 → "무지개 이상" (세는 기준 promoteInput 과 같게) */}
                     <small className="dim merge-note">
-                      {p.from} {p.count}명 · 지금 {have}명{to === 'legend' ? ' · 특수능력 최상급' : ''}
+                      재료 {PROMOTE_INPUT_TEXT[to]} {p.count}명{to === 'legend' ? ' · 특수능력 최상급' : ''}
                     </small>
                   </span>
-                  <em>{p.count}명</em>
+                  <em className={have >= p.count ? 'enough' : ''}>
+                    {have}
+                    <small>/{p.count}</small>
+                  </em>
                 </button>
               )
             })}
