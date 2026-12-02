@@ -2702,6 +2702,8 @@ const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, selected, on
       stacked
       // 배치한 캐릭: 사거리 안에 들어오는 길 칸 수 (자리 고를 때 참고, 2026-11-28)
       note={place ? `공격 칸 ${attackCellCount(cfg, map, place, u, morale)}` : undefined}
+      // 사기 충전을 받는 자리면 능력치 숫자도 버프 값으로 (2026-12-02 사용자)
+      plus={place ? morale : 0}
       selected={selected}
       placed={!!place}
       onClick={() => onToggle(u.id)}
