@@ -298,7 +298,7 @@ export function Barracks(props: {
         )}
 
         {/* 인원 · 보기 · 정렬 한 줄 (2026-11-28, "막사 (n/100명)" 제목 줄 대신) */}
-        <RosterTools view={props.view} onChange={props.onView} roster={units} lead={<><b>{units.length}</b> / {cfg.rosterSize}</>} />
+        <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} lead={<><b>{units.length}</b> / {cfg.rosterSize}</>} />
       </div>
       {units.length === 0 && <p className="empty-note">
           아직 병사가 없어요.
@@ -541,7 +541,7 @@ function DrawnMany({ units, bonus, cfg, onClose }: { units: UnitInstance[]; bonu
       <Modal title={`${units.length}명이 왔어요!`} onClose={onClose}>
         {bonus > 0 && <DrawBonus n={bonus} />}
         <div className="drawn-tools">
-          <RosterTools view={view} onChange={setView} roster={units} />
+          <RosterTools cfg={cfg} view={view} onChange={setView} roster={units} />
         </div>
         <ul className="roster drawn-list">
           {list.map((u) => (

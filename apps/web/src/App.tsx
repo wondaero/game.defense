@@ -1785,7 +1785,7 @@ export function App() {
                   </button>
                 </div>
               </div>
-              <RosterTools view={view} onChange={setView} roster={roster} />
+              <RosterTools cfg={cfg} view={view} onChange={setView} roster={roster} />
             </div>
             {roster.length === 0 && (
               <p className="empty-note">

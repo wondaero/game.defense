@@ -1,5 +1,5 @@
 import { Icon } from './Icon.tsx'
-import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { baseStats, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { abilityText, unitLook } from './format.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
@@ -8,8 +8,28 @@ import { useOnScreen } from './onScreen.ts'
 
 /** 캐릭 목록 줄 · 필터 · 정렬 (막사와 탄 준비 화면이 같이 씀) */
 
-/** 캐릭 목록 보기: 필터(특수능력 있음/없음) + 정렬(높은 순) — 2026-11-27 */
-export type RosterView = { filter: 'all' | 'ability' | 'none'; sort: 'score' | 'atk' | 'attackSpeed' | 'agility' | 'resist' | 'range' }
+/** 병사 등급 (보기 필터용, 2026-12-02 사용자): 계급(전설·총사령관) · 사령관(100점) · 헬멧 색 6가지 — 서로 겹치지 않음 */
+export type RosterGrade = 'legend' | 'supreme' | 'commander' | 't6' | 't5' | 't4' | 't3' | 't2' | 't1'
+const GRADE_LABELS: [RosterGrade, string][] = [
+  ['legend', '전설'],
+  ['supreme', '총사령관'],
+  ['commander', '사령관'],
+  ['t6', '무지개'],
+  ['t5', '보라'],
+  ['t4', '파랑'],
+  ['t3', '초록'],
+  ['t2', '노랑'],
+  ['t1', '하양'],
+]
+export function rosterGrade(cfg: DefenseConfig, u: UnitInstance): RosterGrade {
+  const look = unitLook(cfg, u)
+  if (look.special === 'legend' || look.special === 'supreme' || look.special === 'commander') return look.special
+  return `t${look.tier}` as RosterGrade
+}
+/** 캐릭 목록 보기: 필터(특수능력 있음/없음 · 등급, 2026-12-02) + 정렬(높은 순) — 2026-11-27 */
+export type RosterView = { filter: 'all' | 'ability' | 'none' | RosterGrade; sort: 'score' | 'atk' | 'attackSpeed' | 'agility' | 'resist' | 'range' }
+const matchFilter = (cfg: DefenseConfig, u: UnitInstance, f: RosterView['filter']) =>
+  f === 'all' ? true : f === 'ability' ? !!u.ability : f === 'none' ? !u.ability : rosterGrade(cfg, u) === f
 const SORT_LABELS: [RosterView['sort'], string][] = [
   ['score', '점수'],
   ['atk', '공격력'],
@@ -20,12 +40,12 @@ const SORT_LABELS: [RosterView['sort'], string][] = [
 ]
 const FILTER_LABELS: [RosterView['filter'], string][] = [
   ['all', '전체'],
-  ['ability', '특수능력 있음'],
-  ['none', '없음'],
+  ['ability', '능력 있음'],
+  ['none', '능력 없음'],
 ]
 
 export function viewRoster(cfg: DefenseConfig, roster: UnitInstance[], view: RosterView): UnitInstance[] {
-  const list = roster.filter((u) => (view.filter === 'all' ? true : view.filter === 'ability' ? !!u.ability : !u.ability))
+  const list = roster.filter((u) => matchFilter(cfg, u, view.filter))
   // 실제로 쓰는 값(전체 강화·호크아이 반영)으로 높은 순, 같으면 점수 → 계급(전설 > 총사령관 > 나머지, 2026-12-01 사용자: 셋 다 100점이라 얻은 순으로 섞이던 것) → 원래 순서(얻은 순)
   const key = (u: UnitInstance) => (view.sort === 'score' ? statScore(cfg, u) : baseStats(cfg, u)[view.sort])
   const rankW = (u: UnitInstance) => (u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0)
@@ -59,7 +79,7 @@ export function AbilityDesc({ name, desc }: { name: string; desc: string }) {
   )
 }
 
-export function RosterTools(props: { view: RosterView; onChange: (v: RosterView) => void; roster: readonly UnitInstance[]; /** 줄 맨 왼쪽 (예: 100/100) */ lead?: ReactNode }) {
+export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onChange: (v: RosterView) => void; roster: readonly UnitInstance[]; /** 줄 맨 왼쪽 (예: 100/100) */ lead?: ReactNode }) {
   const { view, roster } = props
   const box = useRef<HTMLDivElement>(null)
   // 보기·정렬을 바꾸면 목록 맨 위로 (2026-12-01 사용자): 목록을 담은 스크롤 상자(없으면 페이지)를 맨 위로
@@ -73,7 +93,18 @@ export function RosterTools(props: { view: RosterView; onChange: (v: RosterView)
     })
   }
   // 2026-11-28: 한 줄 — 왼쪽 보기, 오른쪽 정렬 (280px 에서도 한 줄). 인원수는 보기 목록 안에
-  const count = (f: RosterView['filter']) => (f === 'all' ? roster.length : roster.filter((u) => (f === 'ability' ? !!u.ability : !u.ability)).length)
+  // 보기별 인원 (한 번에 세어 둠 — 병사 100명 × 보기 12개를 매번 다시 세지 않게)
+  const counts = useMemo(() => {
+    const c = new Map<RosterView['filter'], number>([['all', roster.length], ['ability', 0], ['none', 0]])
+    for (const u of roster) {
+      const k = u.ability ? 'ability' : 'none'
+      c.set(k, c.get(k)! + 1)
+      const g = rosterGrade(props.cfg, u)
+      c.set(g, (c.get(g) ?? 0) + 1)
+    }
+    return c
+  }, [roster, props.cfg])
+  const count = (f: RosterView['filter']) => counts.get(f) ?? 0
   return (
     <div className="roster-tools" ref={box}>
       {props.lead && <span className="rt-lead">{props.lead}</span>}
@@ -82,9 +113,17 @@ export function RosterTools(props: { view: RosterView; onChange: (v: RosterView)
         <select aria-label="보기" value={view.filter} onChange={(e) => change({ ...view, filter: e.target.value as RosterView['filter'] })}>
           {FILTER_LABELS.map(([k, label]) => (
             <option key={k} value={k}>
-              {k === 'all' ? '전체' : k === 'ability' ? '능력 있음' : '능력 없음'} {count(k)}
+              {label} {count(k)}
             </option>
           ))}
+          {/* 등급 (2026-12-02 사용자): 없는 등급은 숨김 — 지금 고른 것은 0명이어도 남김 */}
+          <optgroup label="등급">
+            {GRADE_LABELS.filter(([k]) => view.filter === k || count(k) > 0).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label} {count(k)}
+              </option>
+            ))}
+          </optgroup>
         </select>
         <select aria-label="정렬" value={view.sort} onChange={(e) => change({ ...view, sort: e.target.value as RosterView['sort'] })}>
           {SORT_LABELS.map(([k, label]) => (
