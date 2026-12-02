@@ -32,6 +32,7 @@ import {
   MONSTER_ABILITY_KINDS,
   PASSIVE_MONSTER_ABILITIES,
   PORTAL_CELLS,
+  PORTAL_MAX,
   SIREN_SPEED_MUL,
   BANANA_CELLS,
   BANANA_SPEED_BP,
@@ -581,10 +582,10 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         break
       }
       case 'portal': {
-        // 지금 칸 → PORTAL_CELLS 칸 앞 (출구 칸 바로 앞까지만). 같은 입구가 이미 있거나 앞으로 못 가면 안 씀
+        // 지금 칸 → PORTAL_CELLS 칸 앞 (출구 칸 바로 앞까지만). 같은 입구가 이미 있거나 앞으로 못 가거나 한 판 PORTAL_MAX 개를 채웠으면 안 씀 (횟수도 안 씀)
         const from = pathIndexAt(map, m.dist)
         const to = Math.min(from + PORTAL_CELLS, map.path.length - 2)
-        if (to <= from || sim.portals.some((p) => p.from === from)) fired = false
+        if (to <= from || sim.portals.length >= PORTAL_MAX || sim.portals.some((p) => p.from === from)) fired = false
         else sim.portals.push({ from, to })
         break
       }

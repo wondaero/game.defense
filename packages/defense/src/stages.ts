@@ -143,7 +143,7 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   // 15. 사이렌 (spec 20% · 4배): 맞으면 1.5초 동안 이동속도 4배 / 마리당 1회 (시간·횟수 2026-11-29 사용자)
   siren: { name: '사이렌', icon: '!', chanceBp: 2000, cooldownMs: 0, durationMs: 1500, uses: 1 },
   // 16. 차원이동 (spec 사다리 → 2026-11-29 사용자): 맞으면 5% 확률로 지금 칸에 입구, PORTAL_CELLS 칸 앞에 출구 블랙홀
-  //     → 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로 / 마리당 1회
+  //     → 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로 / 마리당 1회 · 한 판 최대 PORTAL_MAX(2)개
   portal: { name: '차원이동', icon: '◉', chanceBp: 500, cooldownMs: 0, durationMs: 0, uses: 1 },
   // 20. 바나나 껍질 (spec, 2026-11-30): 맞으면 10% 확률로 길의 빈 칸 중 무작위에 바나나 껍질 — 판 끝까지 남는 구조물. 밟은 슬라임은 BANANA_CELLS 칸 동안 이속 1.3배(다시 밟으면 새로 3칸), 슬라임당 1회, 한 판 최대 BANANA_MAX 개
   banana: { name: '바나나 껍질', icon: '◖', chanceBp: 1000, cooldownMs: 0, durationMs: 0, uses: 1 },
@@ -182,6 +182,8 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
 export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset']
 /** 차원이동: 입구에서 출구까지 칸 수 (*임시* 3칸, 출구 칸 바로 앞까지만) */
 export const PORTAL_CELLS = 3
+/** 차원이동: 한 판에 생기는 통로 최대 개수 (2026-12-02 사용자: 예전엔 상한이 없어 한 판 2~5개 · 길 40~60% 를 건너뛰어 그 탄만 못 깸) */
+export const PORTAL_MAX = 2
 /** 바나나 껍질: 밟으면 이 칸 수만큼 이속 BANANA_SPEED_BP (1.3배) — 질주·사이렌과 곱함 */
 export const BANANA_CELLS = 3
 export const BANANA_SPEED_BP = 13_000 // 2026-11-30 시뮬레이션 보고 1.5배 → 1.3배 (사용자 결정)
@@ -327,7 +329,7 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
     case 'banana':
       return `맞으면 ${pct} 확률로 길의 빈 칸 중 무작위에 바나나 껍질 — 판 끝까지 남음. 밟은 슬라임은 ${BANANA_CELLS}칸 동안 이동속도 ${BANANA_SPEED_BP / 10000}배 (다시 밟으면 새로 ${BANANA_CELLS}칸, 질주·사이렌과 곱함)${tail}`
     case 'portal':
-      return `맞으면 ${pct} 확률로 차원이동 통로: 지금 칸에 입구, ${PORTAL_CELLS}칸 앞에 출구 — 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로${tail}`
+      return `맞으면 ${pct} 확률로 차원이동 통로: 지금 칸에 입구, ${PORTAL_CELLS}칸 앞에 출구 — 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로 (한 판 최대 ${PORTAL_MAX}개)${tail}`
   }
 }
 
