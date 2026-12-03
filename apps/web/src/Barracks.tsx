@@ -28,6 +28,7 @@ import {
   type TicketKind,
   type UnitInstance,
   SHOP_PRICES,
+  rosterCap,
 } from '@def/defense'
 import { AbBox, AbilityDesc, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { abilityText, unitLook } from './format.ts'
@@ -60,7 +61,7 @@ type Popup =
   | { kind: 'mergePick' }
   | { kind: 'mergeConfirm'; target: TicketKind; ids: string[] }
   | { kind: 'merged'; count: number; target: TicketKind; rewards: TicketKind[] }
-  | { kind: 'promoted'; to: PromoteTo; unit: UnitInstance }
+  | { kind: 'promoted'; to: PromoteTo; unit: UnitInstance; expandedTo?: number }
   /** 전설 이름 짓기 (2026-12-01 사용자: 최대 6글자, 한 번 정하면 못 바꿈) */
   | { kind: 'legendName'; ids: string[] }
 
@@ -204,7 +205,7 @@ export function Barracks(props: {
     if (o?.type === 'promoted') {
       setMode(null)
       setLastId(o.unit.id)
-      setPopup({ kind: 'promoted', to: o.to, unit: o.unit })
+      setPopup({ kind: 'promoted', to: o.to, unit: o.unit, expandedTo: o.expandedTo })
     }
   }
 
@@ -300,7 +301,7 @@ export function Barracks(props: {
         )}
 
         {/* 인원 · 보기 · 정렬 한 줄 (2026-11-28, "막사 (n/100명)" 제목 줄 대신) */}
-        <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} lead={<><b>{units.length}</b> / {cfg.rosterSize}</>} />
+        <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} lead={<><b>{units.length}</b> / {rosterCap(cfg, account)}</>} />
       </div>
       {units.length === 0 && <p className="empty-note">
           아직 병사가 없어요.
@@ -312,7 +313,7 @@ export function Barracks(props: {
         ))}
       </ul>
 
-      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
+      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
           }} onPromoteTarget={(to) => {
@@ -569,6 +570,8 @@ function BarracksPopup(props: {
   cfg: DefenseConfig
   units: UnitInstance[]
   tickets: Account['tickets']
+  /** 막사 최대 인원 (전설이 있으면 확장, rosterCap) */
+  rosterMax: number
   gold: number
   onBuy: (kind: TicketKind) => Promise<void>
   onClose: () => void
@@ -708,7 +711,7 @@ function BarracksPopup(props: {
             {/* 뽑기 티켓이 더 있으면 남은 것 한 번에 (2026-11-29) */}
             {/* 한 번에 뽑을 수 = 남은 티켓과 막사 빈자리 중 작은 것 (2026-11-29) */}
             {(() => {
-              const n = Math.min(props.tickets.draw, cfg.rosterSize - props.units.length)
+              const n = Math.min(props.tickets.draw, props.rosterMax - props.units.length)
               return n > 0 ? (
                 <button onClick={() => void props.onDrawAll()}>
                   <Icon name="ticket" /> {n}명 한 번에 뽑기
@@ -896,6 +899,12 @@ function BarracksPopup(props: {
           <div className="drawn-detail">
             <UnitDetail u={pp.unit} cfg={cfg} />
           </div>
+          {/* 첫 전설 = 막사 확장 공사 (2026-12-03 사용자) */}
+          {pp.expandedTo && (
+            <p className="barracks-expanded">
+              <Icon name="tent" /> 막사 확장 공사 완료! 이제 병사를 최대 <b>{pp.expandedTo}명</b>까지 둘 수 있어요
+            </p>
+          )}
           <div className="row end">
             <button className="primary inline" onClick={onClose}>
               확인

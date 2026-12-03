@@ -1957,3 +1957,5 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .update-history section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; }
 .update-history h4 { margin: 0 0 4px; font-size: 13px; color: var(--gold-text); }
 .update-history ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+/* 첫 전설 = 막사 확장 공사 안내 (2026-12-03 사용자) */
+.barracks-expanded { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #fff3c4; border: 1px solid #f0c94a; color: #6d4c00; font-size: 13.5px; font-weight: 700; text-align: center; }

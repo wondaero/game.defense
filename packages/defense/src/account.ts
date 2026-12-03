@@ -1,5 +1,4 @@
 import {
-  barracksFull,
   drawUnit,
   mergeReward,
   rerollAbility,
@@ -45,6 +44,16 @@ export interface Account {
   gold: number
   /** 10탄 묶음(0 = 1~10탄, 1 = 11~20탄 …)을 모두 ★★★ 로 깨서 보너스 티켓을 이미 받은 묶음 (2026-11-29) */
   perfectBlocks?: number[]
+  /** 막사 확장 공사 완료 (2026-12-03 사용자: 첫 전설을 얻으면 막사 최대 인원 EXPANDED_ROSTER 명, 한번 늘면 계속) */
+  barracksExpanded?: boolean
+}
+
+/** 막사 확장 뒤 최대 인원 (2026-12-03 사용자) */
+export const EXPANDED_ROSTER = 200
+/** 이 계정의 막사 최대 인원: 첫 전설을 얻었으면(또는 이미 전설이 있으면) EXPANDED_ROSTER, 아니면 cfg.rosterSize */
+export function rosterCap(cfg: DefenseConfig, acc: Pick<Account, 'units' | 'barracksExpanded'>): number {
+  const expanded = acc.barracksExpanded || acc.units.some((u) => u.rank === 'legend')
+  return expanded ? Math.max(cfg.rosterSize, EXPANDED_ROSTER) : cfg.rosterSize
 }
 
 export function newAccount(units: UnitInstance[] = []): Account {
@@ -101,7 +110,8 @@ export type BarracksOutcome =
   | { type: 'drawnMany'; units: UnitInstance[]; bonus: number }
   | { type: 'changed'; before: UnitInstance; after: UnitInstance; used: TicketKind; gainedAbility: boolean }
   | { type: 'merged'; count: number; target: TicketKind; rewards: TicketKind[] }
-  | { type: 'promoted'; to: PromoteTo; unit: UnitInstance; count: number }
+  /** expandedTo = 이번 전설로 막사 확장 공사가 끝났으면 새 최대 인원 */
+  | { type: 'promoted'; to: PromoteTo; unit: UnitInstance; count: number; expandedTo?: number }
   | { type: 'bought'; kind: TicketKind; price: number; count: number }
   | { type: 'sold'; kind: TicketKind; gold: number; count: number }
   | { type: 'perfectClaimed'; ticket: TicketKind; from: number; to: number }
@@ -132,17 +142,17 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
   switch (action.type) {
     case 'draw': {
       if (acc.tickets.draw < 1) return fail('뽑기 티켓이 없어요.')
-      if (barracksFull(cfg, acc.units)) return fail(`막사가 꽉 찼어요 (${cfg.rosterSize}명). 합성으로 자리를 비워 주세요.`)
+      if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 합성으로 자리를 비워 주세요.`)
       const u = drawUnit(cfg, rng, `u${acc.nextUnitId}`)
       const bonus = rng.int(10_000) < DRAW_BONUS_BP ? 1 : 0
       const tickets = { ...spend('draw'), statNormal: acc.tickets.statNormal + bonus }
       return { ok: true, account: { ...acc, units: [...acc.units, u], tickets, nextUnitId: acc.nextUnitId + 1 }, value: { type: 'drawn', unit: u, bonus } }
     }
     case 'drawAll': {
-      const room = cfg.rosterSize - acc.units.length
+      const room = rosterCap(cfg, acc) - acc.units.length
       const n = Math.min(acc.tickets.draw, room)
       if (acc.tickets.draw < 1) return fail('뽑기 티켓이 없어요.')
-      if (n < 1) return fail(`막사가 꽉 찼어요 (${cfg.rosterSize}명). 합성으로 자리를 비워 주세요.`)
+      if (n < 1) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 합성으로 자리를 비워 주세요.`)
       let bonus = 0
       const units = Array.from({ length: n }, (_, i) => {
         const u = drawUnit(cfg, rng, `u${acc.nextUnitId + i}`)
@@ -232,10 +242,12 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         if (nameErr) return fail(nameErr)
       }
       const made = { ...promoteUnit(cfg, rng, action.to, `u${acc.nextUnitId}`), ...(action.to === 'legend' ? { name: action.name!.trim() } : {}) }
+      // 첫 전설이면 막사 확장 공사 (한번 늘면 계속, 2026-12-03 사용자)
+      const expandedNow = action.to === 'legend' && rosterCap(cfg, acc) < EXPANDED_ROSTER
       return {
         ok: true,
-        account: { ...acc, units: [...acc.units.filter((u) => !ids.includes(u.id)), made], nextUnitId: acc.nextUnitId + 1 },
-        value: { type: 'promoted', to: action.to, unit: made, count: ids.length },
+        account: { ...acc, units: [...acc.units.filter((u) => !ids.includes(u.id)), made], nextUnitId: acc.nextUnitId + 1, ...(action.to === 'legend' ? { barracksExpanded: true } : {}) },
+        value: { type: 'promoted', to: action.to, unit: made, count: ids.length, ...(expandedNow ? { expandedTo: EXPANDED_ROSTER } : {}) },
       }
     }
     case 'merge': {

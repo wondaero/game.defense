@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBarracks, promoteInput, baseStats, newAccount, ROLL_TABLE, isCommander, createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type UnitInstance } from '../src/index.ts'
+import { applyBarracks, promoteInput, rosterCap, EXPANDED_ROSTER, baseStats, newAccount, ROLL_TABLE, isCommander, createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type UnitInstance } from '../src/index.ts'
 
 const cfg = makeConfig({})
 const base: UnitInstance = { id: 'u1', image: 'img1', atk: 10, range: 1, attackSpeed: 1, agility: 5, ability: null }
@@ -136,5 +136,20 @@ describe('막사', () => {
       if (ab.kind === 'frenzy') expect(ab.cooldownMs).toBe(Math.min(...ROLL_TABLE.frenzy.cooldownMs))
       if (ab.kind === 'goldSpoon') expect(ab.mulBp).toBe(Math.max(...ROLL_TABLE.goldSpoon.mulBp))
     }
+  })
+
+  it('막사 확장 (2026-12-03): 첫 전설을 만들면 최대 인원 200, 한번 늘면 계속', () => {
+    const rng = new Rng(createRngState('expand'))
+    const top = { atk: 30, range: 2, attackSpeed: 5, agility: 10, resist: 10 }
+    const sup = (i: number): UnitInstance => ({ ...base, ...top, id: `s${i}`, rank: 'supreme' })
+    const acc = newAccount(Array.from({ length: 5 }, (_, i) => sup(i)))
+    expect(rosterCap(cfg, acc)).toBe(cfg.rosterSize)
+    const r = applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: ['s0', 's1', 's2', 's3', 's4'], name: '용사' }, rng)
+    expect(r.ok).toBe(true)
+    if (!r.ok || r.value.type !== 'promoted') return
+    expect(r.value.expandedTo).toBe(EXPANDED_ROSTER)
+    expect(rosterCap(cfg, r.account)).toBe(EXPANDED_ROSTER)
+    // 전설이 없어져도(나중을 대비) 확장은 그대로
+    expect(rosterCap(cfg, { ...r.account, units: [] })).toBe(EXPANDED_ROSTER)
   })
 })
