@@ -350,6 +350,33 @@ export function AbBox({ children, measureKey }: { children: ReactNode; measureKe
   )
 }
 
+/** 화면(위아래 여유 600px) 근처에 처음 들어올 때 한 번 fn 실행. 관찰자는 하나를 같이 씀 (2026-12-03) */
+const nearFns = new Map<Element, () => void>()
+let nearIo: IntersectionObserver | null = null
+function whenNear(el: Element, fn: () => void): () => void {
+  if (typeof IntersectionObserver === 'undefined') {
+    fn()
+    return () => {}
+  }
+  nearIo ??= new IntersectionObserver(
+    (es) => {
+      for (const e of es) {
+        if (!e.isIntersecting) continue
+        const f = nearFns.get(e.target)
+        nearFns.delete(e.target)
+        nearIo!.unobserve(e.target)
+        f?.()
+      }
+    },
+    { rootMargin: '600px 0px' },
+  )
+  nearFns.set(el, fn)
+  nearIo.observe(el)
+  return () => {
+    if (nearFns.delete(el)) nearIo?.unobserve(el)
+  }
+}
+
 /**
  * 능력치 꼬리표 줄 (2026-11-29, 12-01 5개): 한 줄에 들어가면 5×1, 안 들어가면 3 + 2 (4+1 로 어정쩡하게 꺾이지 않게).
  * 꼬리표 폭 합 + 간격을 줄 폭과 비교해서 정함, 폭이 바뀌면 다시 잼
@@ -360,23 +387,33 @@ function StatTagRow({ children, measureKey }: { children: ReactNode; measureKey:
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
+    let alive = true
     const measure = () => {
+      if (!alive) return
       const kids = Array.from(el.children) as HTMLElement[]
       const gap = parseFloat(getComputedStyle(el).columnGap) || 0
       const need = kids.reduce((w, k) => w + k.getBoundingClientRect().width, 0) + gap * (kids.length - 1)
       const next = need > el.clientWidth + 0.5
       setTwo((cur) => (cur === next ? cur : next))
     }
-    measure()
-    // 줄 폭뿐 아니라 꼬리표 각각의 폭도 지켜봄: 글꼴(Pretendard)이 늦게 받아지면 처음엔 넓은 대체 글꼴로 재서
-    // 2×2 로 굳어 버리던 것 (2026-11-29, 같은 자릿수인데 어떤 병사만 2줄)
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    for (const k of Array.from(el.children)) ro.observe(k)
-    document.fonts?.addEventListener?.('loadingdone', measure)
-    void document.fonts?.ready.then(measure)
+    // 2026-12-03 성능: 화면 근처에 온 줄만 잼. 예전엔 막사를 열 때 100~200줄을 전부 재느라
+    // content-visibility 로 건너뛰던 화면 밖 줄까지 레이아웃을 강제로 계산 → 휴대폰에서 1초 넘게 멈춤
+    let ro: ResizeObserver | null = null
+    const start = () => {
+      measure()
+      // 줄 폭뿐 아니라 꼬리표 각각의 폭도 지켜봄: 글꼴(Pretendard)이 늦게 받아지면 처음엔 넓은 대체 글꼴로 재서
+      // 2×2 로 굳어 버리던 것 (2026-11-29, 같은 자릿수인데 어떤 병사만 2줄)
+      ro = new ResizeObserver(measure)
+      ro.observe(el)
+      for (const k of Array.from(el.children)) ro.observe(k)
+      document.fonts?.addEventListener?.('loadingdone', measure)
+      void document.fonts?.ready.then(measure)
+    }
+    const stopNear = whenNear(el, start)
     return () => {
-      ro.disconnect()
+      alive = false
+      stopNear()
+      ro?.disconnect()
       document.fonts?.removeEventListener?.('loadingdone', measure)
     }
   }, [measureKey])
