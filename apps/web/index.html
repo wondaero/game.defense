@@ -3,6 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <script>
+      // 280px 보다 좁은 기기 (2026-12-03 사용자): 화면을 280px 기준으로 맞춰 통째로 축소 — 스크롤 대신.
+      // 아래 메뉴·창처럼 화면에 고정된 것도 같이 줄어서 깨지지 않음 (스크롤이면 본문만 움직이고 고정된 것은 좁은 화면에 끼어 깨짐)
+      if (Math.min(screen.width, window.innerWidth || screen.width) < 280) {
+        document.querySelector('meta[name=viewport]').setAttribute('content', 'width=280, user-scalable=no, viewport-fit=cover')
+      }
+    </script>
     <title>디펜슬라임</title>
     <meta name="theme-color" content="#6db34f" />
     <link rel="icon" type="image/png" href="icons/favicon-64.png" />
