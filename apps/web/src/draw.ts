@@ -691,23 +691,40 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     ctx.globalAlpha = 1
   }
 
-  // 장애물: 가시(갈색 뾰족) · 늪(파란 웅덩이)
+  // 장애물: 금속 가시판 · 늪
   for (const o of d.sim?.obstacles ?? []) {
     const c = map.path[o.index]!
     const cx = (c.x + 0.5) * CELL_PX
     const cy = (c.y + 0.5) * CELL_PX
     if (o.kind === 'damage') {
-      ctx.fillStyle = '#6d4c41'
-      ctx.strokeStyle = '#3e2723'
-      ctx.lineWidth = 1.5
-      for (const [dx, dy] of [[-11, 6], [0, -6], [11, 6], [-4, 10], [6, -1]] as const) {
+      const base = cy + 8
+      ctx.fillStyle = '#364353'
+      ctx.strokeStyle = '#252938'
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.roundRect(cx - 22, base - 3, 44, 11, 3)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = '#8695a4'
+      ctx.fillRect(cx - 18, base - 2, 36, 3)
+
+      for (const dx of [-13, 0, 13]) {
+        const x = cx + dx
+        ctx.fillStyle = '#d9e6ef'
         ctx.beginPath()
-        ctx.moveTo(cx + dx - 6, cy + dy + 6)
-        ctx.lineTo(cx + dx, cy + dy - 8)
-        ctx.lineTo(cx + dx + 6, cy + dy + 6)
+        ctx.moveTo(x - 5, base)
+        ctx.lineTo(x, base - 19)
+        ctx.lineTo(x + 5, base)
         ctx.closePath()
         ctx.fill()
         ctx.stroke()
+        ctx.fillStyle = '#849bad'
+        ctx.beginPath()
+        ctx.moveTo(x, base - 15)
+        ctx.lineTo(x + 4, base - 1)
+        ctx.lineTo(x, base - 1)
+        ctx.closePath()
+        ctx.fill()
       }
     } else {
       // 늪 (2026-11-30 사용자: 파란 웅덩이는 빙판 같아 오히려 빨라질 듯 → 끈적한 진흙탕 + 달팽이 "느림" 표지판)
