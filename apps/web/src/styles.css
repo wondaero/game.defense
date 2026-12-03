@@ -1934,3 +1934,6 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .grade-pick.promote-pick button em { font-size: 18px; white-space: nowrap; }
 .grade-pick.promote-pick button em small { font-size: 13px; font-weight: 700; opacity: 0.75; }
 .grade-pick.promote-pick button em.enough { color: #2e7d32; }
+/* 특수조합 얼굴 위 보유 수 배지 (2026-12-03 사용자) — 티켓 배지와 같은 빨간 동그라미 */
+.grade-pick.promote-pick .promote-face { position: relative; }
+.grade-pick.promote-pick .promote-face .badge { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: #ff3b30; color: #fff; font-size: 12px; font-weight: 800; font-style: normal; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px #fff; }

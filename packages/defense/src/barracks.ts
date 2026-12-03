@@ -95,12 +95,15 @@ export const PROMOTE: Readonly<Record<PromoteTo, { count: number; from: string; 
   supreme: { count: 3, from: '사령관', name: '총사령관' },
   legend: { count: 5, from: '총사령관', name: '전설' },
 }
-/** 이 병사를 그 승급의 재료로 넣을 수 있나: 사령관 ← 무지개(88점 이상, 사령관 포함) · 총사령관 ← 사령관(100점) · 전설 ← 총사령관 */
+/**
+ * 이 병사를 그 승급의 재료로 넣을 수 있나: 사령관 ← 무지개(88~99점) · 총사령관 ← 사령관(100점) · 전설 ← 총사령관.
+ * 2026-12-03 사용자: 사령관 재료에서 사령관(100점)을 뺌 — 예전엔 "88점 이상"이라 사령관도 세져서 "무지개 12 + 사령관 2 = 14"로 보여 버그 같았음
+ */
 export function promoteInput(cfg: DefenseConfig, to: PromoteTo, u: UnitInstance): boolean {
   if (to === 'legend') return u.rank === 'supreme'
   if (u.rank) return false
   const s = statScore(cfg, { ...u, ability: null })
-  return to === 'supreme' ? s >= 100 : s >= 88
+  return to === 'supreme' ? s >= 100 : s >= 88 && s < 100
 }
 /** 승급으로 나오는 병사 (id 는 부르는 쪽이 정함) */
 export function promoteUnit(cfg: DefenseConfig, rng: Rng, to: PromoteTo, id: string): UnitInstance {

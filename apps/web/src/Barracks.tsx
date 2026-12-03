@@ -65,7 +65,7 @@ type Popup =
   | { kind: 'legendName'; ids: string[] }
 
 /** 특수조합 재료 문구 (barracks.ts promoteInput 과 같은 기준) */
-const PROMOTE_INPUT_TEXT: Record<PromoteTo, string> = { commander: '무지개 이상', supreme: '사령관', legend: '총사령관' }
+const PROMOTE_INPUT_TEXT: Record<PromoteTo, string> = { commander: '무지개', supreme: '사령관', legend: '총사령관' }
 type Redo = { type: 'stat'; grade: StatGrade; keep: StatKey[] } | { type: 'ability' }
 const STAT_GRADES: StatGrade[] = ['statNormal', 'statHigh', 'statTop']
 const GRADE_SHORT: Record<StatGrade, string> = { statNormal: '보통', statHigh: '상급', statTop: '최상급' }
@@ -857,15 +857,21 @@ function BarracksPopup(props: {
             {PROMOTE_ORDER.map((to) => {
               const p = PROMOTE[to]
               const have = props.units.filter((u) => promoteInput(cfg, to, u)).length
+              // 이미 가진 그 계급 수 (2026-12-03 사용자: 얼굴 위 배지 — "총사령관 3명인데 2로 보임" 헷갈림 해결)
+              const owned = props.units.filter((u) => unitLook(cfg, u).special === to).length
               return (
                 <button key={to} className={`promote-${to}`} disabled={have < p.count} onClick={() => props.onPromoteTarget(to)}>
-                  <b>
+                  <b className="promote-face">
                     <UnitFace body={to === 'legend' ? 'unit_leg' : to === 'supreme' ? 'unit_sup' : 'unit_cmd'} tool={null} />
+                    {owned > 0 && (
+                      <i className="badge" aria-label={`${p.name} ${owned}명 보유`} title={`${p.name} ${owned}명 보유`}>
+                        {badgeText(owned)}
+                      </i>
+                    )}
                   </b>
                   <span>
                     {p.name}
-                    {/* 문구 (2026-12-02 사용자: 헷갈림): 무엇을 몇 명 넣는지만 왼쪽에, 가진 재료/필요 수는 오른쪽에 "14/10" 으로.
-                        사령관 재료엔 사령관(100점)도 들어감 → "무지개 이상" (세는 기준 promoteInput 과 같게) */}
+                    {/* 문구 (2026-12-02~03 사용자: 헷갈림): 얼굴 배지 = 그 계급 보유 수, 아랫줄 = 무엇을 몇 명 넣는지, 오른쪽 = 가진 재료/필요 수 */}
                     <small className="dim merge-note">
                       재료 {PROMOTE_INPUT_TEXT[to]} {p.count}명{to === 'legend' ? ' · 특수능력 최상급' : ''}
                     </small>

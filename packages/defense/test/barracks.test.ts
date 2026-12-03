@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBarracks, baseStats, newAccount, ROLL_TABLE, isCommander, createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type UnitInstance } from '../src/index.ts'
+import { applyBarracks, promoteInput, baseStats, newAccount, ROLL_TABLE, isCommander, createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type UnitInstance } from '../src/index.ts'
 
 const cfg = makeConfig({})
 const base: UnitInstance = { id: 'u1', image: 'img1', atk: 10, range: 1, attackSpeed: 1, agility: 5, ability: null }
@@ -99,6 +99,9 @@ describe('막사', () => {
     // 무지개가 아니면 안 됨 · 개수가 다르면 안 됨
     expect(applyBarracks(cfg, acc, { type: 'promote', to: 'commander', unitIds: ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'w'] }, rng).ok).toBe(false)
     expect(applyBarracks(cfg, acc, { type: 'promote', to: 'commander', unitIds: ['r0', 'r1'] }, rng).ok).toBe(false)
+    // 2026-12-03: 사령관(100점)은 사령관 재료가 아님 (무지개 88~99점만)
+    expect(promoteInput(cfg, 'commander', { ...base, id: 'c', ...top })).toBe(false)
+    expect(promoteInput(cfg, 'commander', rb(0))).toBe(true)
     const a = applyBarracks(cfg, acc, { type: 'promote', to: 'commander', unitIds: Array.from({ length: 10 }, (_, i) => `r${i}`) }, rng)
     expect(a.ok).toBe(true)
     if (!a.ok || a.value.type !== 'promoted') return
