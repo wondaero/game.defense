@@ -615,7 +615,10 @@ export function App() {
       if (ev.type === 'proc') {
         if (ev.kind !== 'instakill') fxRef.current.push({ kind: 'text', born: now, life: 900, to: { ...monsterScreenPos(map, ev.dist, ev.monsterId), y: monsterScreenPos(map, ev.dist, ev.monsterId).y - 14 }, text: (ev.via ? `${ABILITY_NAMES[ev.via]} → ` : '') + ABILITY_NAMES[ev.kind] + '!', color: '#ffeb3b' })
         const p = unitPos(ev.unitId)
-        if (p) fxRef.current.push({ kind: 'skill', born: now, life: 500, to: p, color: '#ffeb3b' })
+        if (p) {
+          const boardWide = ev.kind === 'allAttack'
+          fxRef.current.push({ kind: 'skill', born: now, life: boardWide ? 640 : 500, to: p, color: boardWide ? '#67cef4' : '#ffeb3b', boardWide })
+        }
         if (ev.kind === 'lullaby' && p) fxRef.current.push({ kind: 'notes', born: now, life: 2400, to: p })
         if (ev.kind === 'pierce') {
           // 관통 레이저 (피해 = 엔진 pierceLine: 레이저가 지나가는 길 칸 전부, 화면도 판 끝까지)

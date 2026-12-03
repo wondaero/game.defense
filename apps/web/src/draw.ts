@@ -73,6 +73,8 @@ export interface Fx {
   kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
+  /** skill: 전체 공격은 발동 위치에서 전투판 끝까지 퍼진다. */
+  boardWide?: boolean
   /** 크기 배율 (2배 데미지는 크게) */
   size?: number
   /** 베기 방향 (라디안) */
@@ -1508,12 +1510,39 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.restore()
       }
     } else if (f.kind === 'leak' || f.kind === 'skill') {
+      let radius = 10 + k * 40
+      if (f.boardWide) {
+        const width = map.width * CELL_PX
+        const height = map.height * CELL_PX
+        const edge = Math.hypot(Math.max(to.x, width - to.x), Math.max(to.y, height - to.y))
+        radius = 10 + k * (edge - 10)
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(0, 0, width, height)
+        ctx.clip()
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5)
+      }
       ctx.strokeStyle = f.color ?? '#f44336'
       ctx.lineWidth = 4
       ctx.beginPath()
-      ctx.arc(to.x, to.y, 10 + k * 40, 0, Math.PI * 2)
+      if (f.boardWide) {
+        ctx.lineJoin = 'round'
+        const ripple = Math.min(12, radius * 0.13)
+        for (let i = 0; i < 288; i++) {
+          const angle = i * Math.PI / 144
+          const offset = ripple * (0.7 * Math.sin(angle * 36 - k * 36) + 0.3 * Math.sin(angle * 50 + k * 48))
+          const x = to.x + Math.cos(angle) * (radius + offset)
+          const y = to.y + Math.sin(angle) * (radius + offset)
+          if (i === 0) ctx.moveTo(x, y)
+          else ctx.lineTo(x, y)
+        }
+        ctx.closePath()
+      } else {
+        ctx.arc(to.x, to.y, radius, 0, Math.PI * 2)
+      }
       ctx.stroke()
       ctx.lineWidth = 1
+      if (f.boardWide) ctx.restore()
     }
     ctx.globalAlpha = 1
   }
