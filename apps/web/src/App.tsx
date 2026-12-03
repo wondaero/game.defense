@@ -51,7 +51,7 @@ import {
   type UnitInstance,
   type WaveSim,
 } from '@def/defense'
-import { CELL_PX, draw, monsterImpactPos, monsterScreenPos, monsterSprite, unitStrikeOrigin, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
+import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterScreenPos, monsterSprite, unitStrikeOrigin, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
@@ -615,9 +615,12 @@ export function App() {
       if (ev.type === 'proc') {
         if (ev.kind !== 'instakill') fxRef.current.push({ kind: 'text', born: now, life: 900, to: { ...monsterScreenPos(map, ev.dist, ev.monsterId), y: monsterScreenPos(map, ev.dist, ev.monsterId).y - 14 }, text: (ev.via ? `${ABILITY_NAMES[ev.via]} → ` : '') + ABILITY_NAMES[ev.kind] + '!', color: '#ffeb3b' })
         const p = unitPos(ev.unitId)
-        if (p) {
-          const boardWide = ev.kind === 'allAttack'
-          fxRef.current.push({ kind: 'skill', born: now, life: boardWide ? 640 : 500, to: p, color: boardWide ? '#67cef4' : '#ffeb3b', boardWide })
+        if (p && ev.kind === 'allAttack') {
+          const u = sim.units.find((unit) => unit.inst.id === ev.unitId)
+          const to = u?.inst.ability?.kind === 'allAttack' ? allAttackOrbPos(p, u.inst, sim) : p
+          fxRef.current.push({ kind: 'orbFlash', born: now, life: 260, to })
+        } else if (p) {
+          fxRef.current.push({ kind: 'skill', born: now, life: 500, to: p, color: '#ffeb3b' })
         }
         if (ev.kind === 'lullaby' && p) fxRef.current.push({ kind: 'notes', born: now, life: 2400, to: p })
         if (ev.kind === 'pierce') {
@@ -699,8 +702,13 @@ export function App() {
         const targetMonsterId = ev.type === 'miss' ? undefined : ev.monsterId
         // 평타 효과 (2026-11-27): 사거리 2 = 빛 구슬이 날아감 · 사거리 1 = 몬스터 앞에서 베기. 맞으면 팡, 숫자는 도착할 때
         if (ev.type === 'hit' && ev.splash) {
-          fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
-          fxRef.current.push({ kind: 'text', born: now + 120, life: 600, to, text: `${ev.amount}`, color: '#ffb74d' })
+          if (ev.lightning) {
+            fxRef.current.push({ kind: 'lightning', born: now, life: 330, to, targetMonsterId })
+            fxRef.current.push({ kind: 'text', born: now, life: 600, to, text: `${ev.amount}`, color: '#9be9ff' })
+          } else {
+            fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
+            fxRef.current.push({ kind: 'text', born: now + 120, life: 600, to, text: `${ev.amount}`, color: '#ffb74d' })
+          }
           continue
         }
         const crit = ev.type === 'hit' && ev.crit
