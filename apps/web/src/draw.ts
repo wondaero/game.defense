@@ -691,7 +691,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     ctx.globalAlpha = 1
   }
 
-  // 장애물: 금속 가시판 · 늪
+  // 장애물: 금속 가시판 · 감속턱
   for (const o of d.sim?.obstacles ?? []) {
     const c = map.path[o.index]!
     const cx = (c.x + 0.5) * CELL_PX
@@ -727,60 +727,76 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.fill()
       }
     } else {
-      // 늪 (2026-11-30 사용자: 파란 웅덩이는 빙판 같아 오히려 빨라질 듯 → 끈적한 진흙탕 + 달팽이 "느림" 표지판)
-      const R = CELL_PX * 0.36
-      ctx.fillStyle = '#5d4037'
+      // 감속 칸은 길 방향과 상관없이 같은 정사각형 판으로 표시한다.
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.fillStyle = '#594a36'
       ctx.beginPath()
-      ctx.ellipse(cx, cy + 2, R, R * 0.66, 0, 0, Math.PI * 2)
+      ctx.roundRect(-19, -17, 38, 38, 5)
       ctx.fill()
-      ctx.fillStyle = '#795548'
+      ctx.fillStyle = '#383e48'
       ctx.beginPath()
-      ctx.ellipse(cx, cy + 1, R * 0.82, R * 0.5, 0, 0, Math.PI * 2)
+      ctx.roundRect(-19, -19, 38, 38, 5)
       ctx.fill()
-      // 끈적한 거품 방울 (천천히 부풀었다 꺼짐)
-      for (let k = 0; k < 3; k++) {
-        const t = (d.now / 1600 + k / 3) % 1
-        const bx = cx + (k - 1) * R * 0.45
-        const by = cy + (k === 1 ? -R * 0.12 : R * 0.12)
-        ctx.globalAlpha = 1 - t * 0.6
-        ctx.strokeStyle = '#a1887f'
-        ctx.lineWidth = 1.5
+      ctx.fillStyle = '#606975'
+      ctx.fillRect(-14, -16, 28, 3)
+      ctx.fillStyle = '#ffd25e'
+      for (const x of [-10, 0, 10]) {
         ctx.beginPath()
-        ctx.arc(bx, by, 2 + t * 3.5, 0, Math.PI * 2)
-        ctx.stroke()
+        ctx.moveTo(x, -8)
+        ctx.lineTo(x + 6, -8)
+        ctx.lineTo(x + 1, 10)
+        ctx.lineTo(x - 5, 10)
+        ctx.closePath()
+        ctx.fill()
       }
-      ctx.globalAlpha = 1
-      // 주의 표지판: 노란 마름모에 달팽이 (칸 오른쪽 위)
-      const sx = cx + R * 0.72
-      const sy = cy - R * 0.72
-      const sz = CELL_PX * 0.15
-      ctx.strokeStyle = '#4e342e'
-      ctx.lineWidth = 2
+
+      ctx.translate(16, -16)
+      ctx.strokeStyle = '#493128'
+      ctx.lineWidth = 2.5
       ctx.beginPath()
-      ctx.moveTo(sx, sy + sz)
-      ctx.lineTo(sx, sy + sz * 2.3)
+      ctx.moveTo(0, 7)
+      ctx.lineTo(0, 20)
       ctx.stroke()
-      ctx.fillStyle = '#fdd835'
-      ctx.strokeStyle = '#3e2723'
-      ctx.lineWidth = 1.5
+      ctx.fillStyle = '#ffe069'
+      ctx.lineWidth = 1.8
+      ctx.lineJoin = 'round'
       ctx.beginPath()
-      ctx.moveTo(sx, sy - sz)
-      ctx.lineTo(sx + sz, sy)
-      ctx.lineTo(sx, sy + sz)
-      ctx.lineTo(sx - sz, sy)
+      ctx.moveTo(0, -11)
+      ctx.lineTo(11, 0)
+      ctx.lineTo(0, 11)
+      ctx.lineTo(-11, 0)
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
-      // 달팽이: 껍데기 동그라미 + 몸
-      ctx.strokeStyle = '#212121'
-      ctx.lineWidth = 1.3
+
+      // 달팽이는 몸과 껍데기의 실루엣을 따로 보여 준다.
+      ctx.fillStyle = '#342924'
       ctx.beginPath()
-      ctx.arc(sx + sz * 0.08, sy - sz * 0.05, sz * 0.32, 0, Math.PI * 2)
-      ctx.moveTo(sx - sz * 0.5, sy + sz * 0.32)
-      ctx.lineTo(sx + sz * 0.45, sy + sz * 0.32)
-      ctx.moveTo(sx - sz * 0.45, sy + sz * 0.32)
-      ctx.lineTo(sx - sz * 0.5, sy - sz * 0.1)
+      ctx.arc(2, 0, 3.7, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.moveTo(-6.6, -0.3)
+      ctx.quadraticCurveTo(-5.5, -1.6, -4.5, 0.5)
+      ctx.lineTo(-3.4, 2.2)
+      ctx.lineTo(6.5, 2.2)
+      ctx.quadraticCurveTo(6, 4, 3.5, 4)
+      ctx.lineTo(-4.8, 4)
+      ctx.quadraticCurveTo(-6.6, 3.7, -6.6, -0.3)
+      ctx.fill()
+      ctx.strokeStyle = '#342924'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(-5.7, 0)
+      ctx.lineTo(-6.3, -2.6)
+      ctx.moveTo(-4.8, 0)
+      ctx.lineTo(-4.3, -2.3)
       ctx.stroke()
+      ctx.fillStyle = '#ffe069'
+      ctx.beginPath()
+      ctx.arc(2, 0, 1.45, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
     }
     ctx.lineWidth = 1
   }
