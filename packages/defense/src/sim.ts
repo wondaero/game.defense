@@ -165,6 +165,7 @@ export interface Obstacle {
 }
 
 export type SimEvent =
+  | { type: 'instakill'; monsterId: number; dist: number }
   | { type: 'hit'; unitId: string; monsterId: number; dist: number; amount: number; crit: boolean; splash: boolean }
   | { type: 'miss'; unitId: string; monsterId: number; dist: number }
   | { type: 'proc'; unitId: string; kind: AbilityKind; monsterId: number; dist: number; via?: AbilityKind }
@@ -749,7 +750,10 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
     case 'instakill':
       // 왕에겐 안 통함 (2026-11-28)
       if (target.spec.id === 'boss') sim.events.push({ type: 'immune', unitId: u.inst.id, monsterId: target.id, dist: target.dist, kind: 'instakill' })
-      else if (!blocked('instakill') && target.hp > 0 && lands()) target.hp = 0
+      else if (!blocked('instakill') && target.hp > 0 && lands()) {
+        target.hp = 0
+        sim.events.push({ type: 'instakill', monsterId: target.id, dist: target.dist })
+      }
       break
     case 'iceTile': {
       // 때린 몬스터가 있는 길 1칸의 몬스터 모두 멈춤. 스턴과 같은 규칙 (스턴 중·면역 중이면 안 걸림)

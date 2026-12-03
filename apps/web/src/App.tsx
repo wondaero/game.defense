@@ -729,6 +729,10 @@ export function App() {
         if (!water) fxRef.current.push({ kind: 'burst', born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
         fxRef.current.push({ kind: 'text', born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
         if (crit) anim.shakeUntil = fireAt + travel + 160
+      } else if (ev.type === 'instakill') {
+        const to = monsterScreenPos(map, ev.dist, ev.monsterId)
+        fxRef.current.push({ kind: 'burst', born: now, life: 380, to, color: '#c178f8', size: 1.55 })
+        fxRef.current.push({ kind: 'text', born: now, life: 850, to, text: '즉사!', color: '#e3b5ff' })
       } else if (ev.type === 'leak') {
         // 진동 (2026-11-30 사용자): 1마리째 짧게 · 2마리째 조금 세게(한 마리만 더 들어가면 끝) · 실패(3마리째 · 왕 통과)는 길게 한 번
         vibrate(ev.lives <= 0 ? 400 : ev.lives === 1 ? 120 : 70)
