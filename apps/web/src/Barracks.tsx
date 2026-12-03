@@ -857,29 +857,31 @@ function BarracksPopup(props: {
             {PROMOTE_ORDER.map((to) => {
               const p = PROMOTE[to]
               const have = props.units.filter((u) => promoteInput(cfg, to, u)).length
-              // 이미 가진 그 계급 수 (2026-12-03 사용자: 얼굴 위 배지 — "총사령관 3명인데 2로 보임" 헷갈림 해결)
-              const owned = props.units.filter((u) => unitLook(cfg, u).special === to).length
               return (
                 <button key={to} className={`promote-${to}`} disabled={have < p.count} onClick={() => props.onPromoteTarget(to)}>
                   <b className="promote-face">
                     <UnitFace body={to === 'legend' ? 'unit_leg' : to === 'supreme' ? 'unit_sup' : 'unit_cmd'} tool={null} />
-                    {owned > 0 && (
-                      <i className="badge" aria-label={`${p.name} ${owned}명 보유`} title={`${p.name} ${owned}명 보유`}>
-                        {badgeText(owned)}
-                      </i>
-                    )}
                   </b>
-                  <span>
-                    {p.name}
-                    {/* 문구 (2026-12-02~03 사용자: 헷갈림): 얼굴 배지 = 그 계급 보유 수, 아랫줄 = 무엇을 몇 명 넣는지, 오른쪽 = 가진 재료/필요 수 */}
-                    <small className="dim merge-note">
-                      재료 {PROMOTE_INPUT_TEXT[to]} {p.count}명{to === 'legend' ? ' · 특수능력 최상급' : ''}
-                    </small>
+                  {/* 2026-12-03 사용자: 이름 / "보유 병사:" / 재료 알약 하나(같은 계급은 재료가 아니라 안 보임 — 사령관으로 사령관 X), 재료가 없으면 "없음" */}
+                  <span className="promote-info">
+                    {/* 2026-12-03 사용자: 이 창은 만드는 과정(재료)만 — 결과(전설 특수능력 최상급 등)는 안 적음 */}
+                    <span className="promote-name">
+                      {p.name}
+                      {/* 전설만 이름 바로 오른쪽에 작게 (2026-12-03 사용자) */}
+                      {to === 'legend' && <small className="promote-result">특수능력 최상급</small>}
+                    </span>
+                    <small className="promote-sub">보유 병사:</small>
+                    <span className="promote-pills">
+                      {have > 0 && (
+                        <i className="pill-input">
+                          {PROMOTE_INPUT_TEXT[to]} {have}
+                        </i>
+                      )}
+                      {have === 0 && <i className="pill-none">없음</i>}
+                    </span>
                   </span>
-                  <em className={have >= p.count ? 'enough' : ''}>
-                    {have}
-                    <small>/{p.count}</small>
-                  </em>
+                  {/* 오른쪽 = 필요한 재료 수 (2026-12-03 사용자: n/n 말고 "n명"). 다 모였으면 초록 */}
+                  <em className={have >= p.count ? 'enough' : ''}>{p.count}명</em>
                 </button>
               )
             })}

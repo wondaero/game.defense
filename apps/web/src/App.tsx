@@ -63,6 +63,7 @@ import { Title } from './Title.tsx'
 import { unitLook, stageName, stageTheme } from './format.ts'
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
+import { UpdateHistory } from './UpdateBanner.tsx'
 import type { DevSnapshot, GameApi } from './api/api.ts'
 import { createLocalApi } from './api/localApi.ts'
 
@@ -2192,7 +2193,7 @@ function DevCodeModal({ onClose, onOk }: { onClose: () => void; onOk: () => void
  * 도감은 메뉴를 누르면 들어가는 아래 화면 (← 설정 으로 돌아옴)
  */
 function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; onSecret: () => void; open?: { view: 'guide'; anchor?: string } | null; onOpened?: () => void }) {
-  const [view, setView] = useState<'main' | 'codex' | 'guide' | 'prob' | 'lite'>(open?.view ?? 'main')
+  const [view, setView] = useState<'main' | 'codex' | 'guide' | 'prob' | 'lite' | 'updates'>(open?.view ?? 'main')
   // 다른 화면에서 "자세히" 로 들어왔으면 그 페이지 · 그 자리로 (2026-11-30)
   useEffect(() => {
     if (!open) return
@@ -2233,6 +2234,16 @@ function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; o
         <Suspense fallback={<p className="dim">불러오는 중…</p>}>
           <ProbabilityGuide cfg={cfg} />
         </Suspense>
+      </>
+    )
+  if (view === 'updates')
+    return (
+      <>
+        <div className="settings-sub-head">
+          <BackButton label="설정" onClick={() => setView('main')} />
+          <b>업데이트 내역</b>
+        </div>
+        <UpdateHistory />
       </>
     )
   if (view === 'lite')
@@ -2286,6 +2297,14 @@ function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; o
             <Icon name="gear" /> 최적화 모드
           </span>
           <small className="dim">무엇이 줄어드나</small>
+          <i>›</i>
+        </button>
+        {/* 업데이트 내역 (2026-12-03 사용자) */}
+        <button onClick={() => setView('updates')}>
+          <span>
+            <Icon name="sparkle" /> 업데이트 내역
+          </span>
+          <small className="dim">그동안 바뀐 점</small>
           <i>›</i>
         </button>
         {/* 확률 안내 (2026-11-29): 뽑기·합성·보상 확률 공지 */}

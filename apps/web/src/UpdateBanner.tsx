@@ -71,3 +71,31 @@ export function UpdateBanner() {
     </div>
   )
 }
+
+/**
+ * 업데이트 내역 (2026-12-03 사용자: 설정에서 그간 바뀐 점을 다시 보기). 앱에 든 updates.json 을 날짜별로 묶어 최신부터.
+ * "작은 수정"(개발 도구·기록만 바꾼 것)은 플레이어에게 의미가 없어 뺌
+ */
+export function UpdateHistory() {
+  const byDate = new Map<string, string[]>()
+  for (const n of [...UPDATE_NOTES].sort((a, b) => b.v - a.v)) {
+    const items = n.items.filter((x) => x !== '작은 수정')
+    if (!items.length) continue
+    byDate.set(n.date, [...(byDate.get(n.date) ?? []), ...items])
+  }
+  return (
+    <div className="update-history">
+      <p className="dim">지금 버전 v{APP_VERSION}</p>
+      {[...byDate].map(([date, items]) => (
+        <section key={date}>
+          <h4>{date}</h4>
+          <ul>
+            {items.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
