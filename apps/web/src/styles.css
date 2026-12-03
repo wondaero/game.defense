@@ -1330,7 +1330,8 @@ html, body { touch-action: manipulation; }
 /* ── 행동 버튼 기본 높이 (2026-11-29 사용자: 결과 창 "다음 탄" 버튼 높이를 기본으로) ──
    자리를 차지해도 되는 버튼(창 아래 버튼 줄 · 결과 창 · 일시정지 · 배치 화면 아래 · 큰 초록 버튼)만 --btn-h.
    목록 줄 안 작은 버튼 · 필터 · 칩 · 아래 메뉴는 그대로 */
-:root { --btn-h: 40px; }
+/* 2026-12-03 사용자: 결과 창 같은 행동 버튼이 작아 누르기 불편 → 40 → 48px (손가락 권장 높이) */
+:root { --btn-h: 48px; }
 button.primary,
 .modal .row.end button, .modal .pause-row button, .modal .redo-row button,
 .result-buttons button, .prep-bar button {
@@ -1937,3 +1938,10 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 /* 특수조합 얼굴 위 보유 수 배지 (2026-12-03 사용자) — 티켓 배지와 같은 빨간 동그라미 */
 .grade-pick.promote-pick .promote-face { position: relative; }
 .grade-pick.promote-pick .promote-face .badge { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: #ff3b30; color: #fff; font-size: 12px; font-weight: 800; font-style: normal; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+/* 실패 결과 창 두 번째 줄 (2026-12-03) — 첫 줄보다 작고 흐리게 */
+.result-overlay .result-sub.result-hint { font-size: 13px; font-weight: 600; margin-top: 0; }
+/* 막사 위 [병사 뽑기] [합성]도 같은 행동 버튼 높이 (2026-12-03) */
+.barracks-actions button { min-height: var(--btn-h); }
+/* 결과 창 실패 버튼: 넓으면 "배치 바꿔서 다시", 좁으면 "배치 바꾸기" (2026-12-03 사용자 — 기준 폭은 재 보고 정함) */
+.result-buttons .lbl-short { display: none; }
+@media (max-width: 319px) { .result-buttons .lbl-long { display: none; } .result-buttons .lbl-short { display: inline; } } /* 재 보니 긴 문구는 310px 부터 들어감 → 글꼴 차이 여유로 320px 미만만 짧게 */

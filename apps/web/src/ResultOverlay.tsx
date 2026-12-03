@@ -76,7 +76,11 @@ export function ResultOverlay(props: {
             <div className="result-sub">{stars === 3 ? '완벽 방어! 한 마리도 안 놓쳤어요!' : stars === 2 ? '1마리 놓쳤어요' : '아슬아슬! 2마리 놓쳤어요'}</div>
           </>
         ) : (
-          <div className="result-sub">3마리가 통과했어요. 배치를 바꿔서 다시 도전!</div>
+          // 2026-12-03: 280px 에서 한 줄에 안 들어가 끝이 잘리던 것 → 두 줄로 나눔 (각 줄은 한 줄 유지)
+          <>
+            <div className="result-sub">3마리가 통과했어요</div>
+            <div className="result-sub result-hint">배치를 바꿔서 다시 도전!</div>
+          </>
         )}
         {props.reward && props.reward.gold > 0 && (
           <div className="result-reward">
@@ -122,7 +126,15 @@ export function ResultOverlay(props: {
             <Icon name="road" /> 스테이지
           </button>
           <button className={cleared ? '' : 'primary inline'} onClick={props.onRetry}>
-            <Icon name="reroll" /> {cleared ? '재도전' : '배치 바꿔서 다시'}
+            <Icon name="reroll" /> {cleared ? (
+                '재도전'
+              ) : (
+                // 2026-12-03 사용자: 원래 문구 그대로, 좁아서 넘치는 화면에서만 짧게
+                <>
+                  <span className="lbl-long">배치 바꿔서 다시</span>
+                  <span className="lbl-short">배치 바꾸기</span>
+                </>
+              )}
           </button>
         </div>
         <div className="result-buttons result-row">
