@@ -309,12 +309,11 @@ const TOOLS = {
   recall: { name: '되돌림 지팡이 — 출발지로 보내기', draw: (T) =>
     handle(T('#f179ae'), 'M0,6 L7,-16') + circ(7,-23,9,T('#eb71a5')) +
     path('M13,-20 Q12,-28 4,-25 L0,-23 M4,-28 L0,-23 L5,-20', 'none', { stroke: '#fff6d6', 'stroke-width': 2.2 }) },
-  teamLevel: { name: '상승 깃발 — 아군 전체 레벨업', draw: (T) =>
-    handle(T('#a27446'), 'M0,7 L7,-33') +
-    path('M7,-32 H26 L23,-18 H5 Z', T('#d94f45')) +
-    path('M13,-22 V-28 M10,-25 L13,-28 L16,-25 M20,-22 V-28 M17,-25 L20,-28 L23,-25', 'none', {
-      stroke: T('#fff5d5'), 'stroke-width': 1.5,
-    }) },
+  teamLevel: { name: '삼각 플라스크 — 아군 전체 레벨업', draw: (T) =>
+    path('M1,-24 V-17 L-8,-3 Q-10,1 -5,2 H16 Q21,2 19,-3 L10,-17 V-24 Z', T('#ffffff'), { 'fill-opacity': 0.48 }) +
+    path('M-4.1,-9 Q1,-12 5,-9 T15.1,-9 L19,-3 Q21,2 16,2 H-5 Q-10,1 -8,-3 Z', T('#e54c8b'), { 'stroke-width': 0 }) +
+    path('M1,-24 V-17 L-8,-3 Q-10,1 -5,2 H16 Q21,2 19,-3 L10,-17 V-24 Z', 'none') +
+    toolRect(0,-29,11,6,2,T('#cd995e')) },
   allAttack: { name: '충격파 수정구 — 전체 공격', draw: (T) =>
     handle(T('#805135'), 'M0,9 L7,-22') +
     circ(8,-31,10,T('#304b7a')) + circ(8,-31,7,T('#67cef4'), { 'stroke-width': 0 }) +
