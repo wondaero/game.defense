@@ -309,11 +309,12 @@ const TOOLS = {
   recall: { name: '되돌림 지팡이 — 출발지로 보내기', draw: (T) =>
     handle(T('#f179ae'), 'M0,6 L7,-16') + circ(7,-23,9,T('#eb71a5')) +
     path('M13,-20 Q12,-28 4,-25 L0,-23 M4,-28 L0,-23 L5,-20', 'none', { stroke: '#fff6d6', 'stroke-width': 2.2 }) },
-  teamLevel: { name: '삼각 플라스크 — 아군 전체 레벨업', draw: (T) =>
-    path('M1,-24 V-17 L-8,-3 Q-10,1 -5,2 H16 Q21,2 19,-3 L10,-17 V-24 Z', T('#ffffff'), { 'fill-opacity': 0.48 }) +
-    path('M-4.1,-9 Q1,-12 5,-9 T15.1,-9 L19,-3 Q21,2 16,2 H-5 Q-10,1 -8,-3 Z', T('#e54c8b'), { 'stroke-width': 0 }) +
-    path('M1,-24 V-17 L-8,-3 Q-10,1 -5,2 H16 Q21,2 19,-3 L10,-17 V-24 Z', 'none') +
-    toolRect(0,-29,11,6,2,T('#cd995e')) },
+  teamLevel: { name: '상승 깃발 — 아군 전체 레벨업', draw: (T) =>
+    handle(T('#a27446'), 'M0,7 L7,-33') +
+    path('M7,-32 H26 L23,-18 H5 Z', T('#d94f45')) +
+    path('M13,-22 V-28 M10,-25 L13,-28 L16,-25 M20,-22 V-28 M17,-25 L20,-28 L23,-25', 'none', {
+      stroke: T('#fff5d5'), 'stroke-width': 1.5,
+    }) },
   allAttack: { name: '충격파 수정구 — 전체 공격', draw: (T) =>
     handle(T('#805135'), 'M0,9 L7,-22') +
     circ(8,-31,10,T('#304b7a')) + circ(8,-31,7,T('#67cef4'), { 'stroke-width': 0 }) +
@@ -338,11 +339,11 @@ const TOOLS = {
     }) },
   // 불꽃은 손을 따라 이동하되 각도는 세워 둔다.
   frenzy: { name: '불꽃 — 광폭화', fixed: true, draw: (T) => path('M3,0 Q-7,-7 -2,-18 Q0,-11 4,-16 Q4,-26 13,-31 Q11,-23 17,-20 Q26,-14 19,-5 Q14,3 3,0 Z', T('#ff782b')) + path('M6,-2 Q0,-7 6,-15 Q7,-10 11,-13 Q16,-8 12,-3 Z', T('#ffd63b'), { 'stroke-width': 0 }) },
-  boostAll: { name: '산호빛 강화제 — 전체 강화', draw: (T) =>
-    path('M4,-26 H12 V-20 C12,-17 19,-16 19,-9 C19,-2 14,2 8,2 C2,2 -3,-2 -3,-9 C-3,-16 4,-17 4,-20 Z', T('#fff4eb')) +
-    path('M-1,-10 Q4,-13 8,-10 Q13,-7 17,-10 C18,-3 13,0 8,0 C2,0 -2,-4 -1,-10 Z', T('#ed685b'), { 'stroke-width': 0 }) +
-    toolRect(3,-29,10,5,1.5,T('#8d582d')) +
-    path('M8,-3 V-10 M5,-7 L8,-10 L11,-7', 'none', { stroke: '#fff8dd', 'stroke-width': 1.8 }) },
+  boostAll: { name: '삼각 플라스크 — 자기 강화', draw: (T) =>
+    path('M1,-24 V-17 L-8,-3 Q-10,1 -5,2 H16 Q21,2 19,-3 L10,-17 V-24 Z', T('#ffffff'), { 'fill-opacity': 0.48 }) +
+    path('M-4.1,-9 Q1,-12 5,-9 T15.1,-9 L19,-3 Q21,2 16,2 H-5 Q-10,1 -8,-3 Z', T('#e54c8b'), { 'stroke-width': 0 }) +
+    path('M1,-24 V-17 L-8,-3 Q-10,1 -5,2 H16 Q21,2 19,-3 L10,-17 V-24 Z', 'none') +
+    toolRect(0,-29,11,6,2,T('#cd995e')) },
   poison: { name: '독 병 — 맹독', draw: (T) => path('M1,-23 H9 V-15 Q17,-11 15,-3 Q13,4 5,4 Q-3,4 -5,-3 Q-7,-11 1,-15 Z', T('#f9effd')) + path('M-4,-8 Q4,-5 14,-8 Q18,3 5,3 Q-7,3 -4,-8 Z', T('#b644d5'), { 'stroke-width': 0 }) + toolRect(0,-26,10,5,2,T('#a7734a')) + circ(3,-3,1.3,'#eed4fa', { 'stroke-width': 0 }) },
   // 2026-11-28 추가 (spec 13~16)
   // 2026-11-28 날을 바깥(오른쪽)으로
