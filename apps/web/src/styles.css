@@ -2012,9 +2012,19 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 
 
 /* 전투 조작과 출연·출전 목록 */
-.app.play-view .controls { gap: 8px; }
-.controls > button, .speed-controls { min-height: 42px; }
-.controls > button { padding-inline: 10px; }
+/* 배속 탭을 기준으로 조작 줄의 여백을 잡고 일시정지만 위로 올린다. */
+.app.play-view .controls {
+  --pause-depth: 2px;
+  align-items: stretch;
+  gap: 8px;
+}
+.controls > button {
+  position: relative;
+  top: calc(-1 * var(--pause-depth));
+  padding-inline: 10px;
+  box-shadow: 0 var(--pause-depth) 0 var(--line-dark);
+}
+.speed-controls { min-height: 42px; }
 .speed-controls {
   display: flex;
   flex: 1;
