@@ -36,7 +36,7 @@ export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
 export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '회피', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
-export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana'
+export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant'
 
 /** 몬스터 종류의 기본값 (1탄 기준) */
 export interface MonsterBase {
@@ -153,7 +153,11 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   cleanse: { name: '모두정화', icon: '✧', chanceBp: 300, cooldownMs: 0, durationMs: 0, uses: 1 },
   // 19. 자가정화 (spec, 2026-11-30 이름 확정): 맞으면 10% 확률로 자기에게 걸린 스턴·빙결·잠·맹독·최면·표적을 풂 / 쿨타임 5초 (2026-11-30 시뮬레이션 보고 결정)
   selfCleanse: { name: '자가정화', icon: '↯', chanceBp: 1000, cooldownMs: 5000, durationMs: 0, uses: 0 },
+  // 21. 거대화 (2026-12-04 사용자): 맞으면 10% 확률로 2초 동안 체력(지금·최대)·방어·민첩·속도 × GIANT_MUL_BP, 끝나면 체력 ÷ 같은 배율 / 쿨 20초 · 보스는 안 가짐
+  giant: { name: '거대화', icon: '⬤', chanceBp: 1000, cooldownMs: 20_000, durationMs: 2000, uses: 0 },
 }
+/** 거대화 배율 (2026-12-04 사용자: 1.5배 — 시뮬레이션: 무적의 절반쯤, 2배면 무적과 같음). 그림도 이 배율로 커짐 */
+export const GIANT_MUL_BP = 15_000
 
 /** 판정 순서 (한 공격에 여러 능력이 있으면 이 순서로 굴림 → 결정성) */
 export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
@@ -177,6 +181,7 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
   'cleanse',
   'selfCleanse',
   'banana',
+  'giant',
 ]
 /** 맞을 때 굴리지 않는 능력 (항상 켜져 있음) */
 export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset']
@@ -194,7 +199,8 @@ export const SIREN_SPEED_MUL = 4
 /** 안전공간: 한 판 최대 칸 수 (*임시*, 계속 남아서 쌓이면 너무 셈) */
 export const SAFE_ZONE_MAX = 2
 /** 왕(보스)은 갖지 않는 능력 */
-export const NOT_FOR_BOSS: readonly MonsterAbilityKind[] = ['split']
+/** 거대화(2026-12-04): 보스에 붙이면 보스 탄 깨는 비율이 20~25%p 떨어져서 뺌 */
+export const NOT_FOR_BOSS: readonly MonsterAbilityKind[] = ['split', 'giant']
 
 /** 얼었다 풀린 캐릭은 이 시간 동안 다시 얼지 않음 (계속 얼어 있는 것 방지, *임시*) */
 export const FREEZE_IMMUNE_MS = 3000
@@ -328,6 +334,8 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
       return `맞으면 ${pct} 확률로 자가정화: 자기에게 걸린 스턴·빙결·잠·맹독·최면·표적이 풀림 (걸린 게 없으면 안 씀)${tail}`
     case 'banana':
       return `맞으면 ${pct} 확률로 길의 빈 칸 중 무작위에 바나나 껍질 — 판 끝까지 남음. 밟은 슬라임은 ${BANANA_CELLS}칸 동안 이동속도 ${BANANA_SPEED_BP / 10000}배 (다시 밟으면 새로 ${BANANA_CELLS}칸, 질주·사이렌과 곱함)${tail}`
+    case 'giant':
+      return `맞으면 ${pct} 확률로 ${sec(d.durationMs)} 동안 ${GIANT_MUL_BP / 10000}배로 커짐: 체력·방어·회피·이동속도 모두 ${GIANT_MUL_BP / 10000}배, 끝나면 남은 체력도 ÷${GIANT_MUL_BP / 10000}${tail}`
     case 'portal':
       return `맞으면 ${pct} 확률로 차원이동 통로: 지금 칸에 입구, ${PORTAL_CELLS}칸 앞에 출구 — 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로 (한 판 최대 ${PORTAL_MAX}개)${tail}`
   }

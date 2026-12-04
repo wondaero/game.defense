@@ -33,6 +33,8 @@ export function ResultOverlay(props: {
   reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; spoonBp?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean } | null
   onNext: () => void
   onRetry: () => void
+  /** 전설 혜택 (2026-12-03 사용자): 배치 화면을 건너뛰고 같은 배치로 바로 다시. 없으면 버튼 안 보임 */
+  onQuickRetry?: () => void
   onSelect: () => void
   /** 막사·상점 탭으로 바로 (2026-11-29) */
   onBarracks: () => void
@@ -137,6 +139,14 @@ export function ResultOverlay(props: {
               )}
           </button>
         </div>
+        {props.onQuickRetry && (
+          <div className="result-buttons result-row">
+            <button className="quick-retry" onClick={props.onQuickRetry}>
+              <Icon name="swords" /> 바로 다시
+              <i className="legend-perk">전설 혜택</i>
+            </button>
+          </div>
+        )}
         <div className="result-buttons result-row">
           <button onClick={props.onBarracks}>
             <Icon name="tent" /> 막사

@@ -44,6 +44,7 @@ import {
   BANANA_CELLS,
   BANANA_SPEED_BP,
   BANANA_MAX,
+  GIANT_MUL_BP,
   SAFE_ZONE_MAX,
   monsterSkillChanceBp,
   type MonsterAbilityKind,
@@ -93,6 +94,9 @@ export interface Monster {
   checkpointHit: number[]
   /** 검문에 걸려 능력치(방어·민첩·속도) 절반인 끝 틱 */
   checkedUntil: number
+  /** 거대화 (2026-12-04): 이 틱까지 체력·방어·민첩·속도 × GIANT_MUL_BP (0 = 아님) · 커지기 전 최대 체력 */
+  giantUntil: number
+  giantBaseMax: number
   /** 최면: 아직 뒤로 가야 할 거리 (0 = 앞으로 감) */
   hypnoLeft: number
   /** 최면에 걸린 적 있음 (몬스터당 한 번) */
@@ -350,7 +354,8 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
 
 /** 지금 방어력 (단단해지기 반영) */
 export const monsterArmor = (sim: WaveSim, m: Monster) => {
-  const a = m.spec.armor + (sim.tick < m.armorUpUntil ? m.spec.armorUpAmount : 0)
+  const a0 = m.spec.armor + (sim.tick < m.armorUpUntil ? m.spec.armorUpAmount : 0)
+  const a = sim.tick < m.giantUntil ? Math.floor((a0 * GIANT_MUL_BP) / 10_000) : a0
   // 검문에 걸린 동안 절반 (spec 25)
   return sim.tick < m.checkedUntil ? Math.floor(a / 2) : a
 }
@@ -372,7 +377,8 @@ export const inDanger = (sim: WaveSim, m: Monster) => sim.dangers.length > 0 && 
 
 /** 지금 몬스터 민첩 (민첩 빼앗기 반영). 명중·몬스터 기술 피하기·저항 모두 이 값 */
 export const monsterAgility = (sim: WaveSim, m: Monster) => {
-  const g = m.spec.agility + (sim.tick < m.stolenUntil ? m.stolenAgi : 0)
+  const g0 = m.spec.agility + (sim.tick < m.stolenUntil ? m.stolenAgi : 0)
+  const g = sim.tick < m.giantUntil ? Math.floor((g0 * GIANT_MUL_BP) / 10_000) : g0
   return sim.tick < m.checkedUntil ? Math.floor(g / 2) : g
 }
 
@@ -446,6 +452,8 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
     swampMissed: [],
     checkpointHit: [],
     checkedUntil: 0,
+    giantUntil: 0,
+    giantBaseMax: 0,
     hypnoLeft: 0,
     hypnotized: false,
     iceUntil: 0,
@@ -501,6 +509,15 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
     switch (kind) {
       case 'invincible':
         m.invincibleUntil = sim.tick + msToTicks(cfg, d.durationMs)
+        break
+      case 'giant':
+        if (sim.tick < m.giantUntil) fired = false
+        else {
+          m.giantUntil = sim.tick + msToTicks(cfg, d.durationMs)
+          m.giantBaseMax = m.maxHp
+          m.hp = Math.floor((m.hp * GIANT_MUL_BP) / 10_000)
+          m.maxHp = Math.floor((m.maxHp * GIANT_MUL_BP) / 10_000)
+        }
         break
       case 'fullHeal':
         m.hp = m.maxHp
@@ -844,6 +861,12 @@ export function stepWave(sim: WaveSim) {
   // 이동 · 출구
   for (const m of sim.monsters) {
     m.prevDist = m.dist
+    // 거대화 끝: 남은 체력 ÷ 배율, 최대 체력은 원래대로 (멈춰 있어도 시간은 감)
+    if (m.giantUntil && sim.tick >= m.giantUntil) {
+      m.giantUntil = 0
+      m.hp = Math.max(1, Math.floor((m.hp * 10_000) / GIANT_MUL_BP))
+      m.maxHp = m.giantBaseMax
+    }
     if (sim.tick < m.stunnedUntil || sim.tick < m.sleepUntil) continue
     const o = obstacleAt(m)
     // 늪: 그 늪 칸에 처음 들어갈 때 SWAMP_HIT_BP 확률로 굴려, 걸리면 그 칸에 있는 동안 느림 (2026-12-02 사용자 — 예전엔 무조건)
@@ -852,7 +875,8 @@ export function stepWave(sim: WaveSim) {
       else m.swampMissed.push(o.index)
     }
     const slow = o?.kind === 'slow' && m.swampCaught.includes(o.index) ? o.amountBp : 0
-    const base = sim.tick < m.sirenUntil ? m.speed * SIREN_SPEED_MUL : sim.tick < m.hasteUntil ? m.speed * 2 : m.speed
+    const base0 = sim.tick < m.sirenUntil ? m.speed * SIREN_SPEED_MUL : sim.tick < m.hasteUntil ? m.speed * 2 : m.speed
+    const base = sim.tick < m.giantUntil ? Math.floor((base0 * GIANT_MUL_BP) / 10_000) : base0
     // 바나나: 밟은 뒤 3칸 동안 1.5배 (질주·사이렌과 곱함)
     const speed = m.bananaLeft > 0 ? applyBp(base, BANANA_SPEED_BP) : base
     const step0 = Math.max(1, speed - applyBp(speed, slow))

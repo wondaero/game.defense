@@ -1959,3 +1959,6 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .update-history ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
 /* 첫 전설 = 막사 확장 공사 안내 (2026-12-03 사용자) */
 .barracks-expanded { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #fff3c4; border: 1px solid #f0c94a; color: #6d4c00; font-size: 13.5px; font-weight: 700; text-align: center; }
+/* 전설 혜택 바로 다시 (2026-12-03): 전설 이름표와 같은 금빛 테두리 · 오른쪽 작은 꼬리표 */
+.result-buttons button.quick-retry { background: linear-gradient(135deg, #ffffff, #f3eeff 40%, #fffbea 65%, #e8f4ff); border-color: #ffc107; color: #3e2723; font-weight: 800; }
+.result-buttons button.quick-retry .legend-perk { font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: #f0a800; border-radius: 8px; padding: 1px 6px; margin-left: 2px; }

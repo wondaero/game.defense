@@ -1,7 +1,7 @@
 import { unitStrike, unitThrow, unitThrowTool } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
-import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -140,6 +140,15 @@ export const monsterSprite = (spec: { id: string; traits: readonly string[] }) =
 /** 좌우 뒤집어 그릴 때: 왕 모자 글자가 거꾸로 안 보이게 글자만 미리 뒤집어 둔 그림(_m)을 씀 */
 const facing = (id: string, flip: boolean) => (flip && id.startsWith('mon_boss') ? `${id}_m` : id)
 
+/** 거대화 그림 배율: 커지고 줄어드는 데 걸리는 틱 (20틱 = 1초 → 3틱 = 0.15초) */
+const GIANT_RAMP_TICKS = 3
+function giantScale(sim: WaveSim, until: number, alpha: number): number {
+  if (!until) return 1
+  const now = sim.tick + alpha
+  const start = until - msToTicks(sim.cfg, MONSTER_ABILITIES.giant.durationMs)
+  const k = Math.max(0, Math.min(1, (now - start) / GIANT_RAMP_TICKS, (until - now) / GIANT_RAMP_TICKS))
+  return 1 + ((GIANT_MUL_BP - 10_000) / 10_000) * k
+}
 export const monsterSize = (specSize: number) => CELL_PX * (specSize * 2 + 0.4)
 
 /** 가는 방향이 왼쪽이면 뒤집기 */
@@ -1084,7 +1093,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       const t = m.spec
       // 블랙홀에서 나오며 작게 → 원래 크기
       // 분열로 나온 쪽은 조금 작게 (2026-11-28)
-      const size = monsterDrawSize(t.size, dist, !!m.isClone)
+      // 거대화 (2026-12-04): 2초 동안 GIANT_MUL_BP 배 — 앞뒤 GIANT_RAMP_TICKS 동안 부드럽게 커지고 줄어듦
+      const size = monsterDrawSize(t.size, dist, !!m.isClone) * giantScale(d.sim, m.giantUntil, d.alpha)
       if (tracksImpact) impactCenters.set(m.id, { x: p.x, y: monsterBodyY(p.y, size) })
       // 최면 중엔 뒤로 걸으니 반대쪽을 봄
       const flip = monsterFacesLeft(map, dist, m.id, d.anim.monsterFlip) !== m.hypnoLeft > 0

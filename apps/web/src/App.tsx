@@ -128,6 +128,7 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   cleanse: '#80deea',
   selfCleanse: '#b2ebf2',
   banana: '#fff176',
+  giant: '#ff8a80',
 }
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
@@ -1607,6 +1608,15 @@ export function App() {
           reward={result.reward ? { ...result.reward, ticket: result.reward.ticket ? TICKET_NAMES[result.reward.ticket] : null } : null}
           onNext={() => openStage(stageNo + 1)}
           onRetry={() => openStage(stageNo)}
+          // 전설 혜택 (2026-12-03 사용자): 전설을 한 번이라도 만든 계정(막사 확장과 같은 표시) — 배치 화면 없이 같은 배치로 바로 시작
+          onQuickRetry={
+            account?.barracksExpanded && Object.keys(placements).length > 0 && Object.keys(placements).every((id) => roster.some((u) => u.id === id))
+              ? () => {
+                  setResult(null)
+                  void startStage()
+                }
+              : undefined
+          }
           onSelect={goSelect}
           onBarracks={() => {
             setTab('barracks')
