@@ -1632,7 +1632,7 @@ export function App() {
           onRetry={() => openStage(stageNo)}
           // 전설 혜택 (2026-12-03 사용자): 전설을 한 번이라도 만든 계정(막사 확장과 같은 표시) — 배치 화면 없이 같은 배치로 바로 시작
           onQuickRetry={
-            account?.barracksExpanded && Object.keys(placements).length > 0 && Object.keys(placements).every((id) => roster.some((u) => u.id === id))
+            QUICK_RETRY_ON && account?.barracksExpanded && Object.keys(placements).length > 0 && Object.keys(placements).every((id) => roster.some((u) => u.id === id))
               ? () => {
                   setResult(null)
                   void startStage()
@@ -1962,6 +1962,8 @@ const FINALE_SLOW = 1 / 3
  * - 기기 배율(dpr)은 MAX_DPR 까지만 (3 을 넘겨 그려도 눈으로는 같고 픽셀 수만 늘어남)
  * - 판 위 효과는 FX_MAX 개까지 (넘으면 오래된 것부터 버림 — 전체 공격이 연달아 터질 때 등, 어차피 겹쳐서 안 보임)
  */
+/** 결과 창 "바로 다시"(전설 혜택) — 2026-12-04 사용자 "일단 빼 줘": 전설 전용/모두에게 정할 때까지 숨김. 코드는 남김 (true 로 켜면 그대로 나옴) */
+const QUICK_RETRY_ON = false
 const MIN_FRAME_MS = 9
 /** 고정된 제목·판 아래로 이만큼(px)도 안 남으면 고정을 풀고 전체 스크롤 (*임시*) */
 const TIGHT_MIN_PX = 200
