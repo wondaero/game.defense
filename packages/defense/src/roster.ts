@@ -23,7 +23,7 @@ export interface UnitInstance {
   ability: Ability | null
   /** 계급 (2026-12-01 사용자): 사령관 3명 합성 = 총사령관(supreme), 총사령관 5명 합성 = 전설(legend). 사령관은 점수 100 (따로 표시 안 함) */
   rank?: UnitRank
-  /** 전설 이름 (2026-12-01 사용자): 만들 때 한 번 정하고 못 바꿈(귀속), 최대 LEGEND_NAME_MAX 글자 */
+  /** 예전 전설 이름 (2026-12-01~12-04): 이름 짓기는 없앰 — 지은 이름은 저장만 남겨 두고 화면엔 안 씀 (되살릴 수 있게 저장값은 둠) */
   name?: string
 }
 
@@ -36,19 +36,9 @@ export const RANK_STATS: Record<UnitRank, { mulBp: number; rangePlus: number; mo
   legend: { mulBp: 20_000, rangePlus: 2, morale: 2, radius: 2 },
 }
 /* 출전 제한(전설·총사령관 1명)은 넣었다가 뺌 (2026-12-01 사용자: 이름을 지으니 제한 없음) */
-/** 전설 이름 최대 글자 수 */
-export const LEGEND_NAME_MAX = 6
-/** 전설 이름 검사: 앞뒤 공백 빼고 1~6글자, 줄바꿈·제어 문자 안 됨. 괜찮으면 null */
-export function legendNameError(name: string | undefined): string | null {
-  const n = (name ?? '').trim()
-  if (!n) return '전설의 이름을 지어 주세요.'
-  if (Array.from(n).length > LEGEND_NAME_MAX) return `이름은 ${LEGEND_NAME_MAX}글자까지예요.`
-  if (/[\u0000-\u001f\u007f]/.test(n)) return '이름에 쓸 수 없는 글자가 있어요.'
-  return null
-}
 /** 총사령관 · 전설만 공속 최대 10 (다른 병사는 config MAX_ATTACK_SPEED 8) */
 export const RANK_MAX_ATTACK_SPEED = 10
-export const RANK_NAMES: Readonly<Record<UnitRank, string>> = { supreme: '총사령관', legend: '전설' }
+export const RANK_NAMES: Readonly<Record<UnitRank, string>> = { supreme: '사령관', legend: '총사령관' }
 
 export function rollUnit(cfg: DefenseConfig, rng: Rng, id: string, image: string): UnitInstance {
   const atk = rng.range(cfg.atk.min, cfg.atk.max)

@@ -107,10 +107,11 @@ export function sameAbility(a: Ability, b: Ability): boolean {
  * 나온 병사는 능력치 모두 최고, 특수능력은 새로 무작위 (넣은 병사들의 능력은 사라짐). 전설만 수치가 최상급(종류는 무작위, 금수저 포함)
  */
 export type PromoteTo = 'commander' | 'supreme' | 'legend'
-export const PROMOTE: Readonly<Record<PromoteTo, { count: number; from: string; name: string }>> = {
-  commander: { count: 10, from: '무지개', name: '사령관' },
-  supreme: { count: 3, from: '사령관', name: '총사령관' },
-  legend: { count: 5, from: '총사령관', name: '전설' },
+/** 표시 이름 (2026-12-04 사용자): 모범병사(예전 사령관) · 사령관(예전 총사령관) · 총사령관(예전 전설). 안쪽 이름(commander·supreme·legend)은 그대로. particle = 이름 뒤 은/는 */
+export const PROMOTE: Readonly<Record<PromoteTo, { count: number; from: string; name: string; particle: string }>> = {
+  commander: { count: 10, from: '무지개', name: '모범병사', particle: '는' },
+  supreme: { count: 3, from: '모범병사', name: '사령관', particle: '은' },
+  legend: { count: 5, from: '사령관', name: '총사령관', particle: '은' },
 }
 /**
  * 이 병사를 그 승급의 재료로 넣을 수 있나: 사령관 ← 무지개(88~99점) · 총사령관 ← 사령관(100점) · 전설 ← 총사령관.

@@ -121,14 +121,11 @@ describe('막사', () => {
     // 총사령관 5 → 전설 (×2, 사거리 +2, 특수능력 최상급)
     acc = newAccount([0, 1, 2, 3, 4].map((i) => ({ ...base, ...top, id: `s${i}`, rank: 'supreme' as const })))
     const five = ['s0', 's1', 's2', 's3', 's4']
-    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: ['s0', 's1', 's2', 's3'], name: '번개' }, rng).ok).toBe(false)
-    // 전설은 이름이 있어야 함 (1~6글자, 2026-12-01)
-    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: five }, rng).ok).toBe(false)
-    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: five, name: '  ' }, rng).ok).toBe(false)
-    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: five, name: '일곱글자이름임' }, rng).ok).toBe(false)
+    expect(applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: ['s0', 's1', 's2', 's3'] }, rng).ok).toBe(false)
+    // 2026-12-04: 이름 짓기 없앰 — 이름 없이 만들어지고, 예전 요청처럼 name 이 와도 무시
     for (let k = 0; k < 30; k++) {
-      const c = applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: five, name: ' 번개대장 ' }, rng)
-      if (c.ok && c.value.type === 'promoted') expect(c.value.unit.name).toBe('번개대장')
+      const c = applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: five, ...(k === 0 ? { name: '번개대장' } : {}) }, rng)
+      if (c.ok && c.value.type === 'promoted') expect(c.value.unit.name).toBeUndefined()
       if (!c.ok || c.value.type !== 'promoted') throw new Error('legend')
       expect(baseStats(cfg, { ...c.value.unit, ability: null })).toEqual({ atk: 60, range: 4, attackSpeed: 10, agility: 20, resist: 20 })
       const ab = c.value.unit.ability as unknown as Record<string, unknown>
@@ -144,7 +141,7 @@ describe('막사', () => {
     const sup = (i: number): UnitInstance => ({ ...base, ...top, id: `s${i}`, rank: 'supreme' })
     const acc = newAccount(Array.from({ length: 5 }, (_, i) => sup(i)))
     expect(rosterCap(cfg, acc)).toBe(cfg.rosterSize)
-    const r = applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: ['s0', 's1', 's2', 's3', 's4'], name: '용사' }, rng)
+    const r = applyBarracks(cfg, acc, { type: 'promote', to: 'legend', unitIds: ['s0', 's1', 's2', 's3', 's4'] }, rng)
     expect(r.ok).toBe(true)
     if (!r.ok || r.value.type !== 'promoted') return
     expect(r.value.expandedTo).toBe(EXPANDED_ROSTER)

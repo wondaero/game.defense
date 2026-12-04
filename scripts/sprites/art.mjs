@@ -240,11 +240,11 @@ const TIERS = [
   { id: 'unit_t5', name: '보라 헬멧', helmet: '#8e24aa' },
   { id: 'unit_t6', name: '무지개 헬멧 (능력치 최상)', helmet: '#7c4dff', rainbow: true, sparkle: true },
   /** 총사령관 (점수 100, 2026-11-29): 무지개 헬멧 + 선글라스 */
-  { id: 'unit_cmd', name: '사령관 (무지개 헬멧 + 선글라스)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: true },
+  { id: 'unit_cmd', name: '모범병사 (무지개 헬멧 + 선글라스)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: true },
   /** 총사령관 (사령관 3 합성, 2026-12-01): 금테 선글라스 + 빨간 망토 + 금색 견장 */
-  { id: 'unit_sup', name: '총사령관 (금테 선글라스 + 망토 + 견장)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: 'gold', cape: true, epaulettes: true },
+  { id: 'unit_sup', name: '사령관 (금테 선글라스 + 망토 + 견장)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: 'gold', cape: true, epaulettes: true },
   /** 전설 (총사령관 5 합성, 2026-12-01 사용자): 하얀 진주 헬멧 + 금테 선글라스 + 반짝반짝(프레임마다) + 진주빛. 판 위에선 1.2배 (draw.ts) */
-  { id: 'unit_leg', name: '전설 (하얀 진주 헬멧 + 선글라스 + 반짝이 + 흰 망토)', helmet: '#ffffff', pearl: true, glitter: true, sparkle: true, shades: 'gold', cape: 'white', epaulettes: true },
+  { id: 'unit_leg', name: '총사령관 (하얀 진주 헬멧 + 선글라스 + 반짝이 + 흰 망토)', helmet: '#ffffff', pearl: true, glitter: true, sparkle: true, shades: 'gold', cape: 'white', epaulettes: true },
 ]
 
 /** 특수능력 도구 (손 기준 좌표: 손 = 0,0 / 위쪽 = 음수). 오른팔과 같이 돌아감 */

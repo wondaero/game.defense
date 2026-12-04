@@ -23,7 +23,7 @@ import type { DefenseConfig } from './config.ts'
 import { parseMap } from './map.ts'
 import { MAP_DEFS } from './maps.ts'
 import type { Rng } from './rng.ts'
-import { legendNameError, type UnitInstance } from './roster.ts'
+import { type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
 
@@ -87,6 +87,7 @@ export type BarracksAction =
   | { type: 'merge'; unitIds: string[]; target: ShopTicketKind }
   /** 승급 합성 (2026-12-01): 무지개 10 → 사령관 · 사령관 3 → 총사령관 · 총사령관 5 → 전설 */
   /** name = 전설 이름 (전설만, 최대 6글자, 한 번 정하면 못 바꿈) */
+  /** name: 예전 전설 이름 짓기 — 2026-12-04 없앰, 와도 무시 */
   | { type: 'promote'; unitIds: string[]; to: PromoteTo; name?: string }
   /** 상점에서 골드로 권 사기 (2026-11-28) */
   /** count = 한 번에 몇 장 (없으면 1). 상점 "최대로 사기" (2026-12-01 사용자) */
@@ -195,7 +196,7 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       if (!u) return fail('없는 병사예요.')
       if (!(action.grade in STAT_TICKET_KEEP)) return fail('잘못된 변경 티켓이에요.')
       if (acc.tickets[action.grade] < 1) return fail(`${TICKET_NAMES[action.grade]}이 없어요.`)
-      if (u.rank) return fail('총사령관·전설은 능력치를 바꿀 수 없어요.')
+      if (u.rank) return fail('사령관·총사령관은 능력치를 바꿀 수 없어요.')
       const keep = [...new Set(action.keep)]
       if (keep.length !== STAT_TICKET_KEEP[action.grade]) return fail(`유지할 능력치를 ${STAT_TICKET_KEEP[action.grade]}개 골라 주세요.`)
       const after = rerollStats(cfg, rng, u, keep)
@@ -260,13 +261,10 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const ids = [...new Set(action.unitIds)]
       const us = ids.map(unit)
       if (us.some((u) => !u)) return fail('없는 병사가 섞여 있어요.')
-      if (ids.length !== p.count) return fail(`${p.name}은 ${p.from} ${p.count}명으로 만들어요.`)
-      if (us.some((u) => !promoteInput(cfg, action.to, u!))) return fail(`${p.name}은 ${p.from}만 넣을 수 있어요.`)
-      if (action.to === 'legend') {
-        const nameErr = legendNameError(action.name)
-        if (nameErr) return fail(nameErr)
-      }
-      const made = { ...promoteUnit(cfg, rng, action.to, `u${acc.nextUnitId}`), ...(action.to === 'legend' ? { name: action.name!.trim() } : {}) }
+      if (ids.length !== p.count) return fail(`${p.name}${p.particle} ${p.from} ${p.count}명으로 만들어요.`)
+      if (us.some((u) => !promoteInput(cfg, action.to, u!))) return fail(`${p.name}${p.particle} ${p.from}만 넣을 수 있어요.`)
+      // 이름 짓기는 없앰 (2026-12-04 사용자, 계급 이름 바꿀 때) — 예전 요청의 name 은 무시
+      const made = promoteUnit(cfg, rng, action.to, `u${acc.nextUnitId}`)
       // 첫 전설이면 막사 확장 공사 (한번 늘면 계속, 2026-12-03 사용자)
       const expandedNow = action.to === 'legend' && rosterCap(cfg, acc) < EXPANDED_ROSTER
       return {

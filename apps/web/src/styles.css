@@ -278,10 +278,6 @@ button.link.back { font-size: 20px; }
 /* 계급 이름표 (2026-12-01 사용자): 총사령관 = 무지개(무지개 등급 이름표 그대로), 전설(지은 이름) = 하얀 진주 + 금 테 */
 .tier-pill.legend { background: linear-gradient(135deg, #ffffff, #f3eeff 40%, #fffbea 65%, #e8f4ff); color: #3e2723; border-color: #ffc107; box-shadow: 0 0 0 1px #fff, 0 0 8px rgba(255,214,79,0.8); text-shadow: none; }
 .modal h4.sheet-title.promote-title { margin-top: 22px; } /* 특수조합 제목 위 여백 (2026-12-01 사용자) */
-/* 전설 이름 짓기 (2026-12-01) */
-.legend-name-note { margin: 0 0 10px; line-height: 1.55; font-size: 13.5px; }
-.legend-name-input { width: 100%; box-sizing: border-box; font-size: 20px; font-weight: 800; text-align: center; padding: 10px 12px; border-radius: 12px; border: 2px solid #ffb300; background: #fffdf5; color: var(--text); }
-.legend-name-count { margin: 6px 0 10px; font-size: 12.5px; text-align: center; }
 .ab2-box.rank-note { margin-top: 6px; background: #fff3d6; }
 
 /* 얼음 판: 캔버스 바탕(둥근 모서리 밖)도 눈 색 */

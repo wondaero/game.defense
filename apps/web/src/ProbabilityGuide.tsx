@@ -90,7 +90,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
           </tbody>
         </table>
         <p className="dim prob-note">
-          등급은 능력치 점수로 정해져요. 특수능력은 등급과 상관없어요. 능력치 5개가 모두 최고면 <b>사령관</b> (약 {Math.round(1 / commanderOdds).toLocaleString()}명 중 1명)
+          등급은 능력치 점수로 정해져요. 특수능력은 등급과 상관없어요. 능력치 5개가 모두 최고면 <b>모범병사</b> (약 {Math.round(1 / commanderOdds).toLocaleString()}명 중 1명)
         </p>
         {/* 무지개 티켓 (2026-12-04 사용자) */}
         <h4 className="prob-sub">무지개 티켓</h4>
@@ -98,7 +98,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
           <li>능력치 점수 {RAINBOW_MIN_SCORE}점 이상(무지개)이 나올 때까지 다시 뽑아요 — 무지개 안에서는 모두 같은 확률</li>
           <li>특수능력이 붙을 확률은 보통 뽑기와 같아요: {pct(cfg.abilityChanceBp)}</li>
           <li>
-            무지개 중 <b>사령관</b>: 약 {Math.round((tierOdds.find((t) => t.min === RAINBOW_MIN_SCORE)?.bp ?? 0) / 10_000 / commanderOdds).toLocaleString()}명 중 1명
+            무지개 중 <b>모범병사</b>: 약 {Math.round((tierOdds.find((t) => t.min === RAINBOW_MIN_SCORE)?.bp ?? 0) / 10_000 / commanderOdds).toLocaleString()}명 중 1명
           </li>
           <li>받는 곳: {GIFT_STAGE}탄 돌파 선물 1장 · 탄 보상 티켓 중 {pct((FIRST_CLEAR_TICKET_TABLE.find(([k]) => k === 'rainbow')?.[1] ?? 0) * 10_000 / ticketSum)} (합성·상점엔 없음)</li>
         </ul>
@@ -128,7 +128,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         <h3>합성</h3>
         <ul className="guide-list">
           <li>정해진 인원을 넣으면 그 티켓이 확정으로 나와요.</li>
-          <li>특수조합: 무지개 10명 → 사령관 · 사령관 3명 → 총사령관 · 총사령관 5명 → 전설. 새 특수능력은 뽑기와 같은 확률이고, 전설만 종류가 정해지면 수치가 최상급이에요.</li>
+          <li>특수조합: 무지개 10명 → 모범병사 · 모범병사 3명 → 사령관 · 사령관 5명 → 총사령관. 새 특수능력은 뽑기와 같은 확률이고, 총사령관만 종류가 정해지면 수치가 최상급이에요.</li>
           <li>
             {plain(TICKET_NAMES.statNormal)}({MERGE_COST.statNormal}명)만 장마다 행운이 있어요.
             <ul>

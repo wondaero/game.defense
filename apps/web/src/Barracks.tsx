@@ -6,8 +6,6 @@ import {
   MERGE_COST,
   PROMOTE,
   promoteInput,
-  legendNameError,
-  LEGEND_NAME_MAX,
   RANK_STATS,
   type PromoteTo,
   STAT_KEY_NAMES,
@@ -64,10 +62,9 @@ type Popup =
   | { kind: 'merged'; count: number; target: ShopTicketKind; rewards: TicketKind[] }
   | { kind: 'promoted'; to: PromoteTo; unit: UnitInstance; expandedTo?: number }
   /** 전설 이름 짓기 (2026-12-01 사용자: 최대 6글자, 한 번 정하면 못 바꿈) */
-  | { kind: 'legendName'; ids: string[] }
 
 /** 특수조합 재료 문구 (barracks.ts promoteInput 과 같은 기준) */
-const PROMOTE_INPUT_TEXT: Record<PromoteTo, string> = { commander: '무지개', supreme: '사령관', legend: '총사령관' }
+const PROMOTE_INPUT_TEXT: Record<PromoteTo, string> = { commander: '무지개', supreme: '모범병사', legend: '사령관' }
 type Redo = { type: 'stat'; grade: StatGrade; keep: StatKey[] } | { type: 'ability' }
 const STAT_GRADES: StatGrade[] = ['statNormal', 'statHigh', 'statTop']
 const GRADE_SHORT: Record<StatGrade, string> = { statNormal: '보통', statHigh: '상급', statTop: '최상급' }
@@ -156,7 +153,7 @@ export function Barracks(props: {
   clickRef.current = onUnitClick
 
   const doStat = async (grade: StatGrade, unit: UnitInstance, keep: StatKey[]) => {
-    if (unit.rank) return void showAlert('총사령관·전설은 능력치를 바꿀 수 없어요.')
+    if (unit.rank) return void showAlert('사령관·총사령관은 능력치를 바꿀 수 없어요.')
     // 총사령관 · 무지개는 바꾸면 거의 낮아짐 → 한 번 물어봄 (2026-11-30 사용자). 다시 바꾸기로 또 무지개가 나와도 매번 물어봄
     const look = unitLook(cfg, unit)
     if (look.tier >= 6) {
@@ -175,7 +172,7 @@ export function Barracks(props: {
   }
   const doAbility = async (unit: UnitInstance) => {
     // 전설은 합성 때 받은 최상급 특수능력 → 바꾸면 수치가 무작위 (2026-12-01 사용자)
-    if (unit.rank === 'legend' && !(await showConfirm({ title: '특수능력 바꾸기', message: '전설이 합성 때 받은 최상급 특수능력이에요.\n바꾸면 종류도 수치도 무작위로 나와요.\n그래도 바꿀까요?', ok: '바꾸기', danger: true }))) return
+    if (unit.rank === 'legend' && !(await showConfirm({ title: '특수능력 바꾸기', message: '총사령관이 합성 때 받은 최상급 특수능력이에요.\n바꾸면 종류도 수치도 무작위로 나와요.\n그래도 바꿀까요?', ok: '바꾸기', danger: true }))) return
     const o = await send({ type: 'rerollAbility', unitId: unit.id })
     if (o?.type === 'changed') setPopup({ kind: 'changed', title: '특수능력 변경 티켓 사용', before: o.before, after: o.after, redo: { type: 'ability' } })
     else setPopup(null)
@@ -204,13 +201,13 @@ export function Barracks(props: {
   }
 
   /** 승급 (2026-12-01): 확인 → 요청 → 새 병사 보여 주기 */
-  const doPromote = async (to: PromoteTo, ids: string[], name?: string) => {
+  const doPromote = async (to: PromoteTo, ids: string[]) => {
     const p = PROMOTE[to]
-    // 전설은 이름 짓는 창에서 경고까지 보여 주고 옴
-    if (to === 'legend' && name === undefined) return setPopup({ kind: 'legendName', ids })
-    const ok = to === 'legend' || await showConfirm({ title: `${p.name} 만들기`, message: `${p.from} ${p.count}명을 합쳐 ${p.name} 1명을 만들까요?\n넣은 병사와 그 특수능력은 사라지고, 특수능력은 새로 무작위로 붙어요.`, ok: '만들기', danger: true })
+    // 2026-12-04: 총사령관(예전 전설) 이름 짓기 없앰 → 다른 계급과 같은 확인 창, 특수능력만 최상급이라고 알림
+    const ab = to === 'legend' ? '특수능력은 새로 최상급으로 붙어요.' : '특수능력은 새로 무작위로 붙어요.'
+    const ok = await showConfirm({ title: `${p.name} 만들기`, message: `${p.from} ${p.count}명을 합쳐 ${p.name} 1명을 만들까요?\n넣은 병사와 그 특수능력은 사라지고, ${ab}`, ok: '만들기', danger: true })
     if (!ok) return
-    const o = await send({ type: 'promote', unitIds: ids, to, ...(name !== undefined ? { name } : {}) })
+    const o = await send({ type: 'promote', unitIds: ids, to })
     if (o?.type === 'promoted') {
       setMode(null)
       setLastId(o.unit.id)
@@ -340,7 +337,7 @@ export function Barracks(props: {
           }} onPromoteTarget={(to) => {
             setMode({ kind: 'promote', to, ids: [] })
             setPopup(null)
-          }} onLegendName={(ids, name) => void doPromote('legend', ids, name)} setPopup={setPopup} usedStages={props.usedStages} />}
+          }} setPopup={setPopup} usedStages={props.usedStages} />}
     </section>
   )
 }
@@ -604,7 +601,6 @@ function BarracksPopup(props: {
   onMerge: (target: ShopTicketKind, ids: string[]) => Promise<void>
   onMergeTarget: (target: ShopTicketKind) => void
   onPromoteTarget: (to: PromoteTo) => void
-  onLegendName: (ids: string[], name: string) => void
   setPopup: (p: Popup) => void
   dev?: boolean
   onDevSave: (u: UnitInstance) => Promise<void>
@@ -920,8 +916,6 @@ function BarracksPopup(props: {
           </div>
         </Modal>
       )
-    case 'legendName':
-      return <LegendNameForm onClose={onClose} onDone={(name) => props.onLegendName(pp.ids, name)} />
     case 'promoted':
       return (
         <Modal title={`${PROMOTE[pp.to].name} 탄생!`} onClose={onClose}>
@@ -1038,39 +1032,5 @@ function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitI
         </div>
       )}
     </div>
-  )
-}
-
-/** 전설 이름 짓기 (2026-12-01 사용자): 최대 6글자, 한 번 정하면 바꿀 수 없음 (검사는 엔진 legendNameError) */
-function LegendNameForm({ onClose, onDone }: { onClose: () => void; onDone: (name: string) => void }) {
-  const [name, setName] = useState('')
-  const err = name.trim() ? legendNameError(name) : null
-  const ok = !!name.trim() && !err
-  return (
-    <Modal title="전설의 이름" onClose={onClose}>
-      <p className="dim legend-name-note">
-        총사령관 5명이 합쳐져 전설이 돼요. 넣은 병사와 그 특수능력은 사라지고, 특수능력은 새로 <b>최상급</b>으로 붙어요.
-        <br />
-        이름은 <b>최대 {LEGEND_NAME_MAX}글자</b>이고, <b>한 번 정하면 바꿀 수 없어요.</b>
-      </p>
-      <input
-        className="legend-name-input"
-        value={name}
-        autoFocus
-        maxLength={LEGEND_NAME_MAX * 2}
-        placeholder="예) 번개대장"
-        onChange={(e) => setName(Array.from(e.target.value).slice(0, LEGEND_NAME_MAX).join(''))}
-        onKeyDown={(e) => e.key === 'Enter' && ok && onDone(name.trim())}
-      />
-      <p className="dim legend-name-count">
-        {Array.from(name.trim()).length} / {LEGEND_NAME_MAX}글자{err ? ` · ${err}` : ''}
-      </p>
-      <div className="row end">
-        <button onClick={onClose}>취소</button>
-        <button className="primary inline" disabled={!ok} onClick={() => onDone(name.trim())}>
-          이 이름으로 만들기
-        </button>
-      </div>
-    </Modal>
   )
 }

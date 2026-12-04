@@ -156,7 +156,7 @@ export function ResultOverlay(props: {
           <div className="result-buttons result-row">
             <button className="quick-retry" onClick={props.onQuickRetry}>
               <Icon name="crown" /> <span>바로 다시</span>
-              <i className="legend-perk">전설 혜택</i>
+              <i className="legend-perk">총사령관 혜택</i>
             </button>
           </div>
         )}

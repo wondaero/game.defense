@@ -102,9 +102,9 @@ export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseCon
           </div>
         ))}
         <div className="row dev-quick">
-          <button onClick={() => all('max')}>사령관 (모두 최고)</button>
+          <button onClick={() => all('max')}>모범병사 (모두 최고)</button>
           {/* 계급 (2026-12-01): 없음 → 총사령관 → 전설 돌아가며 */}
-          <button onClick={() => setU((x) => ({ ...x, rank: x.rank === 'supreme' ? 'legend' : x.rank === 'legend' ? undefined : 'supreme' }))}>계급: {u.rank === 'legend' ? '전설' : u.rank === 'supreme' ? '총사령관' : '없음'}</button>
+          <button onClick={() => setU((x) => ({ ...x, rank: x.rank === 'supreme' ? 'legend' : x.rank === 'legend' ? undefined : 'supreme' }))}>계급: {u.rank === 'legend' ? '총사령관' : u.rank === 'supreme' ? '사령관' : '없음'}</button>
           <button onClick={() => all('min')}>모두 최저</button>
         </div>
       </div>

@@ -11,9 +11,9 @@ import { useOnScreen } from './onScreen.ts'
 /** 병사 등급 (보기 필터용, 2026-12-02 사용자): 계급(전설·총사령관) · 사령관(100점) · 헬멧 색 6가지 — 서로 겹치지 않음 */
 export type RosterGrade = 'legend' | 'supreme' | 'commander' | 't6' | 't5' | 't4' | 't3' | 't2' | 't1'
 const GRADE_LABELS: [RosterGrade, string][] = [
-  ['legend', '전설'],
-  ['supreme', '총사령관'],
-  ['commander', '사령관'],
+  ['legend', '총사령관'],
+  ['supreme', '사령관'],
+  ['commander', '모범병사'],
   ['t6', '무지개'],
   ['t5', '보라'],
   ['t4', '파랑'],
