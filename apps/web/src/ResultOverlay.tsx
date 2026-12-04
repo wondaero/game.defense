@@ -120,7 +120,7 @@ export function ResultOverlay(props: {
             <div className="rgf-body">
               <Icon name="rainbow" /> {props.reward.gift} +1
             </div>
-            <div className="rgf-sub">무지개 병사 1명을 뽑을 수 있어요</div>
+            <div className="rgf-sub">무지개 병사와 함께 해 보세요!</div>
             <button className="rgf-btn" onClick={props.onBarracks}>
               <Icon name="tent" /> 막사에서 뽑기
             </button>
