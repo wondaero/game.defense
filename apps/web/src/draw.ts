@@ -1,4 +1,4 @@
-import { unitStrike, unitThrow, unitThrowTool } from '../../../scripts/sprites/sheet.mjs'
+import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
@@ -31,7 +31,10 @@ function unitDrawSize(unit: UnitInstance, levelScale: number) {
 
 export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim, throwing = false) {
   const size = unitDrawSize(unit, unitLevelScale(sim))
-  const pose = throwing ? unitThrow : unitStrike
+  const reference = throwing && usesRainbowReference(unitLook(sim.cfg, unit).body)
+  const pose = reference
+    ? { x: (referenceUnitTool.release.x - 48) / 96, y: (referenceUnitTool.release.y - 88) / 96 }
+    : throwing ? unitThrow : unitStrike
   return { x: center.x + pose.x * size, y: center.y + UNIT_FOOT_OFFSET + pose.y * size, size }
 }
 
@@ -62,7 +65,13 @@ function drawToolAt(ctx: CanvasRenderingContext2D, tool: string, footX: number, 
   ctx.restore()
 }
 /** 병사 손의 소품: 던지기 모션이면 프레임마다 정해진 손 자리에 (손을 떠난 프레임엔 안 그림), 아니면 시트의 그 모션 그대로 */
-function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: string, t: number, footX: number, footY: number, size: number) {
+function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: string, t: number, footX: number, footY: number, size: number, reference: boolean) {
+  if (reference) {
+    const frame = Math.min(referenceUnitTool.frames.length - 1, Math.floor(Math.max(0, t) * unitThrowTool.fps / 1000))
+    const at = motion === 'throw' ? referenceUnitTool.frames[frame] : motion === 'frozen' ? referenceUnitTool.frozen : referenceUnitTool.hold
+    if (at) drawToolAt(ctx, tool, footX, footY, size, at.x, at.y, at.angle)
+    return
+  }
   if (motion !== 'throw') {
     drawSprite(ctx, tool, motion, t, footX, footY, size)
     return
@@ -1025,16 +1034,17 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 아군 전체 레벨업 중엔 캐릭이 커짐: +1 = 1.1배 · +2 = 1.2배 · +3 = 1.3배 (여러 개면 가장 높은 것) — 글자 대신 (2026-11-27)
     // 전설은 1.2배 (2026-12-01 사용자)
     const size = unitDrawSize(u, levelScale)
-    // 유리 가면은 빙결 중에도 얼음 앞에서 보이게 한다.
-    const toolBehindIce = frozen && look.tool !== 'tool_ghost'
-    if (toolBehindIce && look.tool) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size)
+    // 유리 가면과 기본 물풍선은 빙결 중에도 얼음 앞에서 보이게 한다.
+    const reference = usesRainbowReference(look.body)
+    const toolBehindIce = frozen && !reference && !!u.ability && look.tool !== 'tool_ghost'
+    if (toolBehindIce && look.tool) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size, reference)
     const bodySprite = frozen ? look.frozenBody : look.body
     // 깍두기(spec 24): 몸만 반투명 (소품 유리 가면은 그대로, 얼었을 땐 얼음이 보이게 그대로) — 불투명도 0.6 은 GPT 시안 추천값
     const ghost = u.ability?.kind === 'ghost' && !frozen
     if (ghost) ctx.globalAlpha = GHOST_BODY_ALPHA
     const drawn = drawSprite(ctx, bodySprite, motion, t, cx, foot, size)
     if (ghost) ctx.globalAlpha = 1
-    if (!toolBehindIce && look.tool && drawn) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size)
+    if (!toolBehindIce && look.tool && drawn) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size, reference)
     if (aura && drawn && !isLite()) {
       // 둥근 빛 알갱이가 서로 다른 속도로 떠오르며 밝아졌다 옅어진다.
       const glow = glowGlyph(AURA_COLORS[aura].ring, 4, gres)

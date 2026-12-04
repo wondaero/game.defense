@@ -6,6 +6,8 @@
  * 포즈를 바꿔 가며 같은 그림 함수를 다시 부르는 방식 → 모션을 늘리기 쉬움.
  */
 
+import { rainbowReference } from './rainbow-reference.mjs'
+
 export const SIZE = 96
 const OUT = '#2a2230'
 const SW = 2.5
@@ -92,13 +94,15 @@ const SKIN = '#ffe0bd'
 // 화면 오른쪽 손은 소품을 들고, 반대쪽 손은 공격한다.
 const HOLD = { elbow: [65, 68], hand: [70, 73], angle: 15 }
 function drawArm(arm, T) {
-  const { elbow: [ex, ey], hand: [hx, hy] } = arm
+  const { elbow: [ex, ey], hand: [hx, hy], open } = arm
   const forearm = `M61,61 L${ex},${ey} L${hx},${hy}`
   const sleeve = `M61,61 L${ex},${ey}`
   return path(forearm, 'none', { 'stroke-width': 9 }) +
     path(forearm, 'none', { stroke: T(SKIN), 'stroke-width': 5.2 }) +
     path(sleeve, 'none', { stroke: T('#f4eee9'), 'stroke-width': 5.2 }) +
-    circ(hx, hy, 4.2, T(SKIN), { 'stroke-width': 1.9 })
+    (open
+      ? path(`M${hx - 4},${hy + 3} q-2,-4 1,-6 l2,1 l2,-4 q2,-2 3,0 l-1,3 l3,-1 q3,1 1,3 l-3,2 q1,4 -5,4 Z`, T(SKIN), { 'stroke-width': 1.7 })
+      : circ(hx, hy, 4.2, T(SKIN), { 'stroke-width': 1.9 }))
 }
 
 /**
@@ -157,10 +161,13 @@ function human(h, p) {
     if (white) s += path('M19,88 Q48,94 77,88', 'none', { stroke: T('#ffc107'), 'stroke-width': 2.2 })
   }
   // 초록 시안의 길쭉한 흰 군복과 단순한 허리띠. 오른손 끝은 도구 좌표와 맞춘다.
-  s += ell(40, 85, 7, 4, T('#694536')) + ell(56, 85, 7, 4, T('#694536'))
+  const [leftFoot, rightFoot] = p.feet ?? [40, 56]
+  for (const x of [leftFoot, rightFoot]) {
+    s += path(`M${x - 5},78 H${x + 5} L${x + 7},84 Q${x + 8},89 ${x},89 Q${x - 8},89 ${x - 7},84 Z`, T('#694536'))
+  }
   s += g('translate(96 0) scale(-1 1)', drawArm(p.arm ?? HOLD, T))
   s += drawArm(p.rightArm ?? HOLD, T)
-  s += path('M37,57 Q48,54 59,57 L63,80 Q48,86 33,80 Z', T('#f4eee9'))
+  s += path('M37,57 Q48,54 59,57 L64,78 Q48,84 32,78 Z', T('#f4eee9'))
   // 작은 전투 화면에서도 헬멧과 같은 등급색을 군복에서 읽을 수 있게 한다.
   if (h.rainbow) {
     for (const [seam, color] of [
@@ -181,21 +188,24 @@ function human(h, p) {
       path(`M${x - 5},63 L${x - 5.5},66.5 M${x - 2},63.5 L${x - 2},67 M${x + 1.5},63.5 L${x + 1.5},67 M${x + 5},63 L${x + 5.5},66.5`, 'none', { stroke: T('#f9a825'), 'stroke-width': 1.5 })
     s += ep(34, false) + ep(62, true)
   }
-  // 머리 + 헬멧
-  s += path('M26,39 Q48,29 70,39 L70,44 Q69,56 57,61 Q48,65 39,61 Q27,56 26,44 Z', T(SKIN))
+  // 큰 헬멧과 둥근 얼굴을 한 덩어리로 키우고 손 좌표는 그대로 둔다.
+  const body = s
+  s = ''
+  s += ell(25, 47, 5.4, 5.8, T(SKIN)) + ell(71, 47, 5.4, 5.8, T(SKIN))
+  s += path('M26,39 Q48,29 70,39 L70,46 Q70,57 58,61 Q48,66 38,61 Q26,57 26,46 Z', T(SKIN))
   if (h.rainbow) {
     // 무지개 헬멧: 빨주노초파남보 줄무늬 (맞음·얼음 물들이기는 위에 반투명으로 덮음)
     s += '<defs><linearGradient id="rainbow" x1="0" y1="0" x2="1" y2="0.35">' +
       ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#2979ff', '#3d5afe', '#d500f9'].map((c, i) => `<stop offset="${i / 6}" stop-color="${c}"/>`).join('') +
       '</linearGradient></defs>'
-    s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', 'url(#rainbow)')
-    if (p.tint) s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
+    s += path('M24,42 C24,24 34,12 48,12 C62,12 72,24 72,42 Z', 'url(#rainbow)')
+    if (p.tint) s += path('M24,42 C24,24 34,12 48,12 C62,12 72,24 72,42 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
   } else if (h.pearl) {
     // 전설: 하얀 진주 헬멧 (흰색 등급과 다르게 은은한 무지갯빛 광택)
     s += '<defs><linearGradient id="pearl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="#f3eeff"/><stop offset="0.6" stop-color="#fffbea"/><stop offset="0.85" stop-color="#e8f4ff"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>'
-    s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', 'url(#pearl)')
-    if (p.tint) s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
-  } else s += path('M24,42 C24,26 34,13 48,13 C62,13 72,26 72,42 Z', helmet)
+    s += path('M24,42 C24,24 34,12 48,12 C62,12 72,24 72,42 Z', 'url(#pearl)')
+    if (p.tint) s += path('M24,42 C24,24 34,12 48,12 C62,12 72,24 72,42 Z', p.tint[0], { opacity: p.tint[1], 'stroke-width': 0 })
+  } else s += path('M24,42 C24,24 34,12 48,12 C62,12 72,24 72,42 Z', helmet)
   s += path('M26,33 Q48,37 70,33 L71,36 H25 Z', T('#2a2230'), { 'stroke-width': 0, opacity: 0.12 })
   s += path('M30,28 Q34,20 42,18', 'none', { stroke: T('#ffffff'), 'stroke-width': 2.5, opacity: 0.64 })
   // 헬멧 앞 일자 띠는 쉘 안쪽에 맞춰 챙처럼 돌출되지 않게 그린다.
@@ -223,10 +233,10 @@ function human(h, p) {
   if (p.eyes === 'closed' || p.eyes === 'squint') s += eyes(p, 40, 56, 49, 0.8)
   else s += circ(40, 49, 2.4, OUT, { 'stroke-width': 0 }) + circ(56, 49, 2.4, OUT, { 'stroke-width': 0 })
   // 총사령관: 선글라스 (2026-11-29 사용자)
-  if (h.shades) s += g('translate(0 -2)', shades(T, h.shades === 'gold' ? '#ffb300' : undefined))
-  s += ell(36, 54, 2.6, 1.25, T('#f5a194'), { 'stroke-width': 0, opacity: 0.55 }) + ell(60, 54, 2.6, 1.25, T('#f5a194'), { 'stroke-width': 0, opacity: 0.55 })
-  s += mouth(p, 48, 55, 2.8)
-  let out = posed(p, s)
+  if (h.shades) s += g('translate(0 -2)', shades(T, h.shades === 'gold' ? '#ffb300' : '#2a2230'))
+  s += ell(35, 54, 3.2, 1.45, T('#f5a194'), { 'stroke-width': 0, opacity: 0.55 }) + ell(61, 54, 3.2, 1.45, T('#f5a194'), { 'stroke-width': 0, opacity: 0.55 })
+  s += mouth({ ...p, mouth: p.mouth ?? 'open' }, 48, 55, 3.3)
+  let out = posed(p, body + g('translate(48 55) scale(1.16 1.09) translate(-48 -55)', s))
   if (p.fx) out += p.fx
   return out
 }
@@ -240,7 +250,7 @@ const TIERS = [
   { id: 'unit_t5', name: '보라 헬멧', helmet: '#8e24aa' },
   { id: 'unit_t6', name: '무지개 헬멧 (능력치 최상)', helmet: '#7c4dff', rainbow: true, sparkle: true },
   /** 총사령관 (점수 100, 2026-11-29): 무지개 헬멧 + 선글라스 */
-  { id: 'unit_cmd', name: '모범병사 (무지개 헬멧 + 선글라스)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: true },
+  { id: 'unit_cmd', name: '모범병사 (무지개 헬멧 + 선글라스)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: true, epaulettes: true },
   /** 총사령관 (사령관 3 합성, 2026-12-01): 금테 선글라스 + 빨간 망토 + 금색 견장 */
   { id: 'unit_sup', name: '사령관 (금테 선글라스 + 망토 + 견장)', helmet: '#7c4dff', rainbow: true, sparkle: true, shades: 'gold', cape: true, epaulettes: true },
   /** 전설 (총사령관 5 합성, 2026-12-01 사용자): 하얀 진주 헬멧 + 금테 선글라스 + 반짝반짝(프레임마다) + 진주빛. 판 위에선 1.2배 (draw.ts) */
@@ -409,7 +419,7 @@ const STRIKE = {
 }
 
 const HANDOFF_LEFT = { elbow: [60, 70], hand: [47, 66] }
-const THROW_RELEASE = { arm: STRIKE.arm, lean: STRIKE.lean, mouth: 'open', toolHidden: true }
+const THROW_RELEASE = { arm: { ...STRIKE.arm, open: true }, feet: [32, 59], lean: STRIKE.lean, mouth: 'open', toolHidden: true }
 
 const UNIT_MOTIONS = {
   idle: {
@@ -437,11 +447,75 @@ const UNIT_MOTIONS = {
     fps: 15,
     loop: false,
     frames: [
-      { rightArm: { elbow: [64, 71], hand: [59, 68] }, toolArm: { hand: [59, 68], angle: 15 } },
-      { arm: HANDOFF_LEFT, rightArm: { elbow: [63, 72], hand: [52, 67] }, toolArm: { hand: [49, 66], angle: -12 } },
+      { arm: HANDOFF_LEFT, rightArm: { elbow: [63, 72], hand: [52, 67] }, toolArm: { hand: [49, 66], angle: 0 }, feet: [36, 60], sy: 0.95 },
+      { arm: { elbow: [72, 68], hand: [78, 62] }, toolArm: { hand: [18, 62], angle: -10 }, feet: [35, 61], lean: 5, sy: 0.96 },
       THROW_RELEASE,
-      { arm: { elbow: [72, 63], hand: [79, 65] }, lean: -3, toolHidden: true },
+      { arm: { elbow: [69, 65], hand: [76, 69], open: true }, feet: [35, 58], lean: -3, toolHidden: true },
       {},
+    ],
+  },
+}
+
+// 승인 시안의 소품 좌표는 손바닥 그림에 맞춘다 (96px 프레임 기준).
+export const referenceUnitTool = {
+  hold: { x: 71, y: 60, angle: 15 },
+  frozen: { x: 62, y: 70, angle: 15 },
+  frames: [{ x: 48, y: 75, angle: 0 }, { x: 42, y: 74, angle: -9 }, null, null, { x: 71, y: 60, angle: 15 }],
+  release: { x: 17, y: 58 },
+}
+export const usesRainbowReference = (id) => id === 'unit_sup' || id === 'unit_leg' || Object.hasOwn(rainbowReference, id)
+
+// 총사령관은 시안의 사령관 포즈를 공유하고 계급 장식만 얹는다.
+const SUPREME_TRIM = {
+  idle: { lens: [36, 40], cape: 'M37,57 Q23,66 20,81 Q48,89 76,81 Q72,64 61,57 Z' },
+  gather: { lens: [36, 46], cape: 'M37,65 Q23,72 20,85 Q48,90 74,85 Q70,72 61,65 Z' },
+  release: { lens: [35, 44], cape: 'M37,58 Q31,65 29,71 Q52,73 79,85 Q79,67 61,59 Z' },
+  frozen: { lens: [34, 42], cape: 'M33,59 Q25,63 21,81 Q27,83 34,81 L35,73 M61,59 Q71,65 74,82 Q66,83 62,80 L61,72' },
+}
+
+// 시안의 헬멧 부분에만 진주색을 입힌다. 얼음·얼굴·군복은 그대로 둔다.
+const PEARL_HELMET = {
+  idle: 'M20,40 Q22,12 47,12 Q67,12 72,40 Z',
+  gather: 'M20,46 Q22,19 48,19 Q69,19 72,46 Z',
+  release: 'M20,44 Q22,16 48,16 Q69,16 72,44 Z',
+  frozen: 'M21,41 Q24,15 47,15 Q67,15 71,41 Z',
+}
+
+function rankedReference(p, pearl = false) {
+  const { lens: [x, y], cape } = SUPREME_TRIM[p.reference]
+  const frozen = p.reference === 'frozen'
+  const cloak = path(cape, pearl ? (frozen ? '#bedbee' : '#fff8ed') : (frozen ? '#6f709e' : '#b92d3d'), {
+    stroke: frozen ? '#456789' : pearl ? '#d5a83c' : OUT, 'stroke-width': 1.7, 'stroke-linejoin': 'round',
+  })
+  const trim = g(`translate(${x} ${y})`, path(
+    'M0,0 H12 Q12,8 6,8 Q0,8 0,0 Z M12,1 Q14,-1 16,1 M16,0 H28 Q28,8 22,8 Q16,8 16,0 Z',
+    'none', { stroke: frozen ? '#c2cfb3' : '#ffca49', 'stroke-width': 1.25 },
+  ))
+  let figure = rainbowReference.unit_cmd[p.reference]
+  if (pearl) {
+    const id = `pearl-helmet-${p.reference}`
+    const shape = PEARL_HELMET[p.reference]
+    const tint = frozen ? '0.08 0.13 0.19' : '0.18 0.15 0.20'
+    const [r, g, b] = tint.split(' ')
+    figure += `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath><filter id="${id}-tone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".23 .56 .11 0 ${r} .23 .56 .11 0 ${g} .23 .56 .11 0 ${b} 0 0 0 1 0"/></filter></defs>` +
+      `<g clip-path="url(#${id})" filter="url(#${id}-tone)">${rainbowReference.unit_cmd[p.reference]}</g>`
+  }
+  const sparkle = pearl && !frozen ? twinkle(72, 19, 4) + twinkle(23, 15, 2.5) : ''
+  return posed(p, (frozen ? figure + cloak : cloak + figure) + trim + sparkle)
+}
+
+const REFERENCE_MOTIONS = {
+  idle: { ...UNIT_MOTIONS.idle, frames: UNIT_MOTIONS.idle.frames.map((p) => ({ ...p, reference: 'idle' })) },
+  attack: { ...UNIT_MOTIONS.attack, frames: ['gather', 'gather', 'release', 'release', 'idle'].map((reference) => ({ reference })) },
+  frozen: { ...UNIT_MOTIONS.frozen, frames: [{ reference: 'frozen' }] },
+  throw: {
+    ...UNIT_MOTIONS.throw,
+    frames: [
+      { reference: 'gather' },
+      { reference: 'gather', lean: 3 },
+      { reference: 'release' },
+      { reference: 'release', lean: 4 },
+      { reference: 'idle' },
     ],
   },
 }
@@ -459,9 +533,11 @@ export const unitStrike = {
 
 // 던지는 물건의 중심은 왼손 끝에서 출발한다.
 const throwX = 48 - THROW_RELEASE.arm.hand[0]
+const throwY = THROW_RELEASE.arm.hand[1] - 88
+const throwAngle = THROW_RELEASE.lean * Math.PI / 180
 export const unitThrow = {
-  x: (throwX * Math.cos(strikeAngle) - strikeY * Math.sin(strikeAngle)) / SIZE,
-  y: (throwX * Math.sin(strikeAngle) + strikeY * Math.cos(strikeAngle)) / SIZE,
+  x: (throwX * Math.cos(throwAngle) - throwY * Math.sin(throwAngle)) / SIZE,
+  y: (throwX * Math.sin(throwAngle) + throwY * Math.cos(throwAngle)) / SIZE,
   atMs: UNIT_MOTIONS.throw.frames.indexOf(THROW_RELEASE) * 1000 / UNIT_MOTIONS.throw.fps,
 }
 
@@ -477,7 +553,15 @@ export const unitThrowTool = {
   frames: UNIT_MOTIONS.throw.frames.map((f) => {
     if (f.toolHidden) return null
     const a = f.toolArm ?? HOLD
-    return { x: a.hand[0], y: a.hand[1], angle: a.angle }
+    const lean = f.lean ?? 0
+    const rad = lean * Math.PI / 180
+    const x = (a.hand[0] - 48) * (f.sx ?? 1)
+    const y = (a.hand[1] - 88) * (f.sy ?? 1)
+    return {
+      x: 48 + x * Math.cos(rad) - y * Math.sin(rad),
+      y: 88 + (f.dy ?? 0) + x * Math.sin(rad) + y * Math.cos(rad),
+      angle: a.angle + lean,
+    }
   }),
   fps: UNIT_MOTIONS.throw.fps,
   /** 날아갈 때 처음 각도 */
@@ -863,7 +947,17 @@ export const ALIASES = {}
 /** 모든 개체 목록 */
 export function entities() {
   const list = []
-  for (const t of TIERS) list.push({ id: t.id, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: (p) => human(t, p) })
+  for (const t of TIERS) {
+    const reference = rainbowReference[t.id]
+    list.push({
+      id: t.id, name: t.name, kind: 'unit',
+      motions: usesRainbowReference(t.id) ? REFERENCE_MOTIONS : UNIT_MOTIONS,
+      draw: t.id === 'unit_leg' ? (p) => rankedReference(p, true)
+        : t.id === 'unit_sup' ? rankedReference
+          : reference ? (p) => posed(p, reference[p.reference])
+          : (p) => human(t, p),
+    })
+  }
   // 소품을 든 병사에게만 넓은 얼음이 필요하다. 별도 시트에는 빙결 한 프레임만 둔다.
   for (const t of TIERS) list.push({
     id: `${t.id}_equipped_ice`,

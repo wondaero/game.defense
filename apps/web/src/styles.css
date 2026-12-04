@@ -661,8 +661,6 @@ html, body { overscroll-behavior-y: none; }
 .app.play-view .board canvas { margin: 0 auto; }
 .app.play-view .controls { align-self: stretch; justify-content: center; }
 .play-info h3 { font-size: 14px; margin: 0 0 6px; }
-.play-info h3 + ul + h3 { margin-top: 8px; }
-.play-info .monster-chips button { min-width: 56px; padding: 4px 6px 3px; }
 .unit-chips { list-style: none; margin: 0; padding: 2px 0 4px; display: flex; gap: 6px; overflow-x: auto; }
 .unit-chips button { padding: 4px; border-radius: 12px; line-height: 0; }
 .unit-chips button.on { background: #e3f4d7; border-color: #43a047; box-shadow: 0 0 0 2.5px #43a047; } /* 2026-12-01 사용자: 노랑 → 초록 (막사·배치 목록 고른 병사와 같은 색, 노랑은 잘 안 보임) */
@@ -676,7 +674,7 @@ html, body { overscroll-behavior-y: none; }
 
 /* 슬라임 가로 목록: 마릿수 뱃지(오른쪽 위) · 특수능력 표시는 왼쪽 위로 (2026-11-28) */
 .monster-chips { padding-top: 10px; padding-right: 8px; }
-.monster-chips button, .play-info .monster-chips button { min-width: 0; padding: 5px; }
+.monster-chips button { min-width: 0; padding: 5px; }
 .monster-chips .badge { position: absolute; top: -8px; right: -7px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: #ff3b30; color: #fff; font-size: 12px; font-weight: 800; line-height: 1; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
 .monster-chips .chip-ab { top: 1px; right: auto; left: 3px; }
 .monster-chips { gap: 12px; }
@@ -2007,3 +2005,67 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 /* 2026-12-04: 40탄 선물 상자까지 들어가면 낮은 화면(높이 560 등)에서 결과 창 위가 잘림 → 넘치면 스크롤 (가운데 정렬은 margin auto 로 유지) */
 .result-overlay { overflow-y: auto; }
 .result-overlay > .result-card { margin: auto; }
+
+
+/* 전투 조작과 출연·출전 목록 */
+/* 배속 탭을 기준으로 조작 줄의 여백을 잡고 일시정지만 위로 올린다. */
+.app.play-view .controls {
+  --pause-depth: 2px;
+  align-items: stretch;
+  gap: 8px;
+}
+.controls > button {
+  position: relative;
+  top: calc(-1 * var(--pause-depth));
+  padding-inline: 10px;
+  box-shadow: 0 var(--pause-depth) 0 var(--line-dark);
+}
+.speed-controls { min-height: 42px; }
+.speed-controls {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #c3ceb4;
+  border-radius: 11px;
+  background: #e4e9d7;
+}
+.speed-controls button {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+.speed-controls button.on { background: #ffe899; border-color: #d4a944; }
+.play-info { display: grid; min-width: 0; gap: 8px; }
+.play-roster {
+  --roster-bg: var(--card);
+  --chip-shadow: 0 3px 2px rgba(75,59,48,.24);
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--roster-bg);
+  box-shadow: none;
+}
+.soldier-roster { --roster-bg: #f3f7e7; border-color: #c7d4b3; }
+.play-roster h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 0; }
+.play-roster h3 .dim { font-size: 11px; text-align: right; }
+.play-roster .monster-chips, .play-roster .unit-chips {
+  --sf-bg: var(--roster-bg);
+  --sf-gap: 10px;
+  --sf-p: 8px;
+  gap: var(--sf-gap);
+  padding-block: 10px 13px;
+  scrollbar-width: thin;
+  scrollbar-color: #b8a489 #e8dfce;
+}
+.soldier-roster .unit-chips { scrollbar-color: #a8bc91 #dfe7cd; }
+.play-roster .monster-chips button, .play-roster .unit-chips button {
+  padding: 4px;
+  border-radius: 12px;
+  box-shadow: var(--chip-shadow);
+}
+.play-roster .unit-chips button.on { box-shadow: 0 0 0 2px #43a047, var(--chip-shadow); }

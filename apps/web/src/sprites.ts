@@ -139,14 +139,14 @@ export function sheetUrl(id: string): string | null {
  * 스프라이트 프레임 한 칸만 든 SVG 의 주소 (목록 얼굴용, 2026-11-29).
  * 시트 전체를 배경으로 쓰면 얼굴 하나 칠할 때마다 안 보이는 프레임(18~24칸)까지 그려야 해서 목록 스크롤이 무거웠음
  */
-export function faceUrl(id: string, motion?: string, frame = 0): string | null {
+export function faceUrl(id: string, motion?: string, frame = 0, offsetY = 0): string | null {
   const file = fileOf(id)
-  const key = motion === undefined && frame === 0 ? file : `${file}:${motion}:${frame}`
+  const key = motion === undefined && frame === 0 && !offsetY ? file : `${file}:${motion}:${frame}:${offsetY}`
   const hit = faceUrls.get(key)
   if (hit) return hit
   const svg = book.faceSvg(file, motion, frame)
   if (!svg) return null
-  const url = blobUrl(svg)
+  const url = blobUrl(offsetY ? svg.replace(/(<svg[^>]*>)(.*)<\/svg>/s, `$1<g transform="translate(0 ${offsetY})">$2</g></svg>`) : svg)
   faceUrls.set(key, url)
   return url
 }
