@@ -463,7 +463,7 @@ export const referenceUnitTool = {
   frames: [{ x: 48, y: 75, angle: 0 }, { x: 42, y: 74, angle: -9 }, null, null, { x: 71, y: 60, angle: 15 }],
   release: { x: 17, y: 58 },
 }
-export const usesRainbowReference = (id) => id === 'unit_sup' || id === 'unit_leg' || Object.hasOwn(rainbowReference, id)
+export const usesRainbowReference = (id) => /^unit_t[1-6]$/.test(id) || id === 'unit_sup' || id === 'unit_leg' || id === 'unit_cmd'
 
 // 총사령관은 시안의 사령관 포즈를 공유하고 계급 장식만 얹는다.
 const SUPREME_TRIM = {
@@ -473,12 +473,41 @@ const SUPREME_TRIM = {
   frozen: { lens: [34, 42], cape: 'M33,59 Q25,63 21,81 Q27,83 34,81 L35,73 M61,59 Q71,65 74,82 Q66,83 62,80 L61,72' },
 }
 
-// 시안의 헬멧 부분에만 진주색을 입힌다. 얼음·얼굴·군복은 그대로 둔다.
-const PEARL_HELMET = {
+// 시안에서 헬멧을 물들이는 범위. 얼굴과 군복에는 색을 입히지 않는다.
+const REFERENCE_HELMET = {
   idle: 'M20,40 Q22,12 47,12 Q67,12 72,40 Z',
   gather: 'M20,46 Q22,19 48,19 Q69,19 72,46 Z',
   release: 'M20,44 Q22,16 48,16 Q69,16 72,44 Z',
   frozen: 'M21,41 Q24,15 47,15 Q67,15 71,41 Z',
+}
+
+function recolorReferenceHelmet(figure, pose, id, channels, matte = false) {
+  const mask = `helmet-${id}-${pose}`
+  const matrix = channels.map(([scale, offset]) =>
+    `${.23 * scale} ${.56 * scale} ${.11 * scale} 0 ${offset}`,
+  ).join(' ') + ' 0 0 0 1 0'
+  const tone = matte
+    ? '<feColorMatrix type="saturate" values="0"/><feComponentTransfer>' +
+      channels.map(([scale, offset], i) => {
+        const values = [.025, .30, .80, .95, .99].map((value) => Math.min(1, value * scale + offset)).join(' ')
+        return `<feFunc${'RGB'[i]} type="table" tableValues="${values}"/>`
+      }).join('') + '</feComponentTransfer>'
+    : `<feColorMatrix type="matrix" values="${matrix}"/>`
+  return figure + `<defs><clipPath id="${mask}"><path d="${REFERENCE_HELMET[pose]}"/></clipPath><filter id="${mask}-tone" color-interpolation-filters="sRGB">${tone}</filter></defs>` +
+    `<g clip-path="url(#${mask})" filter="url(#${mask}-tone)">${figure}</g>`
+}
+
+function basicReference(tier, p) {
+  const frozen = p.reference === 'frozen'
+  const matte = tier.id === 'unit_t1' || tier.id === 'unit_t2'
+  const rgb = hex(tier.id === 'unit_t1' ? '#ffffff' : tier.id === 'unit_t2' ? '#ffff48' : tier.helmet)
+  const ice = [0.70, 0.90, 0.99]
+  const channels = rgb.map((value, i) => {
+    const base = value / 255
+    const color = frozen ? base * .54 + ice[i] * .46 : base
+    return matte ? [.12 + .88 * color, 0] : [.28 + .82 * color, .07 * color]
+  })
+  return posed(p, recolorReferenceHelmet(rainbowReference.unit_t6[p.reference], p.reference, tier.id, channels, matte))
 }
 
 function rankedReference(p, pearl = false) {
@@ -493,12 +522,8 @@ function rankedReference(p, pearl = false) {
   ))
   let figure = rainbowReference.unit_cmd[p.reference]
   if (pearl) {
-    const id = `pearl-helmet-${p.reference}`
-    const shape = PEARL_HELMET[p.reference]
-    const tint = frozen ? '0.08 0.13 0.19' : '0.18 0.15 0.20'
-    const [r, g, b] = tint.split(' ')
-    figure += `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath><filter id="${id}-tone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".23 .56 .11 0 ${r} .23 .56 .11 0 ${g} .23 .56 .11 0 ${b} 0 0 0 1 0"/></filter></defs>` +
-      `<g clip-path="url(#${id})" filter="url(#${id}-tone)">${rainbowReference.unit_cmd[p.reference]}</g>`
+    const tint = frozen ? [.08, .13, .19] : [.18, .15, .20]
+    figure = recolorReferenceHelmet(figure, p.reference, 'legend', tint.map((offset) => [.9, offset]))
   }
   const sparkle = pearl && !frozen ? twinkle(72, 19, 4) + twinkle(23, 15, 2.5) : ''
   return posed(p, (frozen ? figure + cloak : cloak + figure) + trim + sparkle)
@@ -955,7 +980,7 @@ export function entities() {
       draw: t.id === 'unit_leg' ? (p) => rankedReference(p, true)
         : t.id === 'unit_sup' ? rankedReference
           : reference ? (p) => posed(p, reference[p.reference])
-          : (p) => human(t, p),
+            : (p) => basicReference(t, p),
     })
   }
   // 소품을 든 병사에게만 넓은 얼음이 필요하다. 별도 시트에는 빙결 한 프레임만 둔다.
