@@ -1,5 +1,5 @@
 import type { MonsterAbilityKind } from '@def/defense'
-import { ABILITY_NAMES, abilityDesc, LAST_NORMAL_STAGE, RANK_NAMES, STAGES_PER_MAP, statTier, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { ABILITY_NAMES, abilityDesc, LAST_NORMAL_STAGE, MONSTER_ABILITIES, RANK_NAMES, STAGES_PER_MAP, statTier, type DefenseConfig, type UnitInstance } from '@def/defense'
 
 /** 탄 이름 (2026-11-28): 1~100탄은 "N탄", 101탄부터는 "무한 N탄" (101 = 무한 1) */
 export const stageName = (n: number) => (n > LAST_NORMAL_STAGE ? `무한 ${n - LAST_NORMAL_STAGE}탄` : `${n}탄`)
@@ -71,6 +71,8 @@ export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
  * 슬라임 능력 색 (2026-11-28): 도감·배치 화면·자세히 창·게임 판의 능력 표시가 같은 색 동그라미 + 흰 기호.
  * 능력 기호는 엔진 MONSTER_ABILITIES[k].icon (이모지 아닌 글자 기호)
  */
+export const monsterAbilityIcon = (kind: MonsterAbilityKind) => kind === 'giant' ? '⇧' : MONSTER_ABILITIES[kind].icon
+
 export const MON_AB_COLOR: Readonly<Record<MonsterAbilityKind, string>> = {
   freeze: '#29b6f6',
   fullHeal: '#43a047',

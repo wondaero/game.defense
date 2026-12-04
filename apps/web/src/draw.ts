@@ -3,7 +3,7 @@ import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMe
 import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
-import { MON_AB_COLOR } from './format.ts'
+import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
 import { drawSprite, drawSpriteTinted, motionDuration, spriteMissing, type SpriteTint, spriteWaitMs } from './sprites.ts'
 import { drawGlyph, glyphRes, textGlyph, warmText, badgeGlyph, glowGlyph } from './glyphs.ts'
@@ -75,7 +75,7 @@ function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: strin
 /** 화면 효과 (시간은 performance.now 밀리초) */
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash'
+  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
   /** 크기 배율 (2배 데미지는 크게) */
@@ -193,7 +193,7 @@ export async function warmBoardText(extra: readonly string[] = []) {
     ['bold 16px ' + FONT, 'Z'],
     ['bold 18px ' + FONT, '?'],
     ['bold 14px ' + FONT, '↓ ⇄ 명중 1'],
-    ['bold 7px ' + FONT, Object.values(MONSTER_ABILITIES).map((a) => a.icon).join('')],
+    ['bold 7px ' + FONT, Object.values(MONSTER_ABILITIES).map((a) => a.icon).join('') + monsterAbilityIcon('giant')],
     ['16px serif', '🔒'],
   ]
   for (const [font, text] of jobs) {
@@ -1107,6 +1107,16 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       const motion = stunned ? 'stun' : hitT < motionDuration(monsterSprite(m.spec), 'hit') ? 'hit' : 'walk'
       const mt = motion === 'hit' ? hitT : d.anim.clock + m.id * 137
       const foot = p.y + size * 0.42
+      if (d.sim.tick < m.giantUntil) {
+        ctx.fillStyle = 'rgba(134,57,39,0.25)'
+        ctx.strokeStyle = 'rgba(223,109,71,0.65)'
+        ctx.lineWidth = 1.4
+        ctx.beginPath()
+        ctx.ellipse(p.x, foot + 1, size * 0.48, size * 0.13, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        ctx.lineWidth = 1
+      }
       if (d.sim.tick < m.invincibleUntil) {
         // 무적: 금색 원
         ctx.strokeStyle = '#ffd54f'
@@ -1267,7 +1277,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         const r = 5.5
         for (let i = 0; i < t.abilities.length; i++) {
           const a = t.abilities[i]!
-          drawGlyph(ctx, badgeGlyph(MONSTER_ABILITIES[a].icon, MON_AB_COLOR[a], r, BADGE_FONT, gres), p.x + bw / 2 + 3 + r + i * (r * 2 + 1), top + 2)
+          drawGlyph(ctx, badgeGlyph(monsterAbilityIcon(a), MON_AB_COLOR[a], r, BADGE_FONT, gres), p.x + bw / 2 + 3 + r + i * (r * 2 + 1), top + 2)
         }
       }
     }
@@ -1277,7 +1287,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   const lite = isLite()
   for (const f of d.fx) {
     // 최적화 모드: 꾸밈 효과(팡 · 발동 고리 · 자장가 음표)는 안 그림
-    if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes' || f.kind === 'orbFlash')) continue
+    if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes' || f.kind === 'orbFlash' || f.kind === 'giantPulse')) continue
     const k = (d.now - f.born) / f.life
     if (k < 0 || k > 1) continue
     const to = f.targetMonsterId === undefined ? f.to : (impactCenters.get(f.targetMonsterId) ?? f.to)
@@ -1522,6 +1532,13 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         drawGlyph(ctx, note, 0, 0, t < 0.15 ? t / 0.15 : 1)
         ctx.restore()
       }
+    } else if (f.kind === 'giantPulse') {
+      ctx.strokeStyle = f.color ?? '#ff8a80'
+      ctx.lineWidth = 4 - 2 * k
+      ctx.beginPath()
+      ctx.ellipse(to.x, to.y + 9, 9 + k * 23, 4 + k * 8, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.lineWidth = 1
     } else if (f.kind === 'orbFlash') {
       drawGlyph(ctx, glowGlyph('#67cef4', 16, gres), to.x, to.y, 0.72 + k * 0.55)
       ctx.strokeStyle = '#d9faff'
