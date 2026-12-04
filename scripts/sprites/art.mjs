@@ -463,7 +463,29 @@ export const referenceUnitTool = {
   frames: [{ x: 48, y: 75, angle: 0 }, { x: 42, y: 74, angle: -9 }, null, null, { x: 71, y: 60, angle: 15 }],
   release: { x: 17, y: 58 },
 }
-export const usesRainbowReference = (id) => id === 'unit_t6' || id === 'unit_cmd'
+export const usesRainbowReference = (id) => id === 'unit_sup' || Object.hasOwn(rainbowReference, id)
+
+// 총사령관은 시안의 사령관 포즈를 공유하고 계급 장식만 얹는다.
+const SUPREME_TRIM = {
+  idle: { lens: [36, 40], cape: 'M37,57 Q23,66 20,81 Q48,89 76,81 Q72,64 61,57 Z' },
+  gather: { lens: [36, 46], cape: 'M37,65 Q23,72 20,85 Q48,90 74,85 Q70,72 61,65 Z' },
+  release: { lens: [35, 44], cape: 'M37,58 Q31,65 29,71 Q52,73 79,85 Q79,67 61,59 Z' },
+  frozen: { lens: [34, 42], cape: 'M33,59 Q25,63 21,81 Q27,83 34,81 L35,73 M61,59 Q71,65 74,82 Q66,83 62,80 L61,72' },
+}
+
+function supremeReference(p) {
+  const { lens: [x, y], cape } = SUPREME_TRIM[p.reference]
+  const frozen = p.reference === 'frozen'
+  const cloak = path(cape, frozen ? '#6f709e' : '#b92d3d', {
+    stroke: frozen ? '#456789' : OUT, 'stroke-width': 1.7, 'stroke-linejoin': 'round',
+  })
+  const trim = g(`translate(${x} ${y})`, path(
+    'M0,0 H12 Q12,8 6,8 Q0,8 0,0 Z M12,1 Q14,-1 16,1 M16,0 H28 Q28,8 22,8 Q16,8 16,0 Z',
+    'none', { stroke: frozen ? '#c2cfb3' : '#ffca49', 'stroke-width': 1.25 },
+  ))
+  const figure = rainbowReference.unit_cmd[p.reference]
+  return posed(p, (frozen ? figure + cloak : cloak + figure) + trim)
+}
 
 const REFERENCE_MOTIONS = {
   idle: { ...UNIT_MOTIONS.idle, frames: UNIT_MOTIONS.idle.frames.map((p) => ({ ...p, reference: 'idle' })) },
@@ -912,8 +934,10 @@ export function entities() {
     const reference = rainbowReference[t.id]
     list.push({
       id: t.id, name: t.name, kind: 'unit',
-      motions: reference ? REFERENCE_MOTIONS : UNIT_MOTIONS,
-      draw: reference ? (p) => posed(p, reference[p.reference]) : (p) => human(t, p),
+      motions: usesRainbowReference(t.id) ? REFERENCE_MOTIONS : UNIT_MOTIONS,
+      draw: t.id === 'unit_sup' ? supremeReference
+        : reference ? (p) => posed(p, reference[p.reference])
+          : (p) => human(t, p),
     })
   }
   // 소품을 든 병사에게만 넓은 얼음이 필요하다. 별도 시트에는 빙결 한 프레임만 둔다.
