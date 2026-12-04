@@ -44,3 +44,12 @@ export declare const unitThrowTool: {
   flightAngle: number
   fixed: string[]
 }
+
+export declare function usesRainbowReference(id: string): boolean
+
+export declare const referenceUnitTool: {
+  hold: { x: number; y: number; angle: number }
+  frozen: { x: number; y: number; angle: number }
+  frames: ({ x: number; y: number; angle: number } | null)[]
+  release: { x: number; y: number }
+}

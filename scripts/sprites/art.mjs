@@ -6,6 +6,8 @@
  * 포즈를 바꿔 가며 같은 그림 함수를 다시 부르는 방식 → 모션을 늘리기 쉬움.
  */
 
+import { rainbowReference } from './rainbow-reference.mjs'
+
 export const SIZE = 96
 const OUT = '#2a2230'
 const SW = 2.5
@@ -454,6 +456,31 @@ const UNIT_MOTIONS = {
   },
 }
 
+// 승인 시안의 소품 좌표는 손바닥 그림에 맞춘다 (96px 프레임 기준).
+export const referenceUnitTool = {
+  hold: { x: 71, y: 60, angle: 15 },
+  frozen: { x: 62, y: 70, angle: 15 },
+  frames: [{ x: 48, y: 75, angle: 0 }, { x: 42, y: 74, angle: -9 }, null, null, { x: 71, y: 60, angle: 15 }],
+  release: { x: 17, y: 58 },
+}
+export const usesRainbowReference = (id) => id === 'unit_t6' || id === 'unit_cmd'
+
+const REFERENCE_MOTIONS = {
+  idle: { ...UNIT_MOTIONS.idle, frames: UNIT_MOTIONS.idle.frames.map((p) => ({ ...p, reference: 'idle' })) },
+  attack: { ...UNIT_MOTIONS.attack, frames: ['gather', 'gather', 'release', 'release', 'idle'].map((reference) => ({ reference })) },
+  frozen: { ...UNIT_MOTIONS.frozen, frames: [{ reference: 'frozen' }] },
+  throw: {
+    ...UNIT_MOTIONS.throw,
+    frames: [
+      { reference: 'gather' },
+      { reference: 'gather', lean: 3 },
+      { reference: 'release' },
+      { reference: 'release', lean: 4 },
+      { reference: 'idle' },
+    ],
+  },
+}
+
 // 타격 프레임의 왼쪽 주먹 바깥쪽을 발밑 기준 좌표로 계산한다.
 const strikeAngle = STRIKE.lean * Math.PI / 180
 const strikeX = 48 - STRIKE.arm.hand[0] - 4.2
@@ -881,7 +908,14 @@ export const ALIASES = {}
 /** 모든 개체 목록 */
 export function entities() {
   const list = []
-  for (const t of TIERS) list.push({ id: t.id, name: t.name, kind: 'unit', motions: UNIT_MOTIONS, draw: (p) => human(t, p) })
+  for (const t of TIERS) {
+    const reference = rainbowReference[t.id]
+    list.push({
+      id: t.id, name: t.name, kind: 'unit',
+      motions: reference ? REFERENCE_MOTIONS : UNIT_MOTIONS,
+      draw: reference ? (p) => posed(p, reference[p.reference]) : (p) => human(t, p),
+    })
+  }
   // 소품을 든 병사에게만 넓은 얼음이 필요하다. 별도 시트에는 빙결 한 프레임만 둔다.
   for (const t of TIERS) list.push({
     id: `${t.id}_equipped_ice`,

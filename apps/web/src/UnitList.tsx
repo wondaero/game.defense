@@ -1,3 +1,4 @@
+import { referenceUnitTool, unitThrowTool, usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
 import { Icon } from './Icon.tsx'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { baseStats, MAX_ATTACK_SPEED, RANK_MAX_ATTACK_SPEED, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
@@ -142,7 +143,7 @@ export function UnitFace({ body, tool, rainbow, big }: { body: string; tool: str
   // 첫 프레임 SVG 를 그대로 배경으로 (PNG 없음). 그림 층(.face-art)은 프레임 여백까지 포함해 칸보다 크게 깔아
   // 도구·불꽃이 칸 밖으로 나가도 잘리지 않게 (2026-11-28)
   // 2026-11-29: 시트 전체(18~24프레임)가 아니라 첫 프레임 한 칸짜리 SVG — 얼굴 하나 칠할 때 그릴 양이 1/18~1/24 (목록 스크롤이 가벼워짐)
-  const bg = [tool, body].map((id) => (id ? faceUrl(id) : null)).filter(Boolean).map((u) => `url(${u})`).join(', ')
+  const bg = [tool && faceUrl(tool, undefined, 0, usesRainbowReference(body) ? referenceUnitTool.hold.y - unitThrowTool.hold.y : 0), faceUrl(body)].filter(Boolean).map((u) => `url(${u})`).join(', ')
   const face = (
     <span className={`face sprite ${big ? 'big' : ''}`}>
       <span className="face-art" style={{ backgroundImage: bg, backgroundSize: '100% 100%' }} />

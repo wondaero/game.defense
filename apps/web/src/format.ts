@@ -1,3 +1,4 @@
+import { usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
 import type { MonsterAbilityKind } from '@def/defense'
 import { ABILITY_NAMES, abilityDesc, LAST_NORMAL_STAGE, MONSTER_ABILITIES, RANK_NAMES, STAGES_PER_MAP, statTier, type DefenseConfig, type UnitInstance } from '@def/defense'
 
@@ -51,7 +52,7 @@ export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
   return {
     // 사령관 = 선글라스 (2026-11-29) · 총사령관 = 금테 선글라스 + 망토 + 견장 · 전설 = + 빛 날개
     body,
-    frozenBody: u.ability ? `${body}_equipped_ice` : body,
+    frozenBody: u.ability && !usesRainbowReference(body) ? `${body}_equipped_ice` : body,
     tool: u.ability ? `tool_${u.ability.kind}` : `tool_water_${balloonBody}`,
     color: t.color,
     tier: t.tier,
