@@ -1782,11 +1782,13 @@ export function App() {
               <button onClick={askToLeave}>
                 <Icon name="pause" /> 일시정지
               </button>
-              {[1, 2, 4].map((s) => (
-                <button key={s} className={speed === s ? 'on' : ''} onClick={() => setSpeed(s)}>
-                  ×{s}
-                </button>
-              ))}
+              <div className="speed-controls" role="group" aria-label="전투 배속">
+                {[1, 2, 4].map((s) => (
+                  <button key={s} className={speed === s ? 'on' : ''} aria-pressed={speed === s} onClick={() => setSpeed(s)}>
+                    ×{s}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -1803,32 +1805,32 @@ export function App() {
           )}
           {/* 진행·결과 화면 (2026-11-28): 조작은 일시정지·배속뿐이라 막사 목록 대신 가로 목록 2줄만 → 판을 크게 */}
           {screen !== 'prepare' && (
-            <section className="play-info">
-              <h3>
-                출연 슬라임 <span className="dim">· 눌러서 보기</span>
-              </h3>
-              <MonsterChips summary={summary} onPick={(spec, count) => openInfo(() => setMonsterInfo({ spec, count }))} />
-              <h3>
-                출전 병사 {placedCount}명 <span className="dim">· 눌러서 보기 · 맵을 누르면 사거리</span>
-              </h3>
-              <ul className="unit-chips">
-                {roster
-                  .filter((u) => placements[u.id])
-                  // 능력치 점수 높은 순 (2026-11-30 사용자) — 같으면 계급(전설 > 총사령관 > 사령관, 2026-12-01) → 원래 순서
-                  .map((u, i) => ({ u, i, s: unitLook(cfg, u).score, r: u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0 }))
-                  .sort((a, b) => b.s - a.s || b.r - a.r || a.i - b.i)
-                  .map(({ u }) => {
-                    const look = unitLook(cfg, u)
-                    return (
-                      <li key={u.id}>
-                        <button className={selectedId === u.id ? 'on' : ''} onClick={() => openInfo(() => setUnitInfo(u))} title={look.title}>
-                          <UnitFace body={look.body} tool={look.tool} rainbow={look.tier === 6} />
-                        </button>
-                      </li>
-                    )
-                  })}
-              </ul>
-            </section>
+            <div className="play-info">
+              <section className="play-roster slime-roster">
+                <h3>출연 슬라임 <span className="dim">눌러서 보기</span></h3>
+                <MonsterChips summary={summary} onPick={(spec, count) => openInfo(() => setMonsterInfo({ spec, count }))} />
+              </section>
+              <section className="play-roster soldier-roster">
+                <h3>출전 병사 {placedCount}명 <span className="dim">맵을 누르면 사거리</span></h3>
+                <ul className="unit-chips">
+                  {roster
+                    .filter((u) => placements[u.id])
+                    // 능력치 점수 높은 순 (2026-11-30 사용자) — 같으면 계급(전설 > 총사령관 > 사령관, 2026-12-01) → 원래 순서
+                    .map((u, i) => ({ u, i, s: unitLook(cfg, u).score, r: u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0 }))
+                    .sort((a, b) => b.s - a.s || b.r - a.r || a.i - b.i)
+                    .map(({ u }) => {
+                      const look = unitLook(cfg, u)
+                      return (
+                        <li key={u.id}>
+                          <button className={selectedId === u.id ? 'on' : ''} onClick={() => openInfo(() => setUnitInfo(u))} title={look.title}>
+                            <UnitFace body={look.body} tool={look.tool} rainbow={look.tier === 6} />
+                          </button>
+                        </li>
+                      )
+                    })}
+                </ul>
+              </section>
+            </div>
           )}
 
           {screen === 'prepare' && (
