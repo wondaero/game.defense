@@ -11,7 +11,9 @@ import { ABILITY_KINDS } from './abilities.ts'
  */
 
 /** 권 종류 */
-export type TicketKind = 'draw' | 'statNormal' | 'statHigh' | 'statTop' | 'ability' | 'abilityGrant'
+export type TicketKind = 'draw' | 'statNormal' | 'statHigh' | 'statTop' | 'ability' | 'abilityGrant' | 'rainbow'
+/** 상점·합성에서 다루는 티켓 (무지개 티켓은 선물·탄 보상으로만, 2026-12-04 사용자) */
+export type ShopTicketKind = Exclude<TicketKind, 'rainbow'>
 export type Tickets = Record<TicketKind, number>
 
 export const TICKET_NAMES: Readonly<Record<TicketKind, string>> = {
@@ -23,10 +25,12 @@ export const TICKET_NAMES: Readonly<Record<TicketKind, string>> = {
   ability: '특수능력 변경\u00a0티켓',
   /** 2026-11-28: 특수능력 없는 캐릭에 특수능력을 하나 붙임 (합성 30명 · 상점 3000) */
   abilityGrant: '특수능력 부여\u00a0티켓',
+  /** 2026-12-04: 무지개(88점 이상) 확정 뽑기. 40탄 돌파 선물 · 탄 보상 0.1%. 상점·합성·되팔기 없음 */
+  rainbow: '무지개\u00a0티켓',
 }
 
 /** 첫 시작 지급 (확정): 뽑기권 5 · 특수능력 변경권 1 · 능력치 변경권(보통) 3 */
-export const START_TICKETS: Readonly<Tickets> = { draw: 5, statNormal: 3, statHigh: 0, statTop: 0, ability: 1, abilityGrant: 0 }
+export const START_TICKETS: Readonly<Tickets> = { draw: 5, statNormal: 3, statHigh: 0, statTop: 0, ability: 1, abilityGrant: 0, rainbow: 0 }
 
 /** 막사 최대 인원 = cfg.rosterSize (100) */
 export const barracksFull = (cfg: DefenseConfig, units: readonly UnitInstance[]) => units.length >= cfg.rosterSize
@@ -46,6 +50,19 @@ export const STAT_TICKET_ABILITY_BP = 500
 export function drawUnit(cfg: DefenseConfig, rng: Rng, id: string): UnitInstance {
   const image = IMAGES[rng.int(IMAGES.length)]!
   return rollUnit(cfg, rng, id, image)
+}
+
+/** 무지개 티켓 기준 점수 (무지개 = 88점 이상) */
+export const RAINBOW_MIN_SCORE = 88
+/**
+ * 무지개 티켓 뽑기 (2026-12-04 사용자): 일반 뽑기와 똑같이 굴려서 무지개(88점 이상)가 나올 때까지 다시.
+ * → 일반 뽑기의 무지개와 분포가 같음: 특수능력 30%, 능력치가 모두 최고면 자연스럽게 사령관(무지개 중 약 1%)
+ */
+export function drawRainbowUnit(cfg: DefenseConfig, rng: Rng, id: string): UnitInstance {
+  for (;;) {
+    const u = drawUnit(cfg, rng, id)
+    if (statScore(cfg, { ...u, ability: null }) >= RAINBOW_MIN_SCORE) return u
+  }
 }
 
 /**
@@ -114,18 +131,18 @@ export function promoteUnit(cfg: DefenseConfig, rng: Rng, to: PromoteTo, id: str
 }
 
 /** 합성: 넣는 캐릭 수 → 받는 권 (확정). 이 수 말고는 합성 안 됨 */
-export const MERGE_TABLE: Readonly<Record<number, TicketKind>> = { 3: 'statNormal', 5: 'draw', 8: 'statHigh', 10: 'ability', 12: 'statTop', 30: 'abilityGrant' }
+export const MERGE_TABLE: Readonly<Record<number, ShopTicketKind>> = { 3: 'statNormal', 5: 'draw', 8: 'statHigh', 10: 'ability', 12: 'statTop', 30: 'abilityGrant' }
 export const MERGE_COUNTS = [3, 5, 8, 10, 12] as const
 
 /**
  * 합성 (2026-11-28 바꿈): 만들 권을 먼저 고르고 → 그 권의 필요 인원 배수만큼 넣으면 그 수만큼 받음.
  * 예) 능력치 변경권(보통) 3명 몫 → 12명 넣으면 4장. 보통은 장마다 따로 1% 최상급 · 5% 상급 행운
  */
-export const MERGE_COST: Readonly<Record<TicketKind, number>> = { statNormal: 3, draw: 5, statHigh: 8, ability: 10, statTop: 12, abilityGrant: 30 }
+export const MERGE_COST: Readonly<Record<ShopTicketKind, number>> = { statNormal: 3, draw: 5, statHigh: 8, ability: 10, statTop: 12, abilityGrant: 30 }
 
 /** target 권으로 count 명 합성 → 받는 권 목록. 배수가 아니면 null */
-export function mergeRewards(rng: Rng, target: TicketKind, count: number): TicketKind[] | null {
-  const cost = MERGE_COST[target]
+export function mergeRewards(rng: Rng, target: ShopTicketKind, count: number): TicketKind[] | null {
+  const cost = (MERGE_COST as Partial<Record<TicketKind, number>>)[target]
   if (!cost || count < cost || count % cost !== 0) return null
   return Array.from({ length: count / cost }, () => (target === 'statNormal' ? mergeReward(rng, 3)! : target))
 }

@@ -1,5 +1,6 @@
 import {
   drawUnit,
+  drawRainbowUnit,
   mergeReward,
   rerollAbility,
   rerollStats,
@@ -7,6 +8,7 @@ import {
   STAT_TICKET_KEEP,
   TICKET_NAMES,
   type StatKey,
+  type ShopTicketKind,
   type TicketKind,
   type Tickets,
   MERGE_COST,
@@ -46,7 +48,14 @@ export interface Account {
   perfectBlocks?: number[]
   /** 막사 확장 공사 완료 (2026-12-03 사용자: 첫 전설을 얻으면 막사 최대 인원 EXPANDED_ROSTER 명, 한번 늘면 계속) */
   barracksExpanded?: boolean
+  /** 40탄 돌파 선물(무지개 티켓 1장)을 이미 받음 (2026-12-04 사용자) */
+  gift40?: boolean
 }
+
+/** 이 탄을 처음 넘으면 무지개 티켓 1장 선물 (2026-12-04 사용자) */
+export const GIFT_STAGE = 40
+/** 선물을 받을 차례인데 아직 못 받은 계정 (선물이 생기기 전에 이미 40탄을 넘은 계정 → 늦은 선물) */
+export const gift40Pending = (acc: Pick<Account, 'best' | 'gift40'>) => acc.best >= GIFT_STAGE && !acc.gift40
 
 /** 막사 확장 뒤 최대 인원 (2026-12-03 사용자) */
 export const EXPANDED_ROSTER = 200
@@ -75,23 +84,28 @@ export type BarracksAction =
   /** 특수능력 부여: 특수능력 없는 캐릭에 하나 붙임 (2026-11-28) */
   | { type: 'grantAbility'; unitId: string }
   /** 합성: 만들 권(target)을 고르고 그 필요 인원의 배수만큼 (2026-11-28) */
-  | { type: 'merge'; unitIds: string[]; target: TicketKind }
+  | { type: 'merge'; unitIds: string[]; target: ShopTicketKind }
   /** 승급 합성 (2026-12-01): 무지개 10 → 사령관 · 사령관 3 → 총사령관 · 총사령관 5 → 전설 */
   /** name = 전설 이름 (전설만, 최대 6글자, 한 번 정하면 못 바꿈) */
   | { type: 'promote'; unitIds: string[]; to: PromoteTo; name?: string }
   /** 상점에서 골드로 권 사기 (2026-11-28) */
   /** count = 한 번에 몇 장 (없으면 1). 상점 "최대로 사기" (2026-12-01 사용자) */
-  | { type: 'buy'; kind: TicketKind; count?: number }
+  | { type: 'buy'; kind: ShopTicketKind; count?: number }
   /** 상점에서 권 팔기 (2026-12-01 사용자): 살 때 값의 SELL_RATE_BP(70%), count 장 */
-  | { type: 'sell'; kind: TicketKind; count?: number }
+  | { type: 'sell'; kind: ShopTicketKind; count?: number }
   /** 10탄 묶음(block 0 = 1~10탄)을 모두 ★★★ 로 깬 선물 상자 열기 (2026-11-29) */
   | { type: 'claimPerfect'; block: number }
+  /** 무지개 티켓으로 뽑기 (2026-12-04 사용자): 능력치 점수 88 이상이 나올 때까지 다시 굴림 */
+  | { type: 'drawRainbow' }
+  /** 40탄 돌파 선물 받기 — 선물이 생기기 전에 이미 40탄을 넘은 계정용 (새로 넘으면 judgeStage 가 바로 줌) */
+  | { type: 'claimGift40' }
 
 /**
  * 상점 값 (골드, 2026-11-28 *임시*). 합성 비율(능력치 보통 3명 · 뽑기 5명 · 상급 8명 · 특수능력 10명 · 최상급 12명)에 맞춰
  * "캐릭 1명 몫 = 100 골드" 로 매김 → 50탄 처음 ★★★(120) 약 4번 = 뽑기권 1장
  */
-export const SHOP_PRICES: Readonly<Record<TicketKind, number>> = {
+/** 무지개 티켓은 상점에서 사고팔 수 없음 (2026-12-04 사용자) */
+export const SHOP_PRICES: Readonly<Record<ShopTicketKind, number>> = {
   statNormal: MERGE_COST.statNormal * 100,
   draw: MERGE_COST.draw * 100,
   statHigh: MERGE_COST.statHigh * 100,
@@ -102,18 +116,19 @@ export const SHOP_PRICES: Readonly<Record<TicketKind, number>> = {
 /** 팔 때 받는 비율 (2026-12-01 사용자: 70%). 사서 바로 팔면 30% 손해 · 합성해서 팔아도 병사 1명당 80골드 안쪽이라 골드가 불어나는 길은 없음 */
 export const SELL_RATE_BP = 7000
 /** 권 한 장 파는 값 (골드, 내림) */
-export const sellPrice = (kind: TicketKind) => Math.floor((SHOP_PRICES[kind] * SELL_RATE_BP) / 10_000)
+export const sellPrice = (kind: ShopTicketKind) => Math.floor((SHOP_PRICES[kind] * SELL_RATE_BP) / 10_000)
 
 export type BarracksOutcome =
   /** bonus = 뽑기 덤으로 받은 능력치 변경 티켓(보통) 장 수 (2026-11-29, 뽑을 때마다 DRAW_BONUS_BP) */
   | { type: 'drawn'; unit: UnitInstance; bonus: number }
   | { type: 'drawnMany'; units: UnitInstance[]; bonus: number }
   | { type: 'changed'; before: UnitInstance; after: UnitInstance; used: TicketKind; gainedAbility: boolean }
-  | { type: 'merged'; count: number; target: TicketKind; rewards: TicketKind[] }
+  | { type: 'merged'; count: number; target: ShopTicketKind; rewards: TicketKind[] }
+  | { type: 'giftClaimed'; ticket: TicketKind }
   /** expandedTo = 이번 전설로 막사 확장 공사가 끝났으면 새 최대 인원 */
   | { type: 'promoted'; to: PromoteTo; unit: UnitInstance; count: number; expandedTo?: number }
-  | { type: 'bought'; kind: TicketKind; price: number; count: number }
-  | { type: 'sold'; kind: TicketKind; gold: number; count: number }
+  | { type: 'bought'; kind: ShopTicketKind; price: number; count: number }
+  | { type: 'sold'; kind: ShopTicketKind; gold: number; count: number }
   | { type: 'perfectClaimed'; ticket: TicketKind; from: number; to: number }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
@@ -138,8 +153,18 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       value: { type: 'perfectClaimed', ticket, from: b * PERFECT_BLOCK + 1, to: (b + 1) * PERFECT_BLOCK },
     }
   }
-  const spend = (k: TicketKind): Tickets => ({ ...acc.tickets, [k]: acc.tickets[k] - 1 })
+  if (action.type === 'claimGift40') {
+    if (!gift40Pending(acc)) return fail(acc.gift40 ? '이미 받은 선물이에요.' : `${GIFT_STAGE}탄을 깨면 받을 수 있어요.`)
+    return { ok: true, account: { ...acc, gift40: true, tickets: addTickets(acc.tickets, ['rainbow']) }, value: { type: 'giftClaimed', ticket: 'rainbow' } }
+  }
+  const spend = (k: TicketKind): Tickets => ({ ...acc.tickets, [k]: (acc.tickets[k] ?? 0) - 1 })
   switch (action.type) {
+    case 'drawRainbow': {
+      if ((acc.tickets.rainbow ?? 0) < 1) return fail('무지개 티켓이 없어요.')
+      if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 합성으로 자리를 비워 주세요.`)
+      const u = drawRainbowUnit(cfg, rng, `u${acc.nextUnitId}`)
+      return { ok: true, account: { ...acc, units: [...acc.units, u], tickets: spend('rainbow'), nextUnitId: acc.nextUnitId + 1 }, value: { type: 'drawn', unit: u, bonus: 0 } }
+    }
     case 'draw': {
       if (acc.tickets.draw < 1) return fail('뽑기 티켓이 없어요.')
       if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 합성으로 자리를 비워 주세요.`)
@@ -213,7 +238,7 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       if ((acc.gold ?? 0) < price) return fail(`골드가 모자라요 (${price} 골드 필요).`)
       return {
         ok: true,
-        account: { ...acc, gold: acc.gold - price, tickets: { ...acc.tickets, [action.kind]: acc.tickets[action.kind] + count } },
+        account: { ...acc, gold: acc.gold - price, tickets: { ...acc.tickets, [action.kind]: (acc.tickets[action.kind] ?? 0) + count } },
         value: { type: 'bought', kind: action.kind, price, count },
       }
     }
@@ -256,7 +281,7 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const rewards = mergeRewards(rng, action.target, ids.length)
       if (!rewards) return fail(`${TICKET_NAMES[action.target] ?? '티켓'}은 ${MERGE_COST[action.target] ?? '?'}명 단위로 합성해요.`)
       const tickets = { ...acc.tickets }
-      for (const k of rewards) tickets[k]++
+      for (const k of rewards) tickets[k] = (tickets[k] ?? 0) + 1
       return {
         ok: true,
         account: { ...acc, units: acc.units.filter((u) => !ids.includes(u.id)), tickets },
@@ -312,13 +337,15 @@ export const BOSS_FIRST_CLEAR_GOLD = 100
 export const REPLAY_TICKET_DIV = 10
 /** 권이 나오면 어떤 권인지 (합 10000) */
 export const FIRST_CLEAR_TICKET_TABLE: readonly (readonly [TicketKind, number])[] = [
-  ['draw', 4950],
+  // 2026-12-04 사용자: 무지개 티켓 0.1% (뽑기 티켓 몫에서 뺌 → 합 10000 그대로)
+  ['draw', 4940],
   ['statNormal', 3500],
   ['ability', 1000],
   ['statHigh', 400],
   ['statTop', 100],
   // 2026-11-29 사용자: 특수능력 부여 티켓도 0.5% (뽑기 티켓 몫에서 뺌 → 합 10000 그대로)
   ['abilityGrant', 50],
+  ['rainbow', 10],
 ]
 export interface StageReward {
   gold: number
@@ -332,6 +359,8 @@ export interface StageReward {
   luckyGold?: boolean
   /** 금수저 배율 (0 = 없음) — 결과 창 뱃지 */
   spoonBp?: number
+  /** 40탄 돌파 선물로 받은 티켓 (이번 판에 처음 40탄을 넘었을 때만, 2026-12-04) */
+  gift?: TicketKind
 }
 
 /** ⚠ 시험용 스위치 (2026-11-29): true 면 탄을 깰 때마다 능력치 변경 티켓(최상급) 확정. 난수는 그대로 굴려서 끄면 원래 흐름 */
@@ -386,7 +415,7 @@ export type StageJudgement = WaveResult & { bossLeaked: boolean; newBest: boolea
  */
 const addTickets = (t: Tickets, ks: (TicketKind | null)[]): Tickets => {
   const out = { ...t }
-  for (const k of ks) if (k) out[k] += 1
+  for (const k of ks) if (k) out[k] = (out[k] ?? 0) + 1
   return out
 }
 
@@ -411,14 +440,18 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
     const a = acc.units.find((u) => u.id === id)?.ability
     if (a?.kind === 'goldSpoon' && a.mulBp > spoonBp) spoonBp = a.mulBp
   }
-  const reward = rollStageReward(acc, n, r.cleared, r.stars, rng, spoonBp)
+  const rolled = rollStageReward(acc, n, r.cleared, r.stars, rng, spoonBp)
+  // 40탄 돌파 선물 (2026-12-04 사용자): 처음 40탄 이상을 깨면 무지개 티켓 1장 확정 (난수 안 씀)
+  const giftNow = r.cleared && !acc.gift40 && acc.best < GIFT_STAGE && n >= GIFT_STAGE
+  const reward: StageReward = giftNow ? { ...rolled, gift: 'rainbow' } : rolled
   const next: Account = r.cleared
     ? {
         ...acc,
         best: Math.max(acc.best, n),
         stars: { ...acc.stars, [n]: Math.max(acc.stars[n] ?? 0, r.stars) },
         gold: (acc.gold ?? 0) + reward.gold,
-        tickets: addTickets(acc.tickets, [reward.ticket]),
+        tickets: addTickets(acc.tickets, [reward.ticket, reward.gift ?? null]),
+        ...(giftNow ? { gift40: true } : {}),
       }
     : { ...acc, gold: (acc.gold ?? 0) + reward.gold } // 실패도 조금 (위로금)
   return { ok: true, account: next, value: { ...r, bossLeaked: sim.bossLeaked, newBest: r.cleared && n > acc.best, reward } }

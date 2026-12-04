@@ -24,7 +24,7 @@ const units = rollRoster(cfg, createRngState('시험판-1')).units
 
 describe('계정 (서버가 돌릴 규칙)', () => {
   it('막사 요청: 권이 없거나 잘못된 요청은 거절, 계정은 그대로', () => {
-    const acc = { ...newAccount(units.slice(0, 5)), tickets: { draw: 0, statNormal: 0, statHigh: 0, statTop: 0, ability: 0, abilityGrant: 0 } }
+    const acc = { ...newAccount(units.slice(0, 5)), tickets: { draw: 0, statNormal: 0, statHigh: 0, statTop: 0, ability: 0, abilityGrant: 0, rainbow: 0 } }
     expect(applyBarracks(cfg, acc, { type: 'draw' }, rng()).ok).toBe(false)
     expect(applyBarracks(cfg, acc, { type: 'rerollAbility', unitId: 'u1' }, rng()).ok).toBe(false)
     expect(applyBarracks(cfg, acc, { type: 'merge', unitIds: ['u1', 'u2'], target: 'statNormal' }, rng()).ok).toBe(false)
@@ -194,5 +194,65 @@ describe('2026-11-30 티켓 확률 탄마다 +0.1% · 무한 골드 2배', () =>
     expect(stageTicketBp(50, 0)).toBe(0)
     expect(stageBaseGold(101)).toBe(6 * 111 * 2)
     expect(stageBaseGold(100)).toBe(6 * 110)
+  })
+})
+
+describe('무지개 티켓 · 40탄 선물 (2026-12-04)', () => {
+  it('무지개 뽑기: 늘 점수 88 이상, 티켓 1장 씀, 없으면·꽉 차면 거절', async () => {
+    const { applyBarracks, newAccount, DEFAULT_CONFIG, Rng, createRngState, rollRoster, statScore, RAINBOW_MIN_SCORE, rosterCap } = await import('../src/index.ts')
+    const cfg = { ...DEFAULT_CONFIG }
+    const base = newAccount(rollRoster(cfg, createRngState('rb')).units.slice(0, 5))
+    expect(applyBarracks(cfg, base, { type: 'drawRainbow' }, new Rng(createRngState(1))).ok).toBe(false)
+    let acc = { ...base, tickets: { ...base.tickets, rainbow: 40 } }
+    let withAbility = 0
+    for (let i = 0; i < 40; i++) {
+      const r = applyBarracks(cfg, acc, { type: 'drawRainbow' }, new Rng(createRngState(`rb${i}`)))
+      if (!r.ok) throw new Error(r.error)
+      if (r.value.type !== 'drawn') throw new Error('drawn 이어야 함')
+      expect(statScore(cfg, { ...r.value.unit, ability: null })).toBeGreaterThanOrEqual(RAINBOW_MIN_SCORE)
+      if (r.value.unit.ability) withAbility++
+      acc = r.account
+    }
+    expect(acc.tickets.rainbow).toBe(0)
+    expect(withAbility).toBeGreaterThan(0)
+    expect(withAbility).toBeLessThan(40)
+    const full = { ...acc, tickets: { ...acc.tickets, rainbow: 1 }, units: Array.from({ length: rosterCap(cfg, acc) }, (_, i) => ({ ...acc.units[0]!, id: `f${i}` })) }
+    expect(applyBarracks(cfg, full, { type: 'drawRainbow' }, new Rng(createRngState(1))).ok).toBe(false)
+  })
+
+  it('무지개 티켓은 상점에서 사고팔기·합성 안 됨', async () => {
+    const { applyBarracks, newAccount, DEFAULT_CONFIG, Rng, createRngState, rollRoster } = await import('../src/index.ts')
+    const cfg = { ...DEFAULT_CONFIG }
+    const acc = { ...newAccount(rollRoster(cfg, createRngState('rb2')).units), gold: 1_000_000, tickets: { ...newAccount().tickets, rainbow: 2 } }
+    const bad = [{ type: 'buy', kind: 'rainbow' }, { type: 'sell', kind: 'rainbow' }, { type: 'merge', unitIds: acc.units.map((u) => u.id), target: 'rainbow' }]
+    for (const a of bad) expect(applyBarracks(cfg, acc, a as never, new Rng(createRngState(1))).ok).toBe(false)
+  })
+
+  it('처음 40탄을 깨면 무지개 티켓 1장 · 이미 넘은 계정은 claimGift40 로 한 번만', async () => {
+    const { judgeStage, applyBarracks, newAccount, DEFAULT_CONFIG, Rng, createRngState, rollRoster, smartPlace, stageDef, MAP_DEFS, parseMap, gift40Pending } = await import('../src/index.ts')
+    const cfg = { ...DEFAULT_CONFIG }
+    const strong = rollRoster(cfg, createRngState('g40')).units.map((u, i) => ({ ...u, id: `u${i}`, atk: 30, range: 3, attackSpeed: 6, agility: 10, resist: 10 }))
+    const acc = { ...newAccount(strong), best: 39, stars: Object.fromEntries(Array.from({ length: 39 }, (_, i) => [i + 1, 3])) }
+    const st = stageDef(40)
+    const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
+    const j = judgeStage(cfg, acc, { stageNo: 40, placements: smartPlace(cfg, map, strong, {}), seed: 1 }, new Rng(createRngState(7)))
+    if (!j.ok) throw new Error(j.error)
+    expect(j.value.cleared).toBe(true)
+    expect(j.value.reward.gift).toBe('rainbow')
+    const extra = j.value.reward.ticket === 'rainbow' ? 1 : 0
+    expect(j.account.tickets.rainbow).toBe(1 + extra)
+    expect(j.account.gift40).toBe(true)
+    expect(gift40Pending(j.account)).toBe(false)
+    expect(applyBarracks(cfg, j.account, { type: 'claimGift40' }, new Rng(createRngState(1))).ok).toBe(false)
+    // 선물이 생기기 전에 130탄까지 간 옛 계정 (rainbow 칸도 없음)
+    const { rainbow: _r, ...oldTickets } = newAccount().tickets
+    const old = { ...newAccount(strong), best: 130, tickets: oldTickets as typeof acc.tickets }
+    expect(gift40Pending(old)).toBe(true)
+    const got = applyBarracks(cfg, old, { type: 'claimGift40' }, new Rng(createRngState(1)))
+    if (!got.ok) throw new Error(got.error)
+    expect(got.account.tickets.rainbow).toBe(1)
+    expect(applyBarracks(cfg, got.account, { type: 'claimGift40' }, new Rng(createRngState(1))).ok).toBe(false)
+    // 아직 40탄 전이면 못 받음
+    expect(applyBarracks(cfg, { ...old, best: 39 }, { type: 'claimGift40' }, new Rng(createRngState(1))).ok).toBe(false)
   })
 })

@@ -25,6 +25,7 @@ import {
   type DefenseConfig,
   type StatGrade,
   type StatKey,
+  type ShopTicketKind,
   type TicketKind,
   type UnitInstance,
   SHOP_PRICES,
@@ -41,11 +42,11 @@ import { DevUnitEditor } from './DevUnitEditor.tsx'
  * 화면은 계정을 직접 고치지 않고 api.barracks(요청)만 보냄 → 검사·난수·저장은 api 쪽(지금 localApi, 나중에 서버)
  */
 /** 합성 모드: 만들 권(target)을 고른 뒤 캐릭 고르기 (2026-11-28) */
-type Mode = null | { kind: 'merge'; target: TicketKind; ids: string[] } | { kind: 'promote'; to: PromoteTo; ids: string[] }
+type Mode = null | { kind: 'merge'; target: ShopTicketKind; ids: string[] } | { kind: 'promote'; to: PromoteTo; ids: string[] }
 const PROMOTE_ORDER: PromoteTo[] = ['commander', 'supreme', 'legend']
 type Popup =
   | null
-  | { kind: 'drawn'; unit: UnitInstance; bonus: number }
+  | { kind: 'drawn'; unit: UnitInstance; bonus: number; rainbow?: boolean }
   | { kind: 'drawnMany'; units: UnitInstance[]; bonus: number }
   /** 캐릭 자세히 + 능력치 변경 · 특수능력 변경 (아래에서 올라오는 창) — 2026-11-28 */
   | { kind: 'unit'; unitId: string }
@@ -59,8 +60,8 @@ type Popup =
   | { kind: 'changed'; title: string; before: UnitInstance; after: UnitInstance; note?: string; redo: Redo }
   /** 합성: 만들 권 고르기 */
   | { kind: 'mergePick' }
-  | { kind: 'mergeConfirm'; target: TicketKind; ids: string[] }
-  | { kind: 'merged'; count: number; target: TicketKind; rewards: TicketKind[] }
+  | { kind: 'mergeConfirm'; target: ShopTicketKind; ids: string[] }
+  | { kind: 'merged'; count: number; target: ShopTicketKind; rewards: TicketKind[] }
   | { kind: 'promoted'; to: PromoteTo; unit: UnitInstance; expandedTo?: number }
   /** 전설 이름 짓기 (2026-12-01 사용자: 최대 6글자, 한 번 정하면 못 바꿈) */
   | { kind: 'legendName'; ids: string[] }
@@ -73,7 +74,7 @@ const GRADE_SHORT: Record<StatGrade, string> = { statNormal: '보통', statHigh:
 /** 배지 숫자: 9999 까지 그대로, 넘으면 9999+ (2026-11-28) */
 const badgeText = (n: number) => (n > 9999 ? '9999+' : String(n))
 /** 권 아이콘 (합성 결과 창) */
-const TICKET_ICON: Record<TicketKind, IconName> = { draw: 'ticket', statNormal: 'rerollBronze', statHigh: 'rerollSilver', statTop: 'rerollGold', ability: 'sparkle', abilityGrant: 'gift' }
+const TICKET_ICON: Record<TicketKind, IconName> = { draw: 'ticket', statNormal: 'rerollBronze', statHigh: 'rerollSilver', statTop: 'rerollGold', ability: 'sparkle', abilityGrant: 'gift', rainbow: 'rainbow' }
 
 export function Barracks(props: {
   cfg: DefenseConfig
@@ -120,6 +121,14 @@ export function Barracks(props: {
   const draw = async () => {
     const o = await send({ type: 'draw' })
     if (o?.type === 'drawn') setPopup({ kind: 'drawn', unit: o.unit, bonus: o.bonus })
+  }
+  /** 무지개 티켓 뽑기 (2026-12-04 사용자): 무지개(능력치 점수 88 이상) 1명 */
+  const drawRainbow = async () => {
+    const o = await send({ type: 'drawRainbow' })
+    if (o?.type === 'drawn') {
+      setLastId(o.unit.id)
+      setPopup({ kind: 'drawn', unit: o.unit, bonus: 0, rainbow: true })
+    }
   }
   /** 모두 뽑기: 남은 뽑기 티켓을 한 번에 → 뽑힌 캐릭 목록 (점수 높은 순) */
   const drawAll = async () => {
@@ -177,7 +186,7 @@ export function Barracks(props: {
     else setPopup(null)
   }
   /** 상세 창에서 바로 티켓 사기 (2026-12-01 사용자): 티켓이 없으면 버튼이 [골드로 사기] → 사면 배지 1, 한 번 더 누르면 사용. 창은 그대로 */
-  const doBuy = async (kind: TicketKind) => {
+  const doBuy = async (kind: ShopTicketKind) => {
     await send({ type: 'buy', kind })
   }
   const devSave = async (u: UnitInstance) => {
@@ -186,7 +195,7 @@ export function Barracks(props: {
     props.onAccount(next)
     setPopup({ kind: 'unit', unitId: u.id })
   }
-  const doMerge = async (target: TicketKind, ids: string[]) => {
+  const doMerge = async (target: ShopTicketKind, ids: string[]) => {
     const o = await send({ type: 'merge', unitIds: ids, target })
     if (o?.type === 'merged') {
       setMode(null)
@@ -236,12 +245,24 @@ export function Barracks(props: {
         </div>
         {/* 가진 티켓 한 줄 = 아이콘 + 장 수 (2026-11-29): 능력치 변경 보통 동 · 상급 은 · 최상급 금 · 특수능력 변경 · 부여. 0장은 흐리게, 이름은 길게 누르면(title) */}
         <div className="ticket-line icons">
-          {(['statNormal', 'statHigh', 'statTop', 'ability', 'abilityGrant'] as TicketKind[]).map((k) => (
-            <span key={k} className={tickets[k] ? '' : 'zero'} title={`${TICKET_NAMES[k].replace('\u00a0', ' ')} ${tickets[k]}장`}>
-              <Icon name={TICKET_ICON[k]} /> <b>{tickets[k]}</b>
+          {/* 무지개 티켓도 맨 끝에 (2026-12-04, 옛 계정은 값이 없을 수 있어 ?? 0) */}
+          {(['statNormal', 'statHigh', 'statTop', 'ability', 'abilityGrant', 'rainbow'] as TicketKind[]).map((k) => (
+            <span key={k} className={tickets[k] ? '' : 'zero'} title={`${TICKET_NAMES[k].replace('\u00a0', ' ')} ${tickets[k] ?? 0}장`}>
+              <Icon name={TICKET_ICON[k]} /> <b>{tickets[k] ?? 0}</b>
             </span>
           ))}
         </div>
+        {/* 무지개 티켓 띠 (2026-12-04 사용자, 안 D): 가진 게 있을 때만 */}
+        {(tickets.rainbow ?? 0) > 0 && !mode && (
+          <div className="rainbow-strip">
+            <span className="rs-text">
+              <Icon name="rainbow" /> 무지개 티켓 <b>{tickets.rainbow}장</b>
+            </span>
+            <button className="rs-btn" disabled={busy} onClick={() => void drawRainbow()}>
+              뽑기
+            </button>
+          </div>
+        )}
 
         {mode?.kind === 'promote' && (
           <div className="mode-bar">
@@ -313,7 +334,7 @@ export function Barracks(props: {
         ))}
       </ul>
 
-      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
+      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
           }} onPromoteTarget={(to) => {
@@ -464,7 +485,7 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
 }
 
 /** 합성 확인 창: 넣는 병사 목록 · 누르면 그 위에 병사 자세히 창이 겹쳐 뜸 (2026-11-29) */
-function MergeConfirm({ units: list, target, cfg, onClose, onMerge }: { units: UnitInstance[]; target: TicketKind; cfg: DefenseConfig; onClose: () => void; onMerge: () => void }) {
+function MergeConfirm({ units: list, target, cfg, onClose, onMerge }: { units: UnitInstance[]; target: ShopTicketKind; cfg: DefenseConfig; onClose: () => void; onMerge: () => void }) {
   const [pick, setPick] = useState<UnitInstance | null>(null)
   useBackClose(!!pick, () => setPick(null))
   // 아까운 병사(파랑 이상 · 특수능력 있음)가 섞였으면 한 번 더 알려 줌
@@ -573,14 +594,15 @@ function BarracksPopup(props: {
   /** 막사 최대 인원 (전설이 있으면 확장, rosterCap) */
   rosterMax: number
   gold: number
-  onBuy: (kind: TicketKind) => Promise<void>
+  onBuy: (kind: ShopTicketKind) => Promise<void>
   onClose: () => void
   onStat: (g: StatGrade, u: UnitInstance, keep: StatKey[]) => Promise<void>
   onAbility: (u: UnitInstance) => Promise<void>
   onGrant: (u: UnitInstance) => Promise<void>
   onDrawAll: () => Promise<void>
-  onMerge: (target: TicketKind, ids: string[]) => Promise<void>
-  onMergeTarget: (target: TicketKind) => void
+  onDrawRainbow: () => Promise<void>
+  onMerge: (target: ShopTicketKind, ids: string[]) => Promise<void>
+  onMergeTarget: (target: ShopTicketKind) => void
   onPromoteTarget: (to: PromoteTo) => void
   onLegendName: (ids: string[], name: string) => void
   setPopup: (p: Popup) => void
@@ -600,9 +622,9 @@ function BarracksPopup(props: {
       const u = props.units.find((x) => x.id === pp.unitId)
       if (!u) return null
       // 티켓이 없으면 그 버튼은 [골드로 사기] (2026-12-01 사용자: 상점에 갔다 와서 병사를 다시 찾는 게 불편) — 사면 배지 1, 한 번 더 누르면 사용
-      const buying = (k: TicketKind) => props.tickets[k] < 1
-      const cantBuy = (k: TicketKind) => buying(k) && props.gold < SHOP_PRICES[k]
-      const buyLine = (k: TicketKind) => (
+      const buying = (k: ShopTicketKind) => props.tickets[k] < 1
+      const cantBuy = (k: ShopTicketKind) => buying(k) && props.gold < SHOP_PRICES[k]
+      const buyLine = (k: ShopTicketKind) => (
         <span className="a-sub">
           {props.gold < SHOP_PRICES[k] ? '골드 부족 · ' : '구매 · '}
           <Icon name="coin" /> {SHOP_PRICES[k]}
@@ -701,7 +723,7 @@ function BarracksPopup(props: {
     }
     case 'drawn':
       return (
-        <Modal title="새 병사가 왔어요!" onClose={onClose}>
+        <Modal title={pp.rainbow ? '무지개 병사가 왔어요!' : '새 병사가 왔어요!'} onClose={onClose}>
           {/* 캐릭 자세히와 같은 모양: 등급 사다리 · 능력치 막대 · 특수능력 (2026-11-29) */}
           {pp.bonus > 0 && <DrawBonus n={pp.bonus} />}
           <div className="drawn-detail">
@@ -711,6 +733,13 @@ function BarracksPopup(props: {
             {/* 뽑기 티켓이 더 있으면 남은 것 한 번에 (2026-11-29) */}
             {/* 한 번에 뽑을 수 = 남은 티켓과 막사 빈자리 중 작은 것 (2026-11-29) */}
             {(() => {
+              // 무지개 티켓으로 뽑았으면: 무지개 티켓이 더 있을 때 한 장 더 (2026-12-04)
+              if (pp.rainbow)
+                return (props.tickets.rainbow ?? 0) > 0 && props.units.length < props.rosterMax ? (
+                  <button onClick={() => void props.onDrawRainbow()}>
+                    <Icon name="rainbow" /> 한 장 더 ({props.tickets.rainbow})
+                  </button>
+                ) : null
               const n = Math.min(props.tickets.draw, props.rosterMax - props.units.length)
               return n > 0 ? (
                 <button onClick={() => void props.onDrawAll()}>
@@ -841,7 +870,7 @@ function BarracksPopup(props: {
             고른 티켓의 인원 단위로 병사를 넣어요. 예) 보통 3명 단위 → 12명이면 4장
           </p>
           <div className="grade-pick merge-pick">
-            {(['statNormal', 'draw', 'statHigh', 'ability', 'statTop', 'abilityGrant'] as TicketKind[]).map((k) => (
+            {(['statNormal', 'draw', 'statHigh', 'ability', 'statTop', 'abilityGrant'] as ShopTicketKind[]).map((k) => (
               <button key={k} disabled={props.units.length < MERGE_COST[k]} onClick={() => props.onMergeTarget(k)}>
                 <b>
                   <Icon name={TICKET_ICON[k]} />

@@ -100,6 +100,17 @@ const ICONS = {
       <path d="M8.5 9.5 l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3 Z" fill="#ffe082" stroke={O} strokeWidth={0.9} strokeLinejoin="round" />
     </>
   ),
+  /** 무지개 티켓 (2026-12-04): 뽑기 티켓 모양에 무지개 띠 */
+  rainbow: () => (
+    <>
+      <path d="M3 7 H21 V10 a2 2 0 0 0 0 4 V17 H3 V14 a2 2 0 0 0 0-4 Z" fill="#fff" />
+      {['#ff5252', '#ffa726', '#ffee58', '#66bb6a', '#42a5f5'].map((c, i) => (
+        <rect key={c} x="4.6" y={7 + i * 2} width="14.8" height="2" fill={c} />
+      ))}
+      <path d="M3 7 H21 V10 a2 2 0 0 0 0 4 V17 H3 V14 a2 2 0 0 0 0-4 Z" fill="none" stroke={O} strokeWidth={W} strokeLinejoin="round" />
+      <path d="M12 8.6 l1.1 2.2 2.4 .35-1.75 1.7.42 2.4-2.17-1.15-2.17 1.15.42-2.4-1.75-1.7 2.4-.35 Z" fill="#fff" stroke={O} strokeWidth={0.9} strokeLinejoin="round" />
+    </>
+  ),
   /** 능력치 변경 (돌아가는 화살표) */
   reroll: () => (
     <>

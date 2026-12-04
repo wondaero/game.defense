@@ -28,6 +28,9 @@ import {
   SPLASH_RADIUS,
   SHOP_PRICES,
   sellPrice,
+  type ShopTicketKind,
+  gift40Pending,
+  GIFT_STAGE,
   type TicketKind,
   baseStats,
   starsFor,
@@ -158,7 +161,7 @@ export function App() {
   /** 설정 탭을 특정 페이지·자리로 열기 (병사 창 "자세히" 링크 → 능력 설명의 티켓 설명, 2026-11-30) */
   const [settingsOpen, setSettingsOpen] = useState<{ view: 'guide'; anchor?: string } | null>(null)
   /** 상점 줄 자세히 창 (누른 티켓) */
-  const [shopInfo, setShopInfo] = useState<TicketKind | null>(null)
+  const [shopInfo, setShopInfo] = useState<ShopTicketKind | null>(null)
   /** 개발자 탭: 스프라이트 모아 보기 펼침 */
   const [showSprites, setShowSprites] = useState(false)
   const [save, setSave] = useState<Save>(loadSave)
@@ -179,6 +182,20 @@ export function App() {
   const runRef = useRef<{ runId: string; stageNo: number; placements: Placements } | null>(null)
   const [screen, setScreen] = useState<Screen>('select')
   const [stageNo, setStageNo] = useState(1)
+  // 40탄 돌파 선물을 늦게 드림 (2026-12-04 사용자): 선물이 생기기 전에 이미 40탄을 넘은 계정 → 스테이지 지도에서 한 번 받고 알림
+  const giftAsked = useRef(false)
+  useEffect(() => {
+    if (!account || onTitle || screen !== 'select' || giftAsked.current || !gift40Pending(account)) return
+    giftAsked.current = true
+    api
+      .barracks({ type: 'claimGift40' })
+      .then(({ account: a }) => {
+        setAccount(a)
+        return showConfirm({ title: '늦은 선물', message: `${GIFT_STAGE}탄 돌파 선물을 늦게 드려요!\n무지개 티켓 1장`, ok: '막사에서 뽑기', cancel: '나중에' })
+      })
+      .then((go) => go && setTab('barracks'))
+      .catch((e: unknown) => console.warn('40탄 선물 받기 실패', e))
+  }, [account, onTitle, screen, api])
   /** 배치 화면 들어가기 전 그림 준비 (로딩 화면) — null 이면 다 됨 */
   const [loading, setLoading] = useState<{ done: number; total: number } | null>(null)
   const loadTokenRef = useRef(0)
@@ -1627,7 +1644,7 @@ export function App() {
           stars={result.stars}
           stage={stageNo}
           detail={result.text}
-          reward={result.reward ? { ...result.reward, ticket: result.reward.ticket ? TICKET_NAMES[result.reward.ticket] : null } : null}
+          reward={result.reward ? { ...result.reward, ticket: result.reward.ticket ? TICKET_NAMES[result.reward.ticket] : null, gift: result.reward.gift ? TICKET_NAMES[result.reward.gift] : undefined } : null}
           onNext={() => openStage(stageNo + 1)}
           onRetry={() => openStage(stageNo)}
           // 전설 혜택 (2026-12-03 사용자): 전설을 한 번이라도 만든 계정(막사 확장과 같은 표시) — 배치 화면 없이 같은 배치로 바로 시작
@@ -2017,7 +2034,7 @@ const BARRACKS_ACTIONS = [
   { icon: '🧪', label: '합성' },
 ]
 /** 상점 물건 (값은 엔진 SHOP_PRICES, 2026-11-28 *임시*) */
-const SHOP_ITEMS: { kind: TicketKind; icon: IconName; desc: string; detail: string[] }[] = [
+const SHOP_ITEMS: { kind: ShopTicketKind; icon: IconName; desc: string; detail: string[] }[] = [
   { kind: 'statNormal', icon: 'rerollBronze', desc: '능력치 5개 모두 다시', detail: ['병사 한 명의 공격력·사거리·공속·명중률·저항 5개를 모두 다시 뽑아요.', '전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.', '막사에서 병사를 눌러 쓸 수 있어요.'] },
   { kind: 'draw', icon: 'ticket', desc: '병사 1명 뽑기', detail: ['새 병사를 한 명 뽑아요.', '능력치는 무작위이고, 30% 확률로 특수능력이 붙어요.', '뽑을 때마다 1% 확률로 능력치 변경 티켓(보통)을 덤으로 받아요.', '막사가 꽉 차면(100명) 뽑을 수 없어요.'] },
   { kind: 'statHigh', icon: 'rerollSilver', desc: '1개 골라 유지, 나머지 다시', detail: ['능력치 5개 중 1개를 골라 그대로 두고, 나머지 4개를 다시 뽑아요.', '다시 뽑는 4개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '좋은 능력치 하나는 지키면서 나머지를 노릴 때 써요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
