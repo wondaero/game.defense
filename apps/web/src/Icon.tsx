@@ -1,5 +1,5 @@
 import { MONSTER_ABILITIES, type MonsterAbilityKind } from '@def/defense'
-import { MON_AB_COLOR } from './format.ts'
+import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
 /**
  * 아이콘 (2026-11-28): 이모지 대신 직접 그린 SVG — 기기마다 모양이 달라지지 않고 게임 그림체(굵은 갈색 외곽선 + 납작한 색)와 맞춤.
  * 쓰는 법: <Icon name="tent" /> — 크기는 글자 크기(1em)를 따름. 개발자 탭 "아이콘 모아 보기"에서 전부 확인
@@ -391,7 +391,7 @@ function inkOffset(ch: string): { dx: number; dy: number } {
 }
 
 export function MonAbIcon({ kind, size = 18 }: { kind: MonsterAbilityKind; size?: number }) {
-  const ch = MONSTER_ABILITIES[kind].icon
+  const ch = monsterAbilityIcon(kind)
   const o = inkOffset(ch)
   return (
     <span className="mon-ab-icon" style={{ width: size, height: size, fontSize: size * 0.6, background: MON_AB_COLOR[kind] }} title={MONSTER_ABILITIES[kind].name}>

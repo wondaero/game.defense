@@ -63,7 +63,7 @@ import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
-import { unitLook, stageName, stageTheme } from './format.ts'
+import { monsterAbilityIcon, unitLook, stageName, stageTheme } from './format.ts'
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
 import { UpdateHistory } from './UpdateBanner.tsx'
@@ -779,8 +779,12 @@ export function App() {
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
         const def = MONSTER_ABILITIES[ev.kind]
         const color = MSKILL_COLOR[ev.kind]
-        fxRef.current.push({ kind: 'text', born: now, life: 900, to: { x: to.x, y: to.y - 14 }, text: `${def.icon} ${def.name}!`, color })
-        fxRef.current.push({ kind: 'skill', born: now, life: 600, to, color })
+        fxRef.current.push({ kind: 'text', born: now, life: 900, to: { x: to.x, y: to.y - 14 }, text: `${monsterAbilityIcon(ev.kind)} ${def.name}!`, color })
+        if (ev.kind === 'giant') {
+          fxRef.current.push({ kind: 'giantPulse', born: now, life: 260, to, color })
+        } else {
+          fxRef.current.push({ kind: 'skill', born: now, life: 600, to, color })
+        }
         for (const id of ev.unitIds) {
           const p = unitPos(id)
           if (p) fxRef.current.push({ kind: 'shot', born: now, life: 300, from: to, to: p, color })
@@ -1612,7 +1616,10 @@ export function App() {
         {/* 진행 화면 제목 (2026-11-28 다시 정리): 한 줄 = 탄 이름(왼쪽) · 시간 · 지금 별(오른쪽 끝, 통과할 때마다 하나씩 꺼짐).
             ← 버튼은 없음 — 아래 일시정지 버튼 · 기기 뒤로 가기가 같은 일시정지 창을 엶 */}
         <h1>
-          {stageName(stageNo)} {stage.isBoss && <span className="boss-tag">보스</span>}
+          {stageNo > LAST_NORMAL_STAGE ? (
+            <span className="ph-stage"><small>무한</small> {stageNo - LAST_NORMAL_STAGE}탄</span>
+          ) : stageName(stageNo)}
+          {stage.isBoss && <span className="boss-tag">보스</span>}
         </h1>
         {/* 오른쪽 묶음: 시간 · 별 (별이 맨 오른쪽 → 시간 자리수가 늘어도 별은 안 움직임, 2026-11-28) */}
         <div className="ph-right">
