@@ -65,17 +65,30 @@ describe('막사', () => {
     expect(c.statHigh! / n).toBeCloseTo(0.05, 1)
   })
 
-  it('저항 (2026-12-01): 예전 병사(저항 없음)는 10 으로 쳐서 등급이 안 내려감 · 새로 뽑으면 1~10', () => {
-    // 예전 점수(4개 × 25)로 무지개였던 병사 — 민첩이 낮아도 무지개 유지
-    for (const u of [
-      { atk: 30, range: 2, attackSpeed: 5, agility: 5 },
-      { atk: 28, range: 2, attackSpeed: 5, agility: 8 },
-      { atk: 10, range: 1, attackSpeed: 1, agility: 5 },
-    ]) {
-      const old4 = Math.round(((u.atk - 10) / 20) * 25 + (u.range - 1) * 25 + ((u.attackSpeed - 1) / 4) * 25 + ((u.agility - 5) / 5) * 25)
-      expect(statScore(cfg, u)).toBeGreaterThanOrEqual(old4)
+  it('능력치 점수 (2026-12-04): 실제 강함 순서 · 모두 최고만 100점 · 색 비율은 예전과 같음', () => {
+    const u = (atk: number, attackSpeed: number, agility = 5, range = 2, resist = 10) => ({ atk, range, attackSpeed, agility, resist })
+    // 공격·공속은 곱: 공격 30·공속 1 < 공격 20·공속 2 (사용자 예)
+    expect(statScore(cfg, u(30, 1))).toBeLessThan(statScore(cfg, u(20, 2)))
+    // 하나만 올려도 점수는 안 내려감
+    expect(statScore(cfg, u(21, 2))).toBeGreaterThanOrEqual(statScore(cfg, u(20, 2)))
+    expect(statScore(cfg, u(20, 3))).toBeGreaterThanOrEqual(statScore(cfg, u(20, 2)))
+    expect(statScore(cfg, u(20, 2, 6))).toBeGreaterThanOrEqual(statScore(cfg, u(20, 2, 5)))
+    // 능력치 5개 모두 최고만 100 (모범병사), 하나라도 모자라면 99 이하
+    expect(statTier(cfg, u(30, 5, 10, 2, 10)).score).toBe(100)
+    expect(statScore(cfg, u(30, 5, 10, 2, 9))).toBeLessThan(100)
+    // 예전 병사(저항 없음)는 저항 10 으로 침
+    expect(statScore(cfg, { atk: 30, range: 2, attackSpeed: 5, agility: 10 })).toBe(100)
+    // 색 비율: 예전 점수(5개 × 20점)와 거의 같은 분포 (예전 무지개 106 · 보라 810 조합 / 12600 — 경계에 같은 강함이 걸치면 위로 가서 ±몇 개)
+    const count = new Map<number, number>()
+    for (let atk = 10; atk <= 30; atk++) for (let range = 1; range <= 2; range++) for (let attackSpeed = 1; attackSpeed <= 5; attackSpeed++) for (let agility = 5; agility <= 10; agility++) for (let resist = 1; resist <= 10; resist++) {
+      const t = statTier(cfg, { atk, range, attackSpeed, agility, resist }).tier
+      count.set(t, (count.get(t) ?? 0) + 1)
     }
-    expect(statTier(cfg, { atk: 30, range: 2, attackSpeed: 5, agility: 10 }).score).toBe(100)
+    expect(Math.abs(count.get(6)! - 106)).toBeLessThanOrEqual(3)
+    expect(Math.abs(count.get(5)! - 810)).toBeLessThanOrEqual(10)
+  })
+
+  it('저항 (2026-12-01): 새로 뽑으면 1~10', () => {
     const rng = new Rng(createRngState('res'))
     const seen = new Set<number>()
     for (let i = 0; i < 500; i++) seen.add(drawUnit(cfg, rng, 'x').resist!)

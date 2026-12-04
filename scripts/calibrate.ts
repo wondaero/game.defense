@@ -24,7 +24,6 @@ import {
   createRngState,
   rollRoster,
   smartPlace,
-  statScore,
   TOP_TARGET_STAGE,
   topAbility,
   type UnitInstance,
@@ -79,13 +78,21 @@ for (let n = 1; n <= REFERENCE_MAX_STAGE; n++) {
 }
 
 // ── 71~100탄: 무지개 + 특수능력 상급 k명 ──
+/**
+ * 2026-12-04: 능력치 점수가 "실제 강함" 기준으로 바뀜(statScoreTable.ts). 새 무지개는 예전 무지개보다 실제로 세서(공격 26.9→28.8 · 공속 4.7→5.0),
+ * 그대로 뽑으면 51~100탄 체력이 10~35% 오름 = 병사의 실제 힘은 그대로인데 난이도만 오름 → 보정 덱은 **예전 점수(5개 × 20점)** 로 골라 난이도를 그대로 둠
+ */
+const legacyScore = (u: UnitInstance) => {
+  const part = (v: number, r: { min: number; max: number }) => ((v - r.min) / (r.max - r.min)) * 20
+  return Math.round(part(u.atk, cfg.atk) + part(u.range, cfg.range) + part(u.attackSpeed, cfg.attackSpeed) + part(u.agility, cfg.agility) + part(u.resist ?? 10, cfg.resist))
+}
 const rainbow: UnitInstance[] = []
-for (let sd = 1; rainbow.length < 60 && sd < 4000; sd++) for (const u of rollRoster(cfg, createRngState(`cal-rb-${sd}`)).units) if (statScore(cfg, { ...u, ability: null }) >= 88) rainbow.push({ ...u, ability: null, id: `c${rainbow.length}` })
+for (let sd = 1; rainbow.length < 60 && sd < 4000; sd++) for (const u of rollRoster(cfg, createRngState(`cal-rb-${sd}`)).units) if (legacyScore(u) >= 88) rainbow.push({ ...u, ability: null, id: `c${rainbow.length}` })
 /** 보라 (점수 75~87) — 51~69탄 덱의 나머지 자리 */
 const purple: UnitInstance[] = []
 for (let sd = 1; purple.length < 60 && sd < 4000; sd++)
   for (const u of rollRoster(cfg, createRngState(`cal-pp-${sd}`)).units) {
-    const sc = statScore(cfg, { ...u, ability: null })
+    const sc = legacyScore(u)
     if (sc >= 75 && sc < 88 && purple.length < 60) purple.push({ ...u, ability: null, id: `p${purple.length}` })
   }
 /** 무지개가 10명이 되는 탄 (*임시*, 2026-12-02) */

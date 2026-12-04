@@ -1,5 +1,6 @@
 import { rollAbility, type Ability } from './abilities.ts'
-import type { DefenseConfig } from './config.ts'
+import { DEFAULT_CONFIG, type DefenseConfig } from './config.ts'
+import { SCORE_AGI, SCORE_FIRE, SCORE_RANGE, SCORE_RESIST, SCORE_THRESHOLD } from './statScoreTable.ts'
 import { inRange, type Cell } from './map.ts'
 import { Rng, type RngState } from './rng.ts'
 
@@ -114,11 +115,17 @@ export function unitReaches(cfg: DefenseConfig, ability: UnitInstance['ability']
 export function statScore(cfg: DefenseConfig, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist'> & { ability?: UnitInstance['ability']; rank?: UnitRank }): number {
   if (unit.rank) return 100
   // 원래 뽑은 능력치로 계산 (2026-11-28 사용자 결정): 특수능력(전체 강화·호크아이)이 올린 값은 넣지 않음
-  // → 헬멧 색 · 이름(○○ n호 · 총사령관)은 특수능력을 바꿔도 그대로
+  // → 헬멧 색 · 이름(○○ n호 · 모범병사)은 특수능력을 바꿔도 그대로
   const u = baseStats(cfg, { ...unit, ability: null, rank: undefined })
-  // 2026-12-01: 저항이 생겨 5개 × 20점 (예전 4개 × 25점)
-  const part = (v: number, r: { min: number; max: number }) => (r.max > r.min ? (Math.min(Math.max(v, r.min), r.max) - r.min) / (r.max - r.min) : 1) * 20
-  return Math.round(part(u.atk, cfg.atk) + part(u.range, cfg.range) + part(u.attackSpeed, cfg.attackSpeed) + part(u.agility, cfg.agility) + part(u.resist, cfg.resist))
+  // 2026-12-04 사용자: 실제 강함으로 — 실측 표(statScoreTable.ts, npm run stat-score). 공격×공속 곱이 대부분, 명중·사거리 조금, 저항 아주 조금.
+  // 점수 분포(점수별 인원 · 색 비율 · 88점 무지개)는 예전(5개 × 20점)과 같게 맞춤. 정수 표만 씀(결정성)
+  const at = (v: number, r: { min: number; max: number }) => Math.min(Math.max(Math.round(v), r.min), r.max) - r.min
+  const d = DEFAULT_CONFIG
+  const strength =
+    SCORE_FIRE[at(u.atk, d.atk)]![at(u.attackSpeed, d.attackSpeed)]! + SCORE_AGI[at(u.agility, d.agility)]! + SCORE_RANGE[at(u.range, d.range)]! + SCORE_RESIST[at(u.resist, d.resist)]!
+  let score = 0
+  while (score < 100 && strength >= SCORE_THRESHOLD[score + 1]!) score++
+  return score
 }
 
 /**

@@ -90,7 +90,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
           </tbody>
         </table>
         <p className="dim prob-note">
-          등급은 능력치 점수로 정해져요. 특수능력은 등급과 상관없어요. 능력치 5개가 모두 최고면 <b>모범병사</b> (약 {Math.round(1 / commanderOdds).toLocaleString()}명 중 1명)
+          등급은 능력치 점수로 정해져요. 점수는 실제 전투에서 강한 만큼이라 공격력 × 공속이 가장 크게 들어가요. 특수능력은 등급과 상관없어요. 능력치 5개가 모두 최고면 <b>모범병사</b> (약 {Math.round(1 / commanderOdds).toLocaleString()}명 중 1명)
         </p>
         {/* 무지개 티켓 (2026-12-04 사용자) */}
         <h4 className="prob-sub">무지개 티켓</h4>

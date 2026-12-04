@@ -14,6 +14,7 @@
     "sprites": "node scripts/sprites/build.mjs",
     "icons": "node scripts/pwa-icons.mjs",
     "calibrate": "vite-node scripts/calibrate.ts",
+    "stat-score": "vite-node scripts/gen-stat-score.ts",
     "perf": "vite-node scripts/perf.ts",
     "perf:browser": "node --experimental-websocket scripts/perf-browser.mjs",
     "maps": "node scripts/import-maps.mjs",
