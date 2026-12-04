@@ -1,3 +1,4 @@
+import { referenceUnitTool, unitThrowTool } from '../../../scripts/sprites/sheet.mjs'
 import { useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
 import { Icon } from './Icon.tsx'
@@ -26,7 +27,7 @@ export function Title({ onStart, settings }: { onStart: () => void; settings: Re
         {TITLE_SPRITES.map((actor) => (
           <div key={actor.body} className={`title-actor ${actor.position}`}>
             <img src={('motion' in actor ? faceUrl(actor.body, actor.motion, actor.frame) : faceUrl(actor.body)) ?? undefined} alt="" draggable={false} />
-            {'tool' in actor && <img src={faceUrl(actor.tool) ?? undefined} alt="" draggable={false} />}
+            {'tool' in actor && <img src={faceUrl(actor.tool, undefined, 0, referenceUnitTool.hold.y - unitThrowTool.hold.y) ?? undefined} alt="" draggable={false} />}
           </div>
         ))}
         <svg className="title-impact" viewBox="0 0 72 72">
