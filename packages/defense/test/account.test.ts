@@ -182,6 +182,11 @@ describe('탄 보상 보너스 티켓 (2026-11-29)', () => {
     if (!got.ok) throw new Error(got.error)
     expect(got.value).toMatchObject({ type: 'perfectClaimed', from: 1, to: 10 })
     expect(applyBarracks(cfg, got.account, { type: 'claimPerfect', block: 0 }, rng()).ok).toBe(false)
+    // 무한 묶음(101~110탄 = block 10)도 같은 규칙 (2026-12-04 사용자)
+    const inf = { ...full, best: 110, stars: { ...full.stars, ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [101 + i, 3])) } }
+    const infGot = applyBarracks(cfg, inf, { type: 'claimPerfect', block: 10 }, rng())
+    if (!infGot.ok) throw new Error(infGot.error)
+    expect(infGot.value).toMatchObject({ type: 'perfectClaimed', from: 101, to: 110 })
   })
 })
 

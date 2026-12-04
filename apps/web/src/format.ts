@@ -3,6 +3,8 @@ import { ABILITY_NAMES, abilityDesc, LAST_NORMAL_STAGE, RANK_NAMES, STAGES_PER_M
 
 /** 탄 이름 (2026-11-28): 1~100탄은 "N탄", 101탄부터는 "무한 N탄" (101 = 무한 1) */
 export const stageName = (n: number) => (n > LAST_NORMAL_STAGE ? `무한 ${n - LAST_NORMAL_STAGE}탄` : `${n}탄`)
+/** 탄 묶음 이름: "1~10탄" · 무한이면 "무한 1~10탄" (2026-12-04) */
+export const stageRangeName = (a: number, b: number) => (a > LAST_NORMAL_STAGE ? `무한 ${a - LAST_NORMAL_STAGE}~${b - LAST_NORMAL_STAGE}탄` : `${a}~${b}탄`)
 /** 지도 동그라미 안 글자: 100까지는 숫자, 그 뒤는 ∞1, ∞2 … */
 export const stageShort = (n: number) => (n > LAST_NORMAL_STAGE ? `∞${n - LAST_NORMAL_STAGE}` : `${n}`)
 

@@ -1,7 +1,7 @@
 import { Icon } from './Icon.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { LAST_NORMAL_STAGE, STAGES_PER_MAP, stageMapId } from '@def/defense'
-import { chapterTheme, ICE_FROM, SPACE_FROM, stageName, stageShort, stageTheme, type StageTheme } from './format.ts'
+import { chapterTheme, ICE_FROM, SPACE_FROM, stageName, stageRangeName, stageShort, stageTheme, type StageTheme } from './format.ts'
 import { watchOnScreen } from './onScreen.ts'
 import { sheetGrid, sheetUrl } from './sprites.ts'
 import { GRASS_PROPS, ICE_PROPS, Prop, SPACE_PROPS } from './Scenery.tsx'
@@ -312,7 +312,8 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
         })}
 
         {/* 숨은 선물 상자 (2026-11-29 사용자): 10탄 묶음을 모두 ★★★ 로 깨면 그 묶음 끝(보스 탄) 옆 빈 땅에 나타남 → 누르면 티켓. 연 상자는 사라짐 */}
-        {Array.from({ length: Math.floor(Math.min(count, LAST_NORMAL_STAGE) / 10) }, (_, b) => {
+        {/* 무한 묶음(∞1~∞10 …)도 똑같이 (2026-12-04 사용자) */}
+        {Array.from({ length: Math.floor(count / 10) }, (_, b) => {
           const to = (b + 1) * 10
           if (claimed.includes(b) || !Array.from({ length: 10 }, (_, k) => stars[b * 10 + 1 + k] ?? 0).every((s) => s >= 3)) return null
           const u = SWING_U[(to - 1) % SWING_U.length]!
@@ -320,7 +321,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const side = u - (U_MIN + U_MAX) / 2 >= 0 ? -1 : 1
           const x = side * (((U_MAX - U_MIN) / 2) * DX + 6)
           return (
-            <button key={`gift${b}`} className="gift-box" style={{ left: `calc(50% + ${x.toFixed(1)}px)`, top: nodeY(pos(to)) - 6, zIndex: count + 20 }} onClick={() => onClaim?.(b)} title={`${b * 10 + 1}~${to}탄 별 3개 선물`}>
+            <button key={`gift${b}`} className="gift-box" style={{ left: `calc(50% + ${x.toFixed(1)}px)`, top: nodeY(pos(to)) - 6, zIndex: count + 20 }} onClick={() => onClaim?.(b)} title={`${stageRangeName(b * 10 + 1, to)} 별 3개 선물`}>
               <Icon name="gift" />
               <small className="gift-stars" aria-hidden="true">
                 {[1, 2, 3].map((k) => <Icon key={k} name="star" size="1em" />)}

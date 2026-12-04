@@ -63,7 +63,7 @@ import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
-import { unitLook, stageName, stageTheme } from './format.ts'
+import { unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
 import { UpdateHistory } from './UpdateBanner.tsx'
@@ -1206,7 +1206,7 @@ export function App() {
                 .barracks({ type: 'claimPerfect', block })
                 .then(({ account: a, outcome }) => {
                   setAccount(a)
-                  if (outcome.type === 'perfectClaimed') void showAlert(`${outcome.from}~${outcome.to}탄 모두 ★★★ 달성!\n${TICKET_NAMES[outcome.ticket].replace(/\u00a0/g, ' ')} +1`, '선물 상자')
+                  if (outcome.type === 'perfectClaimed') void showAlert(`${stageRangeName(outcome.from, outcome.to)} 모두 ★★★ 달성!\n${TICKET_NAMES[outcome.ticket].replace(/\u00a0/g, ' ')} +1`, '선물 상자')
                 })
                 .catch((e: unknown) => void showAlert(e instanceof Error ? e.message : String(e), '열 수 없어요'))
             }
