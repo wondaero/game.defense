@@ -170,7 +170,7 @@ export interface Obstacle {
 
 export type SimEvent =
   | { type: 'instakill'; monsterId: number; dist: number }
-  | { type: 'hit'; unitId: string; monsterId: number; dist: number; amount: number; crit: boolean; splash: boolean }
+  | { type: 'hit'; unitId: string; monsterId: number; dist: number; amount: number; crit: boolean; splash: boolean; lightning?: true }
   | { type: 'miss'; unitId: string; monsterId: number; dist: number }
   | { type: 'proc'; unitId: string; kind: AbilityKind; monsterId: number; dist: number; via?: AbilityKind }
   | { type: 'thorn'; monsterId: number; dist: number; amount: number }
@@ -398,7 +398,7 @@ function hurt(sim: WaveSim, m: Monster, dmg: number): boolean {
 }
 
 /** 피해 주기. crit = 공격력×2 − 방어력. 무적이면 안 들어감. 잠든 몬스터는 LULLABY_WAKE_HITS 대 맞으면 깸 */
-function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean, splash: boolean) {
+function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean, splash: boolean, lightning?: true) {
   if (inSafeZone(sim, m)) return
   if (isInvincible(sim, m)) {
     sim.events.push({ type: 'block', unitId: u.inst.id, monsterId: m.id, dist: m.dist })
@@ -406,7 +406,7 @@ function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean
   }
   const armor = monsterArmor(sim, m)
   const dmg = Math.max(1, (crit ? atk * 2 : atk) - armor)
-  if (hurt(sim, m, dmg)) sim.events.push({ type: 'hit', unitId: u.inst.id, monsterId: m.id, dist: m.dist, amount: dmg, crit, splash })
+  if (hurt(sim, m, dmg)) sim.events.push({ type: 'hit', unitId: u.inst.id, monsterId: m.id, dist: m.dist, amount: dmg, crit, splash, ...(lightning ? { lightning } : {}) })
   if (sim.tick < m.sleepUntil && ++m.sleepHits >= LULLABY_WAKE_HITS) m.sleepUntil = 0
 }
 
@@ -747,7 +747,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       // 맵 위 다른 몬스터 전부 (광역공격처럼 명중 판정 없음, 몬스터 능력 판정은 원래 대상만)
       for (const m of sim.monsters) {
         if (m === target || m.hp <= 0 || m.spec.immunities.includes('allAttack')) continue
-        damage(sim, u, m, atk, false, true)
+        damage(sim, u, m, atk, false, true, true)
       }
       break
     case 'hypnosis':

@@ -36,6 +36,11 @@ export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitIns
 }
 
 
+export function allAttackOrbPos(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim) {
+  const size = unitDrawSize(unit, unitLevelScale(sim))
+  return { x: center.x + 0.39 * size, y: center.y + UNIT_FOOT_OFFSET - 0.46 * size }
+}
+
 const THROW_FIXED = new Set(unitThrowTool.fixed)
 const DEG = Math.PI / 180
 /**
@@ -70,11 +75,9 @@ function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: strin
 /** 화면 효과 (시간은 performance.now 밀리초) */
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water'
+  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
-  /** skill: 전체 공격은 발동 위치에서 전투판 끝까지 퍼진다. */
-  boardWide?: boolean
   /** 크기 배율 (2배 데미지는 크게) */
   size?: number
   /** 베기 방향 (라디안) */
@@ -1274,7 +1277,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   const lite = isLite()
   for (const f of d.fx) {
     // 최적화 모드: 꾸밈 효과(팡 · 발동 고리 · 자장가 음표)는 안 그림
-    if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes')) continue
+    if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes' || f.kind === 'orbFlash')) continue
     const k = (d.now - f.born) / f.life
     if (k < 0 || k > 1) continue
     const to = f.targetMonsterId === undefined ? f.to : (impactCenters.get(f.targetMonsterId) ?? f.to)
@@ -1519,40 +1522,64 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         drawGlyph(ctx, note, 0, 0, t < 0.15 ? t / 0.15 : 1)
         ctx.restore()
       }
-    } else if (f.kind === 'leak' || f.kind === 'skill') {
-      let radius = 10 + k * 40
-      if (f.boardWide) {
-        const width = map.width * CELL_PX
-        const height = map.height * CELL_PX
-        const edge = Math.hypot(Math.max(to.x, width - to.x), Math.max(to.y, height - to.y))
-        radius = 10 + k * (edge - 10)
-        ctx.save()
+    } else if (f.kind === 'orbFlash') {
+      drawGlyph(ctx, glowGlyph('#67cef4', 16, gres), to.x, to.y, 0.72 + k * 0.55)
+      ctx.strokeStyle = '#d9faff'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(to.x - 10, to.y - 4)
+      ctx.lineTo(to.x - 7, to.y - 9)
+      ctx.lineTo(to.x - 3, to.y - 8)
+      ctx.lineTo(to.x, to.y - 12)
+      ctx.moveTo(to.x + 10, to.y - 4)
+      ctx.lineTo(to.x + 12, to.y)
+      ctx.lineTo(to.x + 9, to.y + 4)
+      ctx.stroke()
+      ctx.lineWidth = 1
+    } else if (f.kind === 'lightning') {
+      const seed = f.targetMonsterId ?? 0
+      const flip = seed % 2 === 0 ? 1 : -1
+      const x = to.x
+      const y = to.y
+      const height = 38 + seed % 5
+      ctx.save()
+      ctx.lineJoin = 'round'
+      ctx.lineCap = 'round'
+      if (k < 0.75) {
         ctx.beginPath()
-        ctx.rect(0, 0, width, height)
-        ctx.clip()
-        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5)
+        ctx.moveTo(x + 8 * flip, y - height)
+        ctx.lineTo(x - 8 * flip, y - 23)
+        ctx.lineTo(x + 4 * flip, y - 26)
+        ctx.lineTo(x - 5 * flip, y - 12)
+        ctx.lineTo(x + 5 * flip, y - 15)
+        ctx.lineTo(x, y)
+        ctx.strokeStyle = '#287bb9'
+        ctx.lineWidth = 4.6
+        ctx.stroke()
+        ctx.strokeStyle = '#e1fcff'
+        ctx.lineWidth = 2
+        ctx.stroke()
       }
+      if (!lite) {
+        ctx.strokeStyle = '#7cdfff'
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.moveTo(x - 5, y + 1)
+        ctx.lineTo(x - 9 - k * 5, y - 4)
+        ctx.lineTo(x - 14 - k * 5, y + 1)
+        ctx.moveTo(x + 5, y + 1)
+        ctx.lineTo(x + 9 + k * 5, y - 3)
+        ctx.lineTo(x + 14 + k * 5, y + 1)
+        ctx.stroke()
+      }
+      ctx.restore()
+    } else if (f.kind === 'leak' || f.kind === 'skill') {
       ctx.strokeStyle = f.color ?? '#f44336'
       ctx.lineWidth = 4
       ctx.beginPath()
-      if (f.boardWide) {
-        ctx.lineJoin = 'round'
-        const ripple = Math.min(12, radius * 0.13)
-        for (let i = 0; i < 288; i++) {
-          const angle = i * Math.PI / 144
-          const offset = ripple * (0.7 * Math.sin(angle * 36 - k * 36) + 0.3 * Math.sin(angle * 50 + k * 48))
-          const x = to.x + Math.cos(angle) * (radius + offset)
-          const y = to.y + Math.sin(angle) * (radius + offset)
-          if (i === 0) ctx.moveTo(x, y)
-          else ctx.lineTo(x, y)
-        }
-        ctx.closePath()
-      } else {
-        ctx.arc(to.x, to.y, radius, 0, Math.PI * 2)
-      }
+      ctx.arc(to.x, to.y, 10 + k * 40, 0, Math.PI * 2)
       ctx.stroke()
       ctx.lineWidth = 1
-      if (f.boardWide) ctx.restore()
     }
     ctx.globalAlpha = 1
   }
