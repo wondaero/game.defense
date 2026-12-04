@@ -830,6 +830,20 @@ export function App() {
     setAskLeave((cur) => cur ?? { wasPaused: false })
     setPaused(true)
   }
+  // 다른 탭·다른 앱으로 가거나 화면이 꺼지면 일시정지 창 (2026-12-04 사용자) — 돌아오면 [계속하기]를 눌러야 다시 시작.
+  // 판이 끝나 명장면·결과로 넘어가는 중엔 건드리지 않음
+  const askToLeaveRef = useRef(askToLeave)
+  askToLeaveRef.current = askToLeave
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState !== 'hidden') return
+      const sim = simRef.current
+      if (live.current.screen !== 'play' || !sim || sim.done || finaleRef.current) return
+      askToLeaveRef.current()
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [])
   // Esc(취소) 키 = 일시정지 창 (기기 뒤로 가기와 같음)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
