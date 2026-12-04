@@ -1967,7 +1967,7 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .rainbow-strip { display: flex; align-items: center; gap: 8px; margin-top: 7px; padding: 5px 6px 5px 10px; border-radius: 12px; border: 2px solid #3f3123; background: linear-gradient(90deg, #ffcdd2, #ffe0b2, #fff9c4, #c8e6c9, #bbdefb, #e1bee7); }
 .rainbow-strip .rs-text { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: #3f3123; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rainbow-strip .rs-text b { color: #6a1b9a; }
-.rainbow-strip .rs-btn { flex: none; padding: 5px 14px; font-size: 13px; font-weight: 800; color: #fff; background: #7b1fa2; border-color: #4a148c; box-shadow: 0 3px 0 #4a148c; text-shadow: 0 1px 0 rgba(0,0,0,0.3); }
+.rainbow-strip .rs-btn { flex: none; position: relative; top: -1.5px; /* 아래 그림자 3px 까지 합쳐 띠 가운데 (2026-12-04 사용자) */ padding: 5px 14px; font-size: 13px; font-weight: 800; color: #fff; background: #7b1fa2; border-color: #4a148c; box-shadow: 0 3px 0 #4a148c; text-shadow: 0 1px 0 rgba(0,0,0,0.3); }
 .rainbow-strip .rs-btn:hover:not(:disabled) { background: #8e24aa; }
 
 /* 결과 창 40탄 돌파 선물 (2026-12-04) */
