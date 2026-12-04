@@ -92,13 +92,15 @@ const SKIN = '#ffe0bd'
 // 화면 오른쪽 손은 소품을 들고, 반대쪽 손은 공격한다.
 const HOLD = { elbow: [65, 68], hand: [70, 73], angle: 15 }
 function drawArm(arm, T) {
-  const { elbow: [ex, ey], hand: [hx, hy] } = arm
+  const { elbow: [ex, ey], hand: [hx, hy], open } = arm
   const forearm = `M61,61 L${ex},${ey} L${hx},${hy}`
   const sleeve = `M61,61 L${ex},${ey}`
   return path(forearm, 'none', { 'stroke-width': 9 }) +
     path(forearm, 'none', { stroke: T(SKIN), 'stroke-width': 5.2 }) +
     path(sleeve, 'none', { stroke: T('#f4eee9'), 'stroke-width': 5.2 }) +
-    circ(hx, hy, 4.2, T(SKIN), { 'stroke-width': 1.9 })
+    (open
+      ? path(`M${hx - 4},${hy + 3} q-2,-4 1,-6 l2,1 l2,-4 q2,-2 3,0 l-1,3 l3,-1 q3,1 1,3 l-3,2 q1,4 -5,4 Z`, T(SKIN), { 'stroke-width': 1.7 })
+      : circ(hx, hy, 4.2, T(SKIN), { 'stroke-width': 1.9 }))
 }
 
 /**
@@ -157,7 +159,8 @@ function human(h, p) {
     if (white) s += path('M19,88 Q48,94 77,88', 'none', { stroke: T('#ffc107'), 'stroke-width': 2.2 })
   }
   // 초록 시안의 길쭉한 흰 군복과 단순한 허리띠. 오른손 끝은 도구 좌표와 맞춘다.
-  s += ell(40, 85, 7, 4, T('#694536')) + ell(56, 85, 7, 4, T('#694536'))
+  const [leftFoot, rightFoot] = p.feet ?? [40, 56]
+  s += ell(leftFoot, 84, 7.8, 5, T('#694536')) + ell(rightFoot, 84, 7.8, 5, T('#694536'))
   s += g('translate(96 0) scale(-1 1)', drawArm(p.arm ?? HOLD, T))
   s += drawArm(p.rightArm ?? HOLD, T)
   s += path('M37,57 Q48,54 59,57 L63,80 Q48,86 33,80 Z', T('#f4eee9'))
@@ -182,7 +185,8 @@ function human(h, p) {
     s += ep(34, false) + ep(62, true)
   }
   // 머리 + 헬멧
-  s += path('M26,39 Q48,29 70,39 L70,44 Q69,56 57,61 Q48,65 39,61 Q27,56 26,44 Z', T(SKIN))
+  s += ell(26, 47, 4.5, 5, T(SKIN)) + ell(70, 47, 4.5, 5, T(SKIN))
+  s += path('M26,39 Q48,29 70,39 L70,46 Q70,57 58,61 Q48,66 38,61 Q26,57 26,46 Z', T(SKIN))
   if (h.rainbow) {
     // 무지개 헬멧: 빨주노초파남보 줄무늬 (맞음·얼음 물들이기는 위에 반투명으로 덮음)
     s += '<defs><linearGradient id="rainbow" x1="0" y1="0" x2="1" y2="0.35">' +
@@ -409,7 +413,7 @@ const STRIKE = {
 }
 
 const HANDOFF_LEFT = { elbow: [60, 70], hand: [47, 66] }
-const THROW_RELEASE = { arm: STRIKE.arm, lean: STRIKE.lean, mouth: 'open', toolHidden: true }
+const THROW_RELEASE = { arm: { ...STRIKE.arm, open: true }, feet: [32, 59], lean: STRIKE.lean, mouth: 'open', toolHidden: true }
 
 const UNIT_MOTIONS = {
   idle: {
@@ -437,10 +441,10 @@ const UNIT_MOTIONS = {
     fps: 15,
     loop: false,
     frames: [
-      { rightArm: { elbow: [64, 71], hand: [59, 68] }, toolArm: { hand: [59, 68], angle: 15 } },
-      { arm: HANDOFF_LEFT, rightArm: { elbow: [63, 72], hand: [52, 67] }, toolArm: { hand: [49, 66], angle: -12 } },
+      { arm: HANDOFF_LEFT, rightArm: { elbow: [63, 72], hand: [52, 67] }, toolArm: { hand: [49, 66], angle: 0 }, feet: [36, 60], sy: 0.95 },
+      { arm: { elbow: [72, 68], hand: [78, 62] }, toolArm: { hand: [18, 62], angle: -10 }, feet: [35, 61], lean: 5, sy: 0.96 },
       THROW_RELEASE,
-      { arm: { elbow: [72, 63], hand: [79, 65] }, lean: -3, toolHidden: true },
+      { arm: { elbow: [69, 65], hand: [76, 69], open: true }, feet: [35, 58], lean: -3, toolHidden: true },
       {},
     ],
   },
@@ -459,9 +463,11 @@ export const unitStrike = {
 
 // 던지는 물건의 중심은 왼손 끝에서 출발한다.
 const throwX = 48 - THROW_RELEASE.arm.hand[0]
+const throwY = THROW_RELEASE.arm.hand[1] - 88
+const throwAngle = THROW_RELEASE.lean * Math.PI / 180
 export const unitThrow = {
-  x: (throwX * Math.cos(strikeAngle) - strikeY * Math.sin(strikeAngle)) / SIZE,
-  y: (throwX * Math.sin(strikeAngle) + strikeY * Math.cos(strikeAngle)) / SIZE,
+  x: (throwX * Math.cos(throwAngle) - throwY * Math.sin(throwAngle)) / SIZE,
+  y: (throwX * Math.sin(throwAngle) + throwY * Math.cos(throwAngle)) / SIZE,
   atMs: UNIT_MOTIONS.throw.frames.indexOf(THROW_RELEASE) * 1000 / UNIT_MOTIONS.throw.fps,
 }
 
@@ -477,7 +483,15 @@ export const unitThrowTool = {
   frames: UNIT_MOTIONS.throw.frames.map((f) => {
     if (f.toolHidden) return null
     const a = f.toolArm ?? HOLD
-    return { x: a.hand[0], y: a.hand[1], angle: a.angle }
+    const lean = f.lean ?? 0
+    const rad = lean * Math.PI / 180
+    const x = (a.hand[0] - 48) * (f.sx ?? 1)
+    const y = (a.hand[1] - 88) * (f.sy ?? 1)
+    return {
+      x: 48 + x * Math.cos(rad) - y * Math.sin(rad),
+      y: 88 + (f.dy ?? 0) + x * Math.sin(rad) + y * Math.cos(rad),
+      angle: a.angle + lean,
+    }
   }),
   fps: UNIT_MOTIONS.throw.fps,
   /** 날아갈 때 처음 각도 */

@@ -1025,8 +1025,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 아군 전체 레벨업 중엔 캐릭이 커짐: +1 = 1.1배 · +2 = 1.2배 · +3 = 1.3배 (여러 개면 가장 높은 것) — 글자 대신 (2026-11-27)
     // 전설은 1.2배 (2026-12-01 사용자)
     const size = unitDrawSize(u, levelScale)
-    // 유리 가면은 빙결 중에도 얼음 앞에서 보이게 한다.
-    const toolBehindIce = frozen && look.tool !== 'tool_ghost'
+    // 유리 가면과 기본 물풍선은 빙결 중에도 얼음 앞에서 보이게 한다.
+    const toolBehindIce = frozen && !!u.ability && look.tool !== 'tool_ghost'
     if (toolBehindIce && look.tool) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size)
     const bodySprite = frozen ? look.frozenBody : look.body
     // 깍두기(spec 24): 몸만 반투명 (소품 유리 가면은 그대로, 얼었을 땐 얼음이 보이게 그대로) — 불투명도 0.6 은 GPT 시안 추천값

@@ -51,7 +51,7 @@ export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
   return {
     // 사령관 = 선글라스 (2026-11-29) · 총사령관 = 금테 선글라스 + 망토 + 견장 · 전설 = + 빛 날개
     body,
-    frozenBody: `${body}_equipped_ice`,
+    frozenBody: u.ability ? `${body}_equipped_ice` : body,
     tool: u.ability ? `tool_${u.ability.kind}` : `tool_water_${balloonBody}`,
     color: t.color,
     tier: t.tier,
