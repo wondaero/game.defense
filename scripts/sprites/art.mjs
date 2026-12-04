@@ -463,7 +463,7 @@ export const referenceUnitTool = {
   frames: [{ x: 48, y: 75, angle: 0 }, { x: 42, y: 74, angle: -9 }, null, null, { x: 71, y: 60, angle: 15 }],
   release: { x: 17, y: 58 },
 }
-export const usesRainbowReference = (id) => id === 'unit_sup' || Object.hasOwn(rainbowReference, id)
+export const usesRainbowReference = (id) => id === 'unit_sup' || id === 'unit_leg' || Object.hasOwn(rainbowReference, id)
 
 // 총사령관은 시안의 사령관 포즈를 공유하고 계급 장식만 얹는다.
 const SUPREME_TRIM = {
@@ -473,18 +473,35 @@ const SUPREME_TRIM = {
   frozen: { lens: [34, 42], cape: 'M33,59 Q25,63 21,81 Q27,83 34,81 L35,73 M61,59 Q71,65 74,82 Q66,83 62,80 L61,72' },
 }
 
-function supremeReference(p) {
+// 시안의 헬멧 부분에만 진주색을 입힌다. 얼음·얼굴·군복은 그대로 둔다.
+const PEARL_HELMET = {
+  idle: 'M20,40 Q22,12 47,12 Q67,12 72,40 Z',
+  gather: 'M20,46 Q22,19 48,19 Q69,19 72,46 Z',
+  release: 'M20,44 Q22,16 48,16 Q69,16 72,44 Z',
+  frozen: 'M21,41 Q24,15 47,15 Q67,15 71,41 Z',
+}
+
+function rankedReference(p, pearl = false) {
   const { lens: [x, y], cape } = SUPREME_TRIM[p.reference]
   const frozen = p.reference === 'frozen'
-  const cloak = path(cape, frozen ? '#6f709e' : '#b92d3d', {
-    stroke: frozen ? '#456789' : OUT, 'stroke-width': 1.7, 'stroke-linejoin': 'round',
+  const cloak = path(cape, pearl ? (frozen ? '#bedbee' : '#fff8ed') : (frozen ? '#6f709e' : '#b92d3d'), {
+    stroke: frozen ? '#456789' : pearl ? '#d5a83c' : OUT, 'stroke-width': 1.7, 'stroke-linejoin': 'round',
   })
   const trim = g(`translate(${x} ${y})`, path(
     'M0,0 H12 Q12,8 6,8 Q0,8 0,0 Z M12,1 Q14,-1 16,1 M16,0 H28 Q28,8 22,8 Q16,8 16,0 Z',
     'none', { stroke: frozen ? '#c2cfb3' : '#ffca49', 'stroke-width': 1.25 },
   ))
-  const figure = rainbowReference.unit_cmd[p.reference]
-  return posed(p, (frozen ? figure + cloak : cloak + figure) + trim)
+  let figure = rainbowReference.unit_cmd[p.reference]
+  if (pearl) {
+    const id = `pearl-helmet-${p.reference}`
+    const shape = PEARL_HELMET[p.reference]
+    const tint = frozen ? '0.08 0.13 0.19' : '0.18 0.15 0.20'
+    const [r, g, b] = tint.split(' ')
+    figure += `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath><filter id="${id}-tone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".23 .56 .11 0 ${r} .23 .56 .11 0 ${g} .23 .56 .11 0 ${b} 0 0 0 1 0"/></filter></defs>` +
+      `<g clip-path="url(#${id})" filter="url(#${id}-tone)">${rainbowReference.unit_cmd[p.reference]}</g>`
+  }
+  const sparkle = pearl && !frozen ? twinkle(72, 19, 4) + twinkle(23, 15, 2.5) : ''
+  return posed(p, (frozen ? figure + cloak : cloak + figure) + trim + sparkle)
 }
 
 const REFERENCE_MOTIONS = {
@@ -935,8 +952,9 @@ export function entities() {
     list.push({
       id: t.id, name: t.name, kind: 'unit',
       motions: usesRainbowReference(t.id) ? REFERENCE_MOTIONS : UNIT_MOTIONS,
-      draw: t.id === 'unit_sup' ? supremeReference
-        : reference ? (p) => posed(p, reference[p.reference])
+      draw: t.id === 'unit_leg' ? (p) => rankedReference(p, true)
+        : t.id === 'unit_sup' ? rankedReference
+          : reference ? (p) => posed(p, reference[p.reference])
           : (p) => human(t, p),
     })
   }
