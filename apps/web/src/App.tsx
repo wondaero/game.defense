@@ -25,6 +25,7 @@ import {
   monsterAbilityDesc,
   parseMap,
   pathIndexAt,
+  positionAt,
   SPLASH_RADIUS,
   SHOP_PRICES,
   sellPrice,
@@ -740,11 +741,16 @@ export function App() {
         const size = crit ? 1.6 : 1
         const water = !u.inst.ability
         const bakedBalloon = water && look.body === 'unit_t6'
-        const facesRight = bakedBalloon ? to.x > from.x : facesRightAtAttack(from.x, to.x, anim.unitAttackAt.get(ev.unitId)?.facesRight)
-        anim.unitAttackAt.set(ev.unitId, { at, motion: bakedBalloon ? rainbowBalloonThrow.motion : 'throw', facesRight })
+        // 슬라임을 살짝 흩어 그리는 화면 좌표 대신 길 좌표로 정확히 같은 세로선을 확인한다.
+        const target = bakedBalloon ? positionAt(map, ev.dist) : undefined
+        const dx = target ? target.x - (u.cell.x + 0.5) : 0
+        const dy = target ? target.y - (u.cell.y + 0.5) : 0
+        const verticalThrow = target && dx === 0 && dy !== 0 ? (dy > 0 ? 'down' : 'up') : undefined
+        const facesRight = target ? dx > 0 : facesRightAtAttack(from.x, to.x, anim.unitAttackAt.get(ev.unitId)?.facesRight)
+        anim.unitAttackAt.set(ev.unitId, { at, motion: bakedBalloon ? rainbowBalloonThrow.motion : 'throw', facesRight, verticalThrow })
         const releaseMs = bakedBalloon ? rainbowBalloonThrow.releaseFrame * 1000 / rainbowBalloonThrow.fps : unitThrow.atMs
         const fireAt = at + releaseMs
-        const hand = unitStrikeOrigin(from, u.inst, sim, true, facesRight)
+        const hand = unitStrikeOrigin(from, u.inst, sim, true, facesRight, verticalThrow)
         const travel = throwTravel(hand, to) * (finaleRef.current ? 1 : Math.max(1, live.current.speed))
         const d = Math.hypot(to.x - hand.x, to.y - hand.y) || 1
         // 빗나가면 슬라임을 지나 바닥에 떨어진다.

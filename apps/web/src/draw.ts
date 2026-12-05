@@ -35,10 +35,14 @@ export function facesRightAtAttack(centerX: number, targetX: number, wasFacingRi
   return Math.abs(dx) <= CELL_PX * 0.16 ? wasFacingRight : dx > 0
 }
 
-export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim, throwing = false, facesRight = false) {
+export type VerticalThrow = 'up' | 'down'
+
+export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim, throwing = false, facesRight = false, verticalThrow?: VerticalThrow) {
   const size = unitDrawSize(unit, unitLevelScale(sim))
   const body = unitLook(sim.cfg, unit).body
-  const hand = !unit.ability && body === 'unit_t6' ? rainbowBalloonThrow.hand : referenceUnitTool.release
+  const hand = !unit.ability && body === 'unit_t6'
+    ? verticalThrow ? rainbowBalloonThrow.verticalHand[verticalThrow] : rainbowBalloonThrow.hand
+    : referenceUnitTool.release
   const pose = throwing && usesRainbowReference(body)
     ? { x: (hand.x - 48) / 96, y: (hand.y - 88) / 96 }
     : throwing ? unitThrow : unitStrike
@@ -144,7 +148,7 @@ export interface DrawInput {
 /** 화면용 애니메이션 상태 (게임 계산과 무관). clock = 게임 시간(밀리초) → 일시정지·배속 따라감 */
 export interface AnimState {
   clock: number
-  unitAttackAt: Map<string, { at: number; motion: 'attack' | 'throw' | 'balloonThrow'; facesRight: boolean }>
+  unitAttackAt: Map<string, { at: number; motion: 'attack' | 'throw' | 'balloonThrow'; facesRight: boolean; verticalThrow?: VerticalThrow }>
   monsterHitAt: Map<number, number>
   /** 몬스터가 마지막으로 왼쪽을 보고 있었나 (위아래로 갈 땐 그대로) */
   monsterFlip: Map<number, boolean>
@@ -1047,8 +1051,14 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     const reference = usesRainbowReference(look.body)
     const bakedBalloon = motion === rainbowBalloonThrow.motion
     const frame = Math.floor(t * rainbowBalloonThrow.fps / 1000)
-    const facesRight = !!attack?.facesRight && (motion === 'throw' ||
-      (bakedBalloon && frame > 0 && frame <= rainbowBalloonThrow.releaseFrame))
+    const middleFrame = bakedBalloon && frame > 0 && frame <= rainbowBalloonThrow.releaseFrame
+    const verticalThrow = middleFrame ? attack?.verticalThrow : undefined
+    const facesRight = !!attack?.facesRight && (motion === 'throw' || middleFrame)
+    // 세로 두 방향의 가운데 3컷만 한 줄에 넣고, 첫 정면과 복귀 프레임은 기존 줄에서 읽는다.
+    const bodyMotion = verticalThrow ? rainbowBalloonThrow.verticalMotion : motion
+    const bodyTime = verticalThrow
+      ? (frame - 0.5 + (verticalThrow === 'up' ? rainbowBalloonThrow.releaseFrame : 0)) * 1000 / rainbowBalloonThrow.fps
+      : t
     if (facesRight) {
       ctx.save()
       ctx.translate(2 * cx, 0)
@@ -1060,7 +1070,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 깍두기(spec 24): 몸만 반투명 (소품 유리 가면은 그대로, 얼었을 땐 얼음이 보이게 그대로) — 불투명도 0.6 은 GPT 시안 추천값
     const ghost = u.ability?.kind === 'ghost' && !frozen
     if (ghost) ctx.globalAlpha = GHOST_BODY_ALPHA
-    const drawn = drawSprite(ctx, bodySprite, motion, t, cx, foot, size)
+    const drawn = drawSprite(ctx, bodySprite, bodyMotion, bodyTime, cx, foot, size)
     if (ghost) ctx.globalAlpha = 1
     if (!bakedBalloon && !toolBehindIce && look.tool && drawn) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size, reference)
     if (facesRight) ctx.restore()

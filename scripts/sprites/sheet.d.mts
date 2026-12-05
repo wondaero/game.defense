@@ -56,6 +56,8 @@ export declare const referenceUnitTool: {
 
 export declare const rainbowBalloonThrow: {
   motion: 'balloonThrow'
+  verticalMotion: 'balloonThrowVertical'
+  verticalHand: Record<'up' | 'down', { x: number; y: number }>
   fps: number
   releaseFrame: number
   hand: { x: number; y: number }

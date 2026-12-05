@@ -6,7 +6,7 @@
  * 포즈를 바꿔 가며 같은 그림 함수를 다시 부르는 방식 → 모션을 늘리기 쉬움.
  */
 
-import { rainbowBalloonFrames } from './rainbow-balloon-throw.mjs'
+import { rainbowBalloonFrames, rainbowVerticalBalloonFrames } from './rainbow-balloon-throw.mjs'
 import { rainbowReference } from './rainbow-reference.mjs'
 
 export const SIZE = 96
@@ -594,6 +594,8 @@ const REFERENCE_MOTIONS = {
 
 export const rainbowBalloonThrow = {
   motion: 'balloonThrow',
+  verticalMotion: 'balloonThrowVertical',
+  verticalHand: { down: { x: 48, y: 80 }, up: { x: 48, y: 11 } },
   fps: UNIT_MOTIONS.throw.fps,
   releaseFrame: 3,
   hand: { x: 27, y: 55 },
@@ -605,6 +607,11 @@ const RAINBOW_BALLOON_MOTIONS = {
     fps: rainbowBalloonThrow.fps,
     loop: false,
     frames: rainbowBalloonFrames.map((balloonFrame) => ({ balloonFrame })),
+  },
+  [rainbowBalloonThrow.verticalMotion]: {
+    fps: rainbowBalloonThrow.fps,
+    loop: false,
+    frames: rainbowVerticalBalloonFrames.map((balloonFrame) => ({ balloonFrame })),
   },
 }
 
