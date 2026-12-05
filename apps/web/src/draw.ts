@@ -1156,6 +1156,17 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.stroke()
         ctx.lineWidth = 1
       }
+      if (d.sim.tick < m.chillUntil) {
+        // 감속 (spec 26): 발밑 하늘색 고리
+        ctx.fillStyle = 'rgba(79,195,247,0.22)'
+        ctx.strokeStyle = 'rgba(129,212,250,0.9)'
+        ctx.lineWidth = 1.6
+        ctx.beginPath()
+        ctx.ellipse(p.x, foot + 1, size * 0.44, size * 0.12, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        ctx.lineWidth = 1
+      }
       if (d.sim.tick < m.invincibleUntil) {
         // 무적: 금색 원
         ctx.strokeStyle = '#ffd54f'

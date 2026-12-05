@@ -35,7 +35,7 @@ describe('관통 줄', () => {
   })
 })
 
-import { makeConfig, MAP_DEFS, parseMap, rollRoster, createRngState, smartPlace, pathCorners, statScore } from '../src/index.ts'
+import { makeConfig, MAP_DEFS, parseMap, rollRoster, createRngState, smartPlace, pathCorners, statScore, deployCount } from '../src/index.ts'
 describe('스마트 배치', () => {
   const cfg = makeConfig()
   const map = parseMap(MAP_DEFS[0]!)
@@ -43,7 +43,8 @@ describe('스마트 배치', () => {
   it('능력치 점수 높은 10명 · 겹치지 않음 · 같은 입력이면 같은 결과', () => {
     const p = smartPlace(cfg, map, roster)
     const ids = Object.keys(p)
-    expect(ids.length).toBe(cfg.maxDeploy)
+    // 깍두기가 섞이면 한 명 더 (출전 인원으로 셈)
+    expect(deployCount(roster, ids)).toBe(cfg.maxDeploy)
     expect(new Set(Object.values(p).map((c) => `${c!.x},${c!.y}`)).size).toBe(ids.length)
     const top = [...roster].sort((a, b) => statScore(cfg, { ...b, ability: null }) - statScore(cfg, { ...a, ability: null }))[0]!
     expect(ids).toContain(top.id)
@@ -55,6 +56,6 @@ describe('스마트 배치', () => {
     const [id, cell] = Object.entries(first)[0]!
     const p = smartPlace(cfg, map, roster, { [id]: cell! })
     expect(p[id]).toEqual(cell)
-    expect(Object.keys(p).length).toBe(cfg.maxDeploy)
+    expect(deployCount(roster, Object.keys(p))).toBe(cfg.maxDeploy)
   })
 })

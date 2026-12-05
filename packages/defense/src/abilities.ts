@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -80,8 +80,13 @@ export type Ability =
    * 표지판을 처음 지나는 슬라임마다 CHECKPOINT_HIT_BP 확률로 CHECKPOINT_MS 동안 멈춤 + 체력 뺀 능력치(방어·민첩·속도) 절반. 보스도 걸림, 민첩 저항 없음(구조물)
    */
   | { kind: 'checkpoint'; chanceBp: number; count: number }
+  /**
+   * 감속 (2026-12-05 spec 26, 사용자 결정): 공격할 때 확률로 때린 슬라임 이동 속도 −slowBp, CHILL_MS 동안. 쿨타임 2초.
+   * 여러 번 걸리면 센 쪽 하나 · 시간은 새로. 늪과 겹치면 센 쪽 하나. 왕도 걸림, 민첩 저항 굴림
+   */
+  | { kind: 'chill'; chanceBp: number; slowBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -109,6 +114,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   goldSpoon: '금수저',
   ghost: '깍두기',
   checkpoint: '검문',
+  chill: '감속',
 }
 
 /** 쿨타임 (0 = 없음). 장애물은 판당 1회라 따로 */
@@ -138,6 +144,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   goldSpoon: 0,
   ghost: 0,
   checkpoint: 0,
+  chill: 2000,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -174,6 +181,8 @@ export const ROLL_TABLE = {
   danger: { chanceBp: [1000] },
   /** spec 25 검문: 10% 고정(장애물처럼), 표지판 1/2개 */
   checkpoint: { chanceBp: [1000], count: [1, 2] },
+  /** spec 26 감속: 5/10% · 이속 −40/50% (2026-12-05 사용자, 처음 20/30% 1초 → 시뮬레이션 보고 바꿈) */
+  chill: { chanceBp: [500, 1000], slowBp: [4000, 5000] },
 } as const
 /** 검문 (2026-12-02 spec 25): 판 전체 최대 표지판 수 · 지나갈 때 걸릴 확률 · 멈춤(과 능력치 절반) 시간 */
 export const CHECKPOINT_MAX = 2
@@ -221,9 +230,11 @@ export const HYPNOSIS_CELLS = 5
  */
 export const RESIST_POWER = 20
 /** 저항 판정을 하는 능력 */
-export const RESISTABLE: readonly AbilityKind[] = ['stun', 'recall', 'hypnosis', 'poison', 'instakill', 'iceTile']
+export const RESISTABLE: readonly AbilityKind[] = ['stun', 'recall', 'hypnosis', 'poison', 'instakill', 'iceTile', 'chill']
 /** 빙결: 멈추는 시간 (스턴과 같은 규칙, 풀리면 STUN_IMMUNE_MS 면역) */
 export const ICE_TILE_MS = 1000
+/** 감속 지속 시간 (2026-12-05 사용자) */
+export const CHILL_MS = 2000
 /** 자장가: 잠드는 시간 / 이만큼 맞으면 깸 (2026-11-28 사용자: 맞아도 안 깸 또는 5대 맞으면 깸 → 5대) */
 export const LULLABY_MS = 1000
 export const LULLABY_WAKE_HITS = 5
@@ -307,6 +318,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: 0 }
     case 'checkpoint':
       return { kind, chanceBp: pick(rng, t.checkpoint.chanceBp), count: pick(rng, t.checkpoint.count) }
+    case 'chill':
+      return { kind, chanceBp: pick(rng, t.chill.chanceBp), slowBp: pick(rng, t.chill.slowBp) }
   }
 }
 
@@ -376,6 +389,8 @@ export function abilityDesc(a: Ability): string {
       return `전투 효과 없음. 출전해서 탄을 깨면 탄 골드 × ${a.mulBp / 10000} (금수저가 여럿이면 가장 높은 것 하나)`
     case 'checkpoint':
       return `${pct(a.chanceBp)} 확률로 길 무작위 빈칸에 검문 표지판 ${a.count}개: 지나가는 슬라임마다 ${pct(CHECKPOINT_HIT_BP)} 확률로 ${sec(CHECKPOINT_MS)} 멈추고 그동안 방어·민첩·속도 절반 (판당 1회, 판 전체 최대 ${CHECKPOINT_MAX}개, 보스도)`
+    case 'chill':
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임 이동 속도 −${pct(a.slowBp)}, ${sec(CHILL_MS)} 동안 (여러 번이면 센 쪽 하나, 늪과도 센 쪽 하나)${tail}`
     case 'ghost':
       return `출전 인원에 세지 않아요 (한 명 더 출전, 깍두기가 여럿이면 한 명만). 다른 효과 없음`
   }

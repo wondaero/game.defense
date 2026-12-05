@@ -121,6 +121,8 @@ export function topAbilityOf(kind: Ability['kind']): Ability {
       return { kind, chanceBp: 0 }
     case 'checkpoint':
       return { kind, chanceBp: max(t.checkpoint.chanceBp), count: max(t.checkpoint.count) }
+    case 'chill':
+      return { kind, chanceBp: max(t.chill.chanceBp), slowBp: max(t.chill.slowBp) }
     case 'multishot':
       return { kind, chanceBp: max(t.multishot.chanceBp), count: max(t.multishot.count) }
     default:

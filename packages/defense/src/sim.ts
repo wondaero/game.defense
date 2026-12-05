@@ -13,6 +13,7 @@ import {
   levelBonus,
   SPLASH_RADIUS,
   STUN_IMMUNE_MS,
+  CHILL_MS,
   TEAM_LEVEL_MS,
   type Ability,
   type AbilityKind,
@@ -77,6 +78,9 @@ export interface Monster {
   prevDist: number
   stunnedUntil: number
   stunImmuneUntil: number
+  /** 감속 (spec 26): 이때까지 이동 속도 −chillBp */
+  chillUntil: number
+  chillBp: number
   /** 단단해지기: 이 틱까지 방어력 상승 */
   armorUpUntil: number
   /** 질주: 이 틱까지 이동속도 2배 */
@@ -176,6 +180,7 @@ export type SimEvent =
   | { type: 'thorn'; monsterId: number; dist: number; amount: number }
   /** 검문에 걸림 (spec 25) */
   | { type: 'checkpoint'; monsterId: number; dist: number }
+  | { type: 'chill'; monsterId: number; dist: number }
   | { type: 'poison'; monsterId: number; dist: number; amount: number }
   | { type: 'kill'; monsterId: number; monsterType: MonsterId; dist: number }
   | { type: 'leak'; monsterId: number; lives: number }
@@ -443,6 +448,8 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
     prevDist: dist,
     stunnedUntil: 0,
     stunImmuneUntil: 0,
+    chillUntil: 0,
+    chillBp: 0,
     armorUpUntil: 0,
     hasteUntil: 0,
     invincibleUntil: 0,
@@ -694,6 +701,14 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         target.stunImmuneUntil = target.stunnedUntil + msToTicks(cfg, STUN_IMMUNE_MS)
       }
       break
+    case 'chill':
+      // 감속 (spec 26): 센 쪽 하나 · 시간은 새로
+      if (!blocked('chill') && target.hp > 0 && lands()) {
+        if (sim.tick >= target.chillUntil || proc.slowBp >= target.chillBp) target.chillBp = proc.slowBp
+        target.chillUntil = sim.tick + msToTicks(cfg, CHILL_MS)
+        sim.events.push({ type: 'chill', monsterId: target.id, dist: target.dist })
+      }
+      break
     case 'splash': {
       // 맞힌 자리(대상 칸) 중심 5×5의 다른 몬스터 (명중 판정 없음)
       const tc = cellOfMonster(sim, target)
@@ -879,7 +894,9 @@ export function stepWave(sim: WaveSim) {
     const base = sim.tick < m.giantUntil ? Math.floor((base0 * GIANT_MUL_BP) / 10_000) : base0
     // 바나나: 밟은 뒤 3칸 동안 1.5배 (질주·사이렌과 곱함)
     const speed = m.bananaLeft > 0 ? applyBp(base, BANANA_SPEED_BP) : base
-    const step0 = Math.max(1, speed - applyBp(speed, slow))
+    // 감속(spec 26)과 늪이 겹치면 센 쪽 하나
+    const chill = sim.tick < m.chillUntil ? m.chillBp : 0
+    const step0 = Math.max(1, speed - applyBp(speed, Math.max(slow, chill)))
     // 검문에 걸린 동안 속도 절반 (spec 25 — 멈춤과 같은 시간이라 지금은 멈춘 뒤엔 안 남지만, 시간을 따로 바꿀 때를 위해)
     const step = sim.tick < m.checkedUntil ? Math.max(1, Math.floor(step0 / 2)) : step0
     if (m.hypnoLeft > 0) {

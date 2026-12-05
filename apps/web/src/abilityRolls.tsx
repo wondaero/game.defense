@@ -20,6 +20,7 @@ import {
   CHECKPOINT_HIT_BP,
   CHECKPOINT_MAX,
   CHECKPOINT_MS,
+  CHILL_MS,
 } from '@def/defense'
 
 /**
@@ -99,6 +100,8 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
         main: [chance(t.checkpoint.chanceBp), ' 확률로 길 무작위 빈칸에 검문 표지판 ', o(t.checkpoint.count, a.count, String, '개'), `: 지나가는 슬라임마다 ${CHECKPOINT_HIT_BP / 100}% 확률로 ${CHECKPOINT_MS / 1000}초 멈추고 그동안 방어·민첩·속도 절반`],
         notes: [['판당 1회'], [`판 전체 최대 ${CHECKPOINT_MAX}개`], ['보스도 걸림']],
       }
+    case 'chill':
+      return { main: [chance(t.chill.chanceBp), ' 확률로 때린 슬라임 이동 속도 −', o(t.chill.slowBp, a.slowBp, pct, '%'), `, ${sec(CHILL_MS)}초 동안`], notes: [['여러 번 걸리면 센 쪽 하나'], ['늪과 겹치면 센 쪽 하나'], ...cd(a.kind).map((x) => [x])] }
     case 'random':
       return { main: [chance(t.random.chanceBp), ' 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나'], notes: [['나온 능력은 가장 낮은 수치'], ['쿨타임 없는 능력만']] }
   }
@@ -180,6 +183,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: t.multishot.chanceBp[0], count: t.multishot.count[0] }
     case 'checkpoint':
       return { kind, chanceBp: t.checkpoint.chanceBp[0], count: t.checkpoint.count[0] }
+    case 'chill':
+      return { kind, chanceBp: t.chill.chanceBp[0], slowBp: t.chill.slowBp[0] }
     default:
       return { kind, chanceBp: (t[kind] as { chanceBp: readonly number[] }).chanceBp[0]! } as Ability
   }

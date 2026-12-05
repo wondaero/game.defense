@@ -387,6 +387,13 @@ const TOOLS = {
   checkpoint: { name: '교통 고깔 — 검문', draw: (T) => g('translate(2 -1)', checkpointCone(T)) },
   danger: { name: '위험 표지판 — 위험지역', draw: (T) => handle(T('#a36a40'), 'M0,7 L5,-17') + path('M6,-37 L21,-14 H-9 Z', T('#ffdb35'), { 'stroke-linejoin': 'round' }) + path('M6,-30 V-22', 'none', { 'stroke-width': 2.8 }) + circ(6,-18,1.6,OUT, { 'stroke-width': 0 }) },
   mark: { name: '과녁 깃발 — 표적', draw: (T) => handle(T('#9d6236'), 'M0,7 L6,-17') + circ(8,-25,11,T('#fff8ef')) + circ(8,-25,8,T('#e83133'), { 'stroke-width': 0 }) + circ(8,-25,5,T('#fff8ef'), { 'stroke-width': 0 }) + circ(8,-25,2.6,T('#e83133'), { 'stroke-width': 0 }) },
+  // 2026-12-05 spec 26: 미니 눈사람 — 감속 (사용자: 손에 미니 눈사람)
+  chill: { name: '미니 눈사람 — 감속', draw: (T) =>
+    circ(7,-13,10,T('#f7fbff')) + circ(7,-30,7.5,T('#f7fbff')) +
+    path('M0,-24 Q7,-20 14,-24 L15,-21 Q7,-17 -1,-21 Z', T('#e53935'), { 'stroke-width': 1.4 }) +
+    circ(4.5,-32,1.3,OUT, { 'stroke-width': 0 }) + circ(9.5,-32,1.3,OUT, { 'stroke-width': 0 }) +
+    path('M7,-29.5 L13,-28.5 L7,-27.5 Z', T('#ff8f1f'), { 'stroke-width': 0.8 }) +
+    circ(7,-15,1.3,OUT, { 'stroke-width': 0 }) + circ(7,-10,1.3,OUT, { 'stroke-width': 0 }) },
   pierce: { name: '레이저 총 — 관통', draw: (T) => toolRect(0,-11,7,15,2,T('#54616e')) + toolRect(-2,-20,22,12,4,T('#f1f5f8')) + toolRect(4,-16,10,4,2,T('#63d8f5')) + toolRect(20,-18,6,8,2,T('#75808b')) + circ(28,-14,3,T('#43dcf5')) },
 }
 

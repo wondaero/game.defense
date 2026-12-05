@@ -698,6 +698,10 @@ export function App() {
         continue
       }
       // 검문에 걸림 (spec 25): 머리 위에 "검문!"
+      if (ev.type === 'chill') {
+        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '느려짐', color: '#81d4fa' })
+        continue
+      }
       if (ev.type === 'checkpoint') {
         fxRef.current.push({ kind: 'text', born: now, life: 700, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '검문!', color: '#ef5350' })
         continue
