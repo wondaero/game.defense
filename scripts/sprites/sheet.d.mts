@@ -62,3 +62,5 @@ export declare const rainbowBalloonThrow: {
   releaseFrame: number
   hand: { x: number; y: number }
 }
+
+export declare function usesBalloonThrow(id: string): boolean

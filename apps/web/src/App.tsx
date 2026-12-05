@@ -1,4 +1,4 @@
-import { rainbowBalloonThrow, unitThrow } from '../../../scripts/sprites/sheet.mjs'
+import { rainbowBalloonThrow, unitThrow, usesBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { showAlert, showConfirm } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
@@ -740,7 +740,7 @@ export function App() {
         const color = crit ? '#ff5252' : look.color
         const size = crit ? 1.6 : 1
         const water = !u.inst.ability
-        const bakedBalloon = water && look.body === 'unit_t6'
+        const bakedBalloon = water && usesBalloonThrow(look.body)
         // 슬라임을 살짝 흩어 그리는 화면 좌표 대신 길 좌표로 정확히 같은 세로선을 확인한다.
         const target = bakedBalloon ? positionAt(map, ev.dist) : undefined
         const dx = target ? target.x - (u.cell.x + 0.5) : 0
