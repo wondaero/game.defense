@@ -81,7 +81,8 @@ export type Ability =
    */
   | { kind: 'checkpoint'; chanceBp: number; count: number }
   /**
-   * 감속 (2026-12-05 spec 26, 사용자 결정): 공격할 때 확률로 때린 슬라임 이동 속도 −slowBp, CHILL_MS 동안. 쿨타임 2초.
+   * 스노우맨 (2026-12-05 spec 26, 사용자 결정, 처음 이름 감속): 공격할 때 확률로 때린 슬라임 이동 속도 −slowBp, CHILL_MS 동안. 쿨타임 2초.
+   * 슬라임 기술 얼림(freeze)에 안 걸림 — 자기만 (2026-12-05 사용자)
    * 여러 번 걸리면 센 쪽 하나 · 시간은 새로. 늪과 겹치면 센 쪽 하나. 왕도 걸림, 민첩 저항 굴림
    */
   | { kind: 'chill'; chanceBp: number; slowBp: number }
@@ -114,7 +115,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   goldSpoon: '금수저',
   ghost: '깍두기',
   checkpoint: '검문',
-  chill: '감속',
+  chill: '스노우맨',
 }
 
 /** 쿨타임 (0 = 없음). 장애물은 판당 1회라 따로 */
@@ -390,7 +391,7 @@ export function abilityDesc(a: Ability): string {
     case 'checkpoint':
       return `${pct(a.chanceBp)} 확률로 길 무작위 빈칸에 검문 표지판 ${a.count}개: 지나가는 슬라임마다 ${pct(CHECKPOINT_HIT_BP)} 확률로 ${sec(CHECKPOINT_MS)} 멈추고 그동안 방어·민첩·속도 절반 (판당 1회, 판 전체 최대 ${CHECKPOINT_MAX}개, 보스도)`
     case 'chill':
-      return `${pct(a.chanceBp)} 확률로 때린 슬라임 이동 속도 −${pct(a.slowBp)}, ${sec(CHILL_MS)} 동안 (여러 번이면 센 쪽 하나, 늪과도 센 쪽 하나)${tail}`
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임 이동 속도 −${pct(a.slowBp)}, ${sec(CHILL_MS)} 동안 (여러 번이면 센 쪽 하나, 늪과도 센 쪽 하나). 슬라임의 얼림에 안 걸림${tail}`
     case 'ghost':
       return `출전 인원에 세지 않아요 (한 명 더 출전, 깍두기가 여럿이면 한 명만). 다른 효과 없음`
   }

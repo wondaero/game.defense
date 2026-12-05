@@ -546,7 +546,8 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
       case 'freeze': {
         const mc = map.path[pathIndexAt(map, m.dist)]!
         const immune = msToTicks(cfg, FREEZE_IMMUNE_MS)
-        const targets = sim.units.filter((x) => sim.tick >= x.frozenUntil + immune && inRange(mc, x.cell, 1, 'square'))
+        // 스노우맨(chill) 병사는 얼림에 안 걸림 — 자기만 (2026-12-05 사용자)
+        const targets = sim.units.filter((x) => sim.tick >= x.frozenUntil + immune && inRange(mc, x.cell, 1, 'square') && x.inst.ability?.kind !== 'chill')
         if (!targets.length) fired = false
         const until = sim.tick + msToTicks(cfg, d.durationMs)
         // 연대책임 (2026-12-01 사용자): 발동하면 3×3 안 병사 모두 얼음 (저항은 발동 때 한 번만)

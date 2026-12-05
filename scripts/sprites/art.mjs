@@ -388,7 +388,7 @@ const TOOLS = {
   danger: { name: '위험 표지판 — 위험지역', draw: (T) => handle(T('#a36a40'), 'M0,7 L5,-17') + path('M6,-37 L21,-14 H-9 Z', T('#ffdb35'), { 'stroke-linejoin': 'round' }) + path('M6,-30 V-22', 'none', { 'stroke-width': 2.8 }) + circ(6,-18,1.6,OUT, { 'stroke-width': 0 }) },
   mark: { name: '과녁 깃발 — 표적', draw: (T) => handle(T('#9d6236'), 'M0,7 L6,-17') + circ(8,-25,11,T('#fff8ef')) + circ(8,-25,8,T('#e83133'), { 'stroke-width': 0 }) + circ(8,-25,5,T('#fff8ef'), { 'stroke-width': 0 }) + circ(8,-25,2.6,T('#e83133'), { 'stroke-width': 0 }) },
   // 2026-12-05 spec 26: 미니 눈사람 — 감속 (사용자: 손에 미니 눈사람)
-  chill: { name: '미니 눈사람 — 감속', fixed: true, draw: (T) =>
+  chill: { name: '미니 눈사람 — 스노우맨', fixed: true, draw: (T) =>
     ell(7,-8,10,9,T('#fbfdff')) +
     path('M1,-4 Q13,-3 15,-11 Q17,-3 11,-1 Q5,1 1,-4 Z', T('#aedbf2'), { 'stroke-width': 0 }) +
     ell(7,-22,8,8,T('#fbfdff')) +
