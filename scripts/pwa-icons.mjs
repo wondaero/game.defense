@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Resvg } from '@resvg/resvg-js'
-import { spriteBook, FRAME } from './sprites/sheet.mjs'
+import { spriteBook, FRAME, rainbowBalloonThrow } from './sprites/sheet.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'apps', 'web', 'public', 'icons')
@@ -15,7 +15,7 @@ mkdirSync(out, { recursive: true })
 const { faceSvg } = spriteBook()
 
 /** 시트의 첫 프레임만 (x, y) 에 size 크기로 */
-const frame = (id, x, y, size) => faceSvg(id).replace(/^<svg[^>]*>/, `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 ${FRAME} ${FRAME}" overflow="hidden">`)
+const frame = (id, x, y, size, motion, index) => faceSvg(id, motion, index).replace(/^<svg[^>]*>/, `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 ${FRAME} ${FRAME}" overflow="hidden">`)
 
 /**
  * pad = 그림 둘레 안전 여백 비율 (maskable 은 둥글게·동그랗게 잘려도 그림이 안 잘리게 크게)
@@ -33,8 +33,17 @@ function icon(px, { pad = 0.08, round = false } = {}) {
     <rect width="${S}" height="${S}" fill="#faf0d8"/>
     <path d="M0 329 Q112 276 223 327 Q359 370 512 307 V512 H0 Z" fill="#a9d863"/>
     <ellipse cx="${S / 2}" cy="${o + inner * 0.775}" rx="${inner * 0.40}" ry="${inner * 0.045}" fill="#78a34e" opacity="0.58"/>
-    ${frame('mon_normal', o + inner * 0.32, o + inner * 0.095, inner * 0.79)}
-    ${frame('unit_t6', o - inner * 0.24, o - inner * 0.065, inner * 1.15)}
+    ${frame('mon_boss', o + inner * 0.30, o + inner * 0.10, inner * 0.87, 'hit', 1)}
+    <g transform="translate(${o + inner * 0.58} ${o + inner * 0.56}) scale(${inner / 470})">
+      <path d="M-19 3Q-3-3-12-20Q1-16 4-6Q9-21 17-19Q15-9 20-2Q36 0 25 8Q16 13 7 9Q6 23-3 17Q-10 14-8 9Q-21 14-19 3Z" fill="#bdefff" stroke="#3d799c" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cx="24" cy="-17" rx="4" ry="6" fill="#d9f6ff" stroke="#3d799c" stroke-width="2" transform="rotate(33 24 -17)"/>
+    </g>
+    <g transform="translate(${2 * (o + inner * 0.235)} 0) scale(-1 1)">
+      ${frame('unit_t6', o - inner * 0.23, o + inner * 0.13, inner * 0.93, rainbowBalloonThrow.motion, rainbowBalloonThrow.releaseFrame)}
+    </g>
+    <path d="M0-12 Q9-14 13-6 Q18 5 7 11 Q-4 16-10 7 Q-16-2-7-8 L-8-14 L-2-16Z" fill="#65c5f3" stroke="#30445c" stroke-width="2.5"
+      transform="translate(${o + inner * 0.43} ${o + inner * 0.47}) scale(${inner / 445})"/>
+
   </g>
 </svg>`
 }
