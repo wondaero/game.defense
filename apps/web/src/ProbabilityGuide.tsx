@@ -7,6 +7,7 @@ import {
   MERGE_COST,
   GIFT_STAGE,
   RAINBOW_MIN_SCORE,
+  RAINBOW_SUPREME_BP,
   MERGE_LUCK_HIGH_BP,
   MERGE_LUCK_TOP_BP,
   REPLAY_GOLD_DIV,
@@ -95,7 +96,10 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         {/* 무지개 티켓 (2026-12-04 사용자) */}
         <h4 className="prob-sub">무지개 티켓</h4>
         <ul className="guide-list">
-          <li>능력치 점수 {RAINBOW_MIN_SCORE}점 이상(무지개)이 나올 때까지 다시 뽑아요 — 무지개 안에서는 모두 같은 확률</li>
+          <li>
+            {pct(RAINBOW_SUPREME_BP)} 확률로 <b>사령관</b>이 바로 나와요 (능력치 5개 모두 최고 · 특수능력은 사령관 만들기와 같음)
+          </li>
+          <li>그 밖에는 능력치 점수 {RAINBOW_MIN_SCORE}점 이상(무지개)이 나올 때까지 다시 뽑아요 — 무지개 안에서는 모두 같은 확률</li>
           <li>특수능력이 붙을 확률은 보통 뽑기와 같아요: {pct(cfg.abilityChanceBp)}</li>
           <li>
             무지개 중 <b>모범병사</b>: 약 {Math.round((tierOdds.find((t) => t.min === RAINBOW_MIN_SCORE)?.bp ?? 0) / 10_000 / commanderOdds).toLocaleString()}명 중 1명

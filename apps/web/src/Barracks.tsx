@@ -719,7 +719,7 @@ function BarracksPopup(props: {
     }
     case 'drawn':
       return (
-        <Modal title={pp.rainbow ? '무지개 병사가 왔어요!' : '새 병사가 왔어요!'} onClose={onClose}>
+        <Modal title={pp.unit.rank === 'supreme' ? '사령관이 왔어요!' : pp.rainbow ? '무지개 병사가 왔어요!' : '새 병사가 왔어요!'} onClose={onClose}>
           {/* 캐릭 자세히와 같은 모양: 등급 사다리 · 능력치 막대 · 특수능력 (2026-11-29) */}
           {pp.bonus > 0 && <DrawBonus n={pp.bonus} />}
           <div className="drawn-detail">

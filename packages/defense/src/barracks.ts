@@ -58,7 +58,11 @@ export const RAINBOW_MIN_SCORE = 88
  * 무지개 티켓 뽑기 (2026-12-04 사용자): 일반 뽑기와 똑같이 굴려서 무지개(88점 이상)가 나올 때까지 다시.
  * → 일반 뽑기의 무지개와 분포가 같음: 특수능력 30%, 능력치가 모두 최고면 자연스럽게 사령관(무지개 중 약 1%)
  */
+/** 무지개 티켓에서 사령관이 나올 확률 (만분율, 10 = 0.1% — 2026-12-05 사용자) */
+export const RAINBOW_SUPREME_BP = 10
+
 export function drawRainbowUnit(cfg: DefenseConfig, rng: Rng, id: string): UnitInstance {
+  if (rng.int(10_000) < RAINBOW_SUPREME_BP) return promoteUnit(cfg, rng, 'supreme', id)
   for (;;) {
     const u = drawUnit(cfg, rng, id)
     if (statScore(cfg, { ...u, ability: null }) >= RAINBOW_MIN_SCORE) return u

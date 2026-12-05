@@ -203,6 +203,23 @@ describe('2026-11-30 티켓 확률 탄마다 +0.1% · 무한 골드 2배', () =>
 })
 
 describe('무지개 티켓 · 40탄 선물 (2026-12-04)', () => {
+  it('무지개 뽑기: 0.1% 로 사령관 (2026-12-05)', async () => {
+    const { drawRainbowUnit, DEFAULT_CONFIG, Rng, createRngState, RAINBOW_SUPREME_BP } = await import('../src/index.ts')
+    const rng = new Rng(createRngState('rb-supreme'))
+    const N = 20_000
+    let supreme = 0
+    for (let i = 0; i < N; i++) {
+      const u = drawRainbowUnit(DEFAULT_CONFIG, rng, `s${i}`)
+      if (u.rank === 'supreme') {
+        supreme++
+        expect(u.atk).toBe(DEFAULT_CONFIG.atk.max)
+        expect(u.attackSpeed).toBe(DEFAULT_CONFIG.attackSpeed.max)
+      } else expect(u.rank).toBeUndefined()
+    }
+    const want = (N * RAINBOW_SUPREME_BP) / 10_000
+    expect(supreme).toBeGreaterThan(want * 0.4)
+    expect(supreme).toBeLessThan(want * 2)
+  })
   it('무지개 뽑기: 늘 점수 88 이상, 티켓 1장 씀, 없으면·꽉 차면 거절', async () => {
     const { applyBarracks, newAccount, DEFAULT_CONFIG, Rng, createRngState, rollRoster, statScore, RAINBOW_MIN_SCORE, rosterCap } = await import('../src/index.ts')
     const cfg = { ...DEFAULT_CONFIG }

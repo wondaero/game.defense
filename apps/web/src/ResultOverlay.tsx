@@ -4,26 +4,9 @@ import { stageName } from './format.ts'
 
 /**
  * 탄이 끝났을 때 판 위에 크게 띄우는 결과 (2026-11-27)
- * - 성공: "클리어!" 띠가 떨어지고 → 별이 하나씩 튀어나오고 → 위에서 색종이
+ * - 성공: "클리어!" 띠가 떨어지고 → 별이 하나씩 튀어나오고 → 카드 뒤에서 금빛 빛줄기가 퍼짐 (2026-12-05: 색종이 24조각 → 빛 한 장, 성능)
  * - 실패: 판이 회색으로 어두워지고 "실패…"
  */
-const CONFETTI_COLORS = ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#2979ff', '#d500f9', '#ffffff']
-
-/** 색종이 조각 위치·색은 매번 같게 (화면이 다시 그려져도 안 튀게) */
-// 2026-11-30 가볍게 (사용자): 46 → 24개, 한 번만 떨어짐
-const confetti = Array.from({ length: 24 }, (_, i) => {
-  const r = (k: number) => (((i + 1) * 9301 + k * 49297) % 233280) / 233280
-  return {
-    left: r(1) * 100,
-    delay: r(2) * 1.4,
-    dur: 2.2 + r(3) * 1.6,
-    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length]!,
-    w: 6 + r(4) * 6,
-    rot: r(5) * 360,
-    drift: (r(6) - 0.5) * 80,
-  }
-})
-
 export function ResultOverlay(props: {
   cleared: boolean
   stars: number
@@ -43,27 +26,8 @@ export function ResultOverlay(props: {
   const { cleared, stars, stage, detail } = props
   return (
     <div className={`result-overlay ${cleared ? 'win' : 'lose'}`}>
-      {cleared && !isLite() && (
-        <div className="confetti" aria-hidden>
-          {confetti.map((c, i) => (
-            <i
-              key={i}
-              style={
-                {
-                  left: `${c.left}%`,
-                  width: c.w,
-                  height: c.w * 0.45,
-                  background: c.color,
-                  animationDelay: `${0.5 + c.delay}s`,
-                  animationDuration: `${c.dur}s`,
-                  '--rot': `${c.rot}deg`,
-                  '--drift': `${c.drift}px`,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-        </div>
-      )}
+      {/* 빛 퍼짐 (2026-12-05 사용자 A안): 움직이는 층 하나(transform·opacity 만), 1.2초 뒤 끝. 예전 색종이 24조각은 깬 뒤 4초 동안 화면 합성이 무거웠음 */}
+      {cleared && !isLite() && <div className="ro-burst" aria-hidden />}
       <div className="result-card">
         <div className="result-banner">{cleared ? `${stageName(stage)} 클리어!` : '실패…'}</div>
         {cleared ? (
