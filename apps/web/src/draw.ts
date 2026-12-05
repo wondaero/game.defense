@@ -1,7 +1,7 @@
 import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, usesBalloonThrow, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
-import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, deployCount, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -727,6 +727,37 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     ctx.globalAlpha = 1
   }
 
+  if (!d.sim && selected) {
+    // 배치 안내는 캐시된 바닥 위에 현재 선택으로만 그린다.
+    const canUseEmpty = selectedCell || deployCount(d.roster, [...Object.keys(d.placements), selected.id]) <= cfg.maxDeploy
+    const occupied = new Set(onBoard.map(({ x, y }) => y * map.width + x))
+    const inset = 6
+    const edge = CELL_PX - inset * 2
+    if (canUseEmpty) {
+      ctx.beginPath()
+      map.tiles.forEach((row, y) => row.forEach((tile, x) => {
+        if (tile === 'slot' && !occupied.has(y * map.width + x)) {
+          ctx.roundRect(x * CELL_PX + inset, y * CELL_PX + inset, edge, edge, 8)
+        }
+      }))
+      ctx.fillStyle = 'rgba(143,224,186,0.24)'
+      ctx.strokeStyle = '#75b89a'
+      ctx.lineWidth = 1.5
+      ctx.fill()
+      ctx.stroke()
+    }
+    if (selectedCell) {
+      ctx.beginPath()
+      ctx.roundRect(selectedCell.x * CELL_PX + inset, selectedCell.y * CELL_PX + inset, edge, edge, 8)
+      ctx.fillStyle = 'rgba(143,224,186,0.38)'
+      ctx.strokeStyle = '#379b72'
+      ctx.lineWidth = 3.5
+      ctx.fill()
+      ctx.stroke()
+    }
+    ctx.lineWidth = 1
+  }
+
   // 장애물: 금속 가시판 · 감속턱
   for (const o of d.sim?.obstacles ?? []) {
     const c = map.path[o.index]!
@@ -1025,7 +1056,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.stroke()
       ctx.lineWidth = 1
     }
-    if (u.id === d.selectedId) {
+    if (d.sim && u.id === d.selectedId) {
       ctx.fillStyle = 'rgba(255,245,157,0.35)'
       ctx.strokeStyle = '#fff59d'
       ctx.lineWidth = 3

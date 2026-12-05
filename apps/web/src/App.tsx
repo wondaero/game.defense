@@ -1790,6 +1790,11 @@ export function App() {
               hoverRef.current = null
             }}
           />
+          {screen === 'prepare' && selectedId && (
+            <p className="prep-selection-hint" role="status">
+              {placements[selectedId] ? '옮길 칸을 눌러 주세요' : '배치할 칸을 눌러 주세요'}
+            </p>
+          )}
           {screen === 'play' && (
             <div className="controls">
               {/* 일시정지 = 일시정지 창 (계속하기 · 스테이지로). 기기 뒤로 가기·Esc 도 같은 창 (2026-11-28) */}
