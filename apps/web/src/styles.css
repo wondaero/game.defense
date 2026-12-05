@@ -1682,35 +1682,15 @@ img, svg, canvas { -webkit-user-drag: none; }
 .title-logo {
   --photo-edge: clamp(8px, 3vw, 11px);
   --photo-bottom: calc(2 * var(--photo-edge) + 2px);
-  position: relative;
-  isolation: isolate;
   box-sizing: content-box;
   width: min(76.5%, 465px, calc((max(100dvh, 400px) - 184px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 768 / 1377));
   margin: 0;
   padding: var(--photo-edge) var(--photo-edge) var(--photo-bottom);
   line-height: 0;
-  transform: rotate(-3deg);
-  filter: drop-shadow(2px 5px 3px #40571c47);
-}
-.title-logo::before, .title-logo::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-}
-.title-logo::before {
-  inset: 0;
-  z-index: -1;
   border-radius: 4px;
   background: #fffdf8;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--photo-bottom)), calc(100% - var(--photo-bottom)) 100%, 0 100%);
-}
-.title-logo::after {
-  right: 0;
-  bottom: 0;
-  width: var(--photo-bottom);
-  height: var(--photo-bottom);
-  background: linear-gradient(132deg, #d7d2c4, #fffef9 65%, #e9e5d8);
-  clip-path: polygon(0 100%, 30% 79%, 47% 57%, 54% 34%, 72% 32%, 89% 16%, 100% 0, 95% 26%, 80% 53%, 57% 74%, 29% 90%);
+  transform: rotate(-3deg);
+  filter: drop-shadow(2px 5px 3px #40571c47);
 }
 .title-logo img { display: block; width: 100%; height: auto; }
 .title-buttons {
