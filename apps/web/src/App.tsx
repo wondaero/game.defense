@@ -1,4 +1,4 @@
-import { unitThrow } from '../../../scripts/sprites/sheet.mjs'
+import { rainbowBalloonThrow, unitThrow } from '../../../scripts/sprites/sheet.mjs'
 import { showAlert, showConfirm } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
@@ -54,7 +54,7 @@ import {
   type UnitInstance,
   type WaveSim,
 } from '@def/defense'
-import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterScreenPos, monsterSprite, unitStrikeOrigin, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
+import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterScreenPos, monsterSprite, facesRightAtAttack, unitStrikeOrigin, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
@@ -204,6 +204,9 @@ export function App() {
   /** 판 위 마우스 칸 (2026-11-30 성능: 상태였을 땐 칸을 옮길 때마다 App 전체 + 목록 100줄을 다시 그림 → ref, 그리기 루프만 읽음) */
   const hoverRef = useRef<Cell | null>(null)
   const [speed, setSpeed] = useState(1)
+  useEffect(() => {
+    if (!devOn && speed < 1) setSpeed(1)
+  }, [devOn, speed])
   const [paused, setPaused] = useState(false)
   /** 진행 중 뒤로 가기를 눌렀을 때 묻는 창 (wasPaused = 창을 띄우기 전 일시정지였나) */
   const [askLeave, setAskLeave] = useState<{ wasPaused: boolean } | null>(null)
@@ -475,7 +478,6 @@ export function App() {
         leakedRef.current = shown.leaked
         setLeaked(shown.leaked)
       }
-      fxRef.current = fxRef.current.filter((f) => now - f.born < f.life)
       // 배치 화면은 움직임을 멈추고, 바뀐 게 있을 때만 다시 그림 (2026-11-30 사용자: 자원 1번).
       // 바뀌는 것 = 배치 · 고른 병사 · 마우스 칸 · 탄 · 화면 폭 · 그림 준비 상태. 혹시 몰라 1초마다 한 번은 그림
       if (L.screen === 'prepare') {
@@ -532,6 +534,9 @@ export function App() {
       // 배치 화면은 시계를 0 에 고정 → 블랙홀·숨쉬기·깃발 등이 멈춘 모습
       const still = L.screen === 'prepare'
       anim.clock = s ? (s.tick - 1 + (s.done ? 1 : Math.min(1, accRef.current / tickMs))) * tickMs + clockOffRef.current : still ? 0 : now
+      // 결과가 열린 뒤에는 남은 투척 효과가 끝날 때까지만 시계를 더 흘린다.
+      if (s?.done && resultSince) anim.clock += realNow - resultSince
+      fxRef.current = fxRef.current.filter((f) => (f.gameTime ? anim.clock : now) - f.born < f.life)
       anim.corpses = anim.corpses.filter((c) => anim.clock - c.at < motionDuration(c.sprite, 'die') + 100)
       draw(ctx, {
         anim,
@@ -616,7 +621,6 @@ export function App() {
       return u ? { x: (u.cell.x + 0.5) * CELL_PX, y: (u.cell.y + 0.5) * CELL_PX } : null
     }
     /** 소품 던지기: 손을 떠나는 시각 · 날아가는 시간 (평타 효과와 관통 레이저가 같이 씀) */
-    const throwFireAt = now + unitThrow.atMs / (finaleRef.current ? 1 : live.current.speed)
     const throwTravel = (hand: { x: number; y: number }, to: { x: number; y: number }) => Math.min(270, Math.max(155, (Math.hypot(to.x - hand.x, to.y - hand.y) || 1) * 1.4))
     for (const ev of sim.events) {
       // 효과음 (2026-11-28): 맞을 때만(때리는 순간·빗나감은 소리 없음) + 처치·특수능력·통과
@@ -675,8 +679,9 @@ export function App() {
             const from = { x: impact.x - ux * tb, y: impact.y - uy * tb }
             const center = impact
             // 레이저는 던진 소품이 표적에 닿는 순간 표적 양쪽으로 퍼진다.
-            const hand = unitStrikeOrigin(p, su.inst, sim, true)
-            fxRef.current.push({ kind: 'beam', born: throwFireAt + throwTravel(hand, impact), life: 460, from, to, center, lockMonsterId: ev.monsterId })
+            const facesRight = facesRightAtAttack(p.x, impact.x, anim.unitAttackAt.get(ev.unitId)?.facesRight)
+            const hand = unitStrikeOrigin(p, su.inst, sim, true, facesRight)
+            fxRef.current.push({ kind: 'beam', gameTime: true, born: at + unitThrow.atMs + throwTravel(hand, impact) * (finaleRef.current ? 1 : Math.max(1, live.current.speed)), life: 460, from, to, center, lockMonsterId: ev.monsterId })
           }
         }
         if (ev.kind === 'splash') {
@@ -734,30 +739,33 @@ export function App() {
         const color = crit ? '#ff5252' : look.color
         const size = crit ? 1.6 : 1
         const water = !u.inst.ability
-        anim.unitAttackAt.set(ev.unitId, { at, motion: 'throw' })
-        const fireAt = throwFireAt
-        const hand = unitStrikeOrigin(from, u.inst, sim, true)
-        const travel = throwTravel(hand, to)
+        const bakedBalloon = water && look.body === 'unit_t6'
+        const facesRight = bakedBalloon ? to.x > from.x : facesRightAtAttack(from.x, to.x, anim.unitAttackAt.get(ev.unitId)?.facesRight)
+        anim.unitAttackAt.set(ev.unitId, { at, motion: bakedBalloon ? rainbowBalloonThrow.motion : 'throw', facesRight })
+        const releaseMs = bakedBalloon ? rainbowBalloonThrow.releaseFrame * 1000 / rainbowBalloonThrow.fps : unitThrow.atMs
+        const fireAt = at + releaseMs
+        const hand = unitStrikeOrigin(from, u.inst, sim, true, facesRight)
+        const travel = throwTravel(hand, to) * (finaleRef.current ? 1 : Math.max(1, live.current.speed))
         const d = Math.hypot(to.x - hand.x, to.y - hand.y) || 1
         // 빗나가면 슬라임을 지나 바닥에 떨어진다.
         const end = ev.type === 'miss' ? { x: to.x + ((to.x - hand.x) / d) * 26, y: to.y + ((to.y - hand.y) / d) * 26 } : to
-        fxRef.current.push({ kind: 'throw', born: fireAt, life: travel, from: hand, to: end, targetMonsterId, tool: look.tool, size: hand.size })
+        fxRef.current.push({ kind: 'throw', gameTime: true, born: fireAt, life: travel, from: hand, to: end, targetMonsterId, tool: look.tool, size: hand.size })
         if (water) {
           const rainbow = ['unit_t6', 'unit_cmd', 'unit_sup'].includes(look.body)
           const color = look.body === 'unit_leg' ? '#eef6ff' : look.color
-          fxRef.current.push({ kind: 'water', born: fireAt + travel, life: 260, to: end, targetMonsterId, color, rainbow, size: ev.type === 'miss' ? 0.72 : 1 })
+          fxRef.current.push({ kind: 'water', gameTime: true, born: fireAt + travel, life: 260, to: end, targetMonsterId, color, rainbow, size: ev.type === 'miss' ? 0.72 : 1 })
         }
         if (ev.type === 'block') {
-          fxRef.current.push({ kind: 'text', born: fireAt + travel, life: 600, to, targetMonsterId, text: '무적', color: '#ffd54f' })
+          fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: 600, to, targetMonsterId, text: '무적', color: '#ffd54f' })
           continue
         }
         if (ev.type === 'miss') {
-          fxRef.current.push({ kind: 'text', born: fireAt + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
+          fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
           continue
         }
-        if (!water) fxRef.current.push({ kind: 'burst', born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
-        fxRef.current.push({ kind: 'text', born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
-        if (crit) anim.shakeUntil = fireAt + travel + 160
+        if (!water) fxRef.current.push({ kind: 'burst', gameTime: true, born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
+        fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
+        if (crit) anim.shakeUntil = now + (releaseMs + travel) / (finaleRef.current ? 1 : live.current.speed) + 160
       } else if (ev.type === 'instakill') {
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
         fxRef.current.push({ kind: 'burst', born: now, life: 380, to, color: '#c178f8', size: 1.55 })
@@ -1782,8 +1790,8 @@ export function App() {
               <button onClick={askToLeave}>
                 <Icon name="pause" /> 일시정지
               </button>
-              <div className="speed-controls" role="group" aria-label="전투 배속">
-                {[1, 2, 4].map((s) => (
+              <div className={devOn ? "speed-controls dev-speeds" : "speed-controls"} role="group" aria-label="전투 배속">
+                {(devOn ? [0.25, 0.5, 1, 2, 4] : [1, 2, 4]).map((s) => (
                   <button key={s} className={speed === s ? 'on' : ''} aria-pressed={speed === s} onClick={() => setSpeed(s)}>
                     ×{s}
                   </button>

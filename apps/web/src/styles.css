@@ -2040,6 +2040,7 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
   background: transparent;
   box-shadow: none;
 }
+.speed-controls.dev-speeds button { font-size: 12px; white-space: nowrap; }
 .speed-controls button.on { background: #ffe899; border-color: #d4a944; }
 .play-info { display: grid; min-width: 0; gap: 8px; }
 .play-roster {

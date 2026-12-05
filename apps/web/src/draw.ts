@@ -1,4 +1,4 @@
-import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
+import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
@@ -29,13 +29,20 @@ function unitDrawSize(unit: UnitInstance, levelScale: number) {
   return CELL_PX * UNIT_SCALE * levelScale * (unit.rank === 'legend' ? 1.2 : 1)
 }
 
-export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim, throwing = false) {
+/** 정면에서 거의 위아래에 있는 표적은 직전 방향으로 던진다. */
+export function facesRightAtAttack(centerX: number, targetX: number, wasFacingRight = false) {
+  const dx = targetX - centerX
+  return Math.abs(dx) <= CELL_PX * 0.16 ? wasFacingRight : dx > 0
+}
+
+export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim, throwing = false, facesRight = false) {
   const size = unitDrawSize(unit, unitLevelScale(sim))
-  const reference = throwing && usesRainbowReference(unitLook(sim.cfg, unit).body)
-  const pose = reference
-    ? { x: (referenceUnitTool.release.x - 48) / 96, y: (referenceUnitTool.release.y - 88) / 96 }
+  const body = unitLook(sim.cfg, unit).body
+  const hand = !unit.ability && body === 'unit_t6' ? rainbowBalloonThrow.hand : referenceUnitTool.release
+  const pose = throwing && usesRainbowReference(body)
+    ? { x: (hand.x - 48) / 96, y: (hand.y - 88) / 96 }
     : throwing ? unitThrow : unitStrike
-  return { x: center.x + pose.x * size, y: center.y + UNIT_FOOT_OFFSET + pose.y * size, size }
+  return { x: center.x + pose.x * size * (facesRight ? -1 : 1), y: center.y + UNIT_FOOT_OFFSET + pose.y * size, size }
 }
 
 
@@ -91,6 +98,8 @@ export interface Fx {
   size?: number
   /** 베기 방향 (라디안) */
   angle?: number
+  /** 투척과 착탄은 일시정지·배속을 따르는 게임 시계로 잰다. */
+  gameTime?: boolean
   born: number
   life: number
   from?: { x: number; y: number }
@@ -135,7 +144,7 @@ export interface DrawInput {
 /** 화면용 애니메이션 상태 (게임 계산과 무관). clock = 게임 시간(밀리초) → 일시정지·배속 따라감 */
 export interface AnimState {
   clock: number
-  unitAttackAt: Map<string, { at: number; motion: 'attack' | 'throw' }>
+  unitAttackAt: Map<string, { at: number; motion: 'attack' | 'throw' | 'balloonThrow'; facesRight: boolean }>
   monsterHitAt: Map<number, number>
   /** 몬스터가 마지막으로 왼쪽을 보고 있었나 (위아래로 갈 땐 그대로) */
   monsterFlip: Map<number, boolean>
@@ -1027,7 +1036,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 배치 화면(판이 안 돎)은 항상 기본 모습 — 직전 판의 공격 기록이 남아 공격 자세로 멈춰 있던 것 (2026-11-30)
     const motion = !d.sim ? 'idle' : frozen ? 'frozen' : attack && atkT < motionDuration(look.body, attack.motion) ? attack.motion : 'idle'
     // 배치 화면(판이 아직 안 돎)은 모두 기본 모습(첫 프레임) — 병사마다 다른 순간에 멈춰 있지 않게 (2026-11-30)
-    const t = !d.sim ? 0 : (motion === 'attack' || motion === 'throw') ? atkT : d.anim.clock + idx * 377
+    const t = !d.sim ? 0 : (motion === 'attack' || motion === 'throw' || motion === 'balloonThrow') ? atkT : d.anim.clock + idx * 377
     idx++
     // 몸(헬멧 색 = 능력치 등급) + 손 도구(특수능력). 얼었을 땐 도구를 얼음 뒤에
     const foot = cy + UNIT_FOOT_OFFSET
@@ -1036,6 +1045,15 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     const size = unitDrawSize(u, levelScale)
     // 유리 가면과 기본 물풍선은 빙결 중에도 얼음 앞에서 보이게 한다.
     const reference = usesRainbowReference(look.body)
+    const bakedBalloon = motion === rainbowBalloonThrow.motion
+    const frame = Math.floor(t * rainbowBalloonThrow.fps / 1000)
+    const facesRight = !!attack?.facesRight && (motion === 'throw' ||
+      (bakedBalloon && frame > 0 && frame <= rainbowBalloonThrow.releaseFrame))
+    if (facesRight) {
+      ctx.save()
+      ctx.translate(2 * cx, 0)
+      ctx.scale(-1, 1)
+    }
     const toolBehindIce = frozen && !reference && !!u.ability && look.tool !== 'tool_ghost'
     if (toolBehindIce && look.tool) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size, reference)
     const bodySprite = frozen ? look.frozenBody : look.body
@@ -1044,7 +1062,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     if (ghost) ctx.globalAlpha = GHOST_BODY_ALPHA
     const drawn = drawSprite(ctx, bodySprite, motion, t, cx, foot, size)
     if (ghost) ctx.globalAlpha = 1
-    if (!toolBehindIce && look.tool && drawn) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size, reference)
+    if (!bakedBalloon && !toolBehindIce && look.tool && drawn) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size, reference)
+    if (facesRight) ctx.restore()
     if (aura && drawn && !isLite()) {
       // 둥근 빛 알갱이가 서로 다른 속도로 떠오르며 밝아졌다 옅어진다.
       const glow = glowGlyph(AURA_COLORS[aura].ring, 4, gres)
@@ -1298,7 +1317,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   for (const f of d.fx) {
     // 최적화 모드: 꾸밈 효과(팡 · 발동 고리 · 자장가 음표)는 안 그림
     if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes' || f.kind === 'orbFlash' || f.kind === 'giantPulse')) continue
-    const k = (d.now - f.born) / f.life
+    const k = ((f.gameTime ? d.anim.clock : d.now) - f.born) / f.life
     if (k < 0 || k > 1) continue
     const to = f.targetMonsterId === undefined ? f.to : (impactCenters.get(f.targetMonsterId) ?? f.to)
     ctx.globalAlpha = 1 - k

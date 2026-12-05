@@ -6,6 +6,7 @@
  * 포즈를 바꿔 가며 같은 그림 함수를 다시 부르는 방식 → 모션을 늘리기 쉬움.
  */
 
+import { rainbowBalloonFrames } from './rainbow-balloon-throw.mjs'
 import { rainbowReference } from './rainbow-reference.mjs'
 
 export const SIZE = 96
@@ -460,7 +461,7 @@ const UNIT_MOTIONS = {
 export const referenceUnitTool = {
   hold: { x: 71, y: 60, angle: 15 },
   frozen: { x: 62, y: 70, angle: 15 },
-  frames: [{ x: 48, y: 75, angle: 0 }, { x: 42, y: 74, angle: -9 }, null, null, { x: 71, y: 60, angle: 15 }],
+  frames: [{ x: 48, y: 75, angle: 0 }, { x: 28, y: 45, angle: -8 }, null, null, { x: 71, y: 60, angle: 15 }],
   release: { x: 17, y: 58 },
 }
 export const usesRainbowReference = (id) => /^unit_t[1-6]$/.test(id) || id === 'unit_sup' || id === 'unit_leg' || id === 'unit_cmd'
@@ -495,6 +496,52 @@ function recolorReferenceHelmet(figure, pose, id, channels, matte = false) {
     : `<feColorMatrix type="matrix" values="${matrix}"/>`
   return figure + `<defs><clipPath id="${mask}"><path d="${REFERENCE_HELMET[pose]}"/></clipPath><filter id="${mask}-tone" color-interpolation-filters="sRGB">${tone}</filter></defs>` +
     `<g clip-path="url(#${mask})" filter="url(#${mask}-tone)">${figure}</g>`
+}
+
+// 공격은 표적 쪽을 향한 옆모습. 오른쪽 표적은 게임에서 이 그림을 반전한다.
+function profileThrow(t, phase) {
+  const ready = phase === 'windup'
+  const release = phase === 'release'
+  const shift = ready ? 5 : release ? -2 : -4
+  const drop = phase === 'follow' ? 5 : 0
+  const skin = '#ffe0bd'
+  const helmet = t.pearl ? '#f6f3ff' : t.rainbow ? 'url(#profile-rainbow)' : t.id === 'unit_t2' ? '#fff44d' : t.helmet
+  const frontBoot = ready ? 'M32,72 L42,78 L38,85 Q35,87 27,81 Q24,78 32,72Z' : 'M26,78 H41 L39,87 H21 Q19,82 26,78Z'
+  const rearBoot = ready ? 'M52,78 H65 L70,87 H49 Q47,83 52,78Z' : 'M63,76 L73,73 L79,83 Q78,88 65,87Z'
+  let s = ''
+  if (t.rainbow) {
+    s += '<defs><linearGradient id="profile-rainbow"><stop stop-color="#ff5161"/><stop offset=".21" stop-color="#ffdc37"/><stop offset=".42" stop-color="#68d455"/><stop offset=".64" stop-color="#46bfff"/><stop offset="1" stop-color="#a445df"/></linearGradient></defs>'
+  }
+  if (t.cape) s += path('M57,53 Q71,58 77,81 Q68,87 51,81 L48,60Z', t.pearl ? '#fff6e7' : '#b92d3d', { stroke: t.pearl ? '#d5a83c' : OUT })
+  s += path(ready ? 'M47,66 L39,77 L30,74 L39,63Z' : 'M43,65 L36,81 L28,81 L33,67Z', skin)
+  s += path(ready ? 'M52,66 L63,79 H52 L45,70Z' : 'M51,65 L73,76 L66,82 L53,76Z', skin)
+  s += path(frontBoot, '#694536') + path(rearBoot, '#694536')
+  s += g(`translate(${shift} ${drop})`,
+    path('M44,47 Q53,46 60,56 L61,68 Q53,76 35,68 L37,55Z', '#fff1d1') +
+    path('M35,64 Q47,69 60,64 L61,68 Q48,74 35,68Z', '#795341', { 'stroke-width': 1.6 }) +
+    path('M46,65 H52 V70 H46Z', '#e5b64a', { 'stroke-width': 1.4 }) +
+    circ(62, 60, 5, skin) +
+    path('M29,31 Q44,20 64,31 Q68,45 55,52 Q42,57 32,48 L28,43 Q23,41 27,37Z', skin) +
+    ell(61, 42, 4.7, 5.2, skin) +
+    (t.shades
+      ? path('M28,35 H48 Q46,45 38,44 Q30,44 28,35Z', '#26202c', { stroke: t.shades === 'gold' ? '#eac45a' : OUT })
+      : ell(34, 38, 2.3, 3.5, OUT, { 'stroke-width': 0 })) +
+    path('M30,45 Q34,50 39,45', 'none', { 'stroke-width': 1.9 }) +
+    path('M25,35 Q26,13 47,12 Q67,12 71,39 Q48,38 25,35Z', helmet) +
+    path('M25,31 Q47,31 70,36 L71,40 Q44,36 22,36Z', t.rainbow ? 'url(#profile-rainbow)' : mix(t.helmet, '#302632', .18)) +
+    circ(32, 28, 4.3, t.rainbow ? '#54cef4' : 'none', { 'stroke-width': 1.8 }) +
+    path('M34,21 Q39,16 47,16', 'none', { stroke: '#fff', 'stroke-width': 2.2, opacity: .68 }),
+  )
+  const [hx, hy] = ready ? [28, 45] : release ? [17, 58] : [24, 69]
+  const shoulderX = 39 + shift
+  const shoulderY = 54 + drop
+  const arm = ready ? `M${shoulderX},${shoulderY} Q31,61 ${hx},${hy}` : `M${shoulderX},${shoulderY} L${hx},${hy}`
+  s += path(arm, 'none', { stroke: OUT, 'stroke-width': 10 }) + path(arm, 'none', { stroke: skin, 'stroke-width': 6.5 })
+  s += ready ? circ(hx, hy, 4.1, skin, { 'stroke-width': 1.6 })
+    : path(`M${hx + 3},${hy - 2} q-5,-4 -6,-2 l1,2 q-5,-2 -5,0 l3,2 q-3,0 -3,2 l4,0 q2,4 6,1 Z`, skin, { 'stroke-width': 1.6 })
+  if (t.epaulettes) s += ell(shoulderX, shoulderY, 5.8, 2.8, '#ffca49', { 'stroke-width': 1.5 })
+  if (t.pearl) s += twinkle(73, 15, 3.5) + twinkle(22, 20, 2.5)
+  return s
 }
 
 function basicReference(tier, p) {
@@ -537,11 +584,27 @@ const REFERENCE_MOTIONS = {
     ...UNIT_MOTIONS.throw,
     frames: [
       { reference: 'gather' },
-      { reference: 'gather', lean: 3 },
-      { reference: 'release' },
-      { reference: 'release', lean: 4 },
+      { profile: 'windup' },
+      { profile: 'release' },
+      { profile: 'follow' },
       { reference: 'idle' },
     ],
+  },
+}
+
+export const rainbowBalloonThrow = {
+  motion: 'balloonThrow',
+  fps: UNIT_MOTIONS.throw.fps,
+  releaseFrame: 3,
+  hand: { x: 27, y: 55 },
+}
+
+const RAINBOW_BALLOON_MOTIONS = {
+  ...REFERENCE_MOTIONS,
+  [rainbowBalloonThrow.motion]: {
+    fps: rainbowBalloonThrow.fps,
+    loop: false,
+    frames: rainbowBalloonFrames.map((balloonFrame) => ({ balloonFrame })),
   },
 }
 
@@ -976,11 +1039,14 @@ export function entities() {
     const reference = rainbowReference[t.id]
     list.push({
       id: t.id, name: t.name, kind: 'unit',
-      motions: usesRainbowReference(t.id) ? REFERENCE_MOTIONS : UNIT_MOTIONS,
-      draw: t.id === 'unit_leg' ? (p) => rankedReference(p, true)
-        : t.id === 'unit_sup' ? rankedReference
-          : reference ? (p) => posed(p, reference[p.reference])
-            : (p) => basicReference(t, p),
+      motions: t.id === 'unit_t6' ? RAINBOW_BALLOON_MOTIONS : REFERENCE_MOTIONS,
+      draw: (p) => {
+        if (p.balloonFrame) return p.balloonFrame
+        if (p.profile) return profileThrow(t, p.profile)
+        if (t.id === 'unit_leg' || t.id === 'unit_sup') return rankedReference(p, t.id === 'unit_leg')
+        if (reference) return posed(p, reference[p.reference])
+        return basicReference(t, p)
+      },
     })
   }
   // 소품을 든 병사에게만 넓은 얼음이 필요하다. 별도 시트에는 빙결 한 프레임만 둔다.

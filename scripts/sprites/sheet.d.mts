@@ -53,3 +53,10 @@ export declare const referenceUnitTool: {
   frames: ({ x: number; y: number; angle: number } | null)[]
   release: { x: number; y: number }
 }
+
+export declare const rainbowBalloonThrow: {
+  motion: 'balloonThrow'
+  fps: number
+  releaseFrame: number
+  hand: { x: number; y: number }
+}
