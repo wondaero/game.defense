@@ -1,3 +1,4 @@
+import { rankBalloonFrames } from './rank-balloon-throw.mjs'
 /**
  * 스프라이트 그림 (SVG 코드로 직접 그림).
  * 프레임 한 장 = 96×96, 발밑 기준선 y=88. 몬스터는 오른쪽을 보고 그림 (왼쪽으로 갈 땐 게임에서 뒤집음).
@@ -601,19 +602,25 @@ export const rainbowBalloonThrow = {
   hand: { x: 27, y: 55 },
 }
 
-const RAINBOW_BALLOON_MOTIONS = {
+export const usesBalloonThrow = (id) => id === 'unit_t6' || Object.hasOwn(rankBalloonFrames, id)
+
+const balloonMotions = (horizontal, vertical) => ({
   ...REFERENCE_MOTIONS,
   [rainbowBalloonThrow.motion]: {
     fps: rainbowBalloonThrow.fps,
     loop: false,
-    frames: rainbowBalloonFrames.map((balloonFrame) => ({ balloonFrame })),
+    frames: horizontal.map((balloonFrame) => ({ balloonFrame })),
   },
   [rainbowBalloonThrow.verticalMotion]: {
     fps: rainbowBalloonThrow.fps,
     loop: false,
-    frames: rainbowVerticalBalloonFrames.map((balloonFrame) => ({ balloonFrame })),
+    frames: vertical.map((balloonFrame) => ({ balloonFrame })),
   },
-}
+})
+const RAINBOW_BALLOON_MOTIONS = balloonMotions(rainbowBalloonFrames, rainbowVerticalBalloonFrames)
+const RANK_BALLOON_MOTIONS = Object.fromEntries(Object.entries(rankBalloonFrames).map(
+  ([id, { horizontal, vertical }]) => [id, balloonMotions(horizontal, vertical)],
+))
 
 // 타격 프레임의 왼쪽 주먹 바깥쪽을 발밑 기준 좌표로 계산한다.
 const strikeAngle = STRIKE.lean * Math.PI / 180
@@ -1046,7 +1053,7 @@ export function entities() {
     const reference = rainbowReference[t.id]
     list.push({
       id: t.id, name: t.name, kind: 'unit',
-      motions: t.id === 'unit_t6' ? RAINBOW_BALLOON_MOTIONS : REFERENCE_MOTIONS,
+      motions: t.id === 'unit_t6' ? RAINBOW_BALLOON_MOTIONS : RANK_BALLOON_MOTIONS[t.id] ?? REFERENCE_MOTIONS,
       draw: (p) => {
         if (p.balloonFrame) return p.balloonFrame
         if (p.profile) return profileThrow(t, p.profile)

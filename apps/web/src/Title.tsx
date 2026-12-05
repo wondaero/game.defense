@@ -1,4 +1,4 @@
-import { referenceUnitTool, unitThrowTool } from '../../../scripts/sprites/sheet.mjs'
+import { rainbowBalloonThrow, referenceUnitTool, unitThrowTool } from '../../../scripts/sprites/sheet.mjs'
 import { useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
 import { Icon } from './Icon.tsx'
@@ -7,7 +7,7 @@ import { faceUrl } from './sprites.ts'
 const TITLE_SPRITES = [
   { body: 'unit_t3', tool: 'tool_water_unit_t3', position: 'soldier-back' },
   { body: 'unit_t4', tool: 'tool_water_unit_t4', position: 'soldier-side' },
-  { body: 'unit_t6', motion: 'throw', frame: 2, position: 'soldier-lead' },
+  { body: 'unit_t6', motion: rainbowBalloonThrow.motion, frame: rainbowBalloonThrow.releaseFrame, position: 'soldier-lead' },
   { body: 'mon_spd', position: 'slime-speed' },
   { body: 'mon_armor', position: 'slime-armor' },
   { body: 'mon_boss', motion: 'hit', frame: 1, position: 'slime-boss' },

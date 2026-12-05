@@ -1,4 +1,4 @@
-import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
+import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, usesBalloonThrow, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
 import { baseStats, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
@@ -40,7 +40,7 @@ export type VerticalThrow = 'up' | 'down'
 export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim, throwing = false, facesRight = false, verticalThrow?: VerticalThrow) {
   const size = unitDrawSize(unit, unitLevelScale(sim))
   const body = unitLook(sim.cfg, unit).body
-  const hand = !unit.ability && body === 'unit_t6'
+  const hand = !unit.ability && usesBalloonThrow(body)
     ? verticalThrow ? rainbowBalloonThrow.verticalHand[verticalThrow] : rainbowBalloonThrow.hand
     : referenceUnitTool.release
   const pose = throwing && usesRainbowReference(body)

@@ -471,6 +471,14 @@ export function spriteCacheStats(): { sheets: number; tinted: number; mb: number
 export function spriteList(): { id: string; name: string; cols: number; url: string | null; motions: string[] }[] {
   return book.ids.map((id) => {
     const e = meta.entities[id]!
-    return { id, name: e.name, cols: e.cols, url: sheetUrl(id), motions: Object.entries(e.motions).map(([n, m]) => `${n} ${m.frames}프레임`) }
+    const motionNames: Record<string, string> = {
+      throw: e.motions.balloonThrow ? '특수능력 소품 투척' : '투척',
+      balloonThrow: '기본 물풍선 좌우',
+      balloonThrowVertical: '기본 물풍선 위아래 핵심 컷',
+    }
+    return {
+      id, name: e.name, cols: e.cols, url: sheetUrl(id),
+      motions: Object.entries(e.motions).map(([name, motion]) => `${motionNames[name] ?? name} ${motion.frames}프레임`),
+    }
   })
 }
