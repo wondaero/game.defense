@@ -1188,15 +1188,28 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.lineWidth = 1
       }
       if (d.sim.tick < m.chillUntil) {
-        // 감속 (spec 26): 발밑 하늘색 고리
-        ctx.fillStyle = 'rgba(79,195,247,0.22)'
-        ctx.strokeStyle = 'rgba(129,212,250,0.9)'
-        ctx.lineWidth = 1.6
+        // 감속 중에는 이동 방향 뒤쪽 발밑에 작은 서리 조각을 남긴다.
+        const back = flip ? 1 : -1
+        const x = p.x + back * size * 0.36
+        const y = foot + 2
+        const chip = Math.max(2, size * 0.075)
         ctx.beginPath()
-        ctx.ellipse(p.x, foot + 1, size * 0.44, size * 0.12, 0, 0, Math.PI * 2)
+        ctx.moveTo(x, y - chip)
+        ctx.lineTo(x + chip, y)
+        ctx.lineTo(x, y + chip)
+        ctx.lineTo(x - chip, y)
+        ctx.closePath()
+        const trailX = x + back * chip * 2
+        ctx.moveTo(trailX, y - chip * 1.6)
+        ctx.lineTo(trailX + chip * 0.65, y - chip)
+        ctx.lineTo(trailX, y - chip * 0.4)
+        ctx.lineTo(trailX - chip * 0.65, y - chip)
+        ctx.closePath()
+        ctx.fillStyle = '#c9effd'
+        ctx.strokeStyle = '#437fa9'
+        ctx.lineWidth = 1
         ctx.fill()
         ctx.stroke()
-        ctx.lineWidth = 1
       }
       if (d.sim.tick < m.invincibleUntil) {
         // 무적: 금색 원

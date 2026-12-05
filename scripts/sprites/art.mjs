@@ -388,16 +388,21 @@ const TOOLS = {
   danger: { name: '위험 표지판 — 위험지역', draw: (T) => handle(T('#a36a40'), 'M0,7 L5,-17') + path('M6,-37 L21,-14 H-9 Z', T('#ffdb35'), { 'stroke-linejoin': 'round' }) + path('M6,-30 V-22', 'none', { 'stroke-width': 2.8 }) + circ(6,-18,1.6,OUT, { 'stroke-width': 0 }) },
   mark: { name: '과녁 깃발 — 표적', draw: (T) => handle(T('#9d6236'), 'M0,7 L6,-17') + circ(8,-25,11,T('#fff8ef')) + circ(8,-25,8,T('#e83133'), { 'stroke-width': 0 }) + circ(8,-25,5,T('#fff8ef'), { 'stroke-width': 0 }) + circ(8,-25,2.6,T('#e83133'), { 'stroke-width': 0 }) },
   // 2026-12-05 spec 26: 미니 눈사람 — 감속 (사용자: 손에 미니 눈사람)
-  chill: { name: '미니 눈사람 — 감속', draw: (T) =>
-    circ(7,-13,10,T('#f7fbff')) + circ(7,-30,7.5,T('#f7fbff')) +
-    path('M0,-24 Q7,-20 14,-24 L15,-21 Q7,-17 -1,-21 Z', T('#e53935'), { 'stroke-width': 1.4 }) +
-    circ(4.5,-32,1.3,OUT, { 'stroke-width': 0 }) + circ(9.5,-32,1.3,OUT, { 'stroke-width': 0 }) +
-    path('M7,-29.5 L13,-28.5 L7,-27.5 Z', T('#ff8f1f'), { 'stroke-width': 0.8 }) +
-    circ(7,-15,1.3,OUT, { 'stroke-width': 0 }) + circ(7,-10,1.3,OUT, { 'stroke-width': 0 }) },
+  chill: { name: '미니 눈사람 — 감속', fixed: true, draw: (T) =>
+    ell(7,-8,10,9,T('#fbfdff')) +
+    path('M1,-4 Q13,-3 15,-11 Q17,-3 11,-1 Q5,1 1,-4 Z', T('#aedbf2'), { 'stroke-width': 0 }) +
+    ell(7,-22,8,8,T('#fbfdff')) +
+    path('M3,-19 Q11,-18 14,-24 Q15,-18 10,-16 Q6,-15 3,-19 Z', T('#c0e5f6'), { 'stroke-width': 0 }) +
+    path('M10,-15 L16,-14 L17,-7 L12,-8 Z', T('#ed5768'), { 'stroke-width': 1.5 }) +
+    path('M-1,-17 Q7,-13 14,-18 L15,-14 Q7,-9 -1,-13 Z', T('#ed5768'), { 'stroke-width': 1.5 }) +
+    path('M-1,-25 Q-2,-33 5,-34 Q13,-36 15,-27 Q8,-28 -1,-25 Z', T('#508abd'), { 'stroke-width': 1.8 }) +
+    circ(5,-35,2.6,T('#93d6ef'), { 'stroke-width': 1.4 }) +
+    circ(3.5,-22,1.2,T(OUT), { 'stroke-width': 0 }) + circ(10,-23,1.2,T(OUT), { 'stroke-width': 0 }) +
+    path('M7,-21 L12,-20 L7,-18 Z', T('#ffae57'), { 'stroke-width': 0.9 }) },
   pierce: { name: '레이저 총 — 관통', draw: (T) => toolRect(0,-11,7,15,2,T('#54616e')) + toolRect(-2,-20,22,12,4,T('#f1f5f8')) + toolRect(4,-16,10,4,2,T('#63d8f5')) + toolRect(20,-18,6,8,2,T('#75808b')) + circ(28,-14,3,T('#43dcf5')) },
 }
 
-// 불꽃은 손을 따라 이동하고, 손목이 돌아가도 위를 향한다.
+// fixed 소품은 손을 따라 이동하면서 손목 회전과 상관없이 위를 향한다.
 const toolLayer = (kind, p) => {
   const tool = TOOLS[kind]
   if (p.toolHidden) return ''
@@ -655,7 +660,7 @@ export const unitThrow = {
  * 던지기 모션에서 소품이 있는 자리 (2026-12-02 성능): 소품 시트에 던지기·비행 줄을 따로 그리면
  * 소품이 손 밖(왼손·발밑)까지 움직여 시트의 잘라 낸 칸이 커지고 줄도 늘어 그림 메모리가 크게 늚 →
  * 시트엔 안 그리고, 게임이 대기 첫 프레임(오른손 HOLD 자리)을 옮기고 돌려서 그림. 좌표는 프레임(96) 안, 각도는 도.
- * frames[i] = 그 프레임의 손 자리·각도 (null = 손에 없음 — 날아가는 중). fixed = 손목이 돌아도 안 도는 소품(불꽃)
+ * frames[i] = 그 프레임의 손 자리·각도 (null = 손에 없음 — 날아가는 중). fixed = 손목이 돌아도 안 도는 소품
  */
 export const unitThrowTool = {
   hold: { x: HOLD.hand[0], y: HOLD.hand[1], angle: HOLD.angle },
