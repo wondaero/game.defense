@@ -200,7 +200,7 @@ export function App() {
   /** 배치 화면 들어가기 전 그림 준비 (로딩 화면) — null 이면 다 됨 */
   const [loading, setLoading] = useState<{ done: number; total: number } | null>(null)
   const loadTokenRef = useRef(0)
-  const [result, setResult] = useState<{ cleared: boolean; text: string; stars: number; reward?: StageReward } | null>(null)
+  const [result, setResult] = useState<{ cleared: boolean; text: string; failureReason?: string; stars: number; reward?: StageReward } | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   /** 판 위 마우스 칸 (2026-11-30 성능: 상태였을 땐 칸을 옮길 때마다 App 전체 + 목록 100줄을 다시 그림 → ref, 그리기 루프만 읽음) */
   const hoverRef = useRef<Cell | null>(null)
@@ -306,6 +306,7 @@ export function App() {
    * 결정적 순간 연출 (2026-11-29): 보스 처치 · 마지막 슬라임 처치(클리어) · 3번째 통과(실패) 때
    * 그 자리로 확대 + 슬로우 (배속과 상관없이 기본 속도 기준). 화면을 누르면 바로 넘김. 결과(엔진)는 이미 정해진 뒤라 판정엔 영향 없음
    */
+  const [showFinale, setShowFinale] = useState(false)
   const finaleRef = useRef<{ start: number; endTick: number; x: number; y: number; tailFrom: number | null } | null>(null)
   /** 판을 다시 만들 재료 (엔진이 결정적 → 같은 재료·씨앗이면 같은 판). 연출 때 1초 앞으로 되감는 데 씀 */
   const replayRef = useRef<Parameters<typeof createWave> | null>(null)
@@ -429,6 +430,7 @@ export function App() {
           }
           finaleDoneTickRef.current = fin.endTick
           finaleRef.current = null
+          setShowFinale(false)
           accRef.current = 0
           if (sim.done) finishStage(sim)
         }
@@ -453,6 +455,7 @@ export function App() {
             clockOffRef.current = 0
             accRef.current = 0
             finaleRef.current = { start: realNow, endTick, ...f, tailFrom: null }
+            setShowFinale(true)
             break
           }
         }
@@ -520,14 +523,20 @@ export function App() {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0)
-      // 연출 확대: 그 자리를 중심으로 최대 FINALE_ZOOM 배 (판 좌표 + 여백 PAD)
+      // 마지막 표적과 출구가 둘 다 들어오는 범위까지 확대한다.
       if (fin && ease > 0) {
-        const z = 1 + (FINALE_ZOOM - 1) * ease
+        const exit = L.map.path.at(-1)!
         const fx = fin.x + PAD
         const fy = fin.y + PAD
-        ctx.translate(fx, fy)
+        const ex = (exit.x + 0.5) * CELL_PX + PAD
+        const ey = (exit.y + 0.5) * CELL_PX + PAD
+        const margin = CELL_PX * 1.5
+        const maxZoom = Math.max(1, Math.min(FINALE_ZOOM, W / (Math.abs(fx - ex) + margin), H / (Math.abs(fy - ey) + margin)))
+        const z = 1 + (maxZoom - 1) * ease
+        const left = Math.min(W - W / z, Math.max(0, (fx + ex - W / z) / 2))
+        const top = Math.min(H - H / z, Math.max(0, (fy + ey - H / z) / 2))
         ctx.scale(z, z)
-        ctx.translate(-fx, -fy)
+        ctx.translate(-left, -top)
       }
       const s = L.screen === 'prepare' ? null : simRef.current
       const anim = animRef.current
@@ -828,8 +837,10 @@ export function App() {
     const run = runRef.current
     runRef.current = null
     const show = (r: { cleared: boolean; stars: number; killed: number; leaked: number; ticks: number; bossLeaked: boolean; reward?: StageReward }, note = '') => {
-      const text = (r.bossLeaked ? '왕이 통과했어요 (왕은 꼭 잡아야 해요) · ' : '') + `${r.killed}마리 처치 · ${r.leaked}마리 통과 · ${(r.ticks / live.current.cfg.tickRate).toFixed(0)}초` + note
-      setResult({ cleared: r.cleared, text, stars: r.stars, reward: r.reward })
+      const failureReason = r.cleared ? undefined : r.bossLeaked ? '왕이 통과했어요' : `${r.leaked}마리가 통과했어요`
+      const leaks = r.cleared ? ` · ${r.leaked}마리 통과` : ''
+      const text = `${r.killed}마리 처치${leaks} · ${(r.ticks / live.current.cfg.tickRate).toFixed(0)}초${note}`
+      setResult({ cleared: r.cleared, text, failureReason, stars: r.stars, reward: r.reward })
       // 이기면 짧게 두 번 톡톡 (2026-11-30 사용자). 진 판은 슬라임이 들어올 때마다 이미 울려서 결과 창에선 안 울림
       if (r.cleared) {
         sfx.clear()
@@ -1004,6 +1015,7 @@ export function App() {
     animRef.current = newAnimState()
     accRef.current = 0
     finaleRef.current = null
+    setShowFinale(false)
     finaleDoneTickRef.current = -1
     clockOffRef.current = 0
     fxRef.current = []
@@ -1641,6 +1653,7 @@ export function App() {
         </h1>
         {/* 오른쪽 묶음: 시간 · 별 (별이 맨 오른쪽 → 시간 자리수가 늘어도 별은 안 움직임, 2026-11-28) */}
         <div className="ph-right">
+          {screen === 'play' && showFinale && <span className="ph-finale" role="status">명장면</span>}
           <span className="ph-time">
             {/* 시간 글자는 그리기 루프가 직접 씀 (0.1초마다 화면 전체를 다시 그리지 않게, 2026-11-29) */}
             <Icon name="timer" /> <span ref={timeRef} />
@@ -1669,6 +1682,7 @@ export function App() {
           stars={result.stars}
           stage={stageNo}
           detail={result.text}
+          failureReason={result.failureReason}
           reward={result.reward ? { ...result.reward, ticket: result.reward.ticket ? TICKET_NAMES[result.reward.ticket] : null, gift: result.reward.gift ? TICKET_NAMES[result.reward.gift] : undefined } : null}
           onNext={() => openStage(stageNo + 1)}
           onRetry={() => openStage(stageNo)}
@@ -1807,7 +1821,7 @@ export function App() {
               </button>
               <div className={devOn ? "speed-controls dev-speeds" : "speed-controls"} role="group" aria-label="전투 배속">
                 {(devOn ? [0.25, 0.5, 1, 2, 4] : [1, 2, 4]).map((s) => (
-                  <button key={s} className={speed === s ? 'on' : ''} aria-pressed={speed === s} onClick={() => setSpeed(s)}>
+                  <button key={s} className={speed === s ? 'on' : ''} aria-pressed={speed === s} disabled={showFinale} onClick={() => setSpeed(s)}>
                     ×{s}
                   </button>
                 ))}
@@ -2002,7 +2016,7 @@ type Tab = 'barracks' | 'stages' | 'shop' | 'settings' | 'dev'
 /** 결정적 순간 연출: 길이(실제 시간) · 최대 확대 · 느린 배율 (*임시*) */
 const FINALE_REPLAY_MS = 1000
 const FINALE_TAIL_MS = 900
-const FINALE_ZOOM = 2
+const FINALE_ZOOM = 1.45
 const FINALE_SLOW = 1 / 3
 /**
  * 그리기 횟수 제한 (2026-11-29, 발열·배터리):

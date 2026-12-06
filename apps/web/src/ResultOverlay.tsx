@@ -12,6 +12,7 @@ export function ResultOverlay(props: {
   stars: number
   stage: number
   detail: string
+  failureReason?: string
   /** 받은 보상 (2026-11-27): 화폐 + 처음 깬 탄이면 가끔 권 */
   reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; spoonBp?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean; gift?: string } | null
   onNext: () => void
@@ -42,11 +43,7 @@ export function ResultOverlay(props: {
             <div className="result-sub">{stars === 3 ? '완벽 방어! 한 마리도 안 놓쳤어요!' : stars === 2 ? '1마리 놓쳤어요' : '아슬아슬! 2마리 놓쳤어요'}</div>
           </>
         ) : (
-          // 2026-12-03: 280px 에서 한 줄에 안 들어가 끝이 잘리던 것 → 두 줄로 나눔 (각 줄은 한 줄 유지)
-          <>
-            <div className="result-sub">3마리가 통과했어요</div>
-            <div className="result-sub result-hint">배치를 바꿔서 다시 도전!</div>
-          </>
+          <div className="result-sub">{props.failureReason ?? '방어에 실패했어요'}</div>
         )}
         {props.reward && props.reward.gold > 0 && (
           <div className="result-reward">

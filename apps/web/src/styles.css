@@ -763,7 +763,21 @@ html, body { overscroll-behavior-y: none; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.play-head .ph-finale {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #fff0bc;
+  color: #513714;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
 .play-head .ph-stars { display: inline-flex; gap: 2px; padding-left: 7px; border-left: 1px solid rgba(255,255,255,.32); font-size: 15px; }
+@media (max-width: 320px) {
+  .app.play-view header.play-head:has(.ph-finale) { gap: 5px; padding-inline: 8px; }
+  .play-head .ph-right:has(.ph-finale) { gap: 4px; padding-inline: 4px; }
+  .play-head .ph-right:has(.ph-finale) .ph-stars { font-size: 13px; padding-left: 4px; }
+}
 .play-head .ph-stars i { font-style: normal; color: #ffca44; text-shadow: 0 1px 0 #886000; transition: color .3s, transform .3s; }
 .play-head .ph-stars i.lost { color: rgba(255,255,255,.42); text-shadow: none; animation: star-lost .45s ease-out; }
 @keyframes star-lost { 0% { transform: scale(1.5); color: #ff5252; } 100% { transform: scale(1); } }
@@ -1815,16 +1829,16 @@ html.tight-view .app.play-view header.play-head, html.tight-view .board, html.ti
 }
 .stage-map .node.cleared.g1 {
   --top: #d99565; --side: #96512e; --ink: #48291e; --shine: #f2c6a3; --rim: #b87348;
-  --star-empty: #f8d7bd; --star-ink: #784322;
+  --star-ink: #784322;
   color: var(--ink);
 }
 .stage-map .node.cleared.g2 {
   --top: #c6d3df; --side: #788fa5; --ink: #304658; --shine: #edf4fa; --rim: #8fa6b9;
-  --star-empty: #eaf2f9; --star-ink: #526d84;
+  --star-ink: #526d84;
   color: var(--ink);
 }
 .stage-map .node.cleared.g3 {
-  --star-empty: #fff0b4; --star-ink: #9d631c;
+  --star-ink: #9d631c;
   --top: #ffd253; --side: #bb771c; --ink: #50311e; --shine: #ffe698; --rim: #d28e2b;
   color: var(--ink);
 }
@@ -1844,10 +1858,10 @@ html.tight-view .app.play-view header.play-head, html.tight-view .board, html.ti
 .stage-map .node.cleared .node-stars {
   background: none; box-shadow: none; gap: 1px; padding: 0;
 }
-.stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i { color: var(--star-empty); }
+.stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i:not(.on) svg path { fill: none; }
 .stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i svg path { stroke: var(--star-ink); }
 .stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i.on { color: #f6a915; }
-.stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i.on svg path { stroke: #9d631c; }
+.stage-map .node.cleared:is(.g1, .g2, .g3) .node-stars i.on svg path { stroke: #754211; }
 
 .stage-map .snow-art {
   position: absolute; z-index: 0; width: clamp(40px, 19vw, 126px); height: auto; pointer-events: none;
@@ -1919,7 +1933,6 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 
 .grade-pick.promote-pick button em.enough { color: #2e7d32; }
 /* 실패 결과 창 두 번째 줄 (2026-12-03) — 첫 줄보다 작고 흐리게 */
-.result-overlay .result-sub.result-hint { font-size: 13px; font-weight: 600; margin-top: 0; }
 /* 막사 위 [병사 뽑기] [합성]도 같은 행동 버튼 높이 (2026-12-03) */
 .barracks-actions button { min-height: var(--btn-h); }
 /* 결과 창 실패 버튼: 넓으면 "배치 바꿔서 다시", 좁으면 "배치 바꾸기" (2026-12-03 사용자 — 기준 폭은 재 보고 정함) */
