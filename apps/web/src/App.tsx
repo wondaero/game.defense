@@ -307,7 +307,7 @@ export function App() {
    * 그 자리로 확대 + 슬로우 (배속과 상관없이 기본 속도 기준). 화면을 누르면 바로 넘김. 결과(엔진)는 이미 정해진 뒤라 판정엔 영향 없음
    */
   const [showFinale, setShowFinale] = useState(false)
-  const finaleRef = useRef<{ start: number; endTick: number; x: number; y: number; tailFrom: number | null } | null>(null)
+  const finaleRef = useRef<{ start: number; endTick: number; x: number; y: number; monsterId?: number; tailFrom: number | null } | null>(null)
   /** 판을 다시 만들 재료 (엔진이 결정적 → 같은 재료·씨앗이면 같은 판). 연출 때 1초 앞으로 되감는 데 씀 */
   const replayRef = useRef<Parameters<typeof createWave> | null>(null)
   /** 마지막으로 연출을 보여 준 틱 (같은 순간을 두 번 보여 주지 않게) */
@@ -523,22 +523,24 @@ export function App() {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0)
-      // 마지막 표적과 출구가 둘 다 들어오는 범위까지 확대한다.
+      const s = L.screen === 'prepare' ? null : simRef.current
+      const alpha = s && !s.done ? Math.min(1, accRef.current / tickMs) : 1
+      let spotlightX = 0
+      let spotlightY = 0
+      // 살아 있는 동안 표적을 따라가고, 처치·통과 뒤엔 마지막 위치에 머문다.
       if (fin && ease > 0) {
-        const exit = L.map.path.at(-1)!
-        const fx = fin.x + PAD
-        const fy = fin.y + PAD
-        const ex = (exit.x + 0.5) * CELL_PX + PAD
-        const ey = (exit.y + 0.5) * CELL_PX + PAD
-        const margin = CELL_PX * 1.5
-        const maxZoom = Math.max(1, Math.min(FINALE_ZOOM, W / (Math.abs(fx - ex) + margin), H / (Math.abs(fy - ey) + margin)))
-        const z = 1 + (maxZoom - 1) * ease
-        const left = Math.min(W - W / z, Math.max(0, (fx + ex - W / z) / 2))
-        const top = Math.min(H - H / z, Math.max(0, (fy + ey - H / z) / 2))
+        const target = s?.monsters.find((m) => m.id === fin.monsterId)
+        const focus = target
+          ? monsterImpactPos(L.map, target.prevDist + (target.dist - target.prevDist) * alpha, target.id, target.spec.size, !!target.isClone)
+          : fin
+        const z = 1 + (FINALE_ZOOM - 1) * ease
+        const left = Math.min(W - W / z, Math.max(0, focus.x + PAD - W / (2 * z)))
+        const top = Math.min(H - H / z, Math.max(0, focus.y + PAD - H / (2 * z)))
+        spotlightX = (focus.x + PAD - left) * z * scale * dpr
+        spotlightY = (focus.y + PAD - top) * z * scale * dpr
         ctx.scale(z, z)
         ctx.translate(-left, -top)
       }
-      const s = L.screen === 'prepare' ? null : simRef.current
       const anim = animRef.current
       // 애니메이션 시계: 진행 중엔 게임 시간(일시정지·배속 따라감), 준비 화면은 실제 시간
       // 배치 화면은 시계를 0 에 고정 → 블랙홀·숨쉬기·깃발 등이 멈춘 모습
@@ -555,7 +557,7 @@ export function App() {
         roster: L.roster,
         placements: L.placements,
         sim: s,
-        alpha: s && !s.done ? Math.min(1, accRef.current / tickMs) : 1,
+        alpha,
         selectedId: L.selectedId,
         hover: L.screen === 'prepare' ? hoverRef.current : null,
         fx: fxRef.current,
@@ -565,12 +567,12 @@ export function App() {
         // — 확대 배율을 그대로 쓰면 프레임마다 값이 달라 바닥 그림을 프레임마다 새로 만들게 됨 (예전에 메모리가 쌓이던 원인)
         res: scale * dpr * (fin ? FINALE_ZOOM : 1),
       })
-      // 연출 중 가장자리를 살짝 어둡게
+      // 화면 가장자리에 있는 슬라임도 밝게 보이도록 표적을 중심으로 어둡게 한다.
       if (fin && ease > 0) {
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         const cw = canvas.width
         const ch = canvas.height
-        const g = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.25, cw / 2, ch / 2, Math.max(cw, ch) * 0.7)
+        const g = ctx.createRadialGradient(spotlightX, spotlightY, Math.min(cw, ch) * 0.25, spotlightX, spotlightY, Math.max(cw, ch) * 0.7)
         g.addColorStop(0, 'rgba(0,0,0,0)')
         g.addColorStop(1, `rgba(0,0,0,${0.45 * ease})`)
         ctx.fillStyle = g
@@ -602,20 +604,27 @@ export function App() {
   }, [showBoard])
 
   /** 이번 틱이 결정적 순간인지: 판 좌표 자리 or null. 보스 처치는 판마다 한 번 */
-  function finaleSpot(sim: WaveSim): { x: number; y: number } | null {
+  function finaleSpot(sim: WaveSim): { x: number; y: number; monsterId?: number } | null {
     const { map } = live.current
     const exit = () => {
       const e = map.path.at(-1)!
       return { x: (e.x + 0.5) * CELL_PX, y: (e.y + 0.5) * CELL_PX }
     }
     const kills = sim.events.filter((e) => e.type === 'kill') as Extract<WaveSim['events'][number], { type: 'kill' }>[]
-    const at = (k: (typeof kills)[number]) => monsterScreenPos(map, k.dist, k.monsterId)
+    const at = (k: (typeof kills)[number]) => ({
+      ...monsterImpactPos(map, k.dist, k.monsterId, sim.stage.monsters[k.monsterType]?.size ?? 0.22),
+      monsterId: k.monsterId,
+    })
     if (sim.done) {
       if (sim.lives > 0) {
         const k = kills.at(-1)
         return k ? at(k) : exit()
       }
-      return exit()
+      // 같은 틱에 여러 마리가 통과해도 처음으로 패배를 낸 슬라임이 표적.
+      const leak = sim.events.find((event) => event.type === 'leak' && event.lives <= 0)
+      return leak?.type === 'leak'
+        ? { ...monsterScreenPos(map, map.length, leak.monsterId), monsterId: leak.monsterId }
+        : exit()
     }
     const boss = kills.find((k) => sim.stage.monsters[k.monsterType]?.id === 'boss')
     return boss ? at(boss) : null
