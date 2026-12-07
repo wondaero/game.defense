@@ -2,12 +2,13 @@
 
 ## 시작할 때
 0. 새 컴퓨터면: `git pull`(또는 clone) → `npm install` → `npm run dev` (http://localhost:5180). 자세한 건 worklog 의 "다른 컴퓨터에서 이어서 하기"
-1. **[docs/handoff.md](docs/handoff.md) 인수인계서를 가장 먼저 읽는다** (누가 무엇을 하나 · 바꾸면 안 되는 방향 · 답 대기 중인 일). 방향을 바꾸고 싶으면 먼저 사용자에게 묻는다. 큰 결정·대기 목록이 바뀌면 handoff.md 도 고친다.
+1. **[docs/handoff.md](docs/handoff.md) 인수인계서를 가장 먼저 읽는다** (누가 무엇을 하나 · 바꾸면 안 되는 방향 · 답 대기 중인 일). 방향을 바꾸고 싶으면 먼저 사용자에게 묻는다. 현재 요청을 받은 AI가 메인 담당자로 진행한다.
 1-1. **[docs/worklog.md](docs/worklog.md) 를 먼저 읽는다.** 다른 컴퓨터에서 받은 요청·결정·남은 일이 모두 여기 있다.
 2. **현재 규칙: [docs/design.md](docs/design.md)** (확정/임시/미정 표시). 처음 방향: [docs/game.war/docs/defense-start.md](docs/game.war/docs/defense-start.md), 사용자 특수능력 원문: [docs/spec](docs/spec). 예전 프로젝트(동시 턴 전술 대전) 전체가 `docs/game.war/` 에 참고용으로 있음 (예전 규칙 `docs/game.war/docs/design.md`, 특수능력 원문 `docs/game.war/docs/spec`).
 
 ## 요청을 받을 때마다
 - **이 저장소 관련 사용자 요청에 답하기 전에 `git pull --ff-only`로 최신 상태를 확인한다.** 로컬 변경이나 충돌로 받을 수 없으면 변경을 보존하고 상태를 알린다. (2026-12-05 사용자)
+- **요청을 마칠 때마다 [docs/handoff.md](docs/handoff.md)를 갱신한다.** 현재 상태·결정·검증·배포 여부·다음 행동을 남기고 세부 근거는 작업 기록에 연결한다.
 - **docs/worklog.md 맨 아래(해당 날짜)에 요청 요약 → 결과·결정·남은 일을 추가한다.** 작은 요청도 빠짐없이.
 - 다른 컴퓨터에서 보려면 커밋·푸시가 필요하다. 커밋·푸시는 사용자가 요청할 때만 하되, 기록이 쌓였으면 올릴지 물어본다.
 - **올릴 때마다(커밋·푸시) `apps/web/src/updates.json` 맨 위에 업데이트 안내 항목을 추가한다** (2026-12-01 사용자): `{ "v": 이전 v + 1, "date": "YYYY-MM-DD", "items": [플레이어에게 보일 바뀐 점, 쉬운 말로] }`. 새 버전을 받은 기기는 자기 버전(앱에 든 파일의 가장 큰 v)보다 큰 항목을 모두 날짜별로 "새 버전이 있어요" 창에 보여 줌. 개발 도구만 바꾼 커밋도 v 는 올리고 "작은 수정" 정도로 적는다
