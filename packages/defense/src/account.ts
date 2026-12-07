@@ -50,12 +50,21 @@ export interface Account {
   barracksExpanded?: boolean
   /** 40탄 돌파 선물(무지개 티켓 1장)을 이미 받음 (2026-12-04 사용자) */
   gift40?: boolean
+  /** 100탄 돌파 선물(무지개 티켓 1장)을 이미 받음 (2026-12-07 사용자) */
+  gift100?: boolean
 }
 
 /** 이 탄을 처음 넘으면 무지개 티켓 1장 선물 (2026-12-04 사용자) */
 export const GIFT_STAGE = 40
 /** 선물을 받을 차례인데 아직 못 받은 계정 (선물이 생기기 전에 이미 40탄을 넘은 계정 → 늦은 선물) */
 export const gift40Pending = (acc: Pick<Account, 'best' | 'gift40'>) => acc.best >= GIFT_STAGE && !acc.gift40
+/** 100탄 돌파 선물 (무지개 티켓 1장, 2026-12-07 사용자) */
+export const GIFT100_STAGE = 100
+export const gift100Pending = (acc: Pick<Account, 'best' | 'gift100'>) => acc.best >= GIFT100_STAGE && !acc.gift100
+/** 총사령관 Lv.n → Lv.(n+1)에 필요한 레벨업 티켓 수 (2026-12-07 사용자: 1→2렙 2장, 2→3렙 3장…, 100% 확정) */
+export const commanderLevelCost = (level: number) => Math.max(2, level + 1)
+/** 마지막 일반탄(160탄) 첫 돌파 시 지급하는 총사령관 레벨업 티켓 수 */
+export const COMMANDER_UNLOCK_TICKETS = 2
 
 /** 막사 확장 뒤 최대 인원 (2026-12-03 사용자) */
 export const EXPANDED_ROSTER = 200
@@ -100,6 +109,8 @@ export type BarracksAction =
   | { type: 'drawRainbow' }
   /** 40탄 돌파 선물 받기 — 선물이 생기기 전에 이미 40탄을 넘은 계정용 (새로 넘으면 judgeStage 가 바로 줌) */
   | { type: 'claimGift40' }
+  /** 100탄 돌파 선물 받기 — 선물이 생기기 전에 이미 100탄을 넘은 계정용 (2026-12-07 사용자) */
+  | { type: 'claimGift100' }
   | { type: 'levelCommander'; unitId: string }
 
 /**
@@ -160,21 +171,27 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
     if (!gift40Pending(acc)) return fail(acc.gift40 ? '이미 받은 선물이에요.' : `${GIFT_STAGE}탄을 깨면 받을 수 있어요.`)
     return { ok: true, account: { ...acc, gift40: true, tickets: addTickets(acc.tickets, ['rainbow']) }, value: { type: 'giftClaimed', ticket: 'rainbow' } }
   }
+  if (action.type === 'claimGift100') {
+    if (!gift100Pending(acc)) return fail(acc.gift100 ? '이미 받은 선물이에요.' : `${GIFT100_STAGE}탄을 깨면 받을 수 있어요.`)
+    return { ok: true, account: { ...acc, gift100: true, tickets: addTickets(acc.tickets, ['rainbow']) }, value: { type: 'giftClaimed', ticket: 'rainbow' } }
+  }
   const spend = (k: TicketKind): Tickets => ({ ...acc.tickets, [k]: (acc.tickets[k] ?? 0) - 1 })
   switch (action.type) {
     case 'levelCommander': {
       const u = unit(action.unitId)
       if (u?.rank !== 'legend') return fail('총사령관만 레벨업할 수 있어요.')
-      if ((acc.tickets.commanderLevel ?? 0) < 1) return fail('총사령관 레벨업 티켓이 없어요.')
       const level = commanderLevelOf(u)
-      // 현재 Lv.n → Lv.n+1 성공률 = (1/2)^n. 반복 동전으로 고레벨도 반올림 없이 판정.
-      let success = true
-      for (let i = 0; i < level && success; i++) success = rng.int(2) === 0
-      const nextLevel = success ? level + 1 : level
+      const cost = commanderLevelCost(level)
+      if ((acc.tickets.commanderLevel ?? 0) < cost) return fail(`총사령관 레벨업 티켓이 ${cost}장 필요해요.`)
+      const nextLevel = level + 1
       return {
         ok: true,
-        account: { ...acc, tickets: spend('commanderLevel'), units: success ? acc.units.map((x) => x.id === u.id ? { ...x, commanderLevel: nextLevel } : x) : acc.units },
-        value: { type: 'commanderLeveled', level: nextLevel, success },
+        account: {
+          ...acc,
+          tickets: { ...acc.tickets, commanderLevel: (acc.tickets.commanderLevel ?? 0) - cost },
+          units: acc.units.map((x) => (x.id === u.id ? { ...x, commanderLevel: nextLevel } : x)),
+        },
+        value: { type: 'commanderLeveled', level: nextLevel, success: true },
       }
     }
     case 'drawRainbow': {
@@ -341,9 +358,9 @@ export const stageGold = (n: number, stars = 3, replay = false) =>
   Math.floor((stageBaseGold(n) * STAR_GOLD_BP[Math.max(0, Math.min(3, stars))]!) / 10_000 / (replay ? REPLAY_GOLD_DIV : 1))
 /** 처음 깬 탄에서 권이 나올 확률 — 별 개수별 (basis point): [실패, ★ 10%, ★★ 20%, ★★★ 30%] (2026-11-30 사용자: 2배, 예전 5/10/15%) */
 export const STAR_TICKET_BP: readonly number[] = [0, 1000, 2000, 3000]
-/** 탄마다 티켓 확률 + 0.1% (2026-11-30 사용자) — 100탄까지(+10%), 무한은 100탄과 같음. 리클리어는 이것까지 1/10 */
-export const TICKET_BP_PER_STAGE = 10
-export const stageTicketBp = (n: number, stars: number) => (stars > 0 ? STAR_TICKET_BP[Math.min(3, stars)]! + Math.min(n, LAST_NORMAL_STAGE) * TICKET_BP_PER_STAGE : 0)
+/** 탄마다 티켓 확률 + 0.05% (2026-12-07 사용자) — 상한 없음(확률 자연 한계 100%), 리클리어는 1/10 */
+export const TICKET_BP_PER_STAGE = 5
+export const stageTicketBp = (n: number, stars: number) => (stars > 0 ? Math.min(10_000, STAR_TICKET_BP[Math.min(3, stars)]! + Math.max(0, n) * TICKET_BP_PER_STAGE) : 0)
 /** 깨면 이 확률로 탄 골드 2배 (2026-11-30 사용자, 보스 +100 은 그대로) */
 export const LUCKY_GOLD_BP = 500
 /** 보스 탄(10·20·30…)을 처음 깨면 골드 추가 (별 상관없이, 2026-11-28) */
@@ -377,9 +394,13 @@ export interface StageReward {
   luckyGold?: boolean
   /** 금수저 배율 (0 = 없음) — 결과 창 뱃지 */
   spoonBp?: number
-  /** 40탄 돌파 선물로 받은 티켓 (이번 판에 처음 40탄을 넘었을 때만, 2026-12-04) */
+  /** 40탄·100탄 돌파 선물로 받은 티켓 */
   gift?: TicketKind
+  /** 어느 탄 돌파 선물인지 (40 또는 100) */
+  giftStage?: number
   commanderLevelTicket?: 'unlock' | 'clear'
+  /** 받은 총사령관 레벨업 티켓 수 (160탄 돌파 2장, 무한 드랍 1장) */
+  commanderLevelCount?: number
 }
 
 /** ⚠ 시험용 스위치 (2026-11-29): true 면 탄을 깰 때마다 능력치 변경 티켓(최상급) 확정. 난수는 그대로 굴려서 끄면 원래 흐름 */
@@ -461,21 +482,38 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
     if (a?.kind === 'goldSpoon' && a.mulBp > spoonBp) spoonBp = a.mulBp
   }
   const rolled = rollStageReward(acc, n, r.cleared, r.stars, rng, spoonBp)
-  // 40탄 돌파 선물 (2026-12-04 사용자): 처음 40탄 이상을 깨면 무지개 티켓 1장 확정 (난수 안 씀)
-  const giftNow = r.cleared && !acc.gift40 && acc.best < GIFT_STAGE && n >= GIFT_STAGE
-  const reward: StageReward = giftNow ? { ...rolled, gift: 'rainbow' } : rolled
+  // 40탄·100탄 돌파 선물: 처음 해당 탄 이상을 깨면 무지개 티켓 1장 확정 (난수 안 씀)
+  const gift40Now = r.cleared && !acc.gift40 && acc.best < GIFT_STAGE && n >= GIFT_STAGE
+  const gift100Now = r.cleared && !acc.gift100 && acc.best < GIFT100_STAGE && n >= GIFT100_STAGE
+  const reward: StageReward = gift100Now
+    ? { ...rolled, gift: 'rainbow', giftStage: GIFT100_STAGE }
+    : gift40Now
+      ? { ...rolled, gift: 'rainbow', giftStage: GIFT_STAGE }
+      : rolled
   if (r.cleared) {
-    if (acc.best < LAST_NORMAL_STAGE && n >= LAST_NORMAL_STAGE) reward.commanderLevelTicket = 'unlock'
-    else if (n > LAST_NORMAL_STAGE && rng.int(10_000) < (rolled.firstClear ? 200 : 20)) reward.commanderLevelTicket = 'clear'
+    if (acc.best < LAST_NORMAL_STAGE && n >= LAST_NORMAL_STAGE) {
+      reward.commanderLevelTicket = 'unlock'
+      reward.commanderLevelCount = COMMANDER_UNLOCK_TICKETS
+    } else if (n > LAST_NORMAL_STAGE && rng.int(10_000) < (rolled.firstClear ? 200 : 20)) {
+      reward.commanderLevelTicket = 'clear'
+      reward.commanderLevelCount = 1
+    }
   }
+  const extraTickets: (TicketKind | null)[] = [
+    reward.ticket,
+    gift40Now ? 'rainbow' : null,
+    gift100Now ? 'rainbow' : null,
+    ...Array.from({ length: reward.commanderLevelCount ?? 0 }, () => 'commanderLevel' as const),
+  ]
   const next: Account = r.cleared
     ? {
         ...acc,
         best: Math.max(acc.best, n),
         stars: { ...acc.stars, [n]: Math.max(acc.stars[n] ?? 0, r.stars) },
         gold: (acc.gold ?? 0) + reward.gold,
-        tickets: addTickets(acc.tickets, [reward.ticket, reward.gift ?? null, reward.commanderLevelTicket ? 'commanderLevel' : null]),
-        ...(giftNow ? { gift40: true } : {}),
+        tickets: addTickets(acc.tickets, extraTickets),
+        ...(gift40Now ? { gift40: true } : {}),
+        ...(gift100Now ? { gift100: true } : {}),
       }
     : { ...acc, gold: (acc.gold ?? 0) + reward.gold } // 실패도 조금 (위로금)
   return { ok: true, account: next, value: { ...r, bossLeaked: sim.bossLeaked, newBest: r.cleared && n > acc.best, reward } }

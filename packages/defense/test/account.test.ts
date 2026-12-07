@@ -210,15 +210,27 @@ describe('탄 보상 보너스 티켓 (2026-11-29)', () => {
   })
 })
 
-describe('2026-11-30 티켓 확률 탄마다 +0.1% · 무한 골드 2배', () => {
-  it('3탄 ★★★ 30.3% · 100탄 40% · 무한은 100탄과 같음, 무한 골드 2배', async () => {
-    const { stageTicketBp, stageBaseGold } = await import('../src/index.ts')
-    expect(stageTicketBp(3, 3)).toBe(3030)
-    expect(stageTicketBp(100, 1)).toBe(2000)
-    expect(stageTicketBp(150, 3)).toBe(stageTicketBp(100, 3))
+describe('2026-12-07 티켓 확률 탄마다 +0.05% 무제한 · 161탄(무한)부터 골드 2배 · 100탄 무지개 선물', () => {
+  it('3탄 ★★★ 30.15% · 100탄 ★ 15% · 160탄 ★★★ 38% · 200탄 40% · 100% 상한, 161탄부터 골드 2배', async () => {
+    const { stageTicketBp, stageBaseGold, applyBarracks, gift100Pending, newAccount, DEFAULT_CONFIG, Rng, createRngState, rollRoster } = await import('../src/index.ts')
+    expect(stageTicketBp(3, 3)).toBe(3015)
+    expect(stageTicketBp(100, 1)).toBe(1500)
+    expect(stageTicketBp(160, 3)).toBe(3800)
+    expect(stageTicketBp(200, 3)).toBe(4000)
+    expect(stageTicketBp(300, 3)).toBe(4500)
+    expect(stageTicketBp(2000, 3)).toBe(10_000)
     expect(stageTicketBp(50, 0)).toBe(0)
-    expect(stageBaseGold(101)).toBe(6 * 111 * 2)
-    expect(stageBaseGold(100)).toBe(6 * 110)
+    expect(stageBaseGold(160)).toBe(6 * 170)
+    expect(stageBaseGold(161)).toBe(6 * 171 * 2)
+    // 100탄 돌파 무지개 선물 소급 지급(claimGift100)
+    const base = { ...newAccount(rollRoster(DEFAULT_CONFIG, createRngState('g100')).units.slice(0, 5)), best: 100, gift40: true }
+    expect(gift100Pending(base)).toBe(true)
+    const claimed = applyBarracks(DEFAULT_CONFIG, base, { type: 'claimGift100' }, new Rng(createRngState(1)))
+    if (!claimed.ok) throw new Error(claimed.error)
+    expect(claimed.account.gift100).toBe(true)
+    expect(claimed.account.tickets.rainbow).toBe(1)
+    expect(gift100Pending(claimed.account)).toBe(false)
+    expect(applyBarracks(DEFAULT_CONFIG, claimed.account, { type: 'claimGift100' }, new Rng(createRngState(2))).ok).toBe(false)
   })
 })
 

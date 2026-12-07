@@ -14,7 +14,7 @@ export function ResultOverlay(props: {
   detail: string
   failureReason?: string
   /** 받은 보상 (2026-11-27): 화폐 + 처음 깬 탄이면 가끔 권 */
-  reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; spoonBp?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean; gift?: string; commanderLevelTicket?: 'unlock' | 'clear' } | null
+  reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; spoonBp?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean; gift?: string; giftStage?: number; commanderLevelTicket?: 'unlock' | 'clear'; commanderLevelCount?: number } | null
   onNext: () => void
   onRetry: () => void
   /** 전설 혜택 (2026-12-03 사용자): 배치 화면을 건너뛰고 같은 배치로 바로 다시. 없으면 버튼 안 보임 */
@@ -64,7 +64,7 @@ export function ResultOverlay(props: {
             </span>
             {props.reward.commanderLevelTicket && (
               <span className="reward-gold reward-ticket">
-                <span className="rg-amount" style={{ whiteSpace: 'normal' }}><Icon name="crown" /> 총사령관 레벨업 티켓 +1</span>
+                <span className="rg-amount" style={{ whiteSpace: 'normal' }}><Icon name="crown" /> 총사령관 레벨업 티켓 +{props.reward.commanderLevelCount ?? 1}</span>
                 <span className="rg-badges"><i className="bonus">{props.reward.commanderLevelTicket === 'unlock' ? '무한 진입 선물' : '보너스'}</i></span>
               </span>
             )}
@@ -82,10 +82,10 @@ export function ResultOverlay(props: {
             )}
           </div>
         )}
-        {/* 40탄 돌파 선물 (2026-12-04 사용자): 무지개 티켓 1장 확정 */}
+        {/* 40탄·100탄 돌파 선물: 무지개 티켓 1장 확정 */}
         {props.reward?.gift && (
           <div className="result-gift">
-            <div className="rgf-title">40탄 돌파 축하해요!</div>
+            <div className="rgf-title">{props.reward.giftStage ?? 40}탄 돌파 축하해요!</div>
             <div className="rgf-body">
               <Icon name="rainbow" /> {props.reward.gift} +1
             </div>

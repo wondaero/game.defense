@@ -1710,6 +1710,15 @@
   - 구현 (`apps/web/src/Barracks.tsx`, `apps/web/src/styles.css`): `ChangeDiff`와 `UnitDetail(keep)`(유지할 능력치 선택 창) 모두 `baseStats` 대신 순수 능력치(`u.atk/range/attackSpeed/agility/unitResist(u)`)를 표시하도록 변경. 최고값 도달 시(점수 100 포함) 금색 테두리(`.is-max`) + 금색 `MAX` 배지(`.stat-max-pill`) 표시, 320px 이하 좁은 화면(280px 대응) 격자·글자 크기 조정.
   - 확인: `npm run typecheck`, `npx vitest run` (12파일 95테스트 통과), `npm run build` 통과.
 - 사용자: 수치에 시선이 고정되므로 이름 쪽 `MAX` 알약(A안) 대신 숫자 바로 옆 `★` 금빛 강조(**B안**)로 변경 요청 (`v132`) → `ChangeDiff`와 `UnitDetail(keep)` 모두 숫자 옆 `.stat-max-star`(`★`) + 따뜻한 금빛 배경(`#fff6d1`)·금테(`#d99b00`)로 교체, `.ud-stats.picking` 숫자 칸 폭 `34→44px` 보정. `npm run typecheck` · `npm run build` 통과, 푸시 완료.
+- 사용자: `1~160` 일반탄 + 티켓 확률 `+0.05%` 무제한 + 161 무한 렙업 티켓(2%/0.2%) 적용 요청 + **총사령관 레벨업 규칙 변경안 제시**("총사령관 뽑으면 1렙이니 2렙엔 2장, 즉 160탄 깨면 2장 지급") → 누적 장수 3안 비교 후 사용자 **"1번(목표 레벨장 추가: 2→3→4장) · 나머지 추천대로(100% 확정 · 상한 없음 · 100탄 무지개 소급 지급) 진행"** 확정.
+  - 구현 (`packages/defense/src/stages.ts`, `account.ts`, `apps/web/src/App.tsx`, `Barracks.tsx`, `ResultOverlay.tsx`, `ProbabilityGuide.tsx`, `scripts/perf-state.ts`, `docs/design.md`):
+    - `LAST_NORMAL_STAGE = 160` (1~160 일반탄 벚꽃~빙산 · 161~ 우주 무한 1탄, 101~ 체력 공식 `×1.025` 그대로 유지, 무한 골드 2배는 161탄~)
+    - `TICKET_BP_PER_STAGE = 5` (`+0.05%`/탄, 상한 없음 · 100% 자연 컷, 리클리어 1/10)
+    - 100탄 돌파 무지개 티켓 1장(`GIFT100_STAGE = 100`, `gift100Pending`, `claimGift100` 소급 지급 팝업 + 결과 창 `100탄 돌파 축하해요!`)
+    - 총사령관 레벨업: `commanderLevelCost(lv) = lv + 1` (1→2렙 2장, 2→3렙 3장…) **100% 확정**, 160탄 첫 돌파 시 `COMMANDER_UNLOCK_TICKETS = 2`장 지급, 무한(161탄~) 첫 클리어 2% · 리클리어 0.2% 드랍.
+  - 확인: `npm run typecheck`, `npx vitest run` (12파일 95테스트 통과 — `account.test.ts` · `commander-level.test.ts` 갱신 포함), `npm run build` 통과. 업데이트 `v133`으로 커밋·푸시 완료.
+
+
 
 
 

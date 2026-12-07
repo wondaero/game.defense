@@ -17,6 +17,7 @@ import {
   statTier,
   STAT_TIERS,
   TICKET_NAMES,
+  commanderLevelCost,
   commanderLevelOf,
   moraleOf,
   moraleRadiusOf,
@@ -653,14 +654,19 @@ function BarracksPopup(props: {
             <Icon name="close" />
           </button>
           <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} />
-          {u.rank === 'legend' && (
-            <div className="ud-actions commander-level-action">
-              <button className="act stat grade-statLegend" disabled={(props.tickets.commanderLevel ?? 0) < 1} onClick={() => void props.onLevelCommander(u)}>
-                <span className="a-main"><Icon name="crown" /> 레벨업 Lv.{commanderLevelOf(u)} → Lv.{commanderLevelOf(u) + 1}</span>
-                <span className="a-sub">{`성공 ${commanderLevelOf(u) <= 6 ? 100 / 2 ** commanderLevelOf(u) : (100 / 2 ** commanderLevelOf(u)).toPrecision(3)}% · 티켓 ${props.tickets.commanderLevel ?? 0}장`}</span>
-              </button>
-            </div>
-          )}
+          {u.rank === 'legend' && (() => {
+            const lv = commanderLevelOf(u)
+            const cost = commanderLevelCost(lv)
+            const have = props.tickets.commanderLevel ?? 0
+            return (
+              <div className="ud-actions commander-level-action">
+                <button className="act stat grade-statLegend" disabled={have < cost} onClick={() => void props.onLevelCommander(u)}>
+                  <span className="a-main"><Icon name="crown" /> 레벨업 Lv.{lv} → Lv.{lv + 1}</span>
+                  <span className="a-sub">{`확정 · 티켓 ${have} / ${cost}장`}</span>
+                </button>
+              </div>
+            )
+          })()}
           {/* 특별 티켓 보기 (2026-12-07 사용자): 4개 대신 희귀급·전설급 2개 */}
           {rareMode ? (
             <div className="ud-actions four">

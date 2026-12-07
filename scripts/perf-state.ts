@@ -23,7 +23,7 @@ const deck = rainbow.map((u, i) => ({ ...u, ability: topAbility(picks[i]!) }))
 const rest = rollRoster(cfg, createRngState('perf-rest')).units.slice(0, 90).map((u, i) => ({ ...u, id: `u${i + 11}` }))
 const stage = stageDef(n)
 const map = parseMap(MAP_DEFS.find((d) => d.id === stage.mapId)!)
-const account = { ...newAccount([...deck, ...rest]), best: Math.max(n, 100), gift40: true } // gift40: 40탄 늦은 선물 창이 화면을 막지 않게 (2026-12-05)
+const account = { ...newAccount([...deck, ...rest]), best: Math.max(n, 100), gift40: true, gift100: true } // gift40/100: 늦은 선물 창이 화면을 막지 않게
 const save = { rosterSeed: '시험판-1', placementsByMap: { [map.id]: smartPlace(cfg, map, deck, {}) }, unlockAll: false }
 const sound = { bgm: true, sfx: true, bgmVol: 40, sfxVol: 80, replay: true }
 writeFileSync(

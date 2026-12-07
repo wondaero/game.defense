@@ -246,8 +246,8 @@ export interface StageDef {
   isBoss: boolean
 }
 
-export const LAST_NORMAL_STAGE = 100
-/** 무한 탄(101~)부터 체력이 탄마다 오르는 비율 — 2026-12-02 사용자: ×1.025 (11-30 ×1.1 은 무한이 너무 셈, 그 전엔 +3%) */
+export const LAST_NORMAL_STAGE = 160
+/** 101탄부터 체력이 탄마다 오르는 비율 — 2026-12-02 사용자: ×1.025 (1~100탄 보정 표 뒤부터 계속 이어짐, 161탄부터 무한) */
 export const HP_GROWTH_AFTER_BP = 10_250
 /** 체력 배율 상한 (정수 범위 안전) */
 const HP_BP_CAP = 1e13

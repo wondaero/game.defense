@@ -2,8 +2,11 @@ import { useMemo } from 'react'
 import {
   ABILITY_KINDS,
   BOSS_FIRST_CLEAR_GOLD,
+  COMMANDER_UNLOCK_TICKETS,
   DRAW_BONUS_BP,
   FIRST_CLEAR_TICKET_TABLE,
+  GIFT100_STAGE,
+  LAST_NORMAL_STAGE,
   MERGE_COST,
   GIFT_STAGE,
   RAINBOW_MIN_SCORE,
@@ -18,6 +21,7 @@ import {
   STAT_TICKET_ABILITY_BP,
   STAT_TIERS,
   statTier,
+  TICKET_BP_PER_STAGE,
   TICKET_NAMES,
   type DefenseConfig,
   type TicketKind,
@@ -104,7 +108,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
           <li>
             무지개 중 <b>모범병사</b>: 약 {Math.round((tierOdds.find((t) => t.min === RAINBOW_MIN_SCORE)?.bp ?? 0) / 10_000 / commanderOdds).toLocaleString()}명 중 1명
           </li>
-          <li>받는 곳: {GIFT_STAGE}탄 돌파 선물 1장 · 탄 보상 티켓 중 {pct((FIRST_CLEAR_TICKET_TABLE.find(([k]) => k === 'rainbow')?.[1] ?? 0) * 10_000 / ticketSum)} (합성·상점엔 없음)</li>
+          <li>받는 곳: {GIFT_STAGE}탄 · {GIFT100_STAGE}탄 돌파 선물 각 1장 · 탄 보상 티켓 중 {pct((FIRST_CLEAR_TICKET_TABLE.find(([k]) => k === 'rainbow')?.[1] ?? 0) * 10_000 / ticketSum)} (합성·상점엔 없음)</li>
         </ul>
       </section>
 
@@ -151,7 +155,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
           <li>
             골드 = 기본 골드 × 별 배율
             <ul>
-              <li>기본 골드 = 6 × (10 + 탄 번호), 예) 50탄 360</li>
+              <li>기본 골드 = 6 × (10 + 탄 번호), 무한({LAST_NORMAL_STAGE + 1}탄~)은 2배</li>
               <li>{stars.map((s, i) => `${s} ${pct(STAR_GOLD_BP[i]!)}`).reverse().join(' · ')}</li>
               <li>리클리어(이미 깬 탄)는 1/{REPLAY_GOLD_DIV}</li>
               <li>보스 탄을 처음 깨면 +{BOSS_FIRST_CLEAR_GOLD}</li>
@@ -162,13 +166,19 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
             깨면 가끔 티켓 1장
             <ul>
               <li>
-                뉴클리어(처음 깸): {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]!)}`).join(' · ')}
+                뉴클리어(처음 깸) 기본: {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]!)}`).join(' · ')}
               </li>
-              <li>
-                리클리어(이미 깬 탄): {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]! / REPLAY_TICKET_DIV)}`).join(' · ')}
-              </li>
+              <li>탄마다 +{pct(TICKET_BP_PER_STAGE)}씩 올라요 (상한 없음, 최대 100%)</li>
+              <li>리클리어(이미 깬 탄)는 그 값의 1/{REPLAY_TICKET_DIV}</li>
               <li>보스 탄(10·20·30…)은 처음 깨면 티켓 확정</li>
               <li>실패하면 티켓 없음</li>
+            </ul>
+          </li>
+          <li>
+            총사령관 레벨업 티켓
+            <ul>
+              <li>{LAST_NORMAL_STAGE}탄 돌파 선물 {COMMANDER_UNLOCK_TICKETS}장 · 무한({LAST_NORMAL_STAGE + 1}탄~) 첫 클리어 2% · 리클리어 0.2%</li>
+              <li>Lv.n → Lv.(n+1)에 티켓 (n+1)장 소모 (100% 확정 · 2렙 2장, 3렙 3장…)</li>
             </ul>
           </li>
           <li>

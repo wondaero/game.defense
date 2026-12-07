@@ -19,25 +19,27 @@ function rolls(...values: number[]) {
 }
 
 describe('총사령관 레벨업', () => {
-  it('기존 병사는 1렙, 한 장씩 소모하고 성공할 때만 오른다', () => {
+  it('기존 병사는 1렙, 목표 레벨만큼(2→3→4장) 소모해 확정 레벨업한다', () => {
     const account = newAccount([commander, units[1]!])
-    account.tickets.commanderLevel = 3
-    const level = (acc: typeof account, ...values: number[]) =>
-      applyBarracks(cfg, acc, { type: 'levelCommander', unitId: commander.id }, rolls(...values))
-    const success = level(account, 0)
-    if (!success.ok) throw new Error(success.error)
-    expect(success.value).toEqual({ type: 'commanderLeveled', level: 2, success: true })
-    expect(success.account.tickets.commanderLevel).toBe(2)
-    const leveled = success.account.units[0]!
+    account.tickets.commanderLevel = 5
+    const level = (acc: typeof account) =>
+      applyBarracks(cfg, acc, { type: 'levelCommander', unitId: commander.id }, rolls(0))
+    // 1장만 있으면 Lv.1→2 (2장 필요) 실패
+    expect(level({ ...account, tickets: { ...account.tickets, commanderLevel: 1 } }).ok).toBe(false)
+    // Lv.1→2: 2장 소모, 100% 확정
+    const lv2 = level(account)
+    if (!lv2.ok) throw new Error(lv2.error)
+    expect(lv2.value).toEqual({ type: 'commanderLeveled', level: 2, success: true })
+    expect(lv2.account.tickets.commanderLevel).toBe(3)
+    const leveled = lv2.account.units[0]!
     expect(baseStats(cfg, leveled, true).atk).toBe(Math.round(baseStats(cfg, commander, true).atk * 1.1))
-    const failed = level(success.account, 0, 1)
-    if (!failed.ok) throw new Error(failed.error)
-    expect(failed.value).toEqual({ type: 'commanderLeveled', level: 2, success: false })
-    expect(failed.account.units[0]!.commanderLevel).toBe(2)
-    const next = level(failed.account, 0, 0)
-    expect(next.ok && next.account.tickets.commanderLevel).toBe(0)
-    if (!next.ok) throw new Error(next.error)
-    expect(level(next.account, 0).ok).toBe(false)
+    // Lv.2→3: 3장 소모, 100% 확정
+    const lv3 = level(lv2.account)
+    if (!lv3.ok) throw new Error(lv3.error)
+    expect(lv3.value).toEqual({ type: 'commanderLeveled', level: 3, success: true })
+    expect(lv3.account.tickets.commanderLevel).toBe(0)
+    // Lv.3→4: 4장 필요하므로 3장이면 거절
+    expect(level({ ...lv3.account, tickets: { ...lv3.account.tickets, commanderLevel: 3 } }).ok).toBe(false)
     expect(applyBarracks(cfg, account, { type: 'levelCommander', unitId: units[1]!.id }, rolls(0)).ok).toBe(false)
   })
 
@@ -72,26 +74,28 @@ describe('총사령관 레벨업', () => {
     expect(validatePlacements(cfg, map, roster, { ...placements, [commander.id]: placements.second! })).toContain('한 명')
   })
 
-  it('무한 해금 선물은 한 번, 첫 클리어 2%와 리클리어 0.2% 경계가 적용된다', () => {
-    const roster: UnitInstance[] = units.slice(0, 10).map((u) => ({ ...u, ability: null, atk: 10_000, range: 12, attackSpeed: 10, agility: 10_000, resist: 100 }))
-    const account = { ...newAccount(roster), best: 99, gift40: true }
+  it('160탄 돌파 선물 2장은 한 번, 무한(161탄~) 첫 클리어 2%와 리클리어 0.2% 경계가 적용된다', () => {
+    const roster: UnitInstance[] = units.slice(0, 10).map((u) => ({ ...u, ability: null, atk: 100_000, range: 12, attackSpeed: 10, agility: 10_000, resist: 100 }))
+    const account = { ...newAccount(roster), best: 159, gift40: true, gift100: true }
     const clear = (acc: ReturnType<typeof newAccount>, stage: number, ticketRoll: number) => {
       const report = { stageNo: stage, placements: smartPlace(cfg, mapFor(stage), roster), seed: 1 }
       // 기본 티켓 실패, 보스면 확정 티켓 종류, 골드 판정, 마지막에 레벨업 티켓 판정.
-      const rng = stage === 100 && !acc.stars[stage] ? rolls(9_999, 9_999, 9_999, ticketRoll) : rolls(9_999, 9_999, ticketRoll)
+      const rng = stage === 160 && !acc.stars[stage] ? rolls(9_999, 9_999, 9_999, ticketRoll) : rolls(9_999, 9_999, ticketRoll)
       const result = judgeStage(cfg, acc, report, rng)
       if (!result.ok) throw new Error(result.error)
       expect(result.value.cleared).toBe(true)
       return result
     }
-    const unlock = clear(account, 100, 0)
+    const unlock = clear(account, 160, 0)
     expect(unlock.value.reward.commanderLevelTicket).toBe('unlock')
-    expect(unlock.account.tickets.commanderLevel).toBe(1)
-    expect(clear(unlock.account, 100, 0).account.tickets.commanderLevel).toBe(1)
-    expect(clear(unlock.account, 101, 200).value.reward.commanderLevelTicket).toBeUndefined()
-    const first = clear(unlock.account, 101, 199)
+    expect(unlock.value.reward.commanderLevelCount).toBe(2)
+    expect(unlock.account.tickets.commanderLevel).toBe(2)
+    expect(clear(unlock.account, 160, 0).account.tickets.commanderLevel).toBe(2)
+    expect(clear(unlock.account, 161, 200).value.reward.commanderLevelTicket).toBeUndefined()
+    const first = clear(unlock.account, 161, 199)
     expect(first.value.reward.commanderLevelTicket).toBe('clear')
-    expect(clear(first.account, 101, 20).value.reward.commanderLevelTicket).toBeUndefined()
-    expect(clear(first.account, 101, 19).account.tickets.commanderLevel).toBe(3)
+    expect(first.value.reward.commanderLevelCount).toBe(1)
+    expect(clear(first.account, 161, 20).value.reward.commanderLevelTicket).toBeUndefined()
+    expect(clear(first.account, 161, 19).account.tickets.commanderLevel).toBe(4)
   })
 })

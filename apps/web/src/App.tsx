@@ -35,6 +35,8 @@ import {
   type ShopTicketKind,
   gift40Pending,
   GIFT_STAGE,
+  gift100Pending,
+  GIFT100_STAGE,
   type TicketKind,
   baseStats,
   starsFor,
@@ -186,19 +188,34 @@ export function App() {
   const runRef = useRef<{ runId: string; stageNo: number; placements: Placements } | null>(null)
   const [screen, setScreen] = useState<Screen>('select')
   const [stageNo, setStageNo] = useState(1)
-  // 40탄 돌파 선물을 늦게 드림 (2026-12-04 사용자): 선물이 생기기 전에 이미 40탄을 넘은 계정 → 스테이지 지도에서 한 번 받고 알림
+  // 40탄·100탄 돌파 선물을 늦게 드림: 선물이 생기기 전에 이미 해당 탄을 넘은 계정 → 스테이지 지도에서 한 번 받고 알림
   const giftAsked = useRef(false)
+  const gift100Asked = useRef(false)
   useEffect(() => {
-    if (!account || onTitle || screen !== 'select' || giftAsked.current || !gift40Pending(account)) return
-    giftAsked.current = true
-    api
-      .barracks({ type: 'claimGift40' })
-      .then(({ account: a }) => {
-        setAccount(a)
-        return showConfirm({ title: '늦은 선물', message: `${GIFT_STAGE}탄 돌파 선물을 늦게 드려요!\n무지개 티켓 1장`, ok: '막사에서 뽑기', cancel: '나중에' })
-      })
-      .then((go) => go && setTab('barracks'))
-      .catch((e: unknown) => console.warn('40탄 선물 받기 실패', e))
+    if (!account || onTitle || screen !== 'select') return
+    if (!giftAsked.current && gift40Pending(account)) {
+      giftAsked.current = true
+      api
+        .barracks({ type: 'claimGift40' })
+        .then(({ account: a }) => {
+          setAccount(a)
+          return showConfirm({ title: '늦은 선물', message: `${GIFT_STAGE}탄 돌파 선물을 늦게 드려요!\n무지개 티켓 1장`, ok: '막사에서 뽑기', cancel: '나중에' })
+        })
+        .then((go) => go && setTab('barracks'))
+        .catch((e: unknown) => console.warn('40탄 선물 받기 실패', e))
+      return
+    }
+    if (!gift100Asked.current && gift100Pending(account)) {
+      gift100Asked.current = true
+      api
+        .barracks({ type: 'claimGift100' })
+        .then(({ account: a }) => {
+          setAccount(a)
+          return showConfirm({ title: '100탄 돌파 선물', message: `${GIFT100_STAGE}탄 돌파 선물이 도착했어요!\n무지개 티켓 1장`, ok: '막사에서 뽑기', cancel: '나중에' })
+        })
+        .then((go) => go && setTab('barracks'))
+        .catch((e: unknown) => console.warn('100탄 선물 받기 실패', e))
+    }
   }, [account, onTitle, screen, api])
   /** 배치 화면 들어가기 전 그림 준비 (로딩 화면) — null 이면 다 됨 */
   const [loading, setLoading] = useState<{ done: number; total: number } | null>(null)
@@ -927,7 +944,7 @@ export function App() {
       // 자동 모드: 보상을 모으고 다음 판 (실패 · 판 수를 채우면 멈춤)
       const a = autoRef.current
       if (a) {
-        const ticketCount = a.ticketCount + Number(!!r.reward?.ticket) + Number(!!r.reward?.gift) + Number(!!r.reward?.commanderLevelTicket)
+        const ticketCount = a.ticketCount + Number(!!r.reward?.ticket) + Number(!!r.reward?.gift) + (r.reward?.commanderLevelCount ?? Number(!!r.reward?.commanderLevelTicket))
         const next: AutoRun = { ...a, done: a.done + 1, gold: a.gold + (r.reward?.gold ?? 0), ticketCount }
         if (!r.cleared) return stopAuto('fail', next)
         if (next.total > 0 && next.done >= next.total) return stopAuto('done', next)
