@@ -254,8 +254,16 @@ export function App() {
     setAutoEnd({ ...a, reason })
     if (reason !== 'hidden') {
       runRef.current = null
-      live.current.screen = 'result'
-      setScreen('result')
+      simRef.current = null
+      fxRef.current = []
+      animRef.current = newAnimState()
+      finaleRef.current = null
+      bossOnRef.current = false
+      bgm.setTrack('peace')
+      setSelectedId(null)
+      setResult(null)
+      live.current.screen = 'prepare'
+      setScreen('prepare')
     }
   }
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -302,6 +310,7 @@ export function App() {
   useBackClose(askClear, () => setAskClear(false))
   useBackClose(devAsk, () => setDevAsk(false))
   useBackClose(showSprites, () => setShowSprites(false))
+  useBackClose(!!autoEnd, () => setAutoEnd(null))
   // 판 진행 중엔 '새 버전' 띠를 숨김 (2026-11-30, pwa.ts)
   useEffect(() => setPlaying(screen === 'play'), [screen])
   /** 안전장치 (2026-11-30): 화면이 바뀌거나 다른 탄에 들어가면 열려 있던 팝업을 모두 닫음 */
@@ -311,6 +320,7 @@ export function App() {
     setAskAuto(false)
     setAskClear(false)
     setDevAsk(false)
+    setAutoEnd(null)
   }
   /** 화면 버튼으로 탄 고르기에 돌아가는 중 (history.back 뒤 popstate 에서 묻지 않고 이동) */
   const leavingRef = useRef(false)
@@ -1887,7 +1897,7 @@ export function App() {
         </div>
       )}
       {/* 자동 모드 결과 (멈춘 까닭 + 모은 보상) */}
-      {autoEnd && screen === 'result' && !askAutoMode && (
+      {autoEnd && (screen === 'prepare' || screen === 'result') && !askAutoMode && (
         <div className="modal-backdrop auto-back" onClick={() => setAutoEnd(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">{{ done: '자동 모드 끝', fail: '실패해서 멈췄어요', cancel: '자동 모드를 멈췄어요', hidden: '자동 모드가 풀렸어요' }[autoEnd.reason]}</div>

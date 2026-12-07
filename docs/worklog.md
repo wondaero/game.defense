@@ -1717,6 +1717,8 @@
     - 100탄 돌파 무지개 티켓 1장(`GIFT100_STAGE = 100`, `gift100Pending`, `claimGift100` 소급 지급 팝업 + 결과 창 `100탄 돌파 축하해요!`)
     - 총사령관 레벨업: `commanderLevelCost(lv) = lv + 1` (1→2렙 2장, 2→3렙 3장…) **100% 확정**, 160탄 첫 돌파 시 `COMMANDER_UNLOCK_TICKETS = 2`장 지급, 무한(161탄~) 첫 클리어 2% · 리클리어 0.2% 드랍.
   - 확인: `npm run typecheck`, `npx vitest run` (12파일 95테스트 통과 — `account.test.ts` · `commander-level.test.ts` 갱신 포함), `npm run build` 통과. 업데이트 `v133`으로 커밋·푸시 완료.
+- 사용자: 자동 모드 결과 팝업(`done`·`fail`·`cancel`)이 뜰 때 뒤에 1판 결과 창이 겹치지 않도록 바로 **배치 화면(`prepare`)**으로 이동하고, 게임 도중 앱을 끈 경우(`hidden`)만 기존대로 게임 화면(`play`) 유지 요청(자동 모드 실행 버튼은 결과 창 전용 유지) → `apps/web/src/App.tsx`의 `stopAuto`에서 `reason !== 'hidden'`일 때 전투 상태 정리 후 `prepare`로 전환, `autoEnd` 모달 표시 조건을 `prepare || result`로 확장하고 뒤로 가기 닫기(`useBackClose`)·`closeAllPopups` 정리 추가. `npm run typecheck` · `npm run build` 통과, 업데이트 `v134`으로 커밋·푸시 완료.
+
 
 
 
