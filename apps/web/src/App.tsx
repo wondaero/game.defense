@@ -217,6 +217,10 @@ export function App() {
   const [autoEnd, setAutoEnd] = useState<(AutoRun & { reason: AutoStop }) | null>(null)
   /** 자동 화면의 "이번 판 n초" 글자 (그리기 루프가 직접 고침 — 상태로 하면 App 전체가 다시 그려짐) */
   const autoTimeRef = useRef<HTMLSpanElement>(null)
+  const autoHourHandRef = useRef<SVGPathElement>(null)
+  const autoMinuteHandRef = useRef<SVGPathElement>(null)
+  const autoSecondHandRef = useRef<SVGPathElement>(null)
+  const autoGearRef = useRef<SVGGElement>(null)
   /** 다음 판 시작 (그리기 루프·판 끝 처리는 첫 화면 때 만든 함수라 최신 배치를 쓰려면 ref 로) */
   const autoNextRef = useRef<() => void>(() => {})
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null)
@@ -379,6 +383,7 @@ export function App() {
     let resultSince = 0
     /** 제목 줄 시간 글자를 마지막으로 고친 시각 */
     let timeAt = 0
+    let autoClockSecond = -1
     // 개발자 모드 성능 표시: 1초마다 프레임 수 · 한 프레임 계산 시간 평균
     let perfFrames = 0
     /** 배치 화면에서 마지막으로 그렸을 때의 재료 (같으면 안 그림) */
@@ -502,13 +507,24 @@ export function App() {
         }
         if (sim.done && !finaleRef.current) finishStage(sim)
       }
-      // 자동 모드: 판은 안 그림 — "이번 판 n초" 글자만 (1초 단위라 바뀔 때만 고침)
+      // 자동 모드: 이번 판 경과시간과 기기의 현재 시각을 각각 표시한다.
       if (L.auto && L.screen === 'play') {
         const el = autoTimeRef.current
         const txt = `${Math.floor((simRef.current?.tick ?? 0) / L.cfg.tickRate)}초`
         if (el && el.textContent !== txt) el.textContent = txt
+        const wallSecond = Math.floor(Date.now() / 1000)
+        if (autoSecondHandRef.current && autoClockSecond !== wallSecond) {
+          autoClockSecond = wallSecond
+          const clock = new Date(wallSecond * 1000)
+          const minutes = clock.getMinutes()
+          autoHourHandRef.current?.setAttribute('transform', `rotate(${(clock.getHours() % 12) * 30 + minutes / 2} 100 110)`)
+          autoMinuteHandRef.current?.setAttribute('transform', `rotate(${minutes * 6} 100 110)`)
+          autoSecondHandRef.current.setAttribute('transform', `rotate(${clock.getSeconds() * 6} 100 110)`)
+          autoGearRef.current?.setAttribute('transform', `rotate(${(wallSecond % 24) * 15} 124 134)`)
+        }
         return
       }
+      autoClockSecond = -1
       // 제목 줄의 시간 · 별 (2026-11-29): 예전엔 0.1초마다 화면 전체(App)를 다시 그려서 보여 줬음 → 배치 화면에선 병사 100명 목록이 초당 10번 다시 그려짐.
       // 지금은 시간 글자만 직접 바꾸고, 별은 통과 수가 바뀔 때만 상태를 바꿈
       const shown = simRef.current
@@ -894,8 +910,8 @@ export function App() {
       // 자동 모드: 보상을 모으고 다음 판 (실패 · 판 수를 채우면 멈춤)
       const a = autoRef.current
       if (a) {
-        const got = [r.reward?.ticket, r.reward?.gift].filter((k): k is TicketKind => !!k)
-        const next: AutoRun = { ...a, done: a.done + 1, gold: a.gold + (r.reward?.gold ?? 0), tickets: [...a.tickets, ...got] }
+        const ticketCount = a.ticketCount + Number(!!r.reward?.ticket) + Number(!!r.reward?.gift)
+        const next: AutoRun = { ...a, done: a.done + 1, gold: a.gold + (r.reward?.gold ?? 0), ticketCount }
         if (!r.cleared) return stopAuto('fail', next)
         if (next.total > 0 && next.done >= next.total) return stopAuto('done', next)
         setAuto(next)
@@ -1109,7 +1125,7 @@ export function App() {
   const startAuto = () => {
     setAskAutoMode(false)
     setAutoEnd(null)
-    setAuto({ total: autoPick, done: 0, gold: 0, tickets: [] })
+    setAuto({ total: autoPick, done: 0, gold: 0, ticketCount: 0 })
     holdAudio(true)
     // 화면 꺼짐 막기 (되는 브라우저만 — 아이폰 홈 화면 앱은 안 될 수 있음)
     const wl = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock
@@ -1844,7 +1860,7 @@ export function App() {
               <li>
                 <Icon name="coin" /> +{autoEnd.gold} 골드
               </li>
-              {autoEnd.tickets.length > 0 && <li>티켓 {autoEnd.tickets.map((k) => TICKET_NAMES[k]).join(' · ')}</li>}
+              {autoEnd.ticketCount > 0 && <li>티켓 {autoEnd.ticketCount}장</li>}
             </ul>
             <div className="row pause-row">
               <button className="primary inline" onClick={() => setAutoEnd(null)}>
@@ -1859,12 +1875,43 @@ export function App() {
         <div className="auto-screen" role="status">
           <div className="as-title">자동 진행 중</div>
           <div className="as-stage">{stageName(stageNo)}</div>
+          <svg className="as-watch" viewBox="0 20 200 180" role="img" aria-label="현재 시각 아날로그 시계">
+            <defs>
+              <linearGradient id="auto-clock-neon" x2="1" y2="1">
+                <stop offset="0" stopColor="#62e9ff" />
+                <stop offset=".49" stopColor="#549eff" />
+                <stop offset="1" stopColor="#ec79ff" />
+              </linearGradient>
+            </defs>
+            <circle cx="100" cy="110" r="83" className="as-watch-halo" />
+            <circle cx="100" cy="110" r="83" className="as-watch-case" />
+            <circle cx="100" cy="110" r="74" className="as-watch-rim" />
+            {CLOCK_TICKS}
+            <g className="as-watch-labels">
+              <text x="100" y="65">12</text>
+              <text x="149" y="110">3</text>
+              <text x="100" y="156">6</text>
+              <text x="51" y="110">9</text>
+            </g>
+            <circle className="as-watch-gear-well" cx="124" cy="134" r="17" />
+            <g className="as-watch-gear" ref={autoGearRef}>
+              <circle cx="124" cy="134" r="11.5" />
+              <circle cx="124" cy="134" r="9" />
+              <path d="M124 125v18m-8-13 16 8m-16 0 16-8" />
+              <path className="as-watch-gear-mark" d="M124 125v6" />
+              <circle cx="124" cy="134" r="2" />
+            </g>
+            <path className="as-watch-hour" d="M100 110V78" ref={autoHourHandRef} />
+            <path className="as-watch-minute" d="M100 110V53" ref={autoMinuteHandRef} />
+            <path className="as-watch-second" d="M100 124V46" ref={autoSecondHandRef} />
+            <circle className="as-watch-pin" cx="100" cy="110" r="4" />
+          </svg>
           <div className="as-count">
             {auto.done + 1}
             {auto.total ? ` / ${auto.total}` : ''}판째 · 이번 판 <span ref={autoTimeRef}>0초</span>
           </div>
           <div className="as-reward">
-            <Icon name="coin" /> +{auto.gold} 골드{auto.tickets.length > 0 ? ` · 티켓 ${auto.tickets.length}장` : ''}
+            <Icon name="coin" /> +{auto.gold} 골드{auto.ticketCount > 0 ? ` · 티켓 ${auto.ticketCount}장` : ''}
           </div>
           <div className="as-note">1배속 · 실패하면 멈춰요</div>
           <button className="as-cancel" onClick={() => stopAuto('cancel', auto)}>
@@ -2198,8 +2245,16 @@ const FINALE_SLOW = 1 / 3
 const QUICK_RETRY_ON = false
 /** 자동 모드 (2026-12-07): 판 수 고르기 (0 = 끝없이) · 깨어나는 간격 */
 const AUTO_RUNS = [10, 30, 0]
+const CLOCK_TICKS = Array.from({ length: 60 }, (_, index) => (
+  <path
+    key={index}
+    className={index % 5 === 0 ? 'as-watch-major' : 'as-watch-minor'}
+    d={index % 5 === 0 ? 'M100 40v9' : 'M100 40v4'}
+    transform={`rotate(${index * 6} 100 110)`}
+  />
+))
 const AUTO_FRAME_MS = 250
-type AutoRun = { total: number; done: number; gold: number; tickets: TicketKind[] }
+type AutoRun = { total: number; done: number; gold: number; ticketCount: number }
 type AutoStop = 'done' | 'fail' | 'cancel' | 'hidden'
 const MIN_FRAME_MS = 9
 /** 고정된 제목·판 아래로 이만큼(px)도 안 남으면 고정을 풀고 전체 스크롤 (*임시*) */

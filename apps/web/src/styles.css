@@ -2102,6 +2102,28 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 }
 .auto-screen .as-title { font-size: 22px; font-weight: 800; color: #a9b4c1; }
 .auto-screen .as-stage { font-size: 17px; font-weight: 700; color: #6f9cc4; }
+.auto-screen .as-watch {
+  display: block;
+  width: min(204px, 68vw, 39dvh);
+  height: auto;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.as-watch-halo { fill: none; stroke: url(#auto-clock-neon); stroke-width: 10; opacity: .19; }
+.as-watch-case { fill: #090f1c; stroke: url(#auto-clock-neon); stroke-width: 2.5; }
+.as-watch-rim { fill: none; stroke: url(#auto-clock-neon); stroke-width: 1; opacity: .47; }
+.as-watch-minor { stroke: #435464; stroke-width: 1; }
+.as-watch-major { stroke: #8beafa; stroke-width: 1.8; stroke-linecap: round; }
+.as-watch-labels { fill: #a2b1bf; font-size: 12px; font-weight: 650; text-anchor: middle; dominant-baseline: middle; }
+.as-watch-hour, .as-watch-minute, .as-watch-second { fill: none; stroke-linecap: round; }
+.as-watch-hour { stroke: #a2b5c4; stroke-width: 5; }
+.as-watch-minute { stroke: #a2b5c4; stroke-width: 3; }
+.as-watch-second { stroke: #ff3f57; stroke-width: 2; }
+.as-watch-pin { fill: #ff7487; stroke: #0b1015; stroke-width: 1.5; }
+.as-watch-gear-well { fill: #080b16; stroke: #5b4a86; stroke-width: 1; }
+.as-watch-gear { fill: none; stroke: #b79bdc; stroke-width: 1.1; }
+.as-watch-gear circle:first-child { stroke: #b3a0eb; stroke-width: 3.2; stroke-dasharray: 2.5 2; }
+.as-watch-gear .as-watch-gear-mark { stroke: #f4c4ff; stroke-width: 2.3; }
 .auto-screen .as-count, .auto-screen .as-reward { font-size: 15px; }
 .auto-screen .as-note { font-size: 12.5px; color: #5c6673; }
 .auto-screen .as-cancel { margin-top: 14px; min-width: 140px; padding: 10px 18px; background: #141a22; border: 1px solid #2c3541; color: #a9b4c1; border-radius: 12px; font-weight: 700; box-shadow: 0 2px 0 #05070a; }
