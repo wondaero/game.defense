@@ -396,6 +396,7 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
         <span className="v">
           <b className={buffed ? 'up' : ''}>{shown}</b>
           {unit}
+          {isMax && <span className="stat-max-star" aria-label="최고값">★</span>}
           {buffed && <small className="up">▲</small>}
         </span>
         <span className="sbar">
@@ -405,7 +406,7 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
             <span className="fill" style={{ width: `calc(7px + (100% - 14px) * ${pos(shown) / 100})` }} />
             <span className={`knob ${buffed ? 'up' : ''}`} style={{ left: `calc(7px + (100% - 14px) * ${pos(shown) / 100})` }} />
           </span>
-          {isMax ? <span className="stat-max-pill">MAX</span> : <i>{max}</i>}
+          <i>{max}</i>
         </span>
       </li>
     )
@@ -1040,14 +1041,12 @@ function ChangeDiff({ before, after, cfg, statReroll }: { before: UnitInstance; 
   }
   const line = (label: string, from: number, to: number, isMax: boolean, unit = '') => (
     <li key={label} className={isMax ? 'is-max' : undefined}>
-      <span className="k">
-        {label}
-        {isMax && <span className="stat-max-pill">MAX</span>}
-      </span>
+      <span className="k">{label}</span>
       <span className="v">
         {from}
         {unit} → <b>{to}</b>
         {unit}
+        {isMax && <span className="stat-max-star" aria-label="최고값">★</span>}
       </span>
       {delta(to - from)}
     </li>

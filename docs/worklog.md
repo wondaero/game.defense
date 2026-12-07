@@ -1709,6 +1709,8 @@
 - 사용자: 능력치 변경 결과 창(`ChangeDiff`)에서 만땅(최고값)이 나오면 표시가 필요하다고 요청(스크린샷 첨부) → 시안 2종(안 A: 금테 + `MAX` 알약 추천 / 안 B: 금빛 강조 + `★`) 미리보기 제시 → 사용자 **안 A** 채택 + **능력치 변경·유지 선택 창에서는 특수능력 보정(1.1배·호크아이 등)을 뺀 순수 능력치만 표시** 요청 및 푸시 지시 (`v131`).
   - 구현 (`apps/web/src/Barracks.tsx`, `apps/web/src/styles.css`): `ChangeDiff`와 `UnitDetail(keep)`(유지할 능력치 선택 창) 모두 `baseStats` 대신 순수 능력치(`u.atk/range/attackSpeed/agility/unitResist(u)`)를 표시하도록 변경. 최고값 도달 시(점수 100 포함) 금색 테두리(`.is-max`) + 금색 `MAX` 배지(`.stat-max-pill`) 표시, 320px 이하 좁은 화면(280px 대응) 격자·글자 크기 조정.
   - 확인: `npm run typecheck`, `npx vitest run` (12파일 95테스트 통과), `npm run build` 통과.
+- 사용자: 수치에 시선이 고정되므로 이름 쪽 `MAX` 알약(A안) 대신 숫자 바로 옆 `★` 금빛 강조(**B안**)로 변경 요청 (`v132`) → `ChangeDiff`와 `UnitDetail(keep)` 모두 숫자 옆 `.stat-max-star`(`★`) + 따뜻한 금빛 배경(`#fff6d1`)·금테(`#d99b00`)로 교체, `.ud-stats.picking` 숫자 칸 폭 `34→44px` 보정. `npm run typecheck` · `npm run build` 통과, 푸시 완료.
+
 
 
 
