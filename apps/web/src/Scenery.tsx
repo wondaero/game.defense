@@ -5,7 +5,7 @@
 const O = '#3f3123'
 const SW = 1.6
 
-export const CHERRY_PROPS = ['cherryTree', 'petals', 'picnic', 'cherrySlime'] as const
+export const CHERRY_PROPS = ['cherryTree', 'petals', 'cottonCandy', 'cherrySlime'] as const
 export const SAND_PROPS = ['beachBall', 'parasol', 'sandcastle', 'shell', 'sunglassesSlime'] as const
 export const SEA_PROPS = ['floatSlime', 'capSlime', 'gogglesSlime', 'dolphin'] as const
 type Kind = (typeof CHERRY_PROPS | typeof SAND_PROPS | typeof SEA_PROPS)[number] | 'iceberg' | 'iceBoat' | 'tree' | 'pine' | 'bush' | 'rock' | 'pond' | 'tent' | 'mushroom' | 'fence' | 'flowerSlime' | 'snowPine' | 'snowman' | 'iceRock' | 'snowHouse' | 'penguin' | 'frozenPond' | 'muffSlime' | 'planet' | 'rocket' | 'ufoSlime' | 'astroSlime' | 'crater' | 'satellite' | 'alienSlime' | 'crystal'
@@ -57,8 +57,19 @@ function art(kind: Kind) {
       return <>{shadow()}<path d="M27 59l3-24-8-9 4-3 9 9 8-8 3 4-10 13 2 18Z" fill="#a27059" stroke={O} strokeWidth={SW} /><path d="M10 39Q2 29 13 23Q12 13 24 13Q36 3 44 15Q56 14 55 27Q65 35 53 42Q45 48 35 42Q24 49 15 42Z" fill="#ec9bb5" stroke={O} strokeWidth={SW} /><path d="M12 27Q17 18 25 20Q35 10 45 19Q52 18 54 27Q43 23 34 29Q23 24 12 27Z" fill="#ffc9dc" />{flower(21,29,.65)}{flower(41,24,.7)}{flower(40,38,.53)}</>
     case 'petals':
       return <>{shadow(23)}<path d="M9 58q7-15 23-12 15-7 24 12Z" fill="#ef9bb6" stroke="#985478" strokeWidth={SW} />{flower(21,51,.75)}{flower(37,49,.8)}{flower(48,55,.57)}<path d="M13 31q9-6 12 0-2 6-12 0m30 4q7-8 11-3-2 7-11 3" fill="#ffdae7" stroke="#b36c8e" /></>
-    case 'picnic':
-      return <>{shadow()}<path d="m15 38 33-2 12 21-54 1Z" fill="#ffcfdb" stroke={O} strokeWidth={SW} /><path d="m10 49 44-2m-31-9-4 19m18-20 4 20" stroke="#fff3ef" strokeWidth="4" /><path d="M25 41v-6a7 7 0 0 1 14 0v6m-17-1h20l-3 12H25Z" fill="#dba36b" stroke={O} strokeWidth={SW} /><path d="M27 44h11m-10 4h9" stroke="#98623e" /></>
+    case 'cottonCandy':
+      return (
+        <>
+          {shadow(16)}
+          <path d="m23 35 7 25m15-23-8 23" fill="none" stroke={O} strokeWidth="5" strokeLinecap="round" />
+          <path d="m23 35 7 25m15-23-8 23" fill="none" stroke="#fff5e5" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M34 38q-4-5 1-9 1-6 7-6 3-6 10-3 7 0 8 7 5 5 0 10-1 6-8 7-7 4-12-1-5 0-6-5Z" fill="#f393b7" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M42 28q4-5 10-4" fill="none" stroke="#ffe0ec" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M9 31q-6-5-2-12-1-7 6-10 3-7 11-5 7-3 13 3 7 1 8 8 5 5 1 10 0 8-8 11-4 7-13 5-7 2-11-4-4-1-5-6Z" fill="#9cdef5" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+          <path d="M13 17q2-6 9-6m-8 11 1-1" fill="none" stroke="#e9faff" strokeWidth="3" strokeLinecap="round" />
+          <path d="M23 34q7 2 12-3" fill="none" stroke="#69bddb" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )
     case 'cherrySlime':
       return <>{shadow()}{slime('#ecabbf','#ffe4ef')}{flower(44,37,1.02)}</>
     case 'beachBall':

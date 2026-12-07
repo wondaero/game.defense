@@ -2176,11 +2176,6 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .stage-map .node.cherry.locked { --top: #edb0c5; --shine: #ffe2ed; --rim: #f6cdde; --side: #af6c89; --ink: #66364e; color: var(--ink); }
 .stage-map .node.sand.locked { --top: #ddbd91; --shine: #fff1cd; --rim: #f0d6aa; --side: #a48159; --ink: #603e2d; color: var(--ink); }
 .stage-map .node.sea.locked { --top: #c99468; --shine: #edbf92; --rim: #edc498; --side: #795043; --ink: #442823; color: var(--ink); }
-.stage-map .node.sea .tile {
-  background:
-    repeating-linear-gradient(0deg, transparent 0 15px, #69473757 15px 17px, #fff5d54d 17px 18px),
-    linear-gradient(135deg, var(--shine, #ffe9b6), var(--top) 58%);
-}
 .stage-map .node.ice.inf:not(.cleared):not(.current):not(.locked) {
   --top: #cfe5f3; --shine: #f2faff; --rim: #eaf7ff; --side: #759cb9; --ink: #244860;
   background: none; border-color: transparent; color: var(--ink);
