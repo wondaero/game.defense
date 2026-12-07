@@ -2,6 +2,7 @@ import { rainbowBalloonThrow, unitThrow, usesBalloonThrow } from '../../../scrip
 import { showAlert, showConfirm } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
+import { createPortal } from 'react-dom'
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   attackCellCount,
@@ -201,6 +202,35 @@ export function App() {
   const [loading, setLoading] = useState<{ done: number; total: number } | null>(null)
   const loadTokenRef = useRef(0)
   const [result, setResult] = useState<{ cleared: boolean; text: string; failureReason?: string; stars: number; reward?: StageReward } | null>(null)
+  /**
+   * 자동 모드 (2026-12-07 사용자): 한 번 깬 탄을 같은 배치로 1배속 반복. 전투는 그리지 않음(엔진만 돎 — 배터리).
+   * 결과 창 맨 아래 [자동 모드] → 설명 창 → [시작]. 실패·판 수 채움·취소·앱 내림이면 멈춤 (앱을 내리면 그 판은 일시정지 창으로)
+   */
+  const [auto, setAutoState] = useState<AutoRun | null>(null)
+  const autoRef = useRef<AutoRun | null>(null)
+  const setAuto = (a: AutoRun | null) => {
+    autoRef.current = a
+    setAutoState(a)
+  }
+  const [askAutoMode, setAskAutoMode] = useState(false)
+  const [autoPick, setAutoPick] = useState(AUTO_RUNS[0]!)
+  const [autoEnd, setAutoEnd] = useState<(AutoRun & { reason: AutoStop }) | null>(null)
+  /** 자동 화면의 "이번 판 n초" 글자 (그리기 루프가 직접 고침 — 상태로 하면 App 전체가 다시 그려짐) */
+  const autoTimeRef = useRef<HTMLSpanElement>(null)
+  /** 다음 판 시작 (그리기 루프·판 끝 처리는 첫 화면 때 만든 함수라 최신 배치를 쓰려면 ref 로) */
+  const autoNextRef = useRef<() => void>(() => {})
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null)
+  const stopAuto = (reason: AutoStop, a: AutoRun) => {
+    setAuto(null)
+    void wakeLockRef.current?.release().catch(() => {})
+    wakeLockRef.current = null
+    setAutoEnd({ ...a, reason })
+    if (reason !== 'hidden') {
+      runRef.current = null
+      live.current.screen = 'result'
+      setScreen('result')
+    }
+  }
   const [selectedId, setSelectedId] = useState<string | null>(null)
   /** 판 위 마우스 칸 (2026-11-30 성능: 상태였을 땐 칸을 옮길 때마다 App 전체 + 목록 100줄을 다시 그림 → ref, 그리기 루프만 읽음) */
   const hoverRef = useRef<Cell | null>(null)
@@ -316,8 +346,8 @@ export function App() {
   const vNowRef = useRef(performance.now())
   /** 연출 중 느리게 흐른 시간만큼 애니메이션 시계에 더함 */
   const clockOffRef = useRef(0)
-  const live = useRef({ cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo })
-  live.current = { cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo }
+  const live = useRef({ cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo, auto: !!auto })
+  live.current = { cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo, auto: !!auto }
 
   /** 졸고 있는 그리기 루프를 바로 깨움 (배치·선택·화면이 바뀔 때) */
   const wakeRef = useRef<(() => void) | null>(null)
@@ -388,9 +418,10 @@ export function App() {
       else if (!resultSince) resultSince = realNow
       // 배치 화면은 초당 30번 (2026-11-30: 판이 가만히 있고 블랙홀·숨쉬기 같은 느린 움직임뿐이라 60번이면 칠하기만 두 배)
       // 최적화 모드: 진행 중에도 초당 30번
-      const minGap = resultSince && realNow - resultSince > RESULT_SETTLE_MS ? RESULT_FRAME_MS : L.screen === 'prepare' || isLite() ? PREPARE_FRAME_MS : MIN_FRAME_MS
+      // 자동 모드: 그리지 않고 엔진만 → 0.25초에 한 번 깨어 밀린 틱을 몰아서 계산
+      const minGap = L.auto && L.screen === 'play' ? AUTO_FRAME_MS : resultSince && realNow - resultSince > RESULT_SETTLE_MS ? RESULT_FRAME_MS : L.screen === 'prepare' || isLite() ? PREPARE_FRAME_MS : MIN_FRAME_MS
       if (realNow - last < minGap) return
-      const dt = Math.min(250, realNow - last)
+      const dt = Math.min(L.auto ? 1000 : 250, realNow - last)
       last = realNow
       const hud = perfRef.current
       const frameStart = hud ? performance.now() : 0
@@ -435,10 +466,12 @@ export function App() {
           if (sim.done) finishStage(sim)
         }
       } else if (sim && !sim.done && !L.paused && L.screen === 'play') {
-        accRef.current += dt * L.speed
+        accRef.current += dt * (L.auto ? 1 : L.speed)
         while (accRef.current >= tickMs && !sim.done) {
           accRef.current -= tickMs
           stepWave(sim)
+          // 자동 모드는 효과·소리·명장면 없음
+          if (L.auto) continue
           collectFx(sim, now)
           // 결정적 순간이면: 같은 재료로 판을 새로 만들어 1초 전까지 돌려 둠 → 그 1초를 느리게 다시
           // (판 하나를 처음부터 다시 계산해도 2~5ms — npm run perf 로 잼. 따로 상태를 복사해 둘 필요 없음)
@@ -467,6 +500,13 @@ export function App() {
           bgm.setTrack(bossOn ? 'boss' : 'peace')
         }
         if (sim.done && !finaleRef.current) finishStage(sim)
+      }
+      // 자동 모드: 판은 안 그림 — "이번 판 n초" 글자만 (1초 단위라 바뀔 때만 고침)
+      if (L.auto && L.screen === 'play') {
+        const el = autoTimeRef.current
+        const txt = `${Math.floor((simRef.current?.tick ?? 0) / L.cfg.tickRate)}초`
+        if (el && el.textContent !== txt) el.textContent = txt
+        return
       }
       // 제목 줄의 시간 · 별 (2026-11-29): 예전엔 0.1초마다 화면 전체(App)를 다시 그려서 보여 줬음 → 배치 화면에선 병사 100명 목록이 초당 10번 다시 그려짐.
       // 지금은 시간 글자만 직접 바꾸고, 별은 통과 수가 바뀔 때만 상태를 바꿈
@@ -850,6 +890,17 @@ export function App() {
       const leaks = r.cleared ? ` · ${r.leaked}마리 통과` : ''
       const text = `${r.killed}마리 처치${leaks} · ${(r.ticks / live.current.cfg.tickRate).toFixed(0)}초${note}`
       setResult({ cleared: r.cleared, text, failureReason, stars: r.stars, reward: r.reward })
+      // 자동 모드: 보상을 모으고 다음 판 (실패 · 판 수를 채우면 멈춤)
+      const a = autoRef.current
+      if (a) {
+        const got = [r.reward?.ticket, r.reward?.gift].filter((k): k is TicketKind => !!k)
+        const next: AutoRun = { ...a, done: a.done + 1, gold: a.gold + (r.reward?.gold ?? 0), tickets: [...a.tickets, ...got] }
+        if (!r.cleared) return stopAuto('fail', next)
+        if (next.total > 0 && next.done >= next.total) return stopAuto('done', next)
+        setAuto(next)
+        autoNextRef.current()
+        return
+      }
       // 이기면 짧게 두 번 톡톡 (2026-11-30 사용자). 진 판은 슬라임이 들어올 때마다 이미 울려서 결과 창에선 안 울림
       if (r.cleared) {
         sfx.clear()
@@ -885,6 +936,8 @@ export function App() {
   /** 진행 중 나가기: 일시정지하고 물어봄 */
   const askToLeave = () => {
     if (live.current.screen !== 'play') return
+    // 자동 모드 중 뒤로 가기·Esc = 자동 취소
+    if (autoRef.current) return stopAuto('cancel', autoRef.current)
     // 이미 창이 떠 있으면 그대로 (뒤로 가기를 여러 번 눌러도 게임이 다시 돌지 않게)
     setAskLeave((cur) => cur ?? { wasPaused: false })
     setPaused(true)
@@ -893,10 +946,22 @@ export function App() {
   // 판이 끝나 명장면·결과로 넘어가는 중엔 건드리지 않음
   const askToLeaveRef = useRef(askToLeave)
   askToLeaveRef.current = askToLeave
+  const stopAutoRef = useRef(stopAuto)
+  stopAutoRef.current = stopAuto
   useEffect(() => {
     const onHide = () => {
       if (document.visibilityState !== 'hidden') return
       const sim = simRef.current
+      // 자동 모드 (2026-12-07 사용자): 앱을 내리면 자동이 풀리고 그 판은 일시정지 창 (판 사이면 다음 판 결과 창에서 멈춤)
+      const a = autoRef.current
+      if (a) {
+        stopAutoRef.current('hidden', a)
+        if (live.current.screen === 'play' && sim && !sim.done) {
+          setAskLeave({ wasPaused: false })
+          setPaused(true)
+        }
+        return
+      }
       if (live.current.screen !== 'play' || !sim || sim.done || finaleRef.current) return
       askToLeaveRef.current()
     }
@@ -1035,6 +1100,24 @@ export function App() {
     setSave((sv) => (sv.lastPlayedStage === stageNo ? sv : { ...sv, lastPlayedStage: stageNo }))
     live.current.screen = 'play'
     setScreen('play')
+  }
+
+  autoNextRef.current = () => void startStage()
+  /** 자동 모드를 쓸 수 있나: 한 번 깬 탄 + 이 맵에 배치가 있고 모두 막사에 있는 병사 */
+  const autoReady = stageNo <= best && Object.keys(placements).length > 0 && Object.keys(placements).every((id) => roster.some((u) => u.id === id))
+  const startAuto = () => {
+    setAskAutoMode(false)
+    setAutoEnd(null)
+    setAuto({ total: autoPick, done: 0, gold: 0, tickets: [] })
+    // 화면 꺼짐 막기 (되는 브라우저만 — 아이폰 홈 화면 앱은 안 될 수 있음)
+    const wl = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock
+    wl?.request('screen')
+      .then((l) => {
+        if (autoRef.current) wakeLockRef.current = l
+        else void l.release()
+      })
+      .catch(() => {})
+    void startStage()
   }
 
   const placedCount = Object.keys(placements).length
@@ -1704,6 +1787,7 @@ export function App() {
                 }
               : undefined
           }
+          onAuto={stageNo <= best ? () => setAskAutoMode(true) : undefined}
           onSelect={goSelect}
           onBarracks={() => {
             setTab('barracks')
@@ -1714,6 +1798,80 @@ export function App() {
             goSelect()
           }}
         />
+      )}
+      {/* 자동 모드 설명 · 시작 (2026-12-07 사용자) — 결과 창(z 60) 위로 나오게 body 에 바로 */}
+      {createPortal(
+        <>
+      {askAutoMode && screen === 'result' && (
+        <div className="modal-backdrop auto-back" onClick={() => setAskAutoMode(false)}>
+          <div className="modal auto-mode-ask" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">자동 모드</div>
+            <ul className="auto-explain">
+              <li>{stageName(stageNo)}을 지금 배치 그대로 <b>1배속</b>으로 반복해요</li>
+              <li>전투 화면은 그리지 않아 배터리를 아껴요 (진행 상황만 보여요)</li>
+              <li>보상은 다시 깰 때와 같아요 · <b>실패하면 멈춰요</b></li>
+              <li>앱을 내리거나 화면이 꺼지면 자동이 풀리고 그 판은 일시정지돼요</li>
+              <li className="dim">화면이 꺼지지 않게 휴대폰 설정에서 화면 자동 꺼짐 시간을 늘려 주세요. 밝기를 낮추면 더 아껴요</li>
+            </ul>
+            <div className="auto-runs" role="group" aria-label="판 수">
+              {AUTO_RUNS.map((n) => (
+                <button key={n} className={autoPick === n ? 'on' : ''} aria-pressed={autoPick === n} onClick={() => setAutoPick(n)}>
+                  {n ? `${n}판` : '끝없이'}
+                </button>
+              ))}
+            </div>
+            {!autoReady && <p className="warn-line">이 맵의 배치가 바뀌었어요 — 재도전에서 배치한 뒤 써 주세요</p>}
+            <div className="row pause-row">
+              <button onClick={() => setAskAutoMode(false)}>취소</button>
+              <button className="primary inline" disabled={!autoReady} onClick={startAuto}>
+                시작
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* 자동 모드 결과 (멈춘 까닭 + 모은 보상) */}
+      {autoEnd && screen === 'result' && !askAutoMode && (
+        <div className="modal-backdrop auto-back" onClick={() => setAutoEnd(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">{{ done: '자동 모드 끝', fail: '실패해서 멈췄어요', cancel: '자동 모드를 멈췄어요', hidden: '자동 모드가 풀렸어요' }[autoEnd.reason]}</div>
+            <ul className="auto-explain">
+              <li>
+                {stageName(stageNo)} · {autoEnd.done}판 끝냄
+              </li>
+              <li>
+                <Icon name="coin" /> +{autoEnd.gold} 골드
+              </li>
+              {autoEnd.tickets.length > 0 && <li>티켓 {autoEnd.tickets.map((k) => TICKET_NAMES[k]).join(' · ')}</li>}
+            </ul>
+            <div className="row pause-row">
+              <button className="primary inline" onClick={() => setAutoEnd(null)}>
+                확인
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* 자동 모드 진행 화면: 판은 안 그리고 글자만 (어두운 바탕 — 화면 전기도 덜 씀) */}
+      {auto && screen === 'play' && (
+        <div className="auto-screen" role="status">
+          <div className="as-title">자동 진행 중</div>
+          <div className="as-stage">{stageName(stageNo)}</div>
+          <div className="as-count">
+            {auto.done + 1}
+            {auto.total ? ` / ${auto.total}` : ''}판째 · 이번 판 <span ref={autoTimeRef}>0초</span>
+          </div>
+          <div className="as-reward">
+            <Icon name="coin" /> +{auto.gold} 골드{auto.tickets.length > 0 ? ` · 티켓 ${auto.tickets.length}장` : ''}
+          </div>
+          <div className="as-note">1배속 · 실패하면 멈춰요</div>
+          <button className="as-cancel" onClick={() => stopAuto('cancel', auto)}>
+            취소
+          </button>
+        </div>
+      )}
+        </>,
+        document.body,
       )}
       {/* 자동 배치 확인 (2026-11-28) */}
       {askAuto && (
@@ -2036,6 +2194,11 @@ const FINALE_SLOW = 1 / 3
  */
 /** 결과 창 "바로 다시"(전설 혜택) — 2026-12-04 사용자 "일단 빼 줘": 전설 전용/모두에게 정할 때까지 숨김. 코드는 남김 (true 로 켜면 그대로 나옴) */
 const QUICK_RETRY_ON = false
+/** 자동 모드 (2026-12-07): 판 수 고르기 (0 = 끝없이) · 깨어나는 간격 */
+const AUTO_RUNS = [10, 30, 0]
+const AUTO_FRAME_MS = 250
+type AutoRun = { total: number; done: number; gold: number; tickets: TicketKind[] }
+type AutoStop = 'done' | 'fail' | 'cancel' | 'hidden'
 const MIN_FRAME_MS = 9
 /** 고정된 제목·판 아래로 이만큼(px)도 안 남으면 고정을 풀고 전체 스크롤 (*임시*) */
 const TIGHT_MIN_PX = 200

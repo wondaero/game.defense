@@ -19,6 +19,8 @@ export function ResultOverlay(props: {
   onRetry: () => void
   /** 전설 혜택 (2026-12-03 사용자): 배치 화면을 건너뛰고 같은 배치로 바로 다시. 없으면 버튼 안 보임 */
   onQuickRetry?: () => void
+  /** 자동 모드 (2026-12-07 사용자): 한 번 깬 탄이면 맨 아래 한 줄. 없으면 안 보임 */
+  onAuto?: () => void
   onSelect: () => void
   /** 막사·상점 탭으로 바로 (2026-11-29) */
   onBarracks: () => void
@@ -129,6 +131,13 @@ export function ResultOverlay(props: {
             <Icon name="cart" /> 상점
           </button>
         </div>
+        {props.onAuto && (
+          <div className="result-buttons result-row">
+            <button className="auto-mode-btn" onClick={props.onAuto}>
+              <Icon name="timer" /> 자동 모드
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
