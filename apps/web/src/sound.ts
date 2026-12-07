@@ -77,7 +77,7 @@ export function setSoundPrefs(p: Partial<SoundPrefs>) {
   if (typeof document !== 'undefined') document.documentElement.classList.toggle('lite', prefs.lite)
   applyVolumes()
   if (!prefs.bgm) bgm.stop()
-  else if (ctx) bgm.start()
+  else if (ctx && !held) bgm.start()
 }
 
 // ── 오디오 기본 ──
@@ -111,8 +111,23 @@ export function unlockAudio() {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   }
   // 'suspended' 뿐 아니라 아이폰의 'interrupted'(전화·다른 앱 뒤) 도 다시 켬. 화면이 안 보일 땐 안 켬 (보이게 되면 아래 visibilitychange 가 켬)
+  if (held) return
   if (ctx.state !== 'running' && !document.hidden) void ctx.resume()
   if (prefs.bgm) bgm.start()
+}
+
+/** 자동 모드 (2026-12-07): 그동안 소리 장치를 통째로 재움 — 배경음·효과음 모두 멈춤, 터치·화면 복귀로도 안 깨움 */
+let held = false
+export function holdAudio(on: boolean) {
+  held = on
+  if (!ctx) return
+  if (on) {
+    bgm.stop()
+    void ctx.suspend()
+  } else if (!document.hidden) {
+    void ctx.resume()
+    if (prefs.bgm) bgm.start()
+  }
 }
 
 /**
@@ -125,7 +140,7 @@ function onVisibility() {
   if (document.hidden) {
     bgm.stop()
     void ctx.suspend()
-  } else {
+  } else if (!held) {
     void ctx.resume()
     if (prefs.bgm) bgm.start()
   }
@@ -306,7 +321,7 @@ let pendingTrack: TrackName | null = null
 
 export const bgm = {
   start() {
-    if (!ctx || bgmTimer != null || !prefs.bgm) return
+    if (!ctx || bgmTimer != null || !prefs.bgm || held) return
     nextTime = ctx.currentTime + 0.08
     // 0.1초 앞까지 미리 예약해 두는 방식 (타이머가 조금 늦어도 박자가 안 흔들림)
     bgmTimer = window.setInterval(() => {

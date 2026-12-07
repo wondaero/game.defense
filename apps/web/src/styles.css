@@ -990,6 +990,14 @@ svg.icon { display: inline-block; vertical-align: -0.2em; flex: none; overflow: 
 
 /* 자동 배치 확인 창 */
 .auto-explain { text-align: left; margin: 6px 0 8px; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
+/* 설명이 길면 이 칸만 스크롤 (2026-12-07 사용자) — 판 수·시작 버튼은 늘 보이게. 아래는 스크롤 그림자(위 규칙)와 같은 막대 */
+.auto-explain { max-height: min(150px, 32dvh); overflow-y: auto; overscroll-behavior: contain; padding-top: 7px; padding-bottom: 7px; padding-right: 4px; margin-top: 0; --sf-bg: var(--card); }
+.auto-explain::before, .auto-explain::after {
+  content: ''; position: sticky; z-index: 1; display: block; height: 0; pointer-events: none;
+  box-shadow: 0 0 6px 4px var(--sf-bg);
+}
+.auto-explain::before { top: 0; transform: translateY(-7px); }
+.auto-explain::after { bottom: 0; transform: translateY(7px); }
 .auto-explain li + li { margin-top: 3px; }
 .warn-line { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #d84315; }
 

@@ -62,7 +62,7 @@ import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
 import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
-import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
+import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
 import { monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
@@ -222,6 +222,7 @@ export function App() {
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null)
   const stopAuto = (reason: AutoStop, a: AutoRun) => {
     setAuto(null)
+    holdAudio(false)
     void wakeLockRef.current?.release().catch(() => {})
     wakeLockRef.current = null
     setAutoEnd({ ...a, reason })
@@ -1109,6 +1110,7 @@ export function App() {
     setAskAutoMode(false)
     setAutoEnd(null)
     setAuto({ total: autoPick, done: 0, gold: 0, tickets: [] })
+    holdAudio(true)
     // 화면 꺼짐 막기 (되는 브라우저만 — 아이폰 홈 화면 앱은 안 될 수 있음)
     const wl = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock
     wl?.request('screen')
@@ -1808,7 +1810,7 @@ export function App() {
             <div className="modal-title">자동 모드</div>
             <ul className="auto-explain">
               <li>{stageName(stageNo)}을 지금 배치 그대로 <b>1배속</b>으로 반복해요</li>
-              <li>전투 화면은 그리지 않아 배터리를 아껴요 (진행 상황만 보여요)</li>
+              <li>전투 화면·효과·소리(배경음 포함)를 모두 끄고 계산만 해서 배터리를 아껴요 (진행 상황만 보여요)</li>
               <li>보상은 다시 깰 때와 같아요 · <b>실패하면 멈춰요</b></li>
               <li>앱을 내리거나 화면이 꺼지면 자동이 풀리고 그 판은 일시정지돼요</li>
               <li className="dim">화면이 꺼지지 않게 휴대폰 설정에서 화면 자동 꺼짐 시간을 늘려 주세요. 밝기를 낮추면 더 아껴요</li>
