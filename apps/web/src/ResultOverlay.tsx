@@ -14,7 +14,7 @@ export function ResultOverlay(props: {
   detail: string
   failureReason?: string
   /** 받은 보상 (2026-11-27): 화폐 + 처음 깬 탄이면 가끔 권 */
-  reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; spoonBp?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean; gift?: string } | null
+  reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; spoonBp?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean; gift?: string; commanderLevelTicket?: 'unlock' | 'clear' } | null
   onNext: () => void
   onRetry: () => void
   /** 전설 혜택 (2026-12-03 사용자): 배치 화면을 건너뛰고 같은 배치로 바로 다시. 없으면 버튼 안 보임 */
@@ -62,6 +62,12 @@ export function ResultOverlay(props: {
                 {props.reward.bossBonus ? <i className="boss">보스 +{props.reward.bossBonus}</i> : null}
               </span>
             </span>
+            {props.reward.commanderLevelTicket && (
+              <span className="reward-gold reward-ticket">
+                <span className="rg-amount" style={{ whiteSpace: 'normal' }}><Icon name="crown" /> 총사령관 레벨업 티켓 +1</span>
+                <span className="rg-badges"><i className="bonus">{props.reward.commanderLevelTicket === 'unlock' ? '무한 진입 선물' : '보너스'}</i></span>
+              </span>
+            )}
             {/* 티켓 덤: 획득 문구 + 아래 "보너스" 뱃지 (2026-11-29) */}
             {props.reward.ticket && (
               <span className="reward-gold reward-ticket">

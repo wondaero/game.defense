@@ -17,6 +17,9 @@ import {
   statTier,
   STAT_TIERS,
   TICKET_NAMES,
+  commanderLevelOf,
+  moraleOf,
+  moraleRadiusOf,
   type Account,
   type BarracksAction,
   type BarracksOutcome,
@@ -73,7 +76,7 @@ const GRADE_SHORT: Record<StatGrade, string> = { statNormal: '보통', statHigh:
 /** 배지 숫자: 9999 까지 그대로, 넘으면 9999+ (2026-11-28) */
 const badgeText = (n: number) => (n > 9999 ? '9999+' : String(n))
 /** 권 아이콘 (합성 결과 창) */
-const TICKET_ICON: Record<TicketKind, IconName> = { draw: 'ticket', statNormal: 'rerollBronze', statHigh: 'rerollSilver', statTop: 'rerollGold', statRare: 'rerollRare', statLegend: 'rerollLegend', ability: 'sparkle', abilityGrant: 'gift', rainbow: 'rainbow' }
+const TICKET_ICON: Record<TicketKind, IconName> = { draw: 'ticket', statNormal: 'rerollBronze', statHigh: 'rerollSilver', statTop: 'rerollGold', statRare: 'rerollRare', statLegend: 'rerollLegend', ability: 'sparkle', abilityGrant: 'gift', rainbow: 'rainbow', commanderLevel: 'crown' }
 
 export function Barracks(props: {
   cfg: DefenseConfig
@@ -115,6 +118,11 @@ export function Barracks(props: {
     } finally {
       setBusy(false)
     }
+  }
+
+  const levelCommander = async (u: UnitInstance) => {
+    const o = await send({ type: 'levelCommander', unitId: u.id })
+    if (o?.type === 'commanderLeveled') void showAlert(o.success ? `Lv.${o.level} 달성!` : `레벨업에 실패했어요. Lv.${o.level} 유지`, '총사령관 레벨업')
   }
 
   const draw = async () => {
@@ -246,7 +254,7 @@ export function Barracks(props: {
         <div className="ticket-line icons">
           {/* 무지개 티켓도 맨 끝에 (2026-12-04, 옛 계정은 값이 없을 수 있어 ?? 0) */}
           {/* 희귀급·전설급(2026-12-07)은 가진 게 있을 때만 — 280px 한 줄 유지 */}
-          {(['statNormal', 'statHigh', 'statTop', ...RARE_STAT_GRADES.filter((g) => (tickets[g] ?? 0) > 0), 'ability', 'abilityGrant', 'rainbow'] as TicketKind[]).map((k) => (
+          {(['statNormal', 'statHigh', 'statTop', ...RARE_STAT_GRADES.filter((g) => (tickets[g] ?? 0) > 0), 'ability', 'abilityGrant', 'rainbow', ...((tickets.commanderLevel ?? 0) > 0 ? ['commanderLevel'] : [])] as TicketKind[]).map((k) => (
             <span key={k} className={tickets[k] ? '' : 'zero'} title={`${TICKET_NAMES[k].replace('\u00a0', ' ')} ${tickets[k] ?? 0}장`}>
               <Icon name={TICKET_ICON[k]} /> <b>{tickets[k] ?? 0}</b>
             </span>
@@ -334,7 +342,7 @@ export function Barracks(props: {
         ))}
       </ul>
 
-      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
+      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
           }} onPromoteTarget={(to) => {
@@ -445,22 +453,24 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
       )}
       {/* 사령관·총사령관·전설 고유 능력 (2026-11-29, 12-01 계급): 뽑는 특수능력과 별개 */}
       {(look.special === 'commander' || look.special === 'supreme' || look.special === 'legend') && (() => {
-        const m = u.rank ? RANK_STATS[u.rank].morale : 1
-        const area = u.rank && RANK_STATS[u.rank].radius >= 2 ? '주변 5×5(24칸)' : '주변 8칸'
+        const m = moraleOf(u)
+        const radius = moraleRadiusOf(u)
+        const area = radius === Infinity ? '판 전체' : radius === 2 ? '주변 5×5(24칸)' : '주변 8칸'
         return (
           <div className="ab2 big unique-ab">
             <b className="ab2-title">
               고유 능력: <span>사기 충전{m > 1 ? ` +${m}` : ''}</span>
             </b>
             <p className="ab2-box">
-              <span className="ab-desc">{look.title}과 {area} 아군의 모든 능력치 +{m} (판 내내)</span>
-              <span className="ab-note">공격력 · 사거리 · 공속 · 명중률 · 저항 모두 +{m} · 여럿이 겹치면 가장 센 것 하나 · 봉인되면 꺼짐</span>
+              <span className="ab-desc">{area} 아군의 능력치 +{m} (판 내내)</span>
+              <span className="ab-note">공격력 · 공속 · 명중률 · 저항 +{m} · 사거리 +{Math.min(2, m)}칸 · 여럿이 겹치면 가장 센 것 하나 · 봉인되면 꺼짐</span>
             </p>
             {u.rank && (
               <p className="ab2-box rank-note">
                 <span className="ab-desc">
                   {look.title}: 능력치 × {RANK_STATS[u.rank].mulBp / 10000} (반올림) · 사거리 +{RANK_STATS[u.rank].rangePlus} · 공속 최대 10
                 </span>
+                {u.rank === 'legend' && <span className="ab-note">Lv.{commanderLevelOf(u)} · 레벨당 개인 능력치 ×1.1</span>}
                 <span className="ab-note">능력치 변경 티켓은 못 써요 · 특수능력 변경은 돼요</span>
               </p>
             )}
@@ -601,6 +611,7 @@ function BarracksPopup(props: {
   onGrant: (u: UnitInstance) => Promise<void>
   onDrawAll: () => Promise<void>
   onDrawRainbow: () => Promise<void>
+  onLevelCommander: (u: UnitInstance) => Promise<void>
   onMerge: (target: ShopTicketKind, ids: string[]) => Promise<void>
   onMergeTarget: (target: ShopTicketKind) => void
   onPromoteTarget: (to: PromoteTo) => void
@@ -621,7 +632,8 @@ function BarracksPopup(props: {
       const u = props.units.find((x) => x.id === pp.unitId)
       if (!u) return null
       const rareCount = RARE_STAT_GRADES.reduce((t, g) => t + (props.tickets[g] ?? 0), 0)
-      const rareMode = !!pp.rare && rareCount > 0 && !u.rank
+      const canRerollStats = !u.rank && unitLook(cfg, u).special !== 'commander'
+      const rareMode = !!pp.rare && rareCount > 0 && canRerollStats
       // 티켓이 없으면 그 버튼은 [골드로 사기] (2026-12-01 사용자: 상점에 갔다 와서 병사를 다시 찾는 게 불편) — 사면 배지 1, 한 번 더 누르면 사용
       const buying = (k: ShopTicketKind) => props.tickets[k] < 1
       const cantBuy = (k: ShopTicketKind) => buying(k) && props.gold < SHOP_PRICES[k]
@@ -637,6 +649,14 @@ function BarracksPopup(props: {
             <Icon name="close" />
           </button>
           <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} />
+          {u.rank === 'legend' && (
+            <div className="ud-actions commander-level-action">
+              <button className="act stat grade-statLegend" disabled={(props.tickets.commanderLevel ?? 0) < 1} onClick={() => void props.onLevelCommander(u)}>
+                <span className="a-main"><Icon name="crown" /> 레벨업 Lv.{commanderLevelOf(u)} → Lv.{commanderLevelOf(u) + 1}</span>
+                <span className="a-sub">{`성공 ${commanderLevelOf(u) <= 6 ? 100 / 2 ** commanderLevelOf(u) : (100 / 2 ** commanderLevelOf(u)).toPrecision(3)}% · 티켓 ${props.tickets.commanderLevel ?? 0}장`}</span>
+              </button>
+            </div>
+          )}
           {/* 특별 티켓 보기 (2026-12-07 사용자): 4개 대신 희귀급·전설급 2개 */}
           {rareMode ? (
             <div className="ud-actions four">
@@ -653,8 +673,8 @@ function BarracksPopup(props: {
           ) : (
           <>
           {/* 바로 쓰기 4개 (2026-11-28): 능력치 변경 보통·상급·최상급 · 특수능력 변경 — 등급 고르는 단계 없이 바로. 보통은 유지할 능력치가 없어 확인 단계 없이 바로 바뀜 (2026-11-29) */}
-          <div className="ud-actions four">
-            {STAT_GRADES.map((g) => (
+          <div className={canRerollStats ? 'ud-actions four' : 'ud-actions four ability-only'}>
+            {canRerollStats && STAT_GRADES.map((g) => (
               <button key={g} className={`act stat grade-${g} ${buying(g) ? 'buy' : ''}`} disabled={!!u.rank || cantBuy(g)} onClick={() => (buying(g) ? void props.onBuy(g) : STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
                 {/* 문구 (2026-11-30 사용자: 더 분명하게): 윗줄 = 어떤 티켓, 아랫줄 = 무엇이 바뀌나 (티켓이 없으면 값) */}
                 <span className="a-main">
@@ -686,7 +706,7 @@ function BarracksPopup(props: {
           </>
           )}
           {/* 특별 티켓 안내 한 줄 (2026-12-07 사용자): 가진 게 있을 때만. 누르면 위 버튼이 특별 티켓 2개로 바뀜 (다시 누르면 원래 4개) */}
-          {rareCount > 0 && !u.rank && (
+          {rareCount > 0 && canRerollStats && (
             <button className="rare-text" onClick={() => props.setPopup({ kind: 'unit', unitId: u.id, rare: !rareMode })}>
               {rareMode ? (
                 <>‹ 원래 티켓으로</>

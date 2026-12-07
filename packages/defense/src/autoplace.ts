@@ -8,17 +8,20 @@ import { deployCount } from './abilities.ts'
  * 출전할 병사 고르기 (2026-12-01 spec 24): 좋은 순 목록 앞에서부터 인원(left)만큼, 깍두기는 한 명까지 인원에 안 세고 덤으로.
  * ghostFree = 아직 덤 자리가 남았나 (이미 놓인 깍두기가 있으면 false)
  */
-export function pickDeploy<U extends Pick<UnitInstance, 'ability'>>(cfg: DefenseConfig, ranked: readonly U[], left = cfg.maxDeploy, ghostFree = true): U[] {
+export function pickDeploy<U extends Pick<UnitInstance, 'ability' | 'rank'>>(cfg: DefenseConfig, ranked: readonly U[], left = cfg.maxDeploy, ghostFree = true, commanderFree = true): U[] {
   const out: U[] = []
   let counted = 0
   let free = ghostFree
   for (const u of ranked) {
+    if (u.rank === 'legend' && !commanderFree) continue
     if (free && u.ability?.kind === 'ghost') {
       out.push(u)
       free = false
+      if (u.rank === 'legend') commanderFree = false
     } else if (counted < left) {
       out.push(u)
       counted++
+      if (u.rank === 'legend') commanderFree = false
     }
   }
   return out
@@ -30,7 +33,7 @@ export function pickDeploy<U extends Pick<UnitInstance, 'ability'>>(cfg: Defense
  */
 /** plus = 사거리에 더할 값 (배치 자리에서 사기 충전을 받으면 +1, 2026-11-30) */
 export function attackCellCount(cfg: DefenseConfig, map: GameMap, cell: Cell, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'ability'>, plus = 0): number {
-  const r = baseStats(cfg, unit).range + plus
+  const r = baseStats(cfg, unit).range + Math.min(2, plus)
   return map.path.reduce((n, c) => n + (inRange(cell, c, r, cfg.rangeShape) ? 1 : 0), 0)
 }
 
@@ -104,8 +107,8 @@ export function smartPlace(cfg: DefenseConfig, map: GameMap, roster: readonly Un
   const sorted = roster
     .filter((u) => !existing[u.id])
     .map((u) => ({ u, score: statScore(cfg, { ...u, ability: null }) }))
-    .sort((a, b) => rankW(b.u) - rankW(a.u) || b.score - a.score || (a.u.id < b.u.id ? -1 : 1))
-  const units = pickDeploy(cfg, sorted.map((x) => x.u), left, ghostFree).map((u) => sorted.find((x) => x.u === u)!)
+    .sort((a, b) => rankW(b.u) - rankW(a.u) || (b.u.commanderLevel ?? 1) - (a.u.commanderLevel ?? 1) || b.score - a.score || (a.u.id < b.u.id ? -1 : 1))
+  const units = pickDeploy(cfg, sorted.map((x) => x.u), left, ghostFree, !roster.some((u) => u.rank === 'legend' && existing[u.id])).map((u) => sorted.find((x) => x.u === u)!)
   for (const { u } of units) {
     const free = slots.filter((s) => !used.has(key(s)))
     if (!free.length) break

@@ -177,7 +177,7 @@ function RainbowFrame({ children }: { children: ReactNode }) {
 export function statTags(cfg: DefenseConfig, u: UnitInstance, plus = 0): { label: string; value: number; up: boolean; max: boolean }[] {
   const b0 = baseStats(cfg, u)
   const b = plus > 0
-    ? { atk: b0.atk + plus, range: b0.range + plus, attackSpeed: Math.min(u.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, b0.attackSpeed + plus), agility: b0.agility + plus, resist: b0.resist + plus }
+    ? { atk: b0.atk + plus, range: b0.range + Math.min(2, plus), attackSpeed: Math.min(u.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, b0.attackSpeed + plus), agility: b0.agility + plus, resist: b0.resist + plus }
     : b0
   return [
     { label: '공격', value: b.atk, up: b.atk !== u.atk, max: u.atk >= cfg.atk.max },

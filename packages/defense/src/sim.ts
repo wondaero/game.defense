@@ -32,7 +32,7 @@ import {
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
 import { Rng, seedFromString } from './rng.ts'
-import { baseStats, RANK_MAX_ATTACK_SPEED, RANK_STATS, statScore, unitReaches, type UnitInstance } from './roster.ts'
+import { commanderDeployCount, commanderLevelOf, baseStats, RANK_MAX_ATTACK_SPEED, RANK_STATS, statScore, unitReaches, type UnitInstance } from './roster.ts'
 import {
   BLINK_CELLS,
   FREEZE_IMMUNE_MS,
@@ -238,6 +238,7 @@ export interface WaveSim {
 
 export function validatePlacements(cfg: DefenseConfig, map: GameMap, roster: readonly UnitInstance[], p: Placements): string | null {
   const ids = Object.keys(p)
+  if (commanderDeployCount(roster, ids) > 1) return '총사령관은 한 판에 한 명만 출전할 수 있어요.'
   // 깍두기(spec 24) 한 명은 인원에 안 셈
   if (deployCount(roster, ids) > cfg.maxDeploy) return `출전은 ${cfg.maxDeploy}명까지`
   // 같은 그림·같은 특수능력도 여러 명 가능 (2026-11-26)
@@ -321,9 +322,9 @@ export const MORALE_RADIUS = 1
 /** 사기 충전을 가진 병사: 사령관(점수 100) · 총사령관 · 전설 (2026-12-01 이름: 100점 = 사령관) */
 export const isCommander = (cfg: DefenseConfig, u: UnitInstance) => !!u.rank || statScore(cfg, { ...u, ability: null }) >= 100
 /** 이 병사가 주는 사기 충전 세기: 사령관 · 총사령관 +1, 전설 +2 (2026-12-01) */
-export const moraleOf = (u: Pick<UnitInstance, 'rank'>) => (u.rank ? RANK_STATS[u.rank].morale : MORALE_BONUS)
+export const moraleOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) => Math.max(commanderLevelOf(u) - 2, u.rank ? RANK_STATS[u.rank].morale : MORALE_BONUS)
 /** 사기 충전 범위 (1 = 주변 3×3, 2 = 5×5) */
-export const moraleRadiusOf = (u: Pick<UnitInstance, 'rank'>) => (u.rank ? RANK_STATS[u.rank].radius : MORALE_RADIUS)
+export const moraleRadiusOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) => commanderLevelOf(u) >= 5 ? Infinity : u.rank ? RANK_STATS[u.rank].radius : MORALE_RADIUS
 /** 이 칸에 선 아군이 지금 받는 사기 충전 (겹치면 가장 센 것 하나) */
 export function moraleBonusAt(sim: WaveSim, cell: Cell): number {
   let b = 0
@@ -339,7 +340,7 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
   let { atk, range, attackSpeed, agility, resist } = baseStats(sim.cfg, inst, sealed)
   if (plus > 0) {
     atk += plus
-    range += plus
+    range += Math.min(2, plus)
     attackSpeed += plus
     agility += plus
     resist += plus

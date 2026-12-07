@@ -24,9 +24,16 @@ export interface UnitInstance {
   ability: Ability | null
   /** 계급 (2026-12-01 사용자): 사령관 3명 합성 = 총사령관(supreme), 총사령관 5명 합성 = 전설(legend). 사령관은 점수 100 (따로 표시 안 함) */
   rank?: UnitRank
+  commanderLevel?: number
   /** 예전 전설 이름 (2026-12-01~12-04): 이름 짓기는 없앰 — 지은 이름은 저장만 남겨 두고 화면엔 안 씀 (되살릴 수 있게 저장값은 둠) */
   name?: string
 }
+
+export const commanderLevelOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) =>
+  u.rank === 'legend' && Number.isSafeInteger(u.commanderLevel) && u.commanderLevel! > 1 ? u.commanderLevel! : 1
+
+export const commanderDeployCount = (roster: readonly UnitInstance[], ids: readonly string[]) =>
+  roster.filter((u) => u.rank === 'legend' && ids.includes(u.id)).length
 
 export type UnitRank = 'supreme' | 'legend'
 /** 계급 능력치 (2026-12-01 사용자 확정): 공격력·공속·명중률·저항 × 배율 반올림, 사거리 + 칸, 사기 충전 세기, 공속 최대 */
@@ -77,7 +84,7 @@ export function rollRoster(cfg: DefenseConfig, rngState: RngState): { units: Uni
 export const LEGACY_RESIST = 10
 export const unitResist = (u: { resist?: number }) => u.resist ?? LEGACY_RESIST
 
-export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist' | 'ability' | 'rank'>, sealed = false) {
+export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist' | 'ability' | 'rank' | 'commanderLevel'>, sealed = false) {
   let { atk, range, attackSpeed, agility } = u
   let resist = unitResist(u)
   // 계급 (총사령관 ×1.5 · 사거리 +1, 전설 ×2 · 사거리 +2) — 봉인과 상관없이 늘 (특수능력이 아님)
@@ -89,6 +96,17 @@ export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'ran
     attackSpeed = m(attackSpeed)
     agility = m(agility)
     resist = m(resist)
+    const level = commanderLevelOf(u)
+    if (level > 1) {
+      const multiplier = 1.1 ** (level - 1)
+      // 기존 정수 전투 공식에서 안전하게 곱할 수 있는 범위.
+      const scale = (stat: number) => Math.min(1_000_000_000, Math.round(stat * multiplier))
+      atk = scale(atk)
+      range = scale(range)
+      attackSpeed = scale(attackSpeed)
+      agility = scale(agility)
+      resist = scale(resist)
+    }
   }
   const a = sealed ? null : u.ability
   if (a && a.kind === 'boostAll') {

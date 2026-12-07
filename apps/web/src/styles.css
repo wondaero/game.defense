@@ -451,6 +451,8 @@ section.barracks-page { background: none; border: none; box-shadow: none; paddin
 .unit-detail .ab.big .ab-name { font-size: 15px; color: #8a4f00; }
 .unit-detail .ab.big .ab-desc { font-size: 13px; color: #9a6a00; text-align: justify; }
 .ud-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.ud-actions.commander-level-action, .ud-actions.ability-only { grid-template-columns: 1fr; }
+.commander-level-action .a-sub { display: block; font-size: 12px; margin-top: 3px; }
 .ud-actions button.act { position: relative; color: #fff; font-weight: 700; padding: 10px 6px; text-shadow: 0 1px 0 rgba(0,0,0,0.28); }
 .ud-actions button.stat { background: linear-gradient(#64b5f6, #1e88e5); border-color: #1565c0; box-shadow: 0 3px 0 #1565c0; }
 .ud-actions button.ability { background: linear-gradient(#ba68c8, #8e24aa); border-color: #6a1b9a; box-shadow: 0 3px 0 #6a1b9a; }

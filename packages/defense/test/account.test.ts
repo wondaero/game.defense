@@ -24,7 +24,7 @@ const units = rollRoster(cfg, createRngState('시험판-1')).units
 
 describe('계정 (서버가 돌릴 규칙)', () => {
   it('막사 요청: 권이 없거나 잘못된 요청은 거절, 계정은 그대로', () => {
-    const acc = { ...newAccount(units.slice(0, 5)), tickets: { draw: 0, statNormal: 0, statHigh: 0, statTop: 0, statRare: 0, statLegend: 0, ability: 0, abilityGrant: 0, rainbow: 0 } }
+    const acc = { ...newAccount(units.slice(0, 5)), tickets: { draw: 0, statNormal: 0, statHigh: 0, statTop: 0, statRare: 0, statLegend: 0, ability: 0, abilityGrant: 0, rainbow: 0, commanderLevel: 0 } }
     expect(applyBarracks(cfg, acc, { type: 'draw' }, rng()).ok).toBe(false)
     expect(applyBarracks(cfg, acc, { type: 'rerollAbility', unitId: 'u1' }, rng()).ok).toBe(false)
     expect(applyBarracks(cfg, acc, { type: 'merge', unitIds: ['u1', 'u2'], target: 'statNormal' }, rng()).ok).toBe(false)

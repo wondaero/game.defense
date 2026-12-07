@@ -745,7 +745,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 사거리 = 실제로 쓰이는 값 (2026-11-30 사용자): 진행 중엔 엔진의 지금 능력치(사기 충전 · 아군 레벨업 · 봉인 반영),
     // 배치 중엔 기본 사거리 + 그 자리에서 사기 충전을 받으면 +1 (총사령관 자신은 늘 받음, 옮기는 중이면 옛 자리는 빼고 셈)
     const su = d.sim?.units.find((x) => x.inst.id === selected.id)
-    const r = su && d.sim ? unitStatsNow(d.sim, su).range : baseStats(cfg, selected).range + prepMorale(cfg, d.roster, d.placements, selected, rangeOrigin)
+    const r = su && d.sim ? unitStatsNow(d.sim, su).range : baseStats(cfg, selected).range + Math.min(2, prepMorale(cfg, d.roster, d.placements, selected, rangeOrigin))
     const ov = rangeOverlay(map, cfg, selected.ability, rangeOrigin, r, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2)))
     ctx.globalAlpha = pulse
     ctx.drawImage(ov, 0, 0, map.width * CELL_PX, map.height * CELL_PX)

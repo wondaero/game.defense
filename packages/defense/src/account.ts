@@ -23,7 +23,7 @@ import type { DefenseConfig } from './config.ts'
 import { parseMap } from './map.ts'
 import { MAP_DEFS } from './maps.ts'
 import type { Rng } from './rng.ts'
-import { type UnitInstance } from './roster.ts'
+import { commanderDeployCount, commanderLevelOf, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
 
@@ -100,6 +100,7 @@ export type BarracksAction =
   | { type: 'drawRainbow' }
   /** 40탄 돌파 선물 받기 — 선물이 생기기 전에 이미 40탄을 넘은 계정용 (새로 넘으면 judgeStage 가 바로 줌) */
   | { type: 'claimGift40' }
+  | { type: 'levelCommander'; unitId: string }
 
 /**
  * 상점 값 (골드, 2026-11-28 *임시*). 합성 비율(능력치 보통 3명 · 뽑기 5명 · 상급 8명 · 특수능력 10명 · 최상급 12명)에 맞춰
@@ -126,6 +127,7 @@ export type BarracksOutcome =
   | { type: 'changed'; before: UnitInstance; after: UnitInstance; used: TicketKind; gainedAbility: boolean }
   | { type: 'merged'; count: number; target: ShopTicketKind; rewards: TicketKind[] }
   | { type: 'giftClaimed'; ticket: TicketKind }
+  | { type: 'commanderLeveled'; level: number; success: boolean }
   /** expandedTo = 이번 전설로 막사 확장 공사가 끝났으면 새 최대 인원 */
   | { type: 'promoted'; to: PromoteTo; unit: UnitInstance; count: number; expandedTo?: number }
   | { type: 'bought'; kind: ShopTicketKind; price: number; count: number }
@@ -160,6 +162,21 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
   }
   const spend = (k: TicketKind): Tickets => ({ ...acc.tickets, [k]: (acc.tickets[k] ?? 0) - 1 })
   switch (action.type) {
+    case 'levelCommander': {
+      const u = unit(action.unitId)
+      if (u?.rank !== 'legend') return fail('총사령관만 레벨업할 수 있어요.')
+      if ((acc.tickets.commanderLevel ?? 0) < 1) return fail('총사령관 레벨업 티켓이 없어요.')
+      const level = commanderLevelOf(u)
+      // 현재 Lv.n → Lv.n+1 성공률 = (1/2)^n. 반복 동전으로 고레벨도 반올림 없이 판정.
+      let success = true
+      for (let i = 0; i < level && success; i++) success = rng.int(2) === 0
+      const nextLevel = success ? level + 1 : level
+      return {
+        ok: true,
+        account: { ...acc, tickets: spend('commanderLevel'), units: success ? acc.units.map((x) => x.id === u.id ? { ...x, commanderLevel: nextLevel } : x) : acc.units },
+        value: { type: 'commanderLeveled', level: nextLevel, success },
+      }
+    }
     case 'drawRainbow': {
       if ((acc.tickets.rainbow ?? 0) < 1) return fail('무지개 티켓이 없어요.')
       if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 합성으로 자리를 비워 주세요.`)
@@ -362,6 +379,7 @@ export interface StageReward {
   spoonBp?: number
   /** 40탄 돌파 선물로 받은 티켓 (이번 판에 처음 40탄을 넘었을 때만, 2026-12-04) */
   gift?: TicketKind
+  commanderLevelTicket?: 'unlock' | 'clear'
 }
 
 /** ⚠ 시험용 스위치 (2026-11-29): true 면 탄을 깰 때마다 능력치 변경 티켓(최상급) 확정. 난수는 그대로 굴려서 끄면 원래 흐름 */
@@ -423,6 +441,7 @@ const addTickets = (t: Tickets, ks: (TicketKind | null)[]): Tickets => {
 export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, rng: Rng, skipOpenCheck = false): Answer<StageJudgement> {
   if (!skipOpenCheck && !stageOpen(acc, rep.stageNo)) return fail('아직 열리지 않은 탄이에요.')
   const ids = Object.keys(rep.placements)
+  if (commanderDeployCount(acc.units, ids) > 1) return fail('총사령관은 한 판에 한 명만 출전할 수 있어요.')
   if (ids.length === 0) return fail('병사를 한 명 이상 배치해 주세요.')
   // 깍두기(spec 24) 한 명은 인원에 안 셈
   if (deployCount(acc.units, ids) > cfg.maxDeploy) return fail(`최대 ${cfg.maxDeploy}명까지 출전할 수 있어요.`)
@@ -445,13 +464,17 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
   // 40탄 돌파 선물 (2026-12-04 사용자): 처음 40탄 이상을 깨면 무지개 티켓 1장 확정 (난수 안 씀)
   const giftNow = r.cleared && !acc.gift40 && acc.best < GIFT_STAGE && n >= GIFT_STAGE
   const reward: StageReward = giftNow ? { ...rolled, gift: 'rainbow' } : rolled
+  if (r.cleared) {
+    if (acc.best < LAST_NORMAL_STAGE && n >= LAST_NORMAL_STAGE) reward.commanderLevelTicket = 'unlock'
+    else if (n > LAST_NORMAL_STAGE && rng.int(10_000) < (rolled.firstClear ? 200 : 20)) reward.commanderLevelTicket = 'clear'
+  }
   const next: Account = r.cleared
     ? {
         ...acc,
         best: Math.max(acc.best, n),
         stars: { ...acc.stars, [n]: Math.max(acc.stars[n] ?? 0, r.stars) },
         gold: (acc.gold ?? 0) + reward.gold,
-        tickets: addTickets(acc.tickets, [reward.ticket, reward.gift ?? null]),
+        tickets: addTickets(acc.tickets, [reward.ticket, reward.gift ?? null, reward.commanderLevelTicket ? 'commanderLevel' : null]),
         ...(giftNow ? { gift40: true } : {}),
       }
     : { ...acc, gold: (acc.gold ?? 0) + reward.gold } // 실패도 조금 (위로금)

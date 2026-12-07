@@ -9,6 +9,7 @@ import {
   MORALE_BONUS,
   smartPlace,
   deployCount,
+  commanderDeployCount,
   RESIST_POWER,
   RESIST_CUT_PER_POINT_BP,
   SKILL_STAGE_DIV,
@@ -325,7 +326,7 @@ export function App() {
     for (const u of roster) {
       const c = saved[u.id]
       // 깍두기(spec 24) 한 명은 인원에 안 셈
-      if (c && map.tiles[c.y]?.[c.x] === 'slot' && deployCount(roster, [...Object.keys(p), u.id]) <= cfg.maxDeploy) p[u.id] = c
+      if (c && map.tiles[c.y]?.[c.x] === 'slot' && commanderDeployCount(roster, [...Object.keys(p), u.id]) <= 1 && deployCount(roster, [...Object.keys(p), u.id]) <= cfg.maxDeploy) p[u.id] = c
     }
     return p
   }, [save.placementsByMap, map, roster, cfg.maxDeploy])
@@ -915,7 +916,7 @@ export function App() {
       // 자동 모드: 보상을 모으고 다음 판 (실패 · 판 수를 채우면 멈춤)
       const a = autoRef.current
       if (a) {
-        const ticketCount = a.ticketCount + Number(!!r.reward?.ticket) + Number(!!r.reward?.gift)
+        const ticketCount = a.ticketCount + Number(!!r.reward?.ticket) + Number(!!r.reward?.gift) + Number(!!r.reward?.commanderLevelTicket)
         const next: AutoRun = { ...a, done: a.done + 1, gold: a.gold + (r.reward?.gold ?? 0), ticketCount }
         if (!r.cleared) return stopAuto('fail', next)
         if (next.total > 0 && next.done >= next.total) return stopAuto('done', next)
@@ -1258,6 +1259,10 @@ export function App() {
     }
     p[sel.id] = c
     // 인원이 넘치면 놓지 않음 (깍두기 한 명은 안 셈 — 깍두기 자리에 다른 병사를 놓아 넘치는 경우도)
+    if (commanderDeployCount(roster, Object.keys(p)) > 1) {
+      void showAlert('총사령관은 한 판에 한 명만 출전할 수 있어요.')
+      return
+    }
     if (deployCount(roster, Object.keys(p)) > cfg.maxDeploy) return
     setPlacements(p)
     setSelectedId(null)
