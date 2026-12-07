@@ -1227,6 +1227,10 @@ svg.icon { display: inline-block; vertical-align: -0.2em; flex: none; overflow: 
 .ud-actions button.stat.grade-statNormal { background: linear-gradient(#c98552, #9a5a2c); border-color: #6e3d1a; box-shadow: 0 3px 0 #6e3d1a; color: #fff; }
 .ud-actions button.stat.grade-statHigh { background: linear-gradient(#e6ebee, #a9b6bf); border-color: #78909c; box-shadow: 0 3px 0 #78909c; color: #263238; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
 .ud-actions button.stat.grade-statTop { background: linear-gradient(#ffe066, #f0b400); border-color: #b07d00; box-shadow: 0 3px 0 #b07d00; color: #4a3200; text-shadow: 0 1px 0 rgba(255,255,255,0.5); }
+.ud-actions button.stat.grade-statRare { background: linear-gradient(#c38bea, #8e44c9); border-color: #5e2a8c; box-shadow: 0 3px 0 #5e2a8c; color: #fff; }
+.ud-actions button.stat.grade-statLegend { background: linear-gradient(#fffaf0, #f3dca6); border-color: #c99a1e; box-shadow: 0 3px 0 #c99a1e; color: #5a3d00; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
+.rare-text { display: block; margin: 12px auto 0; padding: 4px 8px; border: none; background: none; box-shadow: none; font-size: 13.5px; font-weight: 700; color: #8e44c9; cursor: pointer; }
+.rare-text u { text-underline-offset: 2px; }
 /* 특수능력 변경 버튼 = 에메랄드 (2026-11-29, 보라 대신 — 동·은·금 옆에서 보석 느낌) */
 .ud-actions button.ability { background: linear-gradient(#34d399, #059669); border-color: #047857; box-shadow: 0 3px 0 #047857; color: #fff; }
 /* 설명 상자 최대 높이 3줄 → 3.5줄 (2026-11-29): 넘칠 때 4번째 줄이 반쯤 잘려 보여야 "아래 더 있음"을 앎. 내용이 짧으면 내용 높이 그대로 */

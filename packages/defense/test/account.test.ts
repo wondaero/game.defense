@@ -24,7 +24,7 @@ const units = rollRoster(cfg, createRngState('시험판-1')).units
 
 describe('계정 (서버가 돌릴 규칙)', () => {
   it('막사 요청: 권이 없거나 잘못된 요청은 거절, 계정은 그대로', () => {
-    const acc = { ...newAccount(units.slice(0, 5)), tickets: { draw: 0, statNormal: 0, statHigh: 0, statTop: 0, ability: 0, abilityGrant: 0, rainbow: 0 } }
+    const acc = { ...newAccount(units.slice(0, 5)), tickets: { draw: 0, statNormal: 0, statHigh: 0, statTop: 0, statRare: 0, statLegend: 0, ability: 0, abilityGrant: 0, rainbow: 0 } }
     expect(applyBarracks(cfg, acc, { type: 'draw' }, rng()).ok).toBe(false)
     expect(applyBarracks(cfg, acc, { type: 'rerollAbility', unitId: 'u1' }, rng()).ok).toBe(false)
     expect(applyBarracks(cfg, acc, { type: 'merge', unitIds: ['u1', 'u2'], target: 'statNormal' }, rng()).ok).toBe(false)
@@ -33,6 +33,26 @@ describe('계정 (서버가 돌릴 규칙)', () => {
     expect(applyBarracks(cfg, rich, { type: 'rerollStats', unitId: 'u1', grade: 'statHigh', keep: [] }, rng()).ok).toBe(false) // 1개 골라야 함
     const ok = applyBarracks(cfg, rich, { type: 'rerollStats', unitId: 'u1', grade: 'statHigh', keep: ['atk'] }, rng())
     expect(ok.ok && ok.account.tickets.statHigh).toBe(0)
+  })
+
+  it('능력치 변경 희귀급(3개 유지)·전설급(4개 유지) (2026-12-07): 개수 검사 · 고른 능력치 그대로 · 옛 계정(값 없음)은 거절', () => {
+    const base = { ...newAccount(units.slice(0, 5)), tickets: { ...newAccount().tickets, statRare: 1, statLegend: 1 } }
+    const old = { ...base, tickets: { ...base.tickets } } as typeof base
+    delete (old.tickets as Partial<typeof base.tickets>).statLegend
+    expect(applyBarracks(cfg, old, { type: 'rerollStats', unitId: 'u1', grade: 'statLegend', keep: ['atk', 'range', 'attackSpeed', 'agility'] }, rng()).ok).toBe(false)
+    expect(applyBarracks(cfg, base, { type: 'rerollStats', unitId: 'u1', grade: 'statLegend', keep: ['atk', 'range', 'attackSpeed'] }, rng()).ok).toBe(false)
+    const u1 = base.units.find((u) => u.id === 'u1')!
+    const r4 = applyBarracks(cfg, base, { type: 'rerollStats', unitId: 'u1', grade: 'statLegend', keep: ['atk', 'range', 'attackSpeed', 'agility'] }, rng())
+    expect(r4.ok).toBe(true)
+    if (!r4.ok) return
+    const a4 = r4.account.units.find((u) => u.id === 'u1')!
+    expect([a4.atk, a4.range, a4.attackSpeed, a4.agility]).toEqual([u1.atk, u1.range, u1.attackSpeed, u1.agility])
+    expect(r4.account.tickets.statLegend).toBe(0)
+    const r3 = applyBarracks(cfg, base, { type: 'rerollStats', unitId: 'u1', grade: 'statRare', keep: ['atk', 'attackSpeed', 'agility'] }, rng())
+    expect(r3.ok && r3.account.tickets.statRare).toBe(0)
+    if (!r3.ok) return
+    const a3 = r3.account.units.find((u) => u.id === 'u1')!
+    expect([a3.atk, a3.attackSpeed, a3.agility]).toEqual([u1.atk, u1.attackSpeed, u1.agility])
   })
 
   it('뽑기·합성: 권이 줄고/늘고, 막사가 꽉 차면 못 뽑음', () => {

@@ -2322,6 +2322,11 @@ const SHOP_ITEMS: { kind: ShopTicketKind; icon: IconName; desc: string; detail: 
   { kind: 'statTop', icon: 'rerollGold', desc: '2개 골라 유지, 나머지 다시', detail: ['능력치 5개 중 2개를 골라 그대로 두고, 나머지 3개를 다시 뽑아요.', '다시 뽑는 3개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '거의 완성된 병사를 마무리할 때 써요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
   { kind: 'abilityGrant', icon: 'gift', desc: '특수능력 없는 병사에 하나 붙임', detail: ['특수능력이 없는 병사에게 특수능력을 하나 붙여요.', '종류와 수치는 무작위이고, 능력치는 그대로예요.', '이미 특수능력이 있는 병사에게는 쓸 수 없어요.'] },
 ]
+/** 탄 보상으로만 받는 능력치 변경 티켓 설명 (2026-12-07 사용자, 상점엔 없음) */
+const RARE_STAT_GUIDE: { kind: TicketKind; icon: IconName; detail: string[] }[] = [
+  { kind: 'statRare', icon: 'rerollRare', detail: ['능력치 5개 중 3개를 골라 그대로 두고, 나머지 2개를 다시 뽑아요.', '다시 뽑는 2개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '탄 보상으로만 나와요 (상점·합성엔 없음).', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
+  { kind: 'statLegend', icon: 'rerollLegend', detail: ['능력치 5개 중 4개를 골라 그대로 두고, 나머지 1개만 다시 뽑아요.', '다시 뽑는 1개는 꼭 전과 다른 값이 나와요.', '모범병사까지 한 칸 남은 무지개 병사를 마무리할 때 써요.', '탄 보상으로만 나와요 (상점·합성엔 없음).', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
+]
 
 /**
  * 개발자: 지금 상태 저장 · 불러오기 (2026-11-28) — 시험(티켓 잔뜩 등) 전에 진짜 진행을 저장해 두고 나중에 되돌림.
@@ -2793,10 +2798,10 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
       <section id="guide-tickets">
         <h3>티켓으로 병사 바꾸기</h3>
         <p className="dim" style={{ margin: '0 0 8px' }}>
-          막사에서 병사를 누르고 버튼을 누르면 바로 적용돼요 (상급·최상급은 남길 능력치를 고른 뒤). 되돌릴 수 없어요
+          막사에서 병사를 누르고 버튼을 누르면 바로 적용돼요 (B급·A급·S급·SS급은 남길 능력치를 고른 뒤). 되돌릴 수 없어요
         </p>
         <ul className="guide-list">
-          {(['statNormal', 'statHigh', 'statTop', 'ability', 'abilityGrant'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!).map((it) => (
+          {[...(['statNormal', 'statHigh', 'statTop'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!), ...RARE_STAT_GUIDE, ...(['ability', 'abilityGrant'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!)].map((it) => (
             <li key={it.kind}>
               <b>
                 <Icon name={it.icon} /> {TICKET_NAMES[it.kind]}

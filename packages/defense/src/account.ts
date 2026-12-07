@@ -69,7 +69,7 @@ export function newAccount(units: UnitInstance[] = []): Account {
   return { units, tickets: { ...START_TICKETS }, nextUnitId: units.length + 1, best: 0, stars: {}, gold: 0, perfectBlocks: [] }
 }
 
-export type StatGrade = 'statNormal' | 'statHigh' | 'statTop'
+export type StatGrade = 'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'statLegend'
 
 /** 막사 요청 — 캐릭은 id 로만 가리킴 (화면이 보낸 캐릭 내용은 믿지 않음) */
 /** 병사 뽑기 덤: 뽑을 때마다 이 확률로 능력치 변경 티켓(보통) +1 (2026-11-29 사용자, 1%) */
@@ -195,7 +195,7 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const u = unit(action.unitId)
       if (!u) return fail('없는 병사예요.')
       if (!(action.grade in STAT_TICKET_KEEP)) return fail('잘못된 변경 티켓이에요.')
-      if (acc.tickets[action.grade] < 1) return fail(`${TICKET_NAMES[action.grade]}이 없어요.`)
+      if ((acc.tickets[action.grade] ?? 0) < 1) return fail(`${TICKET_NAMES[action.grade]}이 없어요.`)
       if (u.rank) return fail('사령관·총사령관은 능력치를 바꿀 수 없어요.')
       const keep = [...new Set(action.keep)]
       if (keep.length !== STAT_TICKET_KEEP[action.grade]) return fail(`유지할 능력치를 ${STAT_TICKET_KEEP[action.grade]}개 골라 주세요.`)
@@ -336,7 +336,8 @@ export const REPLAY_TICKET_DIV = 10
 /** 권이 나오면 어떤 권인지 (합 10000) */
 export const FIRST_CLEAR_TICKET_TABLE: readonly (readonly [TicketKind, number])[] = [
   // 2026-12-04 사용자: 무지개 티켓 0.1% (뽑기 티켓 몫에서 뺌 → 합 10000 그대로)
-  ['draw', 4940],
+  // 2026-12-07 사용자: 능력치 변경 희귀급(3개 유지)·전설급(4개 유지) 합 0.1% (뽑기 몫에서, 둘 나누기 7:3 은 *임시*)
+  ['draw', 4930],
   ['statNormal', 3500],
   ['ability', 1000],
   ['statHigh', 400],
@@ -344,6 +345,8 @@ export const FIRST_CLEAR_TICKET_TABLE: readonly (readonly [TicketKind, number])[
   // 2026-11-29 사용자: 특수능력 부여 티켓도 0.5% (뽑기 티켓 몫에서 뺌 → 합 10000 그대로)
   ['abilityGrant', 50],
   ['rainbow', 10],
+  ['statRare', 7],
+  ['statLegend', 3],
 ]
 export interface StageReward {
   gold: number

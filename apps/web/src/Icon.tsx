@@ -149,6 +149,27 @@ const ICONS = {
       <path d="M21 0.5 l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3 Z" fill="#fff59d" stroke={O} strokeWidth={0.9} strokeLinejoin="round" />
     </>
   ),
+  /** 능력치 변경 티켓 희귀급 (2026-12-07, 3개 유지): 보라 */
+  rerollRare: () => (
+    <>
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#9c5bd6" stroke={O} strokeWidth={W} />
+      <path d="M7 11 a5 5 0 0 1 9-2.5 M17 13 a5 5 0 0 1-9 2.5" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" />
+      <path d="M16.5 5.5 V9 H13" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7.5 18.5 V15 H11" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M21 0.5 l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3 Z" fill="#e1bee7" stroke={O} strokeWidth={0.9} strokeLinejoin="round" />
+    </>
+  ),
+  /** 능력치 변경 티켓 전설급 (2026-12-07, 4개 유지): 진주색 + 금 테 + 별 두 개 */
+  rerollLegend: () => (
+    <>
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#fff6e3" stroke="#c99a1e" strokeWidth={W + 0.6} />
+      <path d="M7 11 a5 5 0 0 1 9-2.5 M17 13 a5 5 0 0 1-9 2.5" fill="none" stroke="#c99a1e" strokeWidth={2} strokeLinecap="round" />
+      <path d="M16.5 5.5 V9 H13" fill="none" stroke="#c99a1e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7.5 18.5 V15 H11" fill="none" stroke="#c99a1e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M21 0.5 l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3 Z" fill="#ffe082" stroke={O} strokeWidth={0.9} strokeLinejoin="round" />
+      <path d="M3 17.5 l.8 1.6 1.6 .2-1.2 1.1.3 1.6-1.5-.8-1.5.8.3-1.6-1.2-1.1 1.6-.2 Z" fill="#ffe082" stroke={O} strokeWidth={0.8} strokeLinejoin="round" />
+    </>
+  ),
   /** 특수능력 (반짝이) */
   sparkle: () => (
     <>

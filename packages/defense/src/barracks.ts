@@ -11,17 +11,21 @@ import { ABILITY_KINDS } from './abilities.ts'
  */
 
 /** 권 종류 */
-export type TicketKind = 'draw' | 'statNormal' | 'statHigh' | 'statTop' | 'ability' | 'abilityGrant' | 'rainbow'
-/** 상점·합성에서 다루는 티켓 (무지개 티켓은 선물·탄 보상으로만, 2026-12-04 사용자) */
-export type ShopTicketKind = Exclude<TicketKind, 'rainbow'>
+export type TicketKind = 'draw' | 'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'statLegend' | 'ability' | 'abilityGrant' | 'rainbow'
+/** 상점·합성에서 다루는 티켓 (무지개 티켓 · 능력치 변경 희귀급·전설급은 탄 보상으로만, 2026-12-04 · 12-07 사용자) */
+export type ShopTicketKind = Exclude<TicketKind, 'rainbow' | 'statRare' | 'statLegend'>
 export type Tickets = Record<TicketKind, number>
 
 export const TICKET_NAMES: Readonly<Record<TicketKind, string>> = {
   // '변경 티켓' 사이는 줄바꿈 안 되는 빈칸(\u00a0): 좁은 화면에서 "특수능력 변경 / 티켓" 처럼 티켓만 떨어지지 않게 (2026-11-28 권 → 티켓)
   draw: '뽑기\u00a0티켓',
   statNormal: '능력치 변경\u00a0티켓(보통)',
-  statHigh: '능력치 변경\u00a0티켓(상급)',
-  statTop: '능력치 변경\u00a0티켓(최상급)',
+  /** 2026-12-07 사용자: 이름을 글자 등급으로 — 보통 · B급(1개 유지) · A급(2개) · S급(3개) · SS급(4개). 안쪽 키는 그대로 (예전 상급·최상급) */
+  statHigh: '능력치 변경\u00a0티켓(B급)',
+  statTop: '능력치 변경\u00a0티켓(A급)',
+  /** 2026-12-07 사용자: 3개 유지 · 4개 유지. 탄 보상으로만 (합 0.1%, 무지개 티켓처럼) */
+  statRare: '능력치 변경\u00a0티켓(S급)',
+  statLegend: '능력치 변경\u00a0티켓(SS급)',
   ability: '특수능력 변경\u00a0티켓',
   /** 2026-11-28: 특수능력 없는 캐릭에 특수능력을 하나 붙임 (합성 30명 · 상점 3000) */
   abilityGrant: '특수능력 부여\u00a0티켓',
@@ -30,7 +34,7 @@ export const TICKET_NAMES: Readonly<Record<TicketKind, string>> = {
 }
 
 /** 첫 시작 지급 (확정): 뽑기권 5 · 특수능력 변경권 1 · 능력치 변경권(보통) 3 */
-export const START_TICKETS: Readonly<Tickets> = { draw: 5, statNormal: 3, statHigh: 0, statTop: 0, ability: 1, abilityGrant: 0, rainbow: 0 }
+export const START_TICKETS: Readonly<Tickets> = { draw: 5, statNormal: 3, statHigh: 0, statTop: 0, statRare: 0, statLegend: 0, ability: 1, abilityGrant: 0, rainbow: 0 }
 
 /** 막사 최대 인원 = cfg.rosterSize (100) */
 export const barracksFull = (cfg: DefenseConfig, units: readonly UnitInstance[]) => units.length >= cfg.rosterSize
@@ -40,8 +44,8 @@ export type StatKey = 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist'
 export const STAT_KEYS: readonly StatKey[] = ['atk', 'range', 'attackSpeed', 'agility', 'resist']
 export const STAT_KEY_NAMES: Readonly<Record<StatKey, string>> = { atk: '공격력', range: '사거리', attackSpeed: '공속', agility: '명중률', resist: '저항' }
 
-/** 능력치 변경권마다 골라서 유지하는 개수: 보통 0 · 상급 1 · 최상급 2 */
-export const STAT_TICKET_KEEP: Readonly<Record<'statNormal' | 'statHigh' | 'statTop', number>> = { statNormal: 0, statHigh: 1, statTop: 2 }
+/** 능력치 변경권마다 골라서 유지하는 개수: 보통 0 · 상급 1 · 최상급 2 · 희귀급 3 · 전설급 4 (2026-12-07) */
+export const STAT_TICKET_KEEP: Readonly<Record<'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'statLegend', number>> = { statNormal: 0, statHigh: 1, statTop: 2, statRare: 3, statLegend: 4 }
 
 /** 특수능력 없는 캐릭에 능력치 변경권을 쓰면 이 확률로 특수능력이 생김 (5%) */
 export const STAT_TICKET_ABILITY_BP = 500

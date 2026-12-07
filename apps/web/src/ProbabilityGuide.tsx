@@ -123,8 +123,9 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         <h3>능력치 변경 티켓</h3>
         <ul className="guide-list">
           <li>바꾸는 능력치는 병사 뽑기와 같은 범위에서 같은 확률로 다시 뽑아요.</li>
-          <li>보통은 5개 모두, 상급은 1개 · 최상급은 2개를 골라 그대로 두고 나머지를 다시 뽑아요.</li>
-          <li>특수능력이 없는 병사에 쓰면 {pct(STAT_TICKET_ABILITY_BP)} 확률로 특수능력이 생겨요. (보통·상급·최상급 모두)</li>
+          <li>보통은 5개 모두, B급은 1개 · A급은 2개 · S급은 3개 · SS급은 4개를 골라 그대로 두고 나머지를 다시 뽑아요.</li>
+          <li>S급·SS급은 탄 보상으로만 나와요: 탄 보상 티켓 중 S급 {pct((FIRST_CLEAR_TICKET_TABLE.find(([k]) => k === 'statRare')?.[1] ?? 0) * 10_000 / ticketSum)} · SS급 {pct((FIRST_CLEAR_TICKET_TABLE.find(([k]) => k === 'statLegend')?.[1] ?? 0) * 10_000 / ticketSum)} (합성·상점엔 없음)</li>
+          <li>특수능력이 없는 병사에 쓰면 {pct(STAT_TICKET_ABILITY_BP)} 확률로 특수능력이 생겨요. (모든 능력치 변경 티켓)</li>
         </ul>
       </section>
 
@@ -136,8 +137,8 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
           <li>
             {plain(TICKET_NAMES.statNormal)}({MERGE_COST.statNormal}명)만 장마다 행운이 있어요.
             <ul>
-              <li>최상급으로 바뀜: {pct(MERGE_LUCK_TOP_BP)}</li>
-              <li>상급으로 바뀜: {pct(MERGE_LUCK_HIGH_BP)}</li>
+              <li>A급으로 바뀜: {pct(MERGE_LUCK_TOP_BP)}</li>
+              <li>B급으로 바뀜: {pct(MERGE_LUCK_HIGH_BP)}</li>
               <li>보통 그대로: {pct(10_000 - MERGE_LUCK_TOP_BP - MERGE_LUCK_HIGH_BP)}</li>
             </ul>
           </li>

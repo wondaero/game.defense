@@ -47,7 +47,7 @@ type Popup =
   | { kind: 'drawn'; unit: UnitInstance; bonus: number; rainbow?: boolean }
   | { kind: 'drawnMany'; units: UnitInstance[]; bonus: number }
   /** 캐릭 자세히 + 능력치 변경 · 특수능력 변경 (아래에서 올라오는 창) — 2026-11-28 */
-  | { kind: 'unit'; unitId: string }
+  | { kind: 'unit'; unitId: string; /** 특별 티켓(희귀급·전설급) 버튼 보기 (2026-12-07 사용자) */ rare?: boolean }
   /** 능력치 변경: 등급 고르기 (보통 · 상급 · 최상급) */
   | { kind: 'gradePick'; unitId: string }
   | { kind: 'statPick'; grade: StatGrade; unit: UnitInstance; keep: StatKey[] }
@@ -66,12 +66,14 @@ type Popup =
 /** 특수조합 재료 문구 (barracks.ts promoteInput 과 같은 기준) */
 const PROMOTE_INPUT_TEXT: Record<PromoteTo, string> = { commander: '무지개', supreme: '모범병사', legend: '사령관' }
 type Redo = { type: 'stat'; grade: StatGrade; keep: StatKey[] } | { type: 'ability' }
-const STAT_GRADES: StatGrade[] = ['statNormal', 'statHigh', 'statTop']
-const GRADE_SHORT: Record<StatGrade, string> = { statNormal: '보통', statHigh: '상급', statTop: '최상급' }
+const STAT_GRADES = ['statNormal', 'statHigh', 'statTop'] as const satisfies readonly StatGrade[]
+/** 탄 보상으로만 받는 능력치 변경 티켓 (2026-12-07 사용자): 희귀급 3개 유지 · 전설급 4개 유지. 살 수 없어 가진 장 수가 있을 때만 보여 줌 */
+const RARE_STAT_GRADES = ['statRare', 'statLegend'] as const satisfies readonly StatGrade[]
+const GRADE_SHORT: Record<StatGrade, string> = { statNormal: '보통', statHigh: 'B급', statTop: 'A급', statRare: 'S급', statLegend: 'SS급' }
 /** 배지 숫자: 9999 까지 그대로, 넘으면 9999+ (2026-11-28) */
 const badgeText = (n: number) => (n > 9999 ? '9999+' : String(n))
 /** 권 아이콘 (합성 결과 창) */
-const TICKET_ICON: Record<TicketKind, IconName> = { draw: 'ticket', statNormal: 'rerollBronze', statHigh: 'rerollSilver', statTop: 'rerollGold', ability: 'sparkle', abilityGrant: 'gift', rainbow: 'rainbow' }
+const TICKET_ICON: Record<TicketKind, IconName> = { draw: 'ticket', statNormal: 'rerollBronze', statHigh: 'rerollSilver', statTop: 'rerollGold', statRare: 'rerollRare', statLegend: 'rerollLegend', ability: 'sparkle', abilityGrant: 'gift', rainbow: 'rainbow' }
 
 export function Barracks(props: {
   cfg: DefenseConfig
@@ -243,7 +245,8 @@ export function Barracks(props: {
         {/* 가진 티켓 한 줄 = 아이콘 + 장 수 (2026-11-29): 능력치 변경 보통 동 · 상급 은 · 최상급 금 · 특수능력 변경 · 부여. 0장은 흐리게, 이름은 길게 누르면(title) */}
         <div className="ticket-line icons">
           {/* 무지개 티켓도 맨 끝에 (2026-12-04, 옛 계정은 값이 없을 수 있어 ?? 0) */}
-          {(['statNormal', 'statHigh', 'statTop', 'ability', 'abilityGrant', 'rainbow'] as TicketKind[]).map((k) => (
+          {/* 희귀급·전설급(2026-12-07)은 가진 게 있을 때만 — 280px 한 줄 유지 */}
+          {(['statNormal', 'statHigh', 'statTop', ...RARE_STAT_GRADES.filter((g) => (tickets[g] ?? 0) > 0), 'ability', 'abilityGrant', 'rainbow'] as TicketKind[]).map((k) => (
             <span key={k} className={tickets[k] ? '' : 'zero'} title={`${TICKET_NAMES[k].replace('\u00a0', ' ')} ${tickets[k] ?? 0}장`}>
               <Icon name={TICKET_ICON[k]} /> <b>{tickets[k] ?? 0}</b>
             </span>
@@ -494,7 +497,7 @@ function MergeConfirm({ units: list, target, cfg, onClose, onMerge }: { units: U
         <p>
           받는 것: <b>{TICKET_NAMES[target]} {n}장</b>
           {/* 확률 안내는 무조건 2번째 줄 (2026-11-29) */}
-          {target === 'statNormal' && (<><br /><span className="dim">(장마다 1% 최상급 · 5% 상급)</span></>)}
+          {target === 'statNormal' && (<><br /><span className="dim">(장마다 1% A급 · 5% B급)</span></>)}
         </p>
         {/* 문장마다 한 줄 (2026-11-29) */}
         {precious.length > 0 && (
@@ -617,6 +620,8 @@ function BarracksPopup(props: {
     case 'unit': {
       const u = props.units.find((x) => x.id === pp.unitId)
       if (!u) return null
+      const rareCount = RARE_STAT_GRADES.reduce((t, g) => t + (props.tickets[g] ?? 0), 0)
+      const rareMode = !!pp.rare && rareCount > 0 && !u.rank
       // 티켓이 없으면 그 버튼은 [골드로 사기] (2026-12-01 사용자: 상점에 갔다 와서 병사를 다시 찾는 게 불편) — 사면 배지 1, 한 번 더 누르면 사용
       const buying = (k: ShopTicketKind) => props.tickets[k] < 1
       const cantBuy = (k: ShopTicketKind) => buying(k) && props.gold < SHOP_PRICES[k]
@@ -632,6 +637,21 @@ function BarracksPopup(props: {
             <Icon name="close" />
           </button>
           <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} />
+          {/* 특별 티켓 보기 (2026-12-07 사용자): 4개 대신 희귀급·전설급 2개 */}
+          {rareMode ? (
+            <div className="ud-actions four">
+              {RARE_STAT_GRADES.map((g) => (
+                <button key={g} className={`act stat grade-${g}`} disabled={!!u.rank || (props.tickets[g] ?? 0) < 1} onClick={() => props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] })}>
+                  <span className="a-main">
+                    <Icon name={TICKET_ICON[g]} /> 능력치 · {GRADE_SHORT[g]}
+                  </span>
+                  <span className="a-sub">{`${STAT_TICKET_KEEP[g]}개 유지하고 ${STAT_KEYS.length - STAT_TICKET_KEEP[g]}개 변경`}</span>
+                  {(props.tickets[g] ?? 0) > 0 && <b className="badge">{badgeText(props.tickets[g] ?? 0)}</b>}
+                </button>
+              ))}
+            </div>
+          ) : (
+          <>
           {/* 바로 쓰기 4개 (2026-11-28): 능력치 변경 보통·상급·최상급 · 특수능력 변경 — 등급 고르는 단계 없이 바로. 보통은 유지할 능력치가 없어 확인 단계 없이 바로 바뀜 (2026-11-29) */}
           <div className="ud-actions four">
             {STAT_GRADES.map((g) => (
@@ -663,6 +683,20 @@ function BarracksPopup(props: {
               </button>
             )}
           </div>
+          </>
+          )}
+          {/* 특별 티켓 안내 한 줄 (2026-12-07 사용자): 가진 게 있을 때만. 누르면 위 버튼이 특별 티켓 2개로 바뀜 (다시 누르면 원래 4개) */}
+          {rareCount > 0 && !u.rank && (
+            <button className="rare-text" onClick={() => props.setPopup({ kind: 'unit', unitId: u.id, rare: !rareMode })}>
+              {rareMode ? (
+                <>‹ 원래 티켓으로</>
+              ) : (
+                <>
+                  <Icon name="sparkle" /> 특별 티켓이 있네요! <u>보기 ›</u>
+                </>
+              )}
+            </button>
+          )}
           {/* 안내 한 줄 (2026-11-30 사용자): 바로 적용된다는 것 + 자세한 설명 링크 (설정 > 능력 설명 > 티켓) */}
           <p className="ud-note">
             누르면 바로 적용돼요 ·{' '}
@@ -699,9 +733,9 @@ function BarracksPopup(props: {
           <UnitDetail u={u} cfg={cfg} />
           <h4 className="sheet-step">능력치 변경 티켓 — 어떤 걸 쓸까요?</h4>
           <div className="grade-pick">
-            {STAT_GRADES.map((g) => {
+            {[...STAT_GRADES, ...RARE_STAT_GRADES.filter((g) => (props.tickets[g] ?? 0) > 0)].map((g) => {
               const keep = STAT_TICKET_KEEP[g]
-              const n = props.tickets[g]
+              const n = props.tickets[g] ?? 0
               return (
                 <button key={g} disabled={n < 1} onClick={() => (STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
                   <b>{GRADE_SHORT[g]}</b>
@@ -815,11 +849,13 @@ function BarracksPopup(props: {
       // 다시 바꾸기: 같은 캐릭에 같은 권(능력치는 같은 등급 · 같은 유지)으로 바로
       const r = pp.redo
       const rk: TicketKind = r.type === 'stat' ? r.grade : 'ability'
-      const left = props.tickets[rk]
+      const left = props.tickets[rk] ?? 0
       // 티켓이 없으면 같은 티켓을 골드로 구매 (2026-12-01 사용자, 병사 창과 같은 방식) — 사면 배지 1, 다시 누르면 다시 바꾸기
-      const price = SHOP_PRICES[rk]
+      // 희귀급·전설급(2026-12-07)은 살 수 없음 → 다 쓰면 다시 바꾸기 버튼 없음
+      const buyable = rk in SHOP_PRICES
+      const price = buyable ? SHOP_PRICES[rk as ShopTicketKind] : 0
       const short = left < 1 && props.gold < price
-      const redo = () => void (left < 1 ? props.onBuy(rk) : r.type === 'stat' ? props.onStat(r.grade, pp.after, r.keep) : props.onAbility(pp.after))
+      const redo = () => void (left < 1 ? props.onBuy(rk as ShopTicketKind) : r.type === 'stat' ? props.onStat(r.grade, pp.after, r.keep) : props.onAbility(pp.after))
       const keepText = r.type === 'stat' && r.keep.length ? `${r.keep.map((k) => STAT_KEY_NAMES[k]).join('·')} 유지` : ''
       return (
         <Modal title="" onClose={onClose} sheet>
@@ -834,6 +870,7 @@ function BarracksPopup(props: {
             </p>
           )}
           <div className="redo-row">
+            {(buyable || left > 0) && (
             <button className={`act ${r.type === 'stat' ? 'stat' : 'ability'} ${left < 1 ? 'buy' : ''}`} disabled={short} onClick={redo}>
               <span>
                 <Icon name={r.type === 'stat' ? 'reroll' : 'sparkle'} /> 다시 바꾸기
@@ -847,6 +884,7 @@ function BarracksPopup(props: {
               {left > 0 && keepText && <small className="redo-keep">{keepText}</small>}
               {left > 0 && <b className="badge">{badgeText(left)}</b>}
             </button>
+            )}
             <button className="primary inline" onClick={onClose}>
               확인
             </button>
@@ -873,7 +911,7 @@ function BarracksPopup(props: {
                 </b>
                 <span>
                   {TICKET_NAMES[k]}
-                  {k === 'statNormal' && <small className="dim merge-note">가끔 1%{'\u00a0'}최상급 · 5%{'\u00a0'}상급</small>}
+                  {k === 'statNormal' && <small className="dim merge-note">가끔 1%{'\u00a0'}A급 · 5%{'\u00a0'}B급</small>}
                 </span>
                 <em>{MERGE_COST[k]}명</em>
               </button>
@@ -950,7 +988,7 @@ function BarracksPopup(props: {
             </p>
           ))}
           {lucky > 0 && <p className="lucky">
-              <span className="lucky-tag">LUCKY!</span> {lucky}장이 보통 대신 상급 이상으로 나왔어요.</p>}
+              <span className="lucky-tag">LUCKY!</span> {lucky}장이 보통 대신 B급 이상으로 나왔어요.</p>}
           <div className="row end">
             <button className="primary inline" onClick={onClose}>
               확인
