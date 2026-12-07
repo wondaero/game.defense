@@ -5,7 +5,7 @@
 const O = '#3f3123'
 const SW = 1.6
 
-export const CHERRY_PROPS = ['cherryTree', 'petals', 'cottonCandy', 'cherrySlime'] as const
+export const CHERRY_PROPS = ['cherryTree', 'cottonCandy', 'petals', 'cherrySlime', 'balloonBunch'] as const
 export const SAND_PROPS = ['beachBall', 'parasol', 'sandcastle', 'shell', 'sunglassesSlime'] as const
 export const SEA_PROPS = ['floatSlime', 'capSlime', 'gogglesSlime', 'dolphin'] as const
 type Kind = (typeof CHERRY_PROPS | typeof SAND_PROPS | typeof SEA_PROPS)[number] | 'iceberg' | 'iceBoat' | 'tree' | 'pine' | 'bush' | 'rock' | 'pond' | 'tent' | 'mushroom' | 'fence' | 'flowerSlime' | 'snowPine' | 'snowman' | 'iceRock' | 'snowHouse' | 'penguin' | 'frozenPond' | 'muffSlime' | 'planet' | 'rocket' | 'ufoSlime' | 'astroSlime' | 'crater' | 'satellite' | 'alienSlime' | 'crystal'
@@ -61,8 +61,8 @@ function art(kind: Kind) {
       return (
         <>
           {shadow(16)}
-          <path d="m23 35 7 25m15-23-8 23" fill="none" stroke={O} strokeWidth="5" strokeLinecap="round" />
-          <path d="m23 35 7 25m15-23-8 23" fill="none" stroke="#fff5e5" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M26 35L40 60M47 37L31 60" fill="none" stroke={O} strokeWidth="5" strokeLinecap="round" />
+          <path d="M26 35L40 60M47 37L31 60" fill="none" stroke="#fff5e5" strokeWidth="2.8" strokeLinecap="round" />
           <path d="M34 38q-4-5 1-9 1-6 7-6 3-6 10-3 7 0 8 7 5 5 0 10-1 6-8 7-7 4-12-1-5 0-6-5Z" fill="#f393b7" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
           <path d="M42 28q4-5 10-4" fill="none" stroke="#ffe0ec" strokeWidth="2.8" strokeLinecap="round" />
           <path d="M9 31q-6-5-2-12-1-7 6-10 3-7 11-5 7-3 13 3 7 1 8 8 5 5 1 10 0 8-8 11-4 7-13 5-7 2-11-4-4-1-5-6Z" fill="#9cdef5" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
@@ -70,6 +70,30 @@ function art(kind: Kind) {
           <path d="M23 34q7 2 12-3" fill="none" stroke="#69bddb" strokeWidth="2" strokeLinecap="round" />
         </>
       )
+    case 'balloonBunch': {
+      const balloons = [
+        [19, 13, '#f4a3c1'],
+        [49, 10, '#a3dff2'],
+        [10, 29, '#f8d17c'],
+        [34, 22, '#a8dfb7'],
+        [54, 31, '#f6ad91'],
+        [25, 39, '#b8a1e6'],
+        [43, 44, '#9cdaef'],
+      ] as const
+      const strings = balloons.map(([x, y]) => `M${x} ${y + 11}L32 63`).join(' ')
+      return (
+        <>
+          <path d={`${strings} M32 63v12`} fill="none" stroke={O} strokeWidth="1.25" strokeLinecap="round" />
+          {balloons.map(([x, y, color]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <path d="M0 7l-2.4 4h4.8Z" fill={color} stroke={O} strokeWidth="1.1" strokeLinejoin="round" />
+              <ellipse rx="8.8" ry="9.6" fill={color} stroke={O} strokeWidth={SW} />
+              <ellipse cx="-3" cy="-4" rx="1.9" ry="2.8" transform="rotate(24 -3 -4)" fill="#fff" opacity=".72" />
+            </g>
+          ))}
+        </>
+      )
+    }
     case 'cherrySlime':
       return <>{shadow()}{slime('#ecabbf','#ffe4ef')}{flower(44,37,1.02)}</>
     case 'beachBall':
