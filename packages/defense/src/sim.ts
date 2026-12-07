@@ -12,6 +12,7 @@ import {
   RESIST_POWER,
   levelBonus,
   SPLASH_RADIUS,
+  SCATTER_RADIUS,
   STUN_IMMUNE_MS,
   CHILL_MS,
   TEAM_LEVEL_MS,
@@ -402,15 +403,16 @@ function hurt(sim: WaveSim, m: Monster, dmg: number): boolean {
   return true
 }
 
-/** 피해 주기. crit = 공격력×2 − 방어력. 무적이면 안 들어감. 잠든 몬스터는 LULLABY_WAKE_HITS 대 맞으면 깸 */
-function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean, splash: boolean, lightning?: true) {
+/** 피해 주기. crit = 공격력×2 − 방어력, pctBp = 공격력×% − 방어력(조삼모사). 무적이면 안 들어감. 잠든 몬스터는 LULLABY_WAKE_HITS 대 맞으면 깸 */
+function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean, splash: boolean, lightning?: true, pctBp?: number) {
   if (inSafeZone(sim, m)) return
   if (isInvincible(sim, m)) {
     sim.events.push({ type: 'block', unitId: u.inst.id, monsterId: m.id, dist: m.dist })
     return
   }
   const armor = monsterArmor(sim, m)
-  const dmg = Math.max(1, (crit ? atk * 2 : atk) - armor)
+  const raw = crit ? atk * 2 : atk
+  const dmg = Math.max(1, (pctBp === undefined ? raw : applyBp(raw, pctBp)) - armor)
   if (hurt(sim, m, dmg)) sim.events.push({ type: 'hit', unitId: u.inst.id, monsterId: m.id, dist: m.dist, amount: dmg, crit, splash, ...(lightning ? { lightning } : {}) })
   if (sim.tick < m.sleepUntil && ++m.sleepHits >= LULLABY_WAKE_HITS) m.sleepUntil = 0
 }
@@ -1015,8 +1017,17 @@ export function stepWave(sim: WaveSim) {
 
     const hitBp = agilityChanceBp(st.agility, monsterAgility(sim, target))
     const hit = sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp) || inDanger(sim, target)
-    if (hit) damage(sim, u, target, st.atk, proc?.kind === 'crit', false)
+    // 조삼모사: 평타 약하게 + 명중하면 3×3 스플래시 (봉인되면 원래 평타)
+    const scatter = a?.kind === 'scatter' && sim.tick >= u.sealedUntil ? a : null
+    if (hit) damage(sim, u, target, st.atk, proc?.kind === 'crit', false, undefined, scatter?.mainBp)
     else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
+    if (scatter && hit) {
+      const tc = cellOfMonster(sim, target)
+      for (const m of sim.monsters) {
+        if (m === target || m.hp <= 0 || m.spec.immunities.includes('splash')) continue
+        if (inRange(tc, cellOfMonster(sim, m), SCATTER_RADIUS, 'square')) damage(sim, u, m, st.atk, false, true, undefined, scatter.splashBp)
+      }
+    }
 
     if (proc) applyUnitAbility(sim, u, target, proc, st.atk)
     // 맞은 몬스터의 능력 (빗나가도)

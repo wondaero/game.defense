@@ -399,6 +399,16 @@ const TOOLS = {
     circ(5,-35,2.6,T('#93d6ef'), { 'stroke-width': 1.4 }) +
     circ(3.5,-22,1.2,T(OUT), { 'stroke-width': 0 }) + circ(10,-23,1.2,T(OUT), { 'stroke-width': 0 }) +
     path('M7,-21 L12,-20 L7,-18 Z', T('#ffae57'), { 'stroke-width': 0.9 }) },
+  // 2026-12-07 조삼모사: 도토리 새총 (Claude 임시 그림 — GPT 가 다시 그릴 예정, 사용자) (원숭이에게 도토리를 나눠 준 이야기 — 맞히면 도토리 부스러기가 둘레로 튐)
+  scatter: { name: '도토리 새총 — 조삼모사', draw: (T) =>
+    handle(T('#a5683a'), 'M0,7 L4,-10') +
+    path('M4,-10 L-3,-26 M4,-10 L15,-24', 'none', { stroke: OUT, 'stroke-width': 6 }) +
+    path('M4,-10 L-3,-26 M4,-10 L15,-24', 'none', { stroke: T('#c98a4f'), 'stroke-width': 3.2 }) +
+    path('M-3,-26 Q5,-16 15,-24', 'none', { stroke: T('#e0473f'), 'stroke-width': 1.8 }) +
+    ell(6,-24,5,6,T('#c9843f')) +
+    path('M0,-26 Q6,-34 12,-26 Q6,-28 0,-26 Z', T('#6d4426'), { 'stroke-width': 1.4 }) +
+    path('M6,-31 V-34', 'none', { stroke: T('#6d4426'), 'stroke-width': 1.6 }) +
+    path('M4,-23 Q5,-20 7,-20', 'none', { stroke: '#f3d2a6', 'stroke-width': 1.2 }) },
   pierce: { name: '레이저 총 — 관통', draw: (T) => toolRect(0,-11,7,15,2,T('#54616e')) + toolRect(-2,-20,22,12,4,T('#f1f5f8')) + toolRect(4,-16,10,4,2,T('#63d8f5')) + toolRect(20,-18,6,8,2,T('#75808b')) + circ(28,-14,3,T('#43dcf5')) },
 }
 

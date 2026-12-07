@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -86,8 +86,14 @@ export type Ability =
    * 여러 번 걸리면 센 쪽 하나 · 시간은 새로. 늪과 겹치면 센 쪽 하나. 왕도 걸림, 민첩 저항 굴림
    */
   | { kind: 'chill'; chanceBp: number; slowBp: number }
+  /**
+   * 조삼모사 (2026-12-07 사용자 결정): 항상, 쿨타임 없음. 평타 피해 = 공격력×mainBp − 방어력 (원래 피해보다 약함),
+   * 대신 **명중하면** 맞힌 슬라임 칸 중심 3×3 의 다른 슬라임 모두 공격력×splashBp − 방어력 (명중 판정 없음, 빗나가면 안 터짐).
+   * 두 수치는 따로 뽑음. 광역 면역 슬라임은 스플래시 안 맞음, 왕도 맞음, 저항 굴림 없음. 봉인되면 원래 평타(100%, 스플래시 없음)
+   */
+  | { kind: 'scatter'; chanceBp: 0; mainBp: number; splashBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -116,6 +122,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   ghost: '깍두기',
   checkpoint: '검문',
   chill: '스노우맨',
+  scatter: '조삼모사',
 }
 
 /** 쿨타임 (0 = 없음). 장애물은 판당 1회라 따로 */
@@ -146,6 +153,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   ghost: 0,
   checkpoint: 0,
   chill: 2000,
+  scatter: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -184,6 +192,8 @@ export const ROLL_TABLE = {
   checkpoint: { chanceBp: [1000], count: [1, 2] },
   /** spec 26 감속: 5/10% · 이속 −40/50% (2026-12-05 사용자, 처음 20/30% 1초 → 시뮬레이션 보고 바꿈) */
   chill: { chanceBp: [500, 1000], slowBp: [4000, 5000] },
+  /** 조삼모사 (2026-12-07 사용자): 평타 70/80/90% · 스플래시 50/60/70% 따로 뽑음 (원안 60/70/80 · 30/40/50 은 능력 없음보다 약해 올림) */
+  scatter: { mainBp: [7000, 8000, 9000], splashBp: [5000, 6000, 7000] },
 } as const
 /** 검문 (2026-12-02 spec 25): 판 전체 최대 표지판 수 · 지나갈 때 걸릴 확률 · 멈춤(과 능력치 절반) 시간 */
 export const CHECKPOINT_MAX = 2
@@ -216,6 +226,8 @@ export function lowestAbility(kind: (typeof RANDOM_POOL)[number]): Ability {
 
 /** 광역공격 범위: 맞힌 자리 중심 (2 × 반경 + 1) 칸 정사각형 = 5×5 */
 export const SPLASH_RADIUS = 2
+/** 조삼모사 스플래시 범위: 맞힌 슬라임 칸 중심 (2 × 반경 + 1) = 3×3 */
+export const SCATTER_RADIUS = 1
 
 // ── 추천값으로 임시 적용 (사용자 확인 전) ──
 /** 스턴이 풀린 몬스터는 이 시간 동안 다시 안 걸림 (스턴 캐릭이 모여도 계속 멈추지 않게) */
@@ -321,6 +333,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: pick(rng, t.checkpoint.chanceBp), count: pick(rng, t.checkpoint.count) }
     case 'chill':
       return { kind, chanceBp: pick(rng, t.chill.chanceBp), slowBp: pick(rng, t.chill.slowBp) }
+    case 'scatter':
+      return { kind, chanceBp: 0, mainBp: pick(rng, t.scatter.mainBp), splashBp: pick(rng, t.scatter.splashBp) }
   }
 }
 
@@ -392,6 +406,8 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 길 무작위 빈칸에 검문 표지판 ${a.count}개: 지나가는 슬라임마다 ${pct(CHECKPOINT_HIT_BP)} 확률로 ${sec(CHECKPOINT_MS)} 멈추고 그동안 방어·민첩·속도 절반 (판당 1회, 판 전체 최대 ${CHECKPOINT_MAX}개, 보스도)`
     case 'chill':
       return `${pct(a.chanceBp)} 확률로 때린 슬라임 이동 속도 −${pct(a.slowBp)}, ${sec(CHILL_MS)} 동안 (여러 번이면 센 쪽 하나, 늪과도 센 쪽 하나). 슬라임의 얼림에 안 걸림${tail}`
+    case 'scatter':
+      return `평타 공격력 ${pct(a.mainBp)} · 맞힌 슬라임 둘레 ${SCATTER_RADIUS * 2 + 1}×${SCATTER_RADIUS * 2 + 1} 슬라임 모두 공격력 ${pct(a.splashBp)} 피해 (피해 = 공격력×% − 방어력, 명중할 때만 둘레 피해, 항상, 봉인되면 원래 평타)`
     case 'ghost':
       return `출전 인원에 세지 않아요 (한 명 더 출전, 깍두기가 여럿이면 한 명만). 다른 효과 없음`
   }
