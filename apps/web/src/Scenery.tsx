@@ -1,14 +1,17 @@
 /**
  * 스테이지 지도 풍경 소품 (2026-11-29): 발판 길이 한쪽 끝으로 꺾인 곳의 반대편 빈자리에 놓음.
- * 그림은 SVG 코드로 직접 (파일 없음). 64×64 칸, 발밑 = 아래 가운데. 테마: 풀밭 / 얼음 / 우주 (그 탄의 테마)
+ * 그림은 SVG 코드로 직접 (파일 없음). 64×64 칸, 발밑 = 아래 가운데. 탄 테마마다 소품을 다르게 그림
  */
 const O = '#3f3123'
 const SW = 1.6
 
-type Kind = 'tree' | 'pine' | 'bush' | 'rock' | 'pond' | 'tent' | 'mushroom' | 'fence' | 'flowerSlime' | 'snowPine' | 'snowman' | 'iceRock' | 'snowHouse' | 'penguin' | 'frozenPond' | 'muffSlime' | 'planet' | 'rocket' | 'ufoSlime' | 'astroSlime' | 'crater' | 'satellite' | 'alienSlime' | 'crystal'
+export const CHERRY_PROPS = ['cherryTree', 'petals', 'picnic', 'cherrySlime'] as const
+export const SAND_PROPS = ['beachBall', 'parasol', 'sandcastle', 'shell', 'sunglassesSlime'] as const
+export const SEA_PROPS = ['floatSlime', 'capSlime', 'gogglesSlime', 'dolphin'] as const
+type Kind = (typeof CHERRY_PROPS | typeof SAND_PROPS | typeof SEA_PROPS)[number] | 'iceberg' | 'iceBoat' | 'tree' | 'pine' | 'bush' | 'rock' | 'pond' | 'tent' | 'mushroom' | 'fence' | 'flowerSlime' | 'snowPine' | 'snowman' | 'iceRock' | 'snowHouse' | 'penguin' | 'frozenPond' | 'muffSlime' | 'planet' | 'rocket' | 'ufoSlime' | 'astroSlime' | 'crater' | 'satellite' | 'alienSlime' | 'crystal'
 export const GRASS_PROPS: Kind[] = ['tree', 'pine', 'bush', 'rock', 'pond', 'tent', 'mushroom', 'fence', 'flowerSlime']
-export const ICE_PROPS: Kind[] = ['snowPine', 'snowman', 'iceRock', 'snowHouse', 'penguin', 'frozenPond', 'muffSlime']
-/** 우주 (무한 101탄~, 2026-11-30) */
+export const ICE_PROPS: Kind[] = ['snowPine', 'snowman', 'iceRock', 'snowHouse', 'penguin', 'frozenPond', 'muffSlime', 'iceberg', 'iceBoat']
+/** 우주 풍경 */
 export const SPACE_PROPS: Kind[] = ['planet', 'rocket', 'ufoSlime', 'astroSlime', 'crater', 'satellite', 'alienSlime', 'crystal']
 
 /**
@@ -41,8 +44,45 @@ function slime(color: string, light: string, cy = 58, s = 1, eyes: 'open' | 'clo
 
 const shadow = (w = 22) => <ellipse cx="32" cy="60" rx={w} ry="3.5" fill="rgba(0,0,0,0.18)" />
 
+const flower = (x: number, y: number, size: number) => (
+  <g transform={`translate(${x} ${y}) scale(${size})`}>
+    {[0, 72, 144, 216, 288].map((angle) => <ellipse key={angle} transform={`rotate(${angle})`} cy="-4" rx="3.3" ry="4.2" fill="#ffe0ea" stroke="#a95476" strokeWidth="0.8" />)}
+    <circle r="2" fill="#ebad49" />
+  </g>
+)
+
 function art(kind: Kind) {
   switch (kind) {
+    case 'cherryTree':
+      return <>{shadow()}<path d="M27 59l3-24-8-9 4-3 9 9 8-8 3 4-10 13 2 18Z" fill="#a27059" stroke={O} strokeWidth={SW} /><path d="M10 39Q2 29 13 23Q12 13 24 13Q36 3 44 15Q56 14 55 27Q65 35 53 42Q45 48 35 42Q24 49 15 42Z" fill="#ec9bb5" stroke={O} strokeWidth={SW} /><path d="M12 27Q17 18 25 20Q35 10 45 19Q52 18 54 27Q43 23 34 29Q23 24 12 27Z" fill="#ffc9dc" />{flower(21,29,.65)}{flower(41,24,.7)}{flower(40,38,.53)}</>
+    case 'petals':
+      return <>{shadow(23)}<path d="M9 58q7-15 23-12 15-7 24 12Z" fill="#ef9bb6" stroke="#985478" strokeWidth={SW} />{flower(21,51,.75)}{flower(37,49,.8)}{flower(48,55,.57)}<path d="M13 31q9-6 12 0-2 6-12 0m30 4q7-8 11-3-2 7-11 3" fill="#ffdae7" stroke="#b36c8e" /></>
+    case 'picnic':
+      return <>{shadow()}<path d="m15 38 33-2 12 21-54 1Z" fill="#ffcfdb" stroke={O} strokeWidth={SW} /><path d="m10 49 44-2m-31-9-4 19m18-20 4 20" stroke="#fff3ef" strokeWidth="4" /><path d="M25 41v-6a7 7 0 0 1 14 0v6m-17-1h20l-3 12H25Z" fill="#dba36b" stroke={O} strokeWidth={SW} /><path d="M27 44h11m-10 4h9" stroke="#98623e" /></>
+    case 'cherrySlime':
+      return <>{shadow()}{slime('#ecabbf','#ffe4ef')}{flower(44,37,1.02)}</>
+    case 'beachBall':
+      return <>{shadow(17)}<circle cx="32" cy="41" r="17" fill="#fff1cc" stroke={O} strokeWidth={SW} /><path d="M24 26q-16 12-5 25 0-13 18-17Q33 27 24 26Z" fill="#ef806d" /><path d="M37 34q16 4 11 15-7 10-20 8 13-9 9-23Z" fill="#52afb7" /><circle cx="37" cy="34" r="3" fill="#fff" stroke={O} /></>
+    case 'parasol':
+      return <>{shadow(21)}<path d="m34 29-5 29" stroke={O} strokeWidth="3" strokeLinecap="round" /><path d="M7 35q8-23 28-21 18 3 23 25-9-6-17-1-9-8-17-3-7-5-17 0Z" fill="#ef8772" stroke={O} strokeWidth={SW} /><path d="M24 35q2-15 11-21 6 8 6 24-9-8-17-3Z" fill="#fff1cb" stroke={O} /></>
+    case 'sandcastle':
+      return <>{shadow(25)}<path d="M9 58V35h5v5h5v-5h5v8h4V27h5v5h5v-5h5v16h4v-8h5v5h5v-5h5v23Z" fill="#e9bc75" stroke={O} strokeWidth={SW} strokeLinejoin="round" /><path d="M29 58v-8a6 6 0 0 1 12 0v8" fill="#b8824b" /><path d="M35 27V13l13 4-13 4" fill="#ef8474" stroke={O} strokeWidth="1.2" /></>
+    case 'shell':
+      return <>{shadow(20)}<path d="M11 51q-7-13 4-19 9-10 18 0 8 4 5 16l-11 10Z" fill="#ffe0c7" stroke={O} strokeWidth={SW} /><path d="m26 55-9-21m10 21-1-24m3 22 6-15" stroke="#d78f83" strokeWidth="1.6" /><path d="m47 38 3 6 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z" fill="#f39b6d" stroke={O} strokeWidth="1.2" /></>
+    case 'sunglassesSlime':
+      return <>{shadow()}{slime('#efba71','#fff1be')}<path d="M19 46h26m-24 0h10v4q-5 6-10 0Zm12 0h10v4q-5 6-10 0Z" fill="#53455f" stroke={O} strokeWidth={SW} strokeLinejoin="round" /><path d="m23 48 4-1m9 1 4-1" stroke="#cbe9ed" /></>
+    case 'floatSlime':
+      return <>{shadow(25)}<ellipse cx="32" cy="52" rx="25" ry="9" fill="#ed8d7a" stroke={O} strokeWidth={SW} />{slime('#8ad8c7','#defff5',52,.82)}<path d="M8 53q24 10 48 0-5 12-24 10Q13 64 8 53Z" fill="#ef927a" stroke={O} strokeWidth={SW} /><path d="M21 57l-1 4m25-4 1 4" stroke="#fff1cf" strokeWidth="5" /></>
+    case 'capSlime':
+      return <>{shadow()}{slime('#a2e0d0','#def8f3')}<path d="M13 49q-1-19 18-19 17 0 21 16-9 0-15-6-8 9-24 9Z" fill="#e889aa" stroke={O} strokeWidth={SW} /><path d="M24 43q0-8 7-12" stroke="#ffd7eb" strokeWidth="2.6" fill="none" /></>
+    case 'gogglesSlime':
+      return <>{shadow()}{slime('#83cadb','#dcf6fd')}<path d="M16 46h32" stroke={O} strokeWidth="2.4" /><ellipse cx="25" cy="47" rx="6.5" ry="5.4" fill="#afe7f5" fillOpacity=".55" stroke={O} strokeWidth={SW} /><ellipse cx="39" cy="47" rx="6.5" ry="5.4" fill="#afe7f5" fillOpacity=".55" stroke={O} strokeWidth={SW} /><path d="m21 46 4-2m9 2 4-2" stroke="#fff" strokeWidth="1.5" /></>
+    case 'dolphin':
+      return <><path d="M8 57q8-6 17 0t17 0 15 0" stroke="#baf5ed" strokeWidth="3" fill="none" strokeLinecap="round"/><path d="M13 48q-5-24 17-25 6-11 16-10l-4 9q12 3 12 10l7 3-9 3-10-2q-14 2-20 16 3 4 2 7l-8-4-8 1Z" fill="#8bcada" stroke={O} strokeWidth={SW} strokeLinejoin="round" /><path d="M27 46q5-13 15-10l-5 8Z" fill="#63a9c1" stroke={O} strokeWidth={SW}/><circle cx="47" cy="30" r="1.6" fill={O}/></>
+    case 'iceberg':
+      return <>{shadow(25)}<path d="m7 48 10-17 10 1L38 13l13 15 7 23-16 9-26-3Z" fill="#9bd5ea" stroke="#386783" strokeWidth={SW} /><path d="m17 31 10 1L38 13l13 15 7 23-16-9-13 6-7-8-15 8Z" fill="#e6f9ff" /><path d="m38 18 3 12-4 6 5 6m-15-8-5 6" fill="none" stroke="#8cc7df" strokeWidth="1.5" /></>
+    case 'iceBoat':
+      return <>{shadow(23)}<path d="M17 45h32l-6 11H23Z" fill="#b28164" stroke={O} strokeWidth={SW} /><path d="M31 44V23m1 2 12 16H32" fill="#ffe9cd" stroke={O} strokeWidth={SW} /><path d="m8 50 9-22 25-8 12 15 3 21-14 5-28-2Z" fill="#99d9ed" fillOpacity=".55" stroke="#589dbb" strokeWidth={SW} /><path d="m15 49 7-15 15-5m6 25 9-3" stroke="#eaffff" strokeWidth="2.5" fill="none" strokeLinecap="round" /></>
     case 'tree':
       return (
         <>

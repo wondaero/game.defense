@@ -9,15 +9,12 @@ export const stageRangeName = (a: number, b: number) => (a > LAST_NORMAL_STAGE ?
 /** 지도 동그라미 안 글자: 100까지는 숫자, 그 뒤는 ∞1, ∞2 … */
 export const stageShort = (n: number) => (n > LAST_NORMAL_STAGE ? `∞${n - LAST_NORMAL_STAGE}` : `${n}`)
 
-/**
- * 판·지도 스킨 (2026-11-29 바꿈, 사용자): **1~50탄 풀밭 · 51~100탄 얼음** (예전엔 4탄마다 번갈아서 지도가 줄무늬처럼 보였음).
- * 무한 탄(101~)은 우주 (2026-11-30). 겉모습만 (규칙·체력 보정과 무관). 지도(StageMap)와 판(ground.ts)이 같이 씀
- */
-export type StageTheme = 'grass' | 'ice' | 'space'
-export const ICE_FROM = 51
-/** 무한 탄(101~)은 우주 (2026-11-30 사용자) */
-export const SPACE_FROM = LAST_NORMAL_STAGE + 1
-export const stageTheme = (n: number): StageTheme => (n >= SPACE_FROM ? 'space' : n >= ICE_FROM ? 'ice' : 'grass')
+/** 판과 지도가 공유하는 테마 경계. 무한 탄 번호는 LAST_NORMAL_STAGE를 따른다. */
+export const THEME_START = { cherry: 1, grass: 41, sand: 61, sea: 81, ice: 101, space: 161 } as const
+export type StageTheme = keyof typeof THEME_START
+
+const THEME_BANDS = Object.entries(THEME_START).reverse() as [StageTheme, number][]
+export const stageTheme = (n: number): StageTheme => THEME_BANDS.find(([, first]) => n >= first)?.[0] ?? 'cherry'
 /** 맵 구간(4탄) 테마 = 그 구간 첫 탄 기준 */
 export const chapterTheme = (chapter: number): StageTheme => stageTheme(chapter * STAGES_PER_MAP + 1)
 

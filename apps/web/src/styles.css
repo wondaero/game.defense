@@ -2109,3 +2109,99 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .modal-backdrop.auto-back { z-index: 95; } /* 결과 창(60) 위 */
 .auto-back .pause-row { display: flex; gap: 8px; }
 .auto-back .pause-row button { flex: 1; min-width: 0; padding: 12px 8px; font-size: 16px; font-weight: 800; } /* 시작·취소·확인 크게 (2026-12-07 사용자) */
+
+/* 첫 탄부터 마지막 탄까지 이어지는 계절 풍경 */
+.stage-map .theme-field {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+  mask-image: linear-gradient(#000 calc(100% - 116px), transparent);
+}
+.stage-map .theme-field.cherry {
+  background:
+    radial-gradient(ellipse at center, #fff2f7 1.1px, transparent 1.8px) 5px 7px / 25px 31px,
+    linear-gradient(90deg, #efb1c8, #f8cddd 50%, #edadc6);
+  mask-image: none;
+}
+.stage-map .theme-field.grass {
+  background: radial-gradient(#cbe6a260 1px, transparent 1.6px) 0 0 / 21px 23px, linear-gradient(#78ae57, #649c4e);
+}
+.stage-map .theme-field.sand {
+  background: radial-gradient(#fff1c7 1px, transparent 2px) 0 0 / 18px 22px, linear-gradient(#e6bc84, #f1d59d 54%, #edc98f);
+}
+.stage-map .theme-field.sea {
+  background:
+    radial-gradient(ellipse at 24% 38%, #66bdb666, transparent 62%),
+    radial-gradient(ellipse at 78% 81%, #428ca288, transparent 60%),
+    linear-gradient(#226779, #398e97 60%, #337f90);
+}
+.stage-map .theme-field.ice {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 116px), transparent);
+}
+.stage-map .theme-field.space {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 116px), transparent);
+}
+.stage-map :is(.theme-field.ice, .theme-field.space) {
+  mask-image: linear-gradient(#000 calc(100% - 116px), transparent);
+}
+.stage-map .theme-edge {
+  position: absolute;
+  z-index: 0;
+  width: clamp(40px, 20vw, 118px);
+  height: auto;
+  pointer-events: none;
+}
+.stage-map .theme-edge.left { left: 0; }
+.stage-map .theme-edge.right { right: 0; transform: scaleX(-1); }
+
+.stage-map .chapter .theme-sign {
+  display: flex;
+  pointer-events: none;
+  padding: 3px 6px;
+  border: 1px solid var(--sign-rim, #b1c693);
+  background: var(--sign-paper, #eaf6d8);
+  color: var(--sign-ink, #2f572d);
+  box-shadow: 0 2px 0 var(--sign-rim, #b1c693);
+  font-weight: 800;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.stage-map .chapter .theme-sign::before { display: none; }
+.stage-map .chapter .theme-sign .inf { color: inherit; opacity: 1; }
+.stage-map .chapter.cherry { --sign-paper: #fff0f4; --sign-ink: #813653; --sign-rim: #c77999; }
+.stage-map .chapter.sand { --sign-paper: #fff4d5; --sign-ink: #72512e; --sign-rim: #c49a65; }
+.stage-map .chapter.sea { --sign-paper: #d8f3e8; --sign-ink: #154c56; --sign-rim: #6bc3bd; }
+.stage-map .chapter.ice { --sign-paper: #f3faff; --sign-ink: #254b69; --sign-rim: #80acc6; }
+.stage-map .chapter.space { --sign-paper: #352c64; --sign-ink: #f0ddff; --sign-rim: #8277bf; }
+.stage-map .node.cherry.locked { --top: #edb0c5; --shine: #ffe2ed; --rim: #f6cdde; --side: #af6c89; --ink: #66364e; color: var(--ink); }
+.stage-map .node.sand.locked { --top: #ddbd91; --shine: #fff1cd; --rim: #f0d6aa; --side: #a48159; --ink: #603e2d; color: var(--ink); }
+.stage-map .node.sea.locked { --top: #c99468; --shine: #edbf92; --rim: #edc498; --side: #795043; --ink: #442823; color: var(--ink); }
+.stage-map .node.sea .tile {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 15px, #69473757 15px 17px, #fff5d54d 17px 18px),
+    linear-gradient(135deg, var(--shine, #ffe9b6), var(--top) 58%);
+}
+.stage-map .node.ice.inf:not(.cleared):not(.current):not(.locked) {
+  --top: #cfe5f3; --shine: #f2faff; --rim: #eaf7ff; --side: #759cb9; --ink: #244860;
+  background: none; border-color: transparent; color: var(--ink);
+}
+.board.cherry canvas { background: #d084a5; }
+.board.sand canvas { background: #4b9fad; }
+.board.sea canvas { background: #246c80; }
+header.cherry { background: linear-gradient(#b9587d, #8a3d60); box-shadow: 0 2px #72334f; }
+header.sand { background: linear-gradient(#9e6c40, #7a4c30); box-shadow: 0 2px #593624; }
+header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #153f4b; }
+.chapter .chapter-drift {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: .65;
+  pointer-events: none;
+}
+.chapter[data-live] .chapter-drift { animation: chapter-drift 5s ease-in-out infinite alternate; }
+@keyframes chapter-drift {
+  from { transform: translate(-3px, -2px); opacity: .38; }
+  to { transform: translate(5px, 4px); opacity: .78; }
+}
+@media (prefers-reduced-motion: reduce) { .chapter[data-live] .chapter-drift { animation: none; } }

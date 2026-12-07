@@ -6,7 +6,7 @@ import { canvasMb, freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from '
 /**
  * 판 바닥 그림 (풀밭 또는 얼음 + 부드러운 길 + 입구·출구). 맵·스킨마다 한 번 그려 두고 재사용.
  * 스킨 (2026-11-28): grass = 풀밭·흙길·꽃 / ice = 눈밭·얼음 길·눈송이·얼음 결정
- * space (2026-11-30, 무한 101탄~): 보랏빛 달 표면 블록(구덩이) · 별가루 깔린 어두운 길 · 수정·소행성 · 판 둘레는 별 뜬 밤하늘
+ * space (우주): 보랏빛 달 표면 블록(구덩이) · 별가루 깔린 어두운 길 · 수정·소행성 · 판 둘레는 별 뜬 밤하늘
  * - 'play'   : 진행 중. 네모 칸 없이 풀밭 위에 길만
  * - 'prepare': 배치 중. 배치 칸을 네모로 보여 줌 + 길 방향 화살표
  */
@@ -45,6 +45,27 @@ function hash(x: number, y: number, k: number): number {
 
 /** 스킨별 색 */
 const SKINS = {
+  cherry: {
+    blade: '#e394ac', pebble: '#f4b0c1',
+    slotFill: 'rgba(255,255,255,0.22)', slotLine: '#b46a82', arrow: '#9a5d53',
+    plateau: '#f2b6cb', plateauDark: '#e494b2', plateauEdge: '#ac5f7d',
+    cliff: '#c98592', cliffDark: '#a15e6c', floor: '#f2d2bc', floorDark: '#dda899',
+    bush: '#ec95b3', bushLight: '#ffd3e3', bushDark: '#af6282', margin: '#d084a5',
+  },
+  sand: {
+    blade: '#c79a65', pebble: '#f8e7be',
+    slotFill: 'rgba(255,255,255,0.26)', slotLine: '#9e7346', arrow: '#885b34',
+    plateau: '#f8dfac', plateauDark: '#e7c695', plateauEdge: '#bb8c60',
+    cliff: '#c79361', cliffDark: '#a37653', floor: '#e4be8a', floorDark: '#cda173',
+    bush: '#538b65', bushLight: '#a4c47a', bushDark: '#365d5a', margin: '#4b9fad',
+  },
+  sea: {
+    blade: '#9d6349', pebble: '#ceebe2',
+    slotFill: 'rgba(255,248,224,0.27)', slotLine: '#744537', arrow: '#326d72',
+    plateau: '#dcab78', plateauDark: '#bf875e', plateauEdge: '#875944',
+    cliff: '#ae7954', cliffDark: '#7b513d', floor: '#78c4c0', floorDark: '#4da5ab',
+    bush: '#728a96', bushLight: '#afc4ca', bushDark: '#475c65', margin: '#246c80',
+  },
   grass: {
     top: '#79b85a',
     bottom: '#5f9e48',
@@ -174,6 +195,14 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
       ctx.fill()
     }
   }
+  if (theme === 'sea' || theme === 'cherry') {
+    for (const { x, y } of map.path) {
+      const px = (x + 0.48 + (hash(x, y, 61) - 0.5) * 0.4) * cell
+      const py = (y + 0.53 + (hash(x, y, 62) - 0.5) * 0.4) * cell
+      if (theme === 'sea') wave(ctx, px, py, cell * 0.19, '#d4f4e6')
+      else petal(ctx, px, py, cell * 0.075, '#e7a2b3')
+    }
+  }
   // 2) 블록 옆·아래 그림자 (길 쪽으로 살짝)
   const CLIFF = cell * 0.16
   for (let y = 0; y < map.height; y++)
@@ -257,12 +286,29 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       if (!raised(x, y)) continue
-      ctx.fillStyle = S.plateauDark
-      ctx.globalAlpha = 0.5
-      ctx.beginPath()
-      ctx.ellipse((x + 0.3 + hash(x, y, 7) * 0.4) * cell, (y + 0.3 + hash(x, y, 8) * 0.4) * cell, cell * 0.16, cell * 0.08, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.globalAlpha = 1
+      if (theme === 'sea') {
+        const x0 = x * cell
+        const y0 = y * cell
+        ctx.strokeStyle = S.plateauEdge
+        ctx.lineWidth = 1.3
+        ctx.beginPath()
+        for (const row of [0.31, 0.65]) {
+          const seamY = y0 + cell * row
+          ctx.moveTo(x0 + 2, seamY)
+          ctx.lineTo(x0 + cell - 2, seamY)
+        }
+        ctx.stroke()
+        ctx.fillStyle = '#a47053'
+        for (const dx of [0.14, 0.86])
+          for (const dy of [0.23, 0.56, 0.86]) ctx.fillRect(x0 + cell * dx, y0 + cell * dy, 2, 2)
+      } else {
+        ctx.fillStyle = S.plateauDark
+        ctx.globalAlpha = 0.5
+        ctx.beginPath()
+        ctx.ellipse((x + 0.3 + hash(x, y, 7) * 0.4) * cell, (y + 0.3 + hash(x, y, 8) * 0.4) * cell, cell * 0.16, cell * 0.08, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.globalAlpha = 1
+      }
       for (let k = 0; k < 3; k++) {
         const px = (x + 0.15 + hash(x, y, k) * 0.7) * cell
         const py = (y + 0.15 + hash(x, y, k + 9) * 0.7) * cell
@@ -291,6 +337,17 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
           ctx.fill()
           continue
         }
+        if (theme === 'cherry') {
+          petal(ctx, px, py, 4.2, k === 1 ? '#fff1f1' : S.blade)
+          continue
+        }
+        if (theme === 'sea' || theme === 'sand') {
+          ctx.strokeStyle = theme === 'sea' ? '#c79265' : '#d6ae7e'
+          ctx.moveTo(px - 4, py)
+          ctx.quadraticCurveTo(px + 1, py - 2, px + 5, py)
+          ctx.stroke()
+          continue
+        }
         ctx.moveTo(px - 3, py + 3)
         ctx.lineTo(px - 1, py - 3)
         ctx.moveTo(px + 1, py + 3)
@@ -314,7 +371,7 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
         ctx.quadraticCurveTo(px, py, px - r2, py)
         ctx.quadraticCurveTo(px, py, px, py - r2)
         ctx.fill()
-      } else if (!ice && !space && hash(x, y, 31) < 0.22) {
+      } else if ((theme === 'grass' || theme === 'cherry') && hash(x, y, 31) < 0.22) {
         const px = (x + 0.2 + hash(x, y, 32) * 0.6) * cell
         const py = (y + 0.2 + hash(x, y, 33) * 0.6) * cell
         ctx.fillStyle = ['#fff59d', '#f8bbd0', '#ffffff'][Math.floor(hash(x, y, 34) * 3)]!
@@ -458,11 +515,89 @@ export function groundImage(map: GameMap, mode: GroundMode, cell: number, scale:
 
 type Skin = (typeof SKINS)[Theme]
 /** 덤불 하나 (동글동글 3덩이) · 얼음이면 눈 덮인 전나무 · 우주면 수정 또는 소행성 */
+function petal(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.moveTo(x - r, y + r * 0.45)
+  ctx.quadraticCurveTo(x - r * 0.4, y - r * 0.8, x + r, y - r * 0.5)
+  ctx.quadraticCurveTo(x + r * 0.45, y + r * 0.65, x - r, y + r * 0.45)
+  ctx.fill()
+}
+
+function wave(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(x - r, y)
+  ctx.quadraticCurveTo(x - r * 0.55, y - r * 0.45, x, y)
+  ctx.quadraticCurveTo(x + r * 0.55, y + r * 0.45, x + r, y)
+  ctx.stroke()
+}
+
 function drawBush(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, S: Skin, theme: Theme, h: number) {
   ctx.fillStyle = 'rgba(0,0,0,0.18)'
   ctx.beginPath()
   ctx.ellipse(x, y + r * 0.75, r * 1.1, r * 0.32, 0, 0, Math.PI * 2)
   ctx.fill()
+  if (theme === 'cherry' || theme === 'sand' || theme === 'sea') {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(r, r)
+    ctx.lineWidth = 0.11
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = S.bushDark
+    if (theme === 'cherry') {
+      ctx.fillStyle = '#a16b56'
+      ctx.fillRect(-0.15, -0.6, 0.3, 1.4)
+      for (const [cx, cy, rx, ry] of [[-0.6, -0.42, 0.56, 0.48], [0.57, -0.44, 0.56, 0.49], [0, -0.78, 0.78, 0.59]] as const) {
+        ctx.fillStyle = S.bush
+        ctx.beginPath()
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        petal(ctx, cx - 0.12, cy - 0.16, 0.28, S.bushLight)
+      }
+    } else if (theme === 'sand' && h < 0.72) {
+      ctx.strokeStyle = '#9b6c47'
+      ctx.lineWidth = 0.23
+      ctx.beginPath()
+      ctx.moveTo(-0.27, 0.75)
+      ctx.quadraticCurveTo(-0.25, -0.26, 0.12, -0.85)
+      ctx.stroke()
+      for (const [endX, endY] of [[-1.15, -0.65], [-0.65, -1.42], [0.68, -1.43], [1.08, -0.62], [0.8, -0.15]] as const) {
+        ctx.fillStyle = endX < 0 ? S.bushLight : S.bush
+        ctx.beginPath()
+        ctx.moveTo(0.12, -0.82)
+        ctx.quadraticCurveTo(endX * 0.67, endY - 0.47, endX, endY)
+        ctx.quadraticCurveTo(endX * 0.41, endY + 0.13, 0.12, -0.82)
+        ctx.fill()
+      }
+    } else if (theme === 'sea' && h > 0.55) {
+      ctx.fillStyle = '#f2ad78'
+      ctx.beginPath()
+      ctx.ellipse(0, 0.12, 0.55, 0.62, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = '#fff2d1'
+      ctx.fillRect(-0.46, -0.07, 0.92, 0.32)
+      ctx.fillStyle = '#785c4a'
+      ctx.fillRect(-0.075, -0.89, 0.15, 0.48)
+    } else {
+      ctx.fillStyle = theme === 'sand' ? '#c9a17d' : S.bush
+      ctx.beginPath()
+      ctx.moveTo(-0.91, 0.64)
+      ctx.lineTo(-0.59, -0.18)
+      ctx.lineTo(0.21, -0.53)
+      ctx.lineTo(0.74, -0.16)
+      ctx.lineTo(0.96, 0.59)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      petal(ctx, -0.19, -0.13, 0.39, theme === 'sand' ? '#ead1a7' : S.bushLight)
+    }
+    ctx.restore()
+    return
+  }
   if (theme === 'space') {
     if (h < 0.5) {
       // 수정 세 개 (보라 · 하늘 · 분홍)
@@ -588,6 +723,29 @@ function drawForest(ctx: CanvasRenderingContext2D, map: GameMap, cell: number, m
   ctx.beginPath()
   ctx.roundRect(0, 0, W, H, cell * 0.4)
   ctx.fill()
+  if (theme === 'sand' || theme === 'sea') {
+    // 짧은 물거품을 바닷물 위에 깔아 해안선을 만든다.
+    ctx.save()
+    ctx.lineCap = 'round'
+    for (const [edge, span, rotate] of [
+      [m * 0.61, W, false], [H - m * 0.61, W, false],
+      [m * 0.59, H, true], [W - m * 0.59, H, true],
+    ] as const) {
+      ctx.save()
+      if (rotate) {
+        ctx.translate(edge, 0)
+        ctx.rotate(Math.PI / 2)
+      } else ctx.translate(0, edge)
+      for (let p = m * 0.85; p < span - m * 0.55; p += cell * 0.48) {
+        wave(ctx, p, 0, cell * 0.19, '#d1eee0')
+        if (hash(Math.round(p), Math.round(edge), 306) > 0.35)
+          wave(ctx, p - cell * 0.12, m * 0.22, cell * 0.11, '#8bd0c8')
+      }
+      ctx.restore()
+    }
+    ctx.restore()
+    return
+  }
   if (theme === 'space') {
     // 별 (크기·밝기 여러 가지)
     const n = Math.round((W * H) / (cell * cell)) * 3

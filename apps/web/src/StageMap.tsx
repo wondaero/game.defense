@@ -1,27 +1,42 @@
 import { Icon } from './Icon.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { LAST_NORMAL_STAGE, STAGES_PER_MAP, stageMapId } from '@def/defense'
-import { chapterTheme, ICE_FROM, SPACE_FROM, stageName, stageRangeName, stageShort, stageTheme, type StageTheme } from './format.ts'
+import { LAST_NORMAL_STAGE, STAGES_PER_MAP } from '@def/defense'
+import { chapterTheme, THEME_START, stageName, stageRangeName, stageShort, stageTheme, type StageTheme } from './format.ts'
 import { watchOnScreen } from './onScreen.ts'
 import { sheetGrid, sheetUrl } from './sprites.ts'
-import { GRASS_PROPS, ICE_PROPS, Prop, SPACE_PROPS } from './Scenery.tsx'
+import { CHERRY_PROPS, GRASS_PROPS, ICE_PROPS, Prop, SAND_PROPS, SEA_PROPS, SPACE_PROPS } from './Scenery.tsx'
 
 import snowCliff from './assets/snow-cliff.svg'
 import snowCrystals from './assets/snow-crystals.svg'
-import snowGrass from './assets/snow-grass.svg'
+import edgeBlossom from './assets/edge-blossom.svg'
+import edgeDune from './assets/edge-dune.svg'
+import edgeShore from './assets/edge-shore.svg'
+import edgeDriftIce from './assets/edge-drift-ice.svg'
+
+const EDGE_ART = [
+  { from: THEME_START.grass, art: edgeBlossom },
+  { from: THEME_START.sand, art: edgeDune },
+  { from: THEME_START.sea, art: edgeShore },
+  { from: THEME_START.ice, art: edgeDriftIce },
+]
 
 const SNOW_ART = [
-  { stage: 100, side: 'right', art: snowCliff, flip: false, offsetY: -9 },
-  { stage: 99, side: 'left', art: snowCrystals, flip: false, offsetY: -8 },
-  { stage: 96, side: 'right', art: snowCrystals, flip: true, offsetY: -20 },
-  { stage: 95, side: 'left', art: snowCliff, flip: true, offsetY: -18 },
-  { stage: ICE_FROM + 6, side: 'right', art: snowCliff, flip: false, offsetY: -10 },
-  { stage: ICE_FROM + 3, side: 'left', art: snowCrystals, flip: false, offsetY: -8 },
-  { stage: ICE_FROM, side: 'right', art: snowGrass, flip: true, offsetY: -3 },
-  { stage: ICE_FROM - 1, side: 'left', art: snowGrass, flip: false, offsetY: -2 },
+  { stage: THEME_START.space - 1, side: 'right', art: snowCliff, flip: false, offsetY: -9 },
+  { stage: THEME_START.space - 2, side: 'left', art: snowCrystals, flip: false, offsetY: -8 },
+  { stage: THEME_START.space - 4, side: 'right', art: snowCrystals, flip: true, offsetY: -20 },
+  { stage: THEME_START.space - 5, side: 'left', art: snowCliff, flip: true, offsetY: -18 },
+  { stage: THEME_START.ice + 6, side: 'right', art: snowCliff, flip: false, offsetY: -10 },
+  { stage: THEME_START.ice + 3, side: 'left', art: snowCrystals, flip: false, offsetY: -8 },
 ] as const
 
-const PROPS_OF: Record<StageTheme, typeof GRASS_PROPS> = { grass: GRASS_PROPS, ice: ICE_PROPS, space: SPACE_PROPS }
+const PROPS_OF: Record<StageTheme, readonly Parameters<typeof Prop>[0]['kind'][]> = {
+  cherry: CHERRY_PROPS, grass: GRASS_PROPS, sand: SAND_PROPS, sea: SEA_PROPS, ice: ICE_PROPS, space: SPACE_PROPS,
+}
+const THEME_LABEL: Record<StageTheme, string> = {
+  cherry: '벚꽃', grass: '풀숲', sand: '모래사장', sea: '바다', ice: '빙산', space: '우주',
+}
+const THEME_BANDS = Object.entries(THEME_START) as [StageTheme, number][]
+const FIELD_OVERLAP = 58
 
 /**
  * 탄 고르기: 풀밭 위 구불구불한 길에 탄이 동그라미로 놓인 지도.
@@ -149,11 +164,10 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target])
 
-  // 얼음 맵의 눈 · 표지판 반짝임은 그 맵이 화면에 보일 때만 돌림 (2026-11-29, styles.css 의 [data-live])
-  // — 지도엔 얼음 맵이 13개(눈송이 182개)인데 화면엔 한두 개만 보임. 안 보이는 것까지 돌면 가만히 있어도 CPU 를 씀
+  // 꽃잎, 물결, 별은 화면 근처의 맵 구간에서만 움직인다.
   const chapterCount = Math.ceil(count / STAGES_PER_MAP)
   useEffect(() => {
-    const stops = Array.from(boxRef.current?.querySelectorAll('.chapter.ice, .chapter.space') ?? [], watchOnScreen)
+    const stops = Array.from(boxRef.current?.querySelectorAll('.chapter.cherry, .chapter.sea, .chapter.space') ?? [], watchOnScreen)
     return () => stops.forEach((stop) => stop())
   }, [chapterCount])
 
@@ -161,6 +175,16 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
   return (
     <div className="stage-map" ref={boxRef}>
       <div className="stage-map-inner" style={{ height }}>
+        {/* 인접 띠만 겹쳐 칠해 테마 경계에서 부드럽게 섞는다. */}
+        {THEME_BANDS.map(([theme, first], index) => {
+          if (first > count) return null
+          const next = THEME_BANDS[index + 1]?.[1]
+          const top = next && next <= count ? nodeY(pos(next)) + STEP / 2 - FIELD_OVERLAP : 0
+          const bottom = first === 1 ? height : nodeY(pos(first)) + STEP / 2 + FIELD_OVERLAP
+          const field = theme === 'ice' ? ' snowfield' : theme === 'space' ? ' spacefield' : ''
+          return <div key={theme} className={`theme-field ${theme}${field}`} style={{ top, height: bottom - top }} aria-hidden />
+        })}
+
         {/* 맵(알파벳)마다 띠 */}
         {Array.from({ length: chapters }, (_, c) => {
           // 이 맵의 탄 first~last (1부터). 화면에선 last 가 위, first 가 아래
@@ -170,13 +194,26 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const bottomPos = pos(first)
           const top = topPos ? (nodeY(topPos - 1) + nodeY(topPos)) / 2 : 0
           const bottom = bottomPos === count - 1 ? height : (nodeY(bottomPos) + nodeY(bottomPos + 1)) / 2
-          const id = stageMapId(first)
-          const left = nodeX(topPos) > 0
+          const theme = chapterTheme(c)
+          const startsTheme = first === THEME_START[theme]
           return (
-            <div key={c} className={`chapter ${chapterTheme(c)}`} style={{ top, height: bottom - top }}>
+            <div key={c} className={`chapter ${theme}`} style={{ top, height: bottom - top }}>
               {/* (얼음 맵 눈송이는 2026-12-02 뺌: 설원 디자인 뒤로 CSS 에서 늘 숨겨져 있어 DOM 만 182개 남아 있었음) */}
               {/* 우주 맵 (2026-11-30): 정적인 배경 별 사이로 큰 별 세 개가 반짝 (보일 때만, opacity·transform 만) */}
-              {chapterTheme(c) === 'space' && (
+              {startsTheme && (
+                <span className={`chapter-sign theme-sign ${nodeX(bottomPos) >= 0 ? 'left' : 'right'}`} style={{ top: nodeY(bottomPos) - top - 14 }}>
+                  {THEME_LABEL[theme]}
+                  {first > LAST_NORMAL_STAGE && <small className="inf">{stageShort(first)}</small>}
+                </span>
+              )}
+              {(theme === 'cherry' || theme === 'sea') && (
+                <svg className="chapter-drift" viewBox="0 0 100 36" aria-hidden>
+                  {theme === 'cherry'
+                    ? <path d="M3 5q7-4 9 0-3 6-9 0Zm66 9q6-6 10-2-3 7-10 2ZM23 27q5-5 8-2-2 6-8 2Z" fill="#fff1f5" />
+                    : <path d="M3 5q5-3 10 0m55 11q5-4 12 0M25 26q7-4 14 0" fill="none" stroke="#aee9e2" strokeLinecap="round" />}
+                </svg>
+              )}
+              {theme === 'space' && (
                 <span
                   className="twinkle"
                   aria-hidden
@@ -222,6 +259,15 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
                 <path d="M8 0 Q9 7 16 8 Q9 9 8 16 Q7 9 0 8 Q7 7 8 0Z" fill={rand(k + 77) < 0.5 ? '#ffdf87' : '#a79aeb'} />
               </svg>
             )
+          if (theme === 'cherry' || theme === 'sea' || theme === 'sand') {
+            return (
+              <svg key={k} className={`deco ${theme}`} viewBox="0 0 18 16" width="13" height="12" aria-hidden style={{ left, top: y }}>
+                {theme === 'cherry' ? <path d="M2 12Q3 4 12 4l-1 3 4-1Q12 14 2 12Z" fill="#ffe7ef" stroke="#ca7798" />
+                  : theme === 'sea' ? <path d="M1 6q4-3 8 0t8 0M5 12q4-3 8-1" fill="none" stroke="#bff2e8" strokeWidth="1.6" strokeLinecap="round" />
+                  : <path d="m3 12 3-7 5 1 4 6Z" fill="#fff2d0" stroke="#ba916f" />}
+              </svg>
+            )
+          }
           if (!ice && rand(k + 333) < 0.4) {
             const color = FLOWER_COLORS[Math.floor(rand(k + 444) * FLOWER_COLORS.length)]!
             const size = 13 + Math.floor(rand(k + 555) * 7)
@@ -245,13 +291,14 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           )
         })}
 
-        {/* 설원 (2026-11-29): 51탄부터 위는 화면 폭 전체 눈밭 — 풀밭에서 120px 에 걸쳐 서서히 바뀜 */}
-        {count >= ICE_FROM && <div className="snowfield" style={{ top: 0, height: nodeY(pos(ICE_FROM)) + 40 }} aria-hidden />}
-        {/* 우주 (101탄~ 무한, 2026-11-30): 눈밭 위로 깜깜한 밤하늘 + 별 · 성운 — 눈밭에서 160px 에 걸쳐 어두워짐 */}
-        {count >= SPACE_FROM && <div className="spacefield" style={{ top: 0, height: nodeY(pos(SPACE_FROM)) + 60 }} aria-hidden />}
+        {EDGE_ART.filter(({ from }) => from <= count).flatMap(({ from, art }) => (
+          (['left', 'right'] as const).map((side) => (
+            <img key={`${from}-${side}`} src={art} alt="" className={`theme-edge ${side}`} style={{ top: nodeY(pos(from)) + (side === 'left' ? 4 : 30) }} decoding="async" />
+          ))
+        ))}
 
         {/* 설원 가장자리의 빙벽과 얼음 결정 */}
-        {SNOW_ART.filter(({ stage }) => count >= ICE_FROM && stage <= count).map(({ stage, side, art, flip, offsetY }) => (
+        {SNOW_ART.filter(({ stage }) => stage <= count).map(({ stage, side, art, flip, offsetY }) => (
           <img key={`${stage}-${side}`} src={art} alt="" className={`snow-art ${side}${art === snowCliff ? '' : ' inset'}${flip ? ' mirrored' : ''}`} style={{ top: nodeY(pos(stage)) + offsetY }} decoding="async" />
         ))}
 
@@ -339,7 +386,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
           const theme = stageTheme(n)
           const recentlyPlayed = n === lastPlayed && !locked
           const recentlyOpened = n === focus && !locked && !(n === current && !cleared)
-          const cls = ['node', theme !== 'grass' && theme, (recentlyPlayed || recentlyOpened) && 'recent', inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
+          const cls = ['node', theme, (recentlyPlayed || recentlyOpened) && 'recent', inf && 'inf', cleared && `g${Math.max(1, Math.min(3, stars[n] ?? 1))}`, boss && 'boss', cleared && 'cleared', n === current && !cleared && 'current', locked && 'locked'].filter(Boolean).join(' ')
           return (
             <button
               key={n}
