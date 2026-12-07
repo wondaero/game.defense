@@ -219,10 +219,13 @@ export function App() {
   const [autoEnd, setAutoEnd] = useState<(AutoRun & { reason: AutoStop }) | null>(null)
   /** 자동 화면의 "이번 판 n초" 글자 (그리기 루프가 직접 고침 — 상태로 하면 App 전체가 다시 그려짐) */
   const autoTimeRef = useRef<HTMLSpanElement>(null)
-  const autoHourHandRef = useRef<SVGPathElement>(null)
-  const autoMinuteHandRef = useRef<SVGPathElement>(null)
-  const autoSecondHandRef = useRef<SVGPathElement>(null)
+  const autoScreenBodyRef = useRef<HTMLDivElement>(null)
+  const autoHourHandRef = useRef<SVGGElement>(null)
+  const autoMinuteHandRef = useRef<SVGGElement>(null)
+  const autoSecondHandRef = useRef<SVGGElement>(null)
   const autoGearRef = useRef<SVGGElement>(null)
+  const autoSubGearRef = useRef<SVGGElement>(null)
+  const autoDigitalRef = useRef<SVGTextElement>(null)
   /** 다음 판 시작 (그리기 루프·판 끝 처리는 첫 화면 때 만든 함수라 최신 배치를 쓰려면 ref 로) */
   const autoNextRef = useRef<() => void>(() => {})
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null)
@@ -509,20 +512,28 @@ export function App() {
         }
         if (sim.done && !finaleRef.current) finishStage(sim)
       }
-      // 자동 모드: 이번 판 경과시간과 기기의 현재 시각을 각각 표시한다.
+      // 자동 모드: 이번 판 경과시간과 기기의 현재 시각(골드 투르비용)을 1초에 1회만 갱신한다.
       if (L.auto && L.screen === 'play') {
         const el = autoTimeRef.current
         const txt = `${Math.floor((simRef.current?.tick ?? 0) / L.cfg.tickRate)}초`
         if (el && el.textContent !== txt) el.textContent = txt
         const wallSecond = Math.floor(Date.now() / 1000)
         if (autoSecondHandRef.current && autoClockSecond !== wallSecond) {
+          const prevMinute = autoClockSecond >= 0 ? Math.floor(autoClockSecond / 60) : -1
           autoClockSecond = wallSecond
-          const clock = new Date(wallSecond * 1000)
-          const minutes = clock.getMinutes()
-          autoHourHandRef.current?.setAttribute('transform', `rotate(${(clock.getHours() % 12) * 30 + minutes / 2} 100 110)`)
-          autoMinuteHandRef.current?.setAttribute('transform', `rotate(${minutes * 6} 100 110)`)
-          autoSecondHandRef.current.setAttribute('transform', `rotate(${clock.getSeconds() * 6} 100 110)`)
-          autoGearRef.current?.setAttribute('transform', `rotate(${(wallSecond % 24) * 15} 124 134)`)
+          const f = autoClockFrame(wallSecond)
+          autoHourHandRef.current?.setAttribute('transform', f.hour)
+          autoMinuteHandRef.current?.setAttribute('transform', f.minute)
+          autoSecondHandRef.current.setAttribute('transform', f.second)
+          autoGearRef.current?.setAttribute('transform', f.gear1)
+          autoSubGearRef.current?.setAttribute('transform', f.gear2)
+          const curMinute = Math.floor(wallSecond / 60)
+          if (curMinute !== prevMinute) {
+            if (autoDigitalRef.current && autoDigitalRef.current.textContent !== f.digital) {
+              autoDigitalRef.current.textContent = f.digital
+            }
+            if (autoScreenBodyRef.current) autoScreenBodyRef.current.style.transform = f.shift
+          }
         }
         return
       }
@@ -1880,55 +1891,92 @@ export function App() {
           </div>
         </div>
       )}
-      {/* 자동 모드 진행 화면: 판은 안 그리고 글자만 (어두운 바탕 — 화면 전기도 덜 씀) */}
-      {auto && screen === 'play' && (
-        <div className="auto-screen" role="status">
-          <div className="as-title">자동 진행 중</div>
-          <div className="as-stage">{stageName(stageNo)}</div>
-          <svg className="as-watch" viewBox="0 20 200 180" role="img" aria-label="현재 시각 아날로그 시계">
-            <defs>
-              <linearGradient id="auto-clock-neon" x2="1" y2="1">
-                <stop offset="0" stopColor="#62e9ff" />
-                <stop offset=".49" stopColor="#549eff" />
-                <stop offset="1" stopColor="#ec79ff" />
-              </linearGradient>
-            </defs>
-            <circle cx="100" cy="110" r="83" className="as-watch-halo" />
-            <circle cx="100" cy="110" r="83" className="as-watch-case" />
-            <circle cx="100" cy="110" r="74" className="as-watch-rim" />
-            {CLOCK_TICKS}
-            <g className="as-watch-labels">
-              <text x="100" y="65">12</text>
-              <text x="149" y="110">3</text>
-              <text x="100" y="156">6</text>
-              <text x="51" y="110">9</text>
-            </g>
-            <circle className="as-watch-gear-well" cx="124" cy="134" r="17" />
-            <g className="as-watch-gear" ref={autoGearRef}>
-              <circle cx="124" cy="134" r="11.5" />
-              <circle cx="124" cy="134" r="9" />
-              <path d="M124 125v18m-8-13 16 8m-16 0 16-8" />
-              <path className="as-watch-gear-mark" d="M124 125v6" />
-              <circle cx="124" cy="134" r="2" />
-            </g>
-            <path className="as-watch-hour" d="M100 110V78" ref={autoHourHandRef} />
-            <path className="as-watch-minute" d="M100 110V53" ref={autoMinuteHandRef} />
-            <path className="as-watch-second" d="M100 124V46" ref={autoSecondHandRef} />
-            <circle className="as-watch-pin" cx="100" cy="110" r="4" />
-          </svg>
-          <div className="as-count">
-            {auto.done + 1}
-            {auto.total ? ` / ${auto.total}` : ''}판째 · 이번 판 <span ref={autoTimeRef}>0초</span>
+      {/* 자동 모드 진행 화면: 판은 안 그리고 완전 검정 OLED + 골드 투르비용 시계 (1Hz 갱신 · 분당 미세 이동) */}
+      {auto && screen === 'play' && (() => {
+        const initClock = autoClockFrame(Math.floor(Date.now() / 1000))
+        return (
+          <div className="auto-screen" role="status">
+            <div className="auto-screen-body" ref={autoScreenBodyRef} style={{ transform: initClock.shift }}>
+              <div className="as-title">자동 진행 중</div>
+              <div className="as-stage">{stageName(stageNo)}</div>
+              <svg className="as-watch" viewBox="0 0 200 200" role="img" aria-label="현재 시각 아날로그 시계">
+                <defs>
+                  <linearGradient id="auto-clock-gold" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#fff0b8" />
+                    <stop offset="45%" stopColor="#eab354" />
+                    <stop offset="100%" stopColor="#9e6c24" />
+                  </linearGradient>
+                  <linearGradient id="auto-clock-rose" x1="0" y1="1" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#c97b5d" />
+                    <stop offset="55%" stopColor="#f5c6a5" />
+                    <stop offset="100%" stopColor="#8b4f3a" />
+                  </linearGradient>
+                  <linearGradient id="auto-clock-steel" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#f8fafc" />
+                    <stop offset="60%" stopColor="#cbd5e1" />
+                    <stop offset="100%" stopColor="#64748b" />
+                  </linearGradient>
+                </defs>
+                <circle cx="100" cy="100" r="90" className="as-watch-halo" />
+                <circle cx="100" cy="100" r="86" className="as-watch-case" />
+                <circle cx="100" cy="100" r="81.5" className="as-watch-bezel-in" />
+                <circle cx="100" cy="100" r="67" className="as-watch-track" />
+                <path d="M40 124 A65 65 0 0 1 160 124" className="as-watch-bridge-top" />
+                <path d="M56 146 Q100 112 144 146" className="as-watch-bridge-arc" />
+                {CLOCK_TICKS}
+                <g className="as-watch-labels">
+                  <text x="100" y="42">XII</text>
+                  <text x="157" y="100">III</text>
+                  <text x="43" y="100">IX</text>
+                </g>
+                <circle className="as-watch-well" cx="100" cy="141" r="20" />
+                <circle className="as-watch-well-in" cx="100" cy="141" r="17.5" />
+                <g ref={autoGearRef} transform={initClock.gear1}>
+                  <path d={TOURBILLON_MAIN_GEAR} className="as-watch-gear-main" />
+                  <circle cx="100" cy="141" r="10.6" className="as-watch-gear-ring" />
+                  <path d={TOURBILLON_MAIN_SPOKES} className="as-watch-gear-main" />
+                  <circle cx="100" cy="141" r="3" className="as-watch-gear-hub" />
+                </g>
+                <g ref={autoSubGearRef} transform={initClock.gear2}>
+                  <path d={TOURBILLON_SUB_GEAR} className="as-watch-gear-sub" />
+                  <path d={TOURBILLON_SUB_SPOKES} className="as-watch-gear-spokes-sub" />
+                  <circle cx="122.5" cy="132" r="2.2" className="as-watch-gear-hub-sub" />
+                </g>
+                <line x1="78" y1="141" x2="122" y2="141" className="as-watch-bridge-bar" />
+                <circle cx="80" cy="141" r="1.4" className="as-watch-jewel" />
+                <circle cx="120" cy="141" r="1.4" className="as-watch-jewel" />
+                <text className="as-watch-digital" x="100" y="64" ref={autoDigitalRef}>{initClock.digital}</text>
+                <g ref={autoHourHandRef} transform={initClock.hour}>
+                  <polygon points="100,56 104.2,100 100,111 95.8,100" className="as-watch-hour-blade" />
+                  <line x1="100" y1="62" x2="100" y2="96" className="as-watch-hand-cut" />
+                </g>
+                <g ref={autoMinuteHandRef} transform={initClock.minute}>
+                  <polygon points="100,32 103,100 100,112 97,100" className="as-watch-minute-blade" />
+                  <line x1="100" y1="40" x2="100" y2="95" className="as-watch-hand-cut" />
+                </g>
+                <g ref={autoSecondHandRef} transform={initClock.second}>
+                  <line x1="100" y1="120" x2="100" y2="25" className="as-watch-second-line" />
+                  <circle cx="100" cy="116" r="2.6" className="as-watch-second-tail" />
+                  <circle cx="100" cy="36" r="1.8" className="as-watch-second-tip" />
+                </g>
+                <circle className="as-watch-pin" cx="100" cy="100" r="4" />
+                <circle className="as-watch-pin-core" cx="100" cy="100" r="1.4" />
+              </svg>
+              <div className="as-count">
+                {auto.done + 1}
+                {auto.total ? ` / ${auto.total}` : ''}판째 · 이번 판 <span ref={autoTimeRef}>0초</span>
+              </div>
+              <div className="as-reward">
+                <Icon name="coin" /> +{auto.gold} 골드{auto.ticketCount > 0 ? ` · 티켓 ${auto.ticketCount}장` : ''}
+              </div>
+              <div className="as-note">1배속 · 실패하면 멈춰요</div>
+              <button className="as-cancel" onClick={() => stopAuto('cancel', auto)}>
+                취소
+              </button>
+            </div>
           </div>
-          <div className="as-reward">
-            <Icon name="coin" /> +{auto.gold} 골드{auto.ticketCount > 0 ? ` · 티켓 ${auto.ticketCount}장` : ''}
-          </div>
-          <div className="as-note">1배속 · 실패하면 멈춰요</div>
-          <button className="as-cancel" onClick={() => stopAuto('cancel', auto)}>
-            취소
-          </button>
-        </div>
-      )}
+        )
+      })()}
         </>,
         document.body,
       )}
@@ -2255,14 +2303,91 @@ const FINALE_SLOW = 1 / 3
 const QUICK_RETRY_ON = false
 /** 자동 모드 (2026-12-07): 판 수 고르기 (0 = 끝없이) · 깨어나는 간격 */
 const AUTO_RUNS = [10, 30, 0]
-const CLOCK_TICKS = Array.from({ length: 60 }, (_, index) => (
-  <path
-    key={index}
-    className={index % 5 === 0 ? 'as-watch-major' : 'as-watch-minor'}
-    d={index % 5 === 0 ? 'M100 40v9' : 'M100 40v4'}
-    transform={`rotate(${index * 6} 100 110)`}
-  />
-))
+function buildGearPath(cx: number, cy: number, rOuter: number, rRoot: number, teeth: number) {
+  const step = (Math.PI * 2) / teeth
+  let d = ''
+  for (let i = 0; i < teeth; i++) {
+    const a0 = i * step
+    const a1 = a0 + step * 0.22
+    const a2 = a0 + step * 0.34
+    const a3 = a0 + step * 0.66
+    const a4 = a0 + step * 0.78
+    const pts: [number, number][] = [
+      [cx + rRoot * Math.cos(a0), cy + rRoot * Math.sin(a0)],
+      [cx + rRoot * Math.cos(a1), cy + rRoot * Math.sin(a1)],
+      [cx + rOuter * Math.cos(a2), cy + rOuter * Math.sin(a2)],
+      [cx + rOuter * Math.cos(a3), cy + rOuter * Math.sin(a3)],
+      [cx + rRoot * Math.cos(a4), cy + rRoot * Math.sin(a4)],
+    ]
+    d += `${i === 0 ? 'M' : 'L'}${pts[0]![0].toFixed(2)} ${pts[0]![1].toFixed(2)}`
+    for (let k = 1; k < pts.length; k++) {
+      d += `L${pts[k]![0].toFixed(2)} ${pts[k]![1].toFixed(2)}`
+    }
+  }
+  return `${d}Z`
+}
+
+function buildSpokesPath(cx: number, cy: number, rIn: number, rOut: number, count: number) {
+  let d = ''
+  for (let i = 0; i < count; i++) {
+    const a = (i * Math.PI * 2) / count
+    d += `M${(cx + rIn * Math.cos(a)).toFixed(2)} ${(cy + rIn * Math.sin(a)).toFixed(2)}L${(cx + rOut * Math.cos(a)).toFixed(2)} ${(cy + rOut * Math.sin(a)).toFixed(2)}`
+  }
+  return d
+}
+
+const TOURBILLON_MAIN_GEAR = buildGearPath(100, 141, 14.5, 11.6, 12)
+const TOURBILLON_MAIN_SPOKES = buildSpokesPath(100, 141, 3.2, 10.6, 5)
+const TOURBILLON_SUB_GEAR = buildGearPath(122.5, 132, 9.8, 7.6, 9)
+const TOURBILLON_SUB_SPOKES = buildSpokesPath(122.5, 132, 2.2, 6.8, 4)
+
+const CLOCK_TICKS = Array.from({ length: 60 }, (_, index) => {
+  const angle = index * 6
+  if (index % 15 === 0) {
+    return (
+      <polygon
+        key={index}
+        className={index === 30 ? 'as-watch-diamond-sub' : 'as-watch-diamond'}
+        points={index === 30 ? '100,17 103.2,24 100,29 96.8,24' : '100,17 103.6,25 100,32 96.4,25'}
+        transform={`rotate(${angle} 100 100)`}
+      />
+    )
+  }
+  return (
+    <line
+      key={index}
+      className={index % 5 === 0 ? 'as-watch-major' : 'as-watch-minor'}
+      x1={100}
+      y1={index % 5 === 0 ? 18 : 18.5}
+      x2={100}
+      y2={index % 5 === 0 ? 28 : 22}
+      transform={`rotate(${angle} 100 100)`}
+    />
+  )
+})
+
+/** 장시간 자동 모드 OLED 번인 방지용 미세 이동 좌표 (1분마다 한 칸) */
+const AUTO_OLED_SHIFTS: readonly [number, number][] = [
+  [0, 0], [2, 0], [2, 2], [0, 2], [-2, 2], [-2, 0], [-2, -2], [0, -2],
+]
+
+function autoClockFrame(wallSecond: number) {
+  const clock = new Date(wallSecond * 1000)
+  const hours = clock.getHours()
+  const minutes = clock.getMinutes()
+  const seconds = clock.getSeconds()
+  const shiftIdx = Math.floor(wallSecond / 60) % AUTO_OLED_SHIFTS.length
+  const [sx, sy] = AUTO_OLED_SHIFTS[shiftIdx]!
+  return {
+    hour: `rotate(${(hours % 12) * 30 + minutes * 0.5} 100 100)`,
+    minute: `rotate(${minutes * 6 + seconds * 0.1} 100 100)`,
+    second: `rotate(${seconds * 6} 100 100)`,
+    gear1: `rotate(${(wallSecond % 24) * 15} 100 141)`,
+    gear2: `rotate(${-(wallSecond % 18) * 20} 122.5 132)`,
+    digital: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+    shift: `translate(${sx}px, ${sy}px)`,
+  }
+}
 const AUTO_FRAME_MS = 250
 type AutoRun = { total: number; done: number; gold: number; ticketCount: number }
 type AutoStop = 'done' | 'fail' | 'cancel' | 'hidden'
