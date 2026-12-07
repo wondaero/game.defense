@@ -28,6 +28,7 @@ import {
   pathIndexAt,
   positionAt,
   SPLASH_RADIUS,
+  SCATTER_RADIUS,
   SHOP_PRICES,
   sellPrice,
   type ShopTicketKind,
@@ -809,7 +810,7 @@ export function App() {
             fxRef.current.push({ kind: 'lightning', born: now, life: 330, to, targetMonsterId })
             fxRef.current.push({ kind: 'text', born: now, life: 600, to, text: `${ev.amount}`, color: '#9be9ff' })
           } else {
-            fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
+            if (u.inst.ability?.kind !== 'scatter') fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
             fxRef.current.push({ kind: 'text', born: now + 120, life: 600, to, text: `${ev.amount}`, color: '#ffb74d' })
           }
           continue
@@ -848,7 +849,11 @@ export function App() {
           fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
           continue
         }
-        if (!water) fxRef.current.push({ kind: 'burst', gameTime: true, born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
+        if (u.inst.ability?.kind === 'scatter' && sim.tick >= u.sealedUntil) {
+          const cell = map.path[pathIndexAt(map, ev.dist)]!
+          fxRef.current.push({ kind: 'scatterCircle', gameTime: true, born: fireAt + travel, life: 230,
+            to: { x: (cell.x + 0.5) * CELL_PX, y: (cell.y + 0.5) * CELL_PX }, radius: SCATTER_RADIUS })
+        } else if (!water) fxRef.current.push({ kind: 'burst', gameTime: true, born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
         fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
         if (crit) anim.shakeUntil = now + (releaseMs + travel) / (finaleRef.current ? 1 : live.current.speed) + 160
       } else if (ev.type === 'instakill') {

@@ -315,7 +315,13 @@ const TOOLS = {
       }),
     ) },
   stun: { name: '뿅망치 — 스턴', draw: (T) => handle(T('#ffcb35'), 'M0,5 L6,-19') + g('rotate(20 8 -24)', toolRect(-4,-31,24,13,4,T('#f33a32')) + path('M1,-30 V-19 M15,-30 V-19', 'none', { stroke: OUT, 'stroke-width': 1.5 })) },
-  splash: { name: '폭탄 — 광역공격', draw: (T) => circ(6,-10,9,T('#444363')) + path('M7,-18 Q8,-24 15,-24', 'none', { stroke: T('#805039'), 'stroke-width': 2.5 }) + star(16,-25,4,T('#ffce36')) },
+  splash: { name: '다이너마이트 — 광역공격', draw: (T) => g('rotate(15)',
+    toolRect(-7,-26,8,27,3,T('#e15445')) +
+    toolRect(8,-27,8,28,3,T('#c43837')) +
+    toolRect(0,-30,9,31,3,T('#f06a52')) +
+    toolRect(-7,-17,23,7,2,T('#614647')) +
+    path('M4,-30 Q5,-36 11,-34', 'none', { stroke: T('#996342'), 'stroke-width': 2.3 }) +
+    star(13,-35,3.7,T('#ffce60'))) },
   crit: { name: '칼 — 2배 데미지', draw: (T) => handle(T('#855232'), 'M0,6 L4,-7') + path('M2,-8 L8,-31 L14,-36 L15,-27 L8,-6 Z', T('#e4ebef')) + path('M9,-28 L6,-12', 'none', { stroke: '#ffffff', 'stroke-width': 1.6 }) + toolRect(-2,-10,16,5,2,T('#ffc33d')) },
   obstacle: { name: '삽 — 장애물 추가', draw: (T) => handle(T('#a46d43'), 'M-2,6 L9,-22') + path('M3,-20 L5,-28 Q11,-37 17,-31 L20,-23 Q19,-20 16,-19 Z', T('#aeb3b8')) + path('M-4,1 L-9,9 L0,11 Z', T('#a46d43')) },
   recall: { name: '되돌림 지팡이 — 출발지로 보내기', draw: (T) =>
@@ -399,20 +405,12 @@ const TOOLS = {
     circ(5,-35,2.6,T('#93d6ef'), { 'stroke-width': 1.4 }) +
     circ(3.5,-22,1.2,T(OUT), { 'stroke-width': 0 }) + circ(10,-23,1.2,T(OUT), { 'stroke-width': 0 }) +
     path('M7,-21 L12,-20 L7,-18 Z', T('#ffae57'), { 'stroke-width': 0.9 }) },
-  // 조삼모사: 한 주머니에서 도토리를 여럿에게 나눠 주는 모습.
-  scatter: { name: '도토리 주머니 — 조삼모사', fixed: true, draw: (T) => {
-    const acorn = (x, y, tilt, scale) => g(`translate(${x} ${y}) rotate(${tilt}) scale(${scale})`,
-      path('M-4,-2 Q-6,0 -4,4 Q0,9 4,4 Q6,0 4,-2Z', T('#e7a25e'), { 'stroke-width': 1.6 }) +
-      path('M-5,-1 Q-5,-6 0,-6 Q5,-6 5,-1 Q0,1 -5,-1Z', T('#815037'), { 'stroke-width': 1.6 }) +
-      path('M0,-6 L1,-8', 'none', { stroke: T('#815037'), 'stroke-width': 1.5 }) +
-      path('M-2,2 L-1,4', 'none', { stroke: T('#ffe0a9'), 'stroke-width': 1.4 }))
-    return handle(T('#a8734b'), 'M0,3 Q0,-8 5,-11') +
-      ell(11,-17,11,5,T('#805541'), { 'stroke-width': 2 }) +
-      acorn(5,-19,-27,.92) + acorn(16,-21,16,1.04) + acorn(24,-31,34,.76) +
-      path('M0,-16 Q11,-12 22,-16 L23,-8 Q22,-2 12,0 Q1,0 0,-8Z', T('#dba672'), { 'stroke-width': 2 }) +
-      path('M1,-15 Q11,-10 21,-15', 'none', { stroke: T('#ffe2ad'), 'stroke-width': 2.6 }) +
-      path('M5,-8 L6,-5 M10,-7 L11,-4 M15,-8 L16,-5', 'none', { stroke: T('#a9714b'), 'stroke-width': 1.5 })
-  } },
+  scatter: { name: '동그란 폭탄 — 조삼모사', draw: (T) =>
+    circ(2,-9,11,T('#514866'), { 'stroke-width': 2 }) +
+    path('M-4,-12 Q-3,-16 1,-16', 'none', { stroke: T('#a9a0bb'), 'stroke-width': 2, 'stroke-linecap': 'round' }) +
+    toolRect(-1,-23,7,4,1.5,T('#ad815b')) +
+    path('M3,-23 Q4,-30 10,-28', 'none', { stroke: T('#b48052'), 'stroke-width': 2.3 }) +
+    star(12,-28,3.6,T('#ffd26a')) },
   pierce: { name: '레이저 총 — 관통', draw: (T) => toolRect(0,-11,7,15,2,T('#54616e')) + toolRect(-2,-20,22,12,4,T('#f1f5f8')) + toolRect(4,-16,10,4,2,T('#63d8f5')) + toolRect(20,-18,6,8,2,T('#75808b')) + circ(28,-14,3,T('#43dcf5')) },
 }
 

@@ -19,6 +19,31 @@ export const PAD = 28
 export const UNIT_SCALE = 0.98
 const UNIT_FOOT_OFFSET = CELL_PX * 0.42
 
+let scatterDisc: HTMLCanvasElement | undefined
+onCanvasWipe(() => {
+  if (scatterDisc) freeCanvas(scatterDisc)
+  scatterDisc = undefined
+})
+
+function scatterDiscImage() {
+  if (scatterDisc) return scatterDisc
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 3 * CELL_PX
+  watchCanvas(canvas)
+  const ctx = canvas.getContext('2d')!
+  const r = canvas.width / 2
+  const fill = ctx.createRadialGradient(r, r, 0, r, r, r)
+  fill.addColorStop(0, 'rgba(255,140,30,0.03)')
+  fill.addColorStop(0.45, 'rgba(255,140,30,0.08)')
+  fill.addColorStop(0.82, 'rgba(255,140,30,0.40)')
+  fill.addColorStop(0.94, 'rgba(255,165,48,0.62)')
+  fill.addColorStop(1, 'rgba(255,179,64,0)')
+  ctx.fillStyle = fill
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  scatterDisc = canvas
+  return canvas
+}
+
 function unitLevelScale(sim: WaveSim | null) {
   let level = 0
   if (sim) for (const buff of sim.levelBuffs) if (sim.tick < buff.until && buff.level > level) level = buff.level
@@ -95,7 +120,7 @@ function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: strin
 /** 화면 효과 (시간은 performance.now 밀리초) */
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse'
+  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
   /** 크기 배율 (2배 데미지는 크게) */
@@ -1381,7 +1406,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   const lite = isLite()
   for (const f of d.fx) {
     // 최적화 모드: 꾸밈 효과(팡 · 발동 고리 · 자장가 음표)는 안 그림
-    if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes' || f.kind === 'orbFlash' || f.kind === 'giantPulse')) continue
+    if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes' || f.kind === 'orbFlash' || f.kind === 'giantPulse' || f.kind === 'scatterCircle')) continue
     const k = ((f.gameTime ? d.anim.clock : d.now) - f.born) / f.life
     if (k < 0 || k > 1) continue
     const to = f.targetMonsterId === undefined ? f.to : (impactCenters.get(f.targetMonsterId) ?? f.to)
@@ -1400,6 +1425,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       // 손잡이(손 자리)가 회전 중심 — 시트의 대기 그림을 그대로 씀
       drawToolAt(ctx, f.tool, 0, 0, f.size ?? CELL_PX * UNIT_SCALE, 48, 88, unitThrowTool.flightAngle)
       ctx.restore()
+    } else if (f.kind === 'scatterCircle') {
+      const r = ((f.radius ?? 1) + 0.5) * CELL_PX
+      ctx.globalAlpha = 1
+      ctx.drawImage(scatterDiscImage(), to.x - r, to.y - r, 2 * r, 2 * r)
     } else if (f.kind === 'shot' && f.from) {
       ctx.strokeStyle = f.color ?? '#fff'
       ctx.lineWidth = 2
