@@ -376,14 +376,17 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
   const look = unitLook(cfg, u)
   const b = baseStats(cfg, u)
   const ab = abilityText(u)
-  /** 능력치 한 줄 = 이름 · 값 · 최소 ━━●━━ 최대 막대 (2026-11-28). 특수능력으로 올라간 값은 ▲ (막대 끝을 넘으면 끝에 붙음) */
+  /** 능력치 한 줄 = 이름 · 값 · 최소 ━━●━━ 최대 막대 (2026-11-28). 유지 선택(keep)에서는 특수능력 보정을 뺀 순수 능력치와 만땅(MAX)을 표시 */
   const row = (key: StatKey, label: string, now: number, orig: number, unit: string, min: number, max: number) => {
+    const shown = keep ? orig : now
+    const buffed = !keep && now !== orig
+    const isMax = !!keep && orig >= max
     const pos = (v: number) => Math.max(0, Math.min(100, ((v - min) / Math.max(1, max - min)) * 100))
     const on = !!keep?.picked.includes(key)
     const full = !!keep && keep.picked.length >= keep.need
     return (
       <li
-        className={keep ? `pickable ${on ? 'keep-on' : ''} ${!on && full ? 'keep-off' : ''}` : ''}
+        className={keep ? `pickable ${isMax ? 'is-max' : ''} ${on ? 'keep-on' : ''} ${!on && full ? 'keep-off' : ''}` : ''}
         onClick={keep ? () => keep.onToggle(key) : undefined}
         role={keep ? 'checkbox' : undefined}
         aria-checked={keep ? on : undefined}
@@ -391,18 +394,18 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
         {keep && <span className={`keep-box ${on ? 'on' : ''}`}>{on ? '✓' : ''}</span>}
         <span className="k">{label}</span>
         <span className="v">
-          <b className={now !== orig ? 'up' : ''}>{now}</b>
+          <b className={buffed ? 'up' : ''}>{shown}</b>
           {unit}
-          {now !== orig && <small className="up">▲</small>}
+          {buffed && <small className="up">▲</small>}
         </span>
         <span className="sbar">
           <i>{min}</i>
           <span className="track">
             {/* 손잡이가 막대 끝에서 반쯤 삐져나가 숫자에 붙지 않게, 손잡이 중심이 움직이는 길이 = 막대 − 손잡이 폭 */}
-            <span className="fill" style={{ width: `calc(7px + (100% - 14px) * ${pos(now) / 100})` }} />
-            <span className={`knob ${now !== orig ? 'up' : ''}`} style={{ left: `calc(7px + (100% - 14px) * ${pos(now) / 100})` }} />
+            <span className="fill" style={{ width: `calc(7px + (100% - 14px) * ${pos(shown) / 100})` }} />
+            <span className={`knob ${buffed ? 'up' : ''}`} style={{ left: `calc(7px + (100% - 14px) * ${pos(shown) / 100})` }} />
           </span>
-          <i>{max}</i>
+          {isMax ? <span className="stat-max-pill">MAX</span> : <i>{max}</i>}
         </span>
       </li>
     )
@@ -883,7 +886,7 @@ function BarracksPopup(props: {
             <Icon name="close" />
           </button>
           <h4 className="sheet-title">{pp.title}</h4>
-          <ChangeDiff before={pp.before} after={pp.after} cfg={cfg} />
+          <ChangeDiff before={pp.before} after={pp.after} cfg={cfg} statReroll={r?.type === 'stat'} />
           {pp.note && (
             <p className="lucky">
               <Icon name="sparkle" /> {pp.note}
@@ -1022,19 +1025,25 @@ function BarracksPopup(props: {
 
 /**
  * 변경 결과 (2026-11-28): 전/후를 통째로 두 번 보여 주지 않고 바뀐 것만 — 주식처럼 오르면 빨강 ▲ · 내리면 파랑 ▼ · 그대로 회색 –
+ * 능력치 변경 창에서는 특수능력(boostAll·호크아이 등) 보정을 뺀 순수 능력치만 보여 주고, 만땅(최고값)에는 금색 테두리 + MAX 표시 (2026-12-07)
  */
-function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitInstance; cfg: DefenseConfig }) {
+function ChangeDiff({ before, after, cfg, statReroll }: { before: UnitInstance; after: UnitInstance; cfg: DefenseConfig; statReroll?: boolean }) {
   const lb = unitLook(cfg, before)
   const la = unitLook(cfg, after)
-  const bb = baseStats(cfg, before)
-  const ba = baseStats(cfg, after)
+  const rb = { atk: before.atk, range: before.range, attackSpeed: before.attackSpeed, agility: before.agility, resist: unitResist(before) }
+  const ra = { atk: after.atk, range: after.range, attackSpeed: after.attackSpeed, agility: after.agility, resist: unitResist(after) }
+  const scoreBefore = statScore(cfg, before)
+  const scoreAfter = statScore(cfg, after)
   const delta = (d: number) => {
     const v = Math.round(d * 10) / 10
     return v > 0 ? <em className="up">▲{v}</em> : v < 0 ? <em className="down">▼{-v}</em> : <em className="same">–</em>
   }
-  const line = (label: string, from: number, to: number, unit = '') => (
-    <li key={label}>
-      <span className="k">{label}</span>
+  const line = (label: string, from: number, to: number, isMax: boolean, unit = '') => (
+    <li key={label} className={isMax ? 'is-max' : undefined}>
+      <span className="k">
+        {label}
+        {isMax && <span className="stat-max-pill">MAX</span>}
+      </span>
       <span className="v">
         {from}
         {unit} → <b>{to}</b>
@@ -1047,6 +1056,7 @@ function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitI
   const abB = abilityText(before)
   const abA = abilityText(after)
   const sameAbility = JSON.stringify(before.ability) === JSON.stringify(after.ability)
+  const sameRaw = rb.atk === ra.atk && rb.range === ra.range && rb.attackSpeed === ra.attackSpeed && rb.agility === ra.agility && rb.resist === ra.resist
   return (
     <div className="change-diff">
       {/* 전 → 후: 이름 꼬리표 + 캐릭 그림, 양쪽 각각 가운데 정렬 */}
@@ -1062,16 +1072,16 @@ function ChangeDiff({ before, after, cfg }: { before: UnitInstance; after: UnitI
         </div>
       </div>
       {/* 능력치가 하나도 안 바뀌었으면(특수능력 변경) 한 줄로 */}
-      {bb.atk === ba.atk && bb.range === ba.range && bb.attackSpeed === ba.attackSpeed && bb.agility === ba.agility && bb.resist === ba.resist ? (
-        <p className="dim cd-same">능력치 그대로 (점수 {statScore(cfg, after)})</p>
+      {!statReroll && sameRaw ? (
+        <p className="dim cd-same">능력치 그대로 (점수 {scoreAfter})</p>
       ) : (
         <ul className="cd-stats">
-          {line('능력치 점수', statScore(cfg, before), statScore(cfg, after))}
-          {line('공격력', bb.atk, ba.atk)}
-          {line('사거리', bb.range, ba.range, '칸')}
-          {line('공속', bb.attackSpeed, ba.attackSpeed)}
-          {line('명중률', bb.agility, ba.agility)}
-          {line('저항', bb.resist, ba.resist)}
+          {line('능력치 점수', scoreBefore, scoreAfter, scoreAfter >= 100)}
+          {line('공격력', rb.atk, ra.atk, ra.atk >= cfg.atk.max)}
+          {line('사거리', rb.range, ra.range, ra.range >= cfg.range.max, '칸')}
+          {line('공속', rb.attackSpeed, ra.attackSpeed, ra.attackSpeed >= cfg.attackSpeed.max)}
+          {line('명중률', rb.agility, ra.agility, ra.agility >= cfg.agility.max)}
+          {line('저항', rb.resist, ra.resist, ra.resist >= cfg.resist.max)}
         </ul>
       )}
       {sameAbility ? (
