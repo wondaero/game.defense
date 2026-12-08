@@ -490,7 +490,6 @@ section.barracks-page { background: none; border: none; box-shadow: none; paddin
 .cd-stats em.up { color: #e53935; }
 .cd-stats em.down { color: #1e88e5; }
 .cd-stats em.same { color: #b0a48a; }
-.stat-max-star { color: #e09600; font-size: 13px; line-height: 1; margin-left: 1px; }
 .ud-stats.picking li.is-max:not(.keep-on) { background: #fff6d1; border-color: #d99b00; }
 .ud-stats.picking li.is-max .k { color: #8c5300; }
 .ud-stats.picking li.is-max .v b { color: #b46900; }

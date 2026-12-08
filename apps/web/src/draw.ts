@@ -1,7 +1,7 @@
 import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, usesBalloonThrow, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
-import { baseStats, deployCount, inRange, unitReaches, isCommander, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, deployCount, inRange, unitReaches, isCommander, moraleMulBpOf, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -354,6 +354,17 @@ export function prepMorale(cfg: DefenseConfig, roster: readonly UnitInstance[], 
   return b
 }
 
+/** 배치 중: 이 자리에 선 병사가 받는 총사령관 10렙 단위 파티 배율 (basis point, 10000 = ×1.0) */
+export function prepMoraleMulBp(cfg: DefenseConfig, roster: readonly UnitInstance[], placements: Placements, unit: UnitInstance, at: Cell): number {
+  let m = isCommander(cfg, unit) ? moraleMulBpOf(unit) : 10_000
+  for (const u of roster) {
+    if (u.id === unit.id) continue
+    const c = placements[u.id]
+    if (c && isCommander(cfg, u) && inRange(c, at, moraleRadiusOf(u), 'square')) m = Math.max(m, moraleMulBpOf(u))
+  }
+  return m
+}
+
 /** 사기 충전의 발밑 고리와 빛. 그림은 색 세 가지 × 배율 두 가지까지 보관. */
 const BLESS_WIDTH = CELL_PX * 0.95
 const BLESS_HEIGHT = CELL_PX * 0.86
@@ -553,8 +564,9 @@ function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number): 
 /** 사거리 미리 보기 그림 (최근 2장만, 2026-11-30 성능) */
 const rangeCache = new Map<string, HTMLCanvasElement>()
 onCanvasWipe(() => freeCanvasMap(rangeCache))
-function rangeOverlay(map: GameMap, cfg: DefenseConfig, ability: UnitInstance['ability'], origin: Cell, r: number, res: number): HTMLCanvasElement {
-  const key = `${map.id}|${origin.x},${origin.y}|${r}|${ability?.kind === 'squareRange' ? 'sq' : ''}|${cfg.rangeShape}|${res}`
+function rangeOverlay(map: GameMap, cfg: DefenseConfig, ability: UnitInstance['ability'], origin: Cell, r: number, res: number, ability2?: UnitInstance['ability2']): HTMLCanvasElement {
+  const isSq = ability?.kind === 'squareRange' || ability2?.kind === 'squareRange'
+  const key = `${map.id}|${origin.x},${origin.y}|${r}|${isSq ? 'sq' : ''}|${cfg.rangeShape}|${res}`
   const hit = rangeCache.get(key)
   if (hit) return hit
   const cv = document.createElement('canvas')
@@ -563,7 +575,7 @@ function rangeOverlay(map: GameMap, cfg: DefenseConfig, ability: UnitInstance['a
   cv.height = Math.round(map.height * CELL_PX * res)
   const ctx = cv.getContext('2d')!
   ctx.scale(res, res)
-  const inR = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && unitReaches(cfg, ability, origin, { x, y }, r)
+  const inR = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && unitReaches(cfg, ability, origin, { x, y }, r, false, ability2)
   const PINK = '255,45,149'
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
@@ -746,7 +758,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 배치 중엔 기본 사거리 + 그 자리에서 사기 충전을 받으면 +1 (총사령관 자신은 늘 받음, 옮기는 중이면 옛 자리는 빼고 셈)
     const su = d.sim?.units.find((x) => x.inst.id === selected.id)
     const r = su && d.sim ? unitStatsNow(d.sim, su).range : baseStats(cfg, selected).range + Math.min(2, prepMorale(cfg, d.roster, d.placements, selected, rangeOrigin))
-    const ov = rangeOverlay(map, cfg, selected.ability, rangeOrigin, r, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2)))
+    const ov = rangeOverlay(map, cfg, selected.ability, rangeOrigin, r, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2)), selected.ability2)
     ctx.globalAlpha = pulse
     ctx.drawImage(ov, 0, 0, map.width * CELL_PX, map.height * CELL_PX)
     ctx.globalAlpha = 1
@@ -1124,7 +1136,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     if (toolBehindIce && look.tool) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size, reference)
     const bodySprite = frozen ? look.frozenBody : look.body
     // 깍두기(spec 24): 몸만 반투명 (소품 유리 가면은 그대로, 얼었을 땐 얼음이 보이게 그대로) — 불투명도 0.6 은 GPT 시안 추천값
-    const ghost = u.ability?.kind === 'ghost' && !frozen
+    const ghost = (u.ability?.kind === 'ghost' || u.ability2?.kind === 'ghost') && !frozen
     if (ghost) ctx.globalAlpha = GHOST_BODY_ALPHA
     const drawn = drawSprite(ctx, bodySprite, bodyMotion, bodyTime, cx, foot, size)
     if (ghost) ctx.globalAlpha = 1

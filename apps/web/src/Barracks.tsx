@@ -3,6 +3,8 @@ import { Icon, type IconName } from './Icon.tsx'
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
 import {
+  ABILITY_NAMES,
+  COMMANDER_ABILITY2_LEVEL,
   MERGE_COST,
   PROMOTE,
   promoteInput,
@@ -19,6 +21,7 @@ import {
   TICKET_NAMES,
   commanderLevelCost,
   commanderLevelOf,
+  moraleMulBpOf,
   moraleOf,
   moraleRadiusOf,
   type Account,
@@ -59,7 +62,7 @@ type Popup =
   /** 개발자: 능력치·특수능력 직접 편집 (2026-11-29) */
   | { kind: 'devEdit'; unit: UnitInstance }
   /** 결과 창. redo = 같은 캐릭에 같은 권으로 바로 다시 (2026-11-28) */
-  | { kind: 'changed'; title: string; before: UnitInstance; after: UnitInstance; note?: string; redo: Redo }
+  | { kind: 'changed'; title: string; before: UnitInstance; after: UnitInstance; note?: string; redo: Redo; slot?: 1 | 2 }
   /** 합성: 만들 권 고르기 */
   | { kind: 'mergePick' }
   | { kind: 'mergeConfirm'; target: ShopTicketKind; ids: string[] }
@@ -69,7 +72,7 @@ type Popup =
 
 /** 특수조합 재료 문구 (barracks.ts promoteInput 과 같은 기준) */
 const PROMOTE_INPUT_TEXT: Record<PromoteTo, string> = { commander: '무지개', supreme: '모범병사', legend: '사령관' }
-type Redo = { type: 'stat'; grade: StatGrade; keep: StatKey[] } | { type: 'ability' }
+type Redo = { type: 'stat'; grade: StatGrade; keep: StatKey[] } | { type: 'ability'; slot?: 1 | 2 }
 const STAT_GRADES = ['statNormal', 'statHigh', 'statTop'] as const satisfies readonly StatGrade[]
 /** 탄 보상으로만 받는 능력치 변경 티켓 (2026-12-07 사용자): 희귀급 3개 유지 · 전설급 4개 유지. 살 수 없어 가진 장 수가 있을 때만 보여 줌 */
 const RARE_STAT_GRADES = ['statRare', 'statLegend'] as const satisfies readonly StatGrade[]
@@ -136,7 +139,14 @@ export function Barracks(props: {
 
   const levelCommander = async (u: UnitInstance) => {
     const o = await send({ type: 'levelCommander', unitId: u.id })
-    if (o?.type === 'commanderLeveled') void showAlert(o.success ? `Lv.${o.level} 달성!` : `레벨업에 실패했어요. Lv.${o.level} 유지`, '총사령관 레벨업')
+    if (o?.type === 'commanderLeveled') {
+      const msg = o.unlockedAbility2
+        ? `Lv.${o.level} 달성!\n두 번째 특수능력(최상급) 해금: ${ABILITY_NAMES[o.unlockedAbility2.kind]}`
+        : o.success
+          ? `Lv.${o.level} 달성!`
+          : `레벨업에 실패했어요. Lv.${o.level} 유지`
+      void showAlert(msg, '총사령관 레벨업')
+    }
   }
 
   const draw = async () => {
@@ -204,11 +214,29 @@ export function Barracks(props: {
     if (o?.type === 'changed') setPopup({ kind: 'changed', title: `${TICKET_NAMES[grade]} 사용`, before: o.before, after: o.after, note: o.gainedAbility ? '럭키! 특수능력이 생겼어요. (5%)' : undefined, redo: { type: 'stat', grade, keep } })
     else setPopup(null)
   }
-  const doAbility = async (unit: UnitInstance) => {
-    // 전설은 합성 때 받은 최상급 특수능력 → 바꾸면 수치가 무작위 (2026-12-01 사용자)
-    if (unit.rank === 'legend' && !(await showConfirm({ title: '특수능력 바꾸기', message: '총사령관이 합성 때 받은 최상급 특수능력이에요.\n바꾸면 종류도 수치도 무작위로 나와요.\n그래도 바꿀까요?', ok: '바꾸기', danger: true }))) return
-    const o = await send({ type: 'rerollAbility', unitId: unit.id })
-    if (o?.type === 'changed') setPopup({ kind: 'changed', title: '특수능력 변경 티켓 사용', before: o.before, after: o.after, redo: { type: 'ability' } })
+  const doAbility = async (unit: UnitInstance, slot: 1 | 2 = 1) => {
+    const slotLabel = unit.ability2 ? ` (${slot}번 슬롯)` : ''
+    // 총사령관은 탄생·10렙 해금 시 최상급 특수능력 → 바꾸면 수치가 무작위 (2026-12-01, 2026-12-08)
+    if (
+      unit.rank === 'legend' &&
+      !(await showConfirm({
+        title: `특수능력 바꾸기${slotLabel}`,
+        message: `총사령관의 ${unit.ability2 ? `${slot}번 ` : ''}특수능력을 바꿀까요?\n바꾸면 종류도 수치도 무작위로 나와요.`,
+        ok: '바꾸기',
+        danger: true,
+      }))
+    )
+      return
+    const o = await send({ type: 'rerollAbility', unitId: unit.id, slot })
+    if (o?.type === 'changed')
+      setPopup({
+        kind: 'changed',
+        title: unit.ability2 ? `특수능력 ${slot} 변경 티켓 사용` : '특수능력 변경 티켓 사용',
+        before: o.before,
+        after: o.after,
+        slot,
+        redo: { type: 'ability', slot },
+      })
     else setPopup(null)
   }
   const doGrant = async (unit: UnitInstance) => {
@@ -420,7 +448,6 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
         <span className="v">
           <b className={buffed ? 'up' : ''}>{shown}</b>
           {unit}
-          {isMax && <span className="stat-max-star" aria-label="최고값">★</span>}
           {buffed && <small className="up">▲</small>}
         </span>
         <span className="sbar">
@@ -482,26 +509,37 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
           )}
         </p>
       )}
-      {/* 사령관·총사령관·전설 고유 능력 (2026-11-29, 12-01 계급): 뽑는 특수능력과 별개 */}
+      {/* 사령관·총사령관·전설 고유 능력 (2026-11-29, 12-01 계급, 12-08 5렙+/10렙+ 개편): 뽑는 특수능력과 별개 */}
       {(look.special === 'commander' || look.special === 'supreme' || look.special === 'legend') && (() => {
         const m = moraleOf(u)
+        const mul = moraleMulBpOf(u)
+        const mulText = mul > 10_000 ? `×${(mul / 10_000).toFixed(1)}` : ''
         const radius = moraleRadiusOf(u)
         const area = radius === Infinity ? '판 전체' : radius === 2 ? '주변 5×5(24칸)' : '주변 8칸'
         return (
           <div className="ab2 big unique-ab">
             <b className="ab2-title">
-              고유 능력: <span>사기 충전{m > 1 ? ` +${m}` : ''}</span>
+              고유 능력: <span>사기 충전{mulText ? ` ${mulText}` : ''}{m > 1 ? ` +${m}` : ''}</span>
             </b>
             <p className="ab2-box">
-              <span className="ab-desc">{area} 아군의 능력치 +{m} (판 내내)</span>
-              <span className="ab-note">공격력 · 공속 · 명중률 · 저항 +{m} · 사거리 +{Math.min(2, m)}칸 · 여럿이 겹치면 가장 센 것 하나 · 봉인되면 꺼짐</span>
+              <span className="ab-desc">
+                {area} 아군의 능력치 {mulText ? `${mulText} 후 ` : ''}+{m} (판 내내)
+              </span>
+              <span className="ab-note">
+                공격력 · 공속 · 명중률 · 저항{mulText ? ` ${mulText} 후` : ''} +{m} · 사거리 +{Math.min(2, m)}칸(최대 +2) · 여럿이 겹치면 가장 센 것 하나 · 봉인되면 꺼짐
+              </span>
             </p>
             {u.rank && (
               <p className="ab2-box rank-note">
                 <span className="ab-desc">
                   {look.title}: 능력치 × {RANK_STATS[u.rank].mulBp / 10000} (반올림) · 사거리 +{RANK_STATS[u.rank].rangePlus} · 공속 최대 10
                 </span>
-                {u.rank === 'legend' && <span className="ab-note">Lv.{commanderLevelOf(u)} · 레벨당 개인 능력치 ×1.1</span>}
+                {u.rank === 'legend' && (
+                  <>
+                    <span className="ab-note">Lv.{commanderLevelOf(u)} · 레벨당 개인 능력치 ×1.1 (공속 최대 10)</span>
+                    <span className="ab-note">5렙 전맵 +Lv · 10렙 능력치 ×1.1 &amp; 특수능력 2슬롯(최상급) · 20렙 ×1.2 · 30렙 ×1.3…</span>
+                  </>
+                )}
                 <span className="ab-note">능력치 변경 티켓은 못 써요 · 특수능력 변경은 돼요</span>
               </p>
             )}
@@ -511,7 +549,7 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
       {ab && u.ability ? (
         <div className="ab2 big">
           <b className="ab2-title">
-            특수능력: <span>{ab.name}</span>
+            {u.ability2 ? '특수능력 1' : '특수능력'}: <span>{ab.name}</span>
           </b>
           {/* 뽑을 수 있는 값 전부 + 이 캐릭이 뽑은 값 강조 (2026-11-28) */}
           <AbBox measureKey={JSON.stringify(u.ability)}>
@@ -521,6 +559,20 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
       ) : (
         <p className="dim">특수능력 없음 — 부여 티켓으로 붙이거나, 능력치 변경 때 5% 확률로 생겨요</p>
       )}
+      {u.ability2 ? (
+        <div className="ab2 big">
+          <b className="ab2-title">
+            특수능력 2: <span>{ABILITY_NAMES[u.ability2.kind]}</span>
+          </b>
+          <AbBox measureKey={JSON.stringify(u.ability2)}>
+            <AbilityRolls ability={u.ability2} />
+          </AbBox>
+        </div>
+      ) : u.rank === 'legend' ? (
+        <p className="dim" style={{ marginTop: 8, fontSize: 12 }}>
+          특수능력 2: Lv.{COMMANDER_ABILITY2_LEVEL} 달성 시 최상급 특수능력 1개 추가 해금 (중복 불가)
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -638,7 +690,7 @@ function BarracksPopup(props: {
   onBuy: (kind: ShopTicketKind) => Promise<void>
   onClose: () => void
   onStat: (g: StatGrade, u: UnitInstance, keep: StatKey[]) => Promise<void>
-  onAbility: (u: UnitInstance) => Promise<void>
+  onAbility: (u: UnitInstance, slot?: 1 | 2) => Promise<void>
   onGrant: (u: UnitInstance) => Promise<void>
   onDrawAll: () => Promise<void>
   onDrawRainbow: () => Promise<void>
@@ -708,8 +760,8 @@ function BarracksPopup(props: {
             </div>
           ) : (
           <>
-          {/* 바로 쓰기 4개 (2026-11-28): 능력치 변경 보통·상급·최상급 · 특수능력 변경 — 등급 고르는 단계 없이 바로. 보통은 유지할 능력치가 없어 확인 단계 없이 바로 바뀜 (2026-11-29) */}
-          <div className={canRerollStats ? 'ud-actions four' : 'ud-actions four ability-only'}>
+          {/* 바로 쓰기 4개 (2026-11-28): 능력치 변경 보통·상급·최상급 · 특수능력 변경 — 등급 고르는 단계 없이 바로. 총사령관 10렙+(2슬롯)은 1·2번 슬롯 골라서 변경 */}
+          <div className={canRerollStats || u.ability2 ? 'ud-actions four' : 'ud-actions four ability-only'}>
             {canRerollStats && STAT_GRADES.map((g) => (
               <button key={g} className={`act stat grade-${g} ${buying(g) ? 'buy' : ''}`} disabled={!!u.rank || cantBuy(g)} onClick={() => (buying(g) ? void props.onBuy(g) : STAT_TICKET_KEEP[g] === 0 ? void props.onStat(g, u, []) : props.setPopup({ kind: 'statPick', grade: g, unit: u, keep: [] }))}>
                 {/* 문구 (2026-11-30 사용자: 더 분명하게): 윗줄 = 어떤 티켓, 아랫줄 = 무엇이 바뀌나 (티켓이 없으면 값) */}
@@ -720,9 +772,19 @@ function BarracksPopup(props: {
                 {props.tickets[g] > 0 && <b className="badge">{badgeText(props.tickets[g])}</b>}
               </button>
             ))}
-            {/* 4번째 칸: 특수능력 있으면 "변경", 없으면 "부여" (2026-11-28). 누르면 확인 단계 없이 바로 (2026-11-29) */}
-            {u.ability ? (
-              <button className={`act ability ${buying('ability') ? 'buy' : ''}`} disabled={cantBuy('ability')} onClick={() => void (buying('ability') ? props.onBuy('ability') : props.onAbility(u))}>
+            {/* 4번째 칸: 특수능력 있으면 "변경"(2슬롯이면 1·2번 개별 선택), 없으면 "부여" */}
+            {u.ability && u.ability2 ? (
+              ([1, 2] as const).map((slot) => (
+                <button key={slot} className={`act ability ${buying('ability') ? 'buy' : ''}`} disabled={cantBuy('ability')} onClick={() => void (buying('ability') ? props.onBuy('ability') : props.onAbility(u, slot))}>
+                  <span className="a-main">
+                    <Icon name="sparkle" /> 특수능력 {slot} 변경
+                  </span>
+                  {buying('ability') ? buyLine('ability') : <span className="a-sub">{slot === 1 ? ABILITY_NAMES[u.ability!.kind] : ABILITY_NAMES[u.ability2!.kind]} 교체</span>}
+                  {props.tickets.ability > 0 && <b className="badge">{badgeText(props.tickets.ability)}</b>}
+                </button>
+              ))
+            ) : u.ability ? (
+              <button className={`act ability ${buying('ability') ? 'buy' : ''}`} disabled={cantBuy('ability')} onClick={() => void (buying('ability') ? props.onBuy('ability') : props.onAbility(u, 1))}>
                 <span className="a-main">
                   <Icon name="sparkle" /> 특수능력 변경
                 </span>
@@ -911,7 +973,7 @@ function BarracksPopup(props: {
       const buyable = rk in SHOP_PRICES
       const price = buyable ? SHOP_PRICES[rk as ShopTicketKind] : 0
       const short = left < 1 && props.gold < price
-      const redo = () => void (left < 1 ? props.onBuy(rk as ShopTicketKind) : r.type === 'stat' ? props.onStat(r.grade, pp.after, r.keep) : props.onAbility(pp.after))
+      const redo = () => void (left < 1 ? props.onBuy(rk as ShopTicketKind) : r.type === 'stat' ? props.onStat(r.grade, pp.after, r.keep) : props.onAbility(pp.after, r.slot ?? 1))
       const keepText = r.type === 'stat' && r.keep.length ? `${r.keep.map((k) => STAT_KEY_NAMES[k]).join('·')} 유지` : ''
       return (
         <Modal title="" onClose={onClose} sheet>
@@ -919,7 +981,7 @@ function BarracksPopup(props: {
             <Icon name="close" />
           </button>
           <h4 className="sheet-title">{pp.title}</h4>
-          <ChangeDiff before={pp.before} after={pp.after} cfg={cfg} statReroll={r?.type === 'stat'} />
+          <ChangeDiff before={pp.before} after={pp.after} cfg={cfg} statReroll={r?.type === 'stat'} slot={pp.slot} />
           {pp.note && (
             <p className="lucky">
               <Icon name="sparkle" /> {pp.note}
@@ -1060,7 +1122,7 @@ function BarracksPopup(props: {
  * 변경 결과 (2026-11-28): 전/후를 통째로 두 번 보여 주지 않고 바뀐 것만 — 주식처럼 오르면 빨강 ▲ · 내리면 파랑 ▼ · 그대로 회색 –
  * 능력치 변경 창에서는 특수능력(boostAll·호크아이 등) 보정을 뺀 순수 능력치만 보여 주고, 만땅(최고값)에는 금색 테두리 + MAX 표시 (2026-12-07)
  */
-function ChangeDiff({ before, after, cfg, statReroll }: { before: UnitInstance; after: UnitInstance; cfg: DefenseConfig; statReroll?: boolean }) {
+function ChangeDiff({ before, after, cfg, statReroll, slot = 1 }: { before: UnitInstance; after: UnitInstance; cfg: DefenseConfig; statReroll?: boolean; slot?: 1 | 2 }) {
   const lb = unitLook(cfg, before)
   const la = unitLook(cfg, after)
   const rb = { atk: before.atk, range: before.range, attackSpeed: before.attackSpeed, agility: before.agility, resist: unitResist(before) }
@@ -1078,15 +1140,17 @@ function ChangeDiff({ before, after, cfg, statReroll }: { before: UnitInstance; 
         {from}
         {unit} → <b>{to}</b>
         {unit}
-        {isMax && <span className="stat-max-star" aria-label="최고값">★</span>}
       </span>
       {delta(to - from)}
     </li>
   )
   const pill = (look: ReturnType<typeof unitLook>) => <b className={`tier-pill t${look.tier} ${look.special ?? ''}`}>{look.title}</b>
-  const abB = abilityText(before)
-  const abA = abilityText(after)
-  const sameAbility = JSON.stringify(before.ability) === JSON.stringify(after.ability)
+  const prevAb = slot === 2 ? (before.ability2 ?? null) : before.ability
+  const nextAb = slot === 2 ? (after.ability2 ?? null) : after.ability
+  const abBName = prevAb ? ABILITY_NAMES[prevAb.kind] : null
+  const abAName = nextAb ? ABILITY_NAMES[nextAb.kind] : null
+  const slotTitle = after.ability2 || before.ability2 ? `특수능력 ${slot}` : '특수능력'
+  const sameAbility = JSON.stringify(prevAb) === JSON.stringify(nextAb)
   const sameRaw = rb.atk === ra.atk && rb.range === ra.range && rb.attackSpeed === ra.attackSpeed && rb.agility === ra.agility && rb.resist === ra.resist
   return (
     <div className="change-diff">
@@ -1122,16 +1186,16 @@ function ChangeDiff({ before, after, cfg, statReroll }: { before: UnitInstance; 
         </ul>
       )}
       {sameAbility ? (
-        <p className="dim cd-same">{abA ? `특수능력 그대로 (${abA.name})` : '특수능력 없음'}</p>
+        <p className="dim cd-same">{abAName ? `${slotTitle} 그대로 (${abAName})` : '특수능력 없음'}</p>
       ) : (
         <div className="ab2 big">
           <b className="ab2-title">
-            특수능력: <span>{abB ? abB.name : '없음'}</span> → <span>{abA ? abA.name : '없음'}</span>
+            {slotTitle}: <span>{abBName ?? '없음'}</span> → <span>{abAName ?? '없음'}</span>
           </b>
           {/* 바뀐 특수능력은 후보 전부 + 뽑힌 값 강조 (2026-12-01 사용자: 최상급인지 바로 보이게) */}
-          {after.ability && (
-            <AbBox measureKey={JSON.stringify(after.ability)}>
-              <AbilityRolls ability={after.ability} />
+          {nextAb && (
+            <AbBox measureKey={JSON.stringify(nextAb)}>
+              <AbilityRolls ability={nextAb} />
             </AbBox>
           )}
         </div>

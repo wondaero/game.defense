@@ -1,7 +1,7 @@
 import { referenceUnitTool, unitThrowTool, usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
 import { Icon } from './Icon.tsx'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { baseStats, commanderLevelOf, MAX_ATTACK_SPEED, RANK_MAX_ATTACK_SPEED, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { ABILITY_NAMES, applyMorale, baseStats, commanderLevelOf, MAX_ATTACK_SPEED, RANK_MAX_ATTACK_SPEED, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { abilityText, unitLook } from './format.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
 import { faceUrl } from './sprites.ts'
@@ -173,11 +173,12 @@ function RainbowFrame({ children }: { children: ReactNode }) {
 
 /** 능력치 5개 (실제로 쓰는 값, 2026-12-01 저항 추가). 꼬리표는 짧게: 공격·명중. 특수능력(전체 강화·호크아이)으로 올라간 값은 up */
 /** max = 원래 능력치(특수능력 빼고)가 뽑기 최고값 (2026-11-29 꼬리표 금색) */
-/** plus = 배치 자리에서 받는 사기 충전 (2026-12-02 사용자: 버프로 사거리가 바뀌었는데 숫자는 그대로였음) — 엔진 unitStats 처럼 5개 모두 +plus, 공속은 최대에서 자름 */
-export function statTags(cfg: DefenseConfig, u: UnitInstance, plus = 0): { label: string; value: number; up: boolean; max: boolean }[] {
+/** plus/mulBp = 배치 자리에서 받는 사기 충전(배수 먼저 → +plus 나중, 사거리 배수 제외 +2 한도, 공속 최대에서 자름) */
+export function statTags(cfg: DefenseConfig, u: UnitInstance, plus = 0, mulBp = 10_000): { label: string; value: number; up: boolean; max: boolean }[] {
   const b0 = baseStats(cfg, u)
-  const b = plus > 0
-    ? { atk: b0.atk + plus, range: b0.range + Math.min(2, plus), attackSpeed: Math.min(u.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, b0.attackSpeed + plus), agility: b0.agility + plus, resist: b0.resist + plus }
+  const b1 = plus > 0 || mulBp > 10_000 ? applyMorale(b0, plus, mulBp) : b0
+  const b = plus > 0 || mulBp > 10_000
+    ? { ...b1, attackSpeed: Math.min(u.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, b1.attackSpeed) }
     : b0
   return [
     { label: '공격', value: b.atk, up: b.atk !== u.atk, max: u.atk >= cfg.atk.max },
@@ -226,6 +227,8 @@ export const UnitRow = memo(function UnitRow(props: {
   note?: ReactNode
   /** 배치 자리에서 받는 사기 충전 (능력치 5개에 더해 보여 줌, ▲) */
   plus?: number
+  /** 배치 자리에서 받는 사기 충전 10렙 단위 파티 배율 (basis point) */
+  mulBp?: number
 }) {
   const { u } = props
   const look = unitLook(props.cfg, u)
@@ -250,7 +253,7 @@ export const UnitRow = memo(function UnitRow(props: {
       {props.note && <span className="tag note">{props.note}</span>}
     </div>
   )
-  const tags = statTags(props.cfg, u, props.plus ?? 0)
+  const tags = statTags(props.cfg, u, props.plus ?? 0, props.mulBp ?? 10_000)
   const stats = (
     // measureKey: 꼬리표 글자가 바뀔 때만 폭을 다시 잼
     <StatTagRow measureKey={tags.map((t) => `${t.value}${t.up ? '^' : ''}`).join('|')}>
@@ -262,18 +265,33 @@ export const UnitRow = memo(function UnitRow(props: {
       ))}
     </StatTagRow>
   )
-  const abBox = ab && (
+  const hasTwo = !!(u.ability && u.ability2)
+  const abBox = (ab || u.ability2) && (
     // 2026-11-28: "특수능력: 이름" 은 상자 밖, 설명만 상자(p).
     // 2026-12-01 사용자: 목록에선 상자 안 스크롤 없이 전부 펼침 — 목록을 내리다 상자에 걸려 멈추는 게 싫음. 스크롤 상자(AbBox)는 캐릭 창·변경 결과 창에서만
-    <div className="ab2" title={ab.desc}>
-      <b className="ab2-title">
-        특수능력: <span>{ab.name}</span>
-      </b>
-      {/* 목록에서도 후보 전부 + 뽑힌 값 강조 (2026-12-01 사용자) */}
-      <p className="ab2-box">
-        <AbilityRolls ability={u.ability!} />
-      </p>
-    </div>
+    <>
+      {ab && u.ability && (
+        <div className="ab2" title={ab.desc}>
+          <b className="ab2-title">
+            {hasTwo ? '특수능력 1' : '특수능력'}: <span>{ab.name}</span>
+          </b>
+          {/* 목록에서도 후보 전부 + 뽑힌 값 강조 (2026-12-01 사용자) */}
+          <p className="ab2-box">
+            <AbilityRolls ability={u.ability} />
+          </p>
+        </div>
+      )}
+      {u.ability2 && (
+        <div className="ab2">
+          <b className="ab2-title">
+            특수능력 2: <span>{ABILITY_NAMES[u.ability2.kind]}</span>
+          </b>
+          <p className="ab2-box">
+            <AbilityRolls ability={u.ability2} />
+          </p>
+        </div>
+      )}
+    </>
   )
   if (props.stacked)
     return (

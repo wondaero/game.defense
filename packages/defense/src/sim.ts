@@ -32,7 +32,7 @@ import {
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
 import { Rng, seedFromString } from './rng.ts'
-import { commanderDeployCount, commanderLevelOf, baseStats, RANK_MAX_ATTACK_SPEED, RANK_STATS, statScore, unitReaches, type UnitInstance } from './roster.ts'
+import { commanderDeployCount, commanderLevelOf, baseStats, RANK_MAX_ATTACK_SPEED, RANK_STATS, statScore, unitAbilities, unitReaches, type UnitInstance } from './roster.ts'
 import {
   BLINK_CELLS,
   FREEZE_IMMUNE_MS,
@@ -142,6 +142,8 @@ export interface SimUnit {
   weakenedUntil: number
   /** 특수능력 다음 발동 가능 틱 (쿨타임) */
   abilityReadyAt: number
+  /** 두 번째 특수능력 다음 발동 가능 틱 (총사령관 Lv.10+, 독립 쿨타임) */
+  ability2ReadyAt: number
   /** 장애물 추가는 판당 1회 */
   obstacleUsed: boolean
   /** 위험지역을 이미 놓았나 (판당 1회) */
@@ -281,7 +283,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, obstacleUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   return {
     cfg,
@@ -313,31 +315,59 @@ export function createWave(
 }
 
 /**
- * 총사령관 고유 능력 "사기 충전" (2026-11-29 사용자): 총사령관(능력치 점수 100) 주변 8칸 + 자신의 아군이 판 내내
- * 모든 능력치 +MORALE_BONUS (공격력 · 사거리 · 공속 · 민첩 모두 +1 — 사용자: 공격도 +1). 뽑는 특수능력과 별개.
- * 총사령관 여럿이 겹쳐도 +1 까지 · 총사령관이 봉인되면 그동안 꺼짐 · 아군 전체 레벨업과는 더해짐
+ * 총사령관 고유 능력 "사기 충전" (2026-11-29, 2026-12-08 사용자 개편):
+ * - 모범병사·사령관: 주변 3×3(자신 포함) +1
+ * - 총사령관 Lv.1~4: 주변 5×5 +2
+ * - 총사령관 Lv.5~: 판 전체 +Lv (사거리는 최대 +2칸 한도 유지)
+ * - 총사령관 Lv.10~: 10렙마다 파티 배수 추가 (10렙 ×1.1, 20렙 ×1.2, 30렙 ×1.3… · 사거리 제외 · 배수 먼저 반올림 후 +Lv)
+ * - 여럿이 겹치면 가장 센 것 하나 · 봉인되면 그동안 꺼짐 · 총사령관 본인 포함 전원 적용
  */
 export const MORALE_BONUS = 1
 export const MORALE_RADIUS = 1
-/** 사기 충전을 가진 병사: 사령관(점수 100) · 총사령관 · 전설 (2026-12-01 이름: 100점 = 사령관) */
+/** 사기 충전을 가진 병사: 모범병사(점수 100) · 사령관 · 총사령관 */
 export const isCommander = (cfg: DefenseConfig, u: UnitInstance) => !!u.rank || statScore(cfg, { ...u, ability: null }) >= 100
-/** 이 병사가 주는 사기 충전 세기: 사령관 · 총사령관 +1, 전설 +2 (2026-12-01) */
-export const moraleOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) => Math.max(commanderLevelOf(u) - 2, u.rank ? RANK_STATS[u.rank].morale : MORALE_BONUS)
-/** 사기 충전 범위 (1 = 주변 3×3, 2 = 5×5) */
+/** 이 병사가 주는 사기 충전 +수치: 총사령관 Lv.5+ = Lv, Lv.1~4 = +2, 사령관/모범병사 = +1 */
+export const moraleOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) => {
+  const lv = commanderLevelOf(u)
+  if (lv >= 5) return lv
+  return u.rank ? RANK_STATS[u.rank].morale : MORALE_BONUS
+}
+/** 이 병사가 주는 10렙 단위 파티 배율 (basis point): Lv.1~9 = 10000(×1.0), Lv.10~19 = 11000(×1.1), Lv.20~29 = 12000(×1.2)… */
+export const moraleMulBpOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) => {
+  const lv = commanderLevelOf(u)
+  return lv >= 10 ? 10_000 + Math.floor(lv / 10) * 1000 : 10_000
+}
+/** 사기 충전 범위 (1 = 주변 3×3, 2 = 5×5, Lv.5+ = Infinity 판 전체) */
 export const moraleRadiusOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) => commanderLevelOf(u) >= 5 ? Infinity : u.rank ? RANK_STATS[u.rank].radius : MORALE_RADIUS
-/** 이 칸에 선 아군이 지금 받는 사기 충전 (겹치면 가장 센 것 하나) */
+/** 이 칸에 선 아군이 지금 받는 사기 충전 +수치 (겹치면 가장 센 것 하나) */
 export function moraleBonusAt(sim: WaveSim, cell: Cell): number {
   let b = 0
   for (const c of sim.units) if (c.commander && sim.tick >= c.sealedUntil && inRange(c.cell, cell, moraleRadiusOf(c.inst), 'square')) b = Math.max(b, moraleOf(c.inst))
   return b
 }
+/** 이 칸에 선 아군이 지금 받는 사기 충전 파티 배율 (겹치면 가장 센 것 하나) */
+export function moraleMulBpAt(sim: WaveSim, cell: Cell): number {
+  let m = 10_000
+  for (const c of sim.units) if (c.commander && sim.tick >= c.sealedUntil && inRange(c.cell, cell, moraleRadiusOf(c.inst), 'square')) m = Math.max(m, moraleMulBpOf(c.inst))
+  return m
+}
 /** 이 칸에 선 아군이 지금 사기 충전을 받는가 */
 export const moraleAt = (sim: WaveSim, cell: Cell): boolean => moraleBonusAt(sim, cell) > 0
 
-/** 레벨업 버프를 반영한 능력치. plus = 사기 충전처럼 모든 능력치에 항상 더하는 값 */
-export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0) {
-  // 강화 특수능력이면 올라간 능력치에서 시작 (봉인 중엔 원래 값)
-  let { atk, range, attackSpeed, agility, resist } = baseStats(sim.cfg, inst, sealed)
+/** 사기 충전(배수 먼저 반올림 → +수치 나중, 사거리는 배수 제외 및 +2칸 한도) 적용 */
+export function applyMorale(
+  s: { atk: number; range: number; attackSpeed: number; agility: number; resist: number },
+  plus = 0,
+  mulBp = 10_000,
+) {
+  let { atk, range, attackSpeed, agility, resist } = s
+  if (mulBp > 10_000) {
+    const rnd = (v: number) => Math.floor((v * mulBp + 5000) / 10_000)
+    atk = rnd(atk)
+    attackSpeed = rnd(attackSpeed)
+    agility = rnd(agility)
+    resist = rnd(resist)
+  }
   if (plus > 0) {
     atk += plus
     range += Math.min(2, plus)
@@ -345,6 +375,13 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
     agility += plus
     resist += plus
   }
+  return { atk, range, attackSpeed, agility, resist }
+}
+
+/** 레벨업 버프를 반영한 능력치. plus/mulBp = 사기 충전(배수 먼저 → +수치 나중) */
+export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0, mulBp = 10_000) {
+  // 강화 특수능력이면 올라간 능력치에서 시작 (봉인 중엔 원래 값)
+  let { atk, range, attackSpeed, agility, resist } = applyMorale(baseStats(sim.cfg, inst, sealed), plus, mulBp)
   for (const b of sim.levelBuffs) {
     if (sim.tick >= b.until) continue
     const has = (s: BuffStat) => b.stat === s || b.stat === 'all'
@@ -355,7 +392,7 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
     if (has('resist')) resist += levelBonus('resist', b.level)
   }
   // 한 틱에 두 번 치지 않게 windowTicks 이하로도 묶음 (초당 20틱이면 20)
-  // 총사령관 · 전설은 공속 최대 10 (2026-12-01)
+  // 사령관 · 총사령관은 공속 최대 10 (2026-12-01, 2026-12-08 재확정)
   return { atk, range, attackSpeed: Math.max(1, Math.min(inst.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, sim.windowTicks, attackSpeed)), agility, resist }
 }
 
@@ -421,7 +458,7 @@ function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean
 /** 캐릭이 몬스터 기술을 민첩으로 피하나 */
 /** 판 위 캐릭의 지금 능력치: 봉인(강화 꺼짐) · 광폭화(공속·민첩 2배) 반영 */
 export function unitStatsNow(sim: WaveSim, u: SimUnit) {
-  const st = unitStats(sim, u.inst, sim.tick < u.sealedUntil, moraleBonusAt(sim, u.cell))
+  const st = unitStats(sim, u.inst, sim.tick < u.sealedUntil, moraleBonusAt(sim, u.cell), moraleMulBpAt(sim, u.cell))
   if (sim.tick < u.frenzyUntil) {
     // 광폭화 (2026-11-27): 공속 2배(한 틱 두 번은 안 치게 windowTicks 까지) · 민첩 2배
     st.attackSpeed = Math.min(sim.windowTicks, st.attackSpeed * 2)
@@ -495,7 +532,7 @@ function freeSlots(sim: WaveSim): Cell[] {
  * 효과를 낼 대상이 없으면(얼릴 캐릭 없음 등) 쿨타임·횟수를 쓰지 않는다.
  */
 /** 병사 u 가 지금 to 칸을 칠 수 있나 (사거리 오류면 네모, 봉인 중이면 원래 모양) */
-const reaches = (sim: WaveSim, u: SimUnit, to: Cell, range: number) => unitReaches(sim.cfg, u.inst.ability, u.cell, to, range, sim.tick < u.sealedUntil)
+const reaches = (sim: WaveSim, u: SimUnit, to: Cell, range: number) => unitReaches(sim.cfg, u.inst.ability, u.cell, to, range, sim.tick < u.sealedUntil, u.inst.ability2)
 
 function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
   const { cfg, map } = sim
@@ -550,7 +587,7 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         const mc = map.path[pathIndexAt(map, m.dist)]!
         const immune = msToTicks(cfg, FREEZE_IMMUNE_MS)
         // 스노우맨(chill) 병사는 얼림에 안 걸림 — 자기만 (2026-12-05 사용자)
-        const targets = sim.units.filter((x) => sim.tick >= x.frozenUntil + immune && inRange(mc, x.cell, 1, 'square') && x.inst.ability?.kind !== 'chill')
+        const targets = sim.units.filter((x) => sim.tick >= x.frozenUntil + immune && inRange(mc, x.cell, 1, 'square') && !unitAbilities(x.inst).some((a) => a.kind === 'chill'))
         if (!targets.length) fired = false
         const until = sim.tick + msToTicks(cfg, d.durationMs)
         // 연대책임 (2026-12-01 사용자): 발동하면 3×3 안 병사 모두 얼음 (저항은 발동 때 한 번만)
@@ -670,20 +707,25 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
   }
 }
 
-/** 특수능력 발동 판정 (공격할 때, 빗나가도). 쿨타임·판당 1회 반영 */
-function rollProc(sim: WaveSim, u: SimUnit): boolean {
-  const a = u.inst.ability
-  if (!a || sim.tick < u.abilityReadyAt || sim.tick < u.sealedUntil || a.chanceBp <= 0) return false
-  if (a.kind === 'obstacle' && u.obstacleUsed) return false
-  if (a.kind === 'danger' && (u.dangerUsed || sim.dangers.length >= DANGER_MAX)) return false
-  if (a.kind === 'checkpoint' && (u.checkpointUsed || sim.checkpoints.length >= CHECKPOINT_MAX)) return false
+/** 특수능력 발동 판정 (공격할 때, 빗나가도). 쿨타임·판당 1회 반영 (총사령관 10렙+ 2번 슬롯 독립 쿨타임) */
+function rollProc(sim: WaveSim, u: SimUnit, slot: 1 | 2 = 1): Ability | null {
+  const a = slot === 2 ? u.inst.ability2 : u.inst.ability
+  const readyAt = slot === 2 ? u.ability2ReadyAt : u.abilityReadyAt
+  if (!a || sim.tick < readyAt || sim.tick < u.sealedUntil || a.chanceBp <= 0) return null
+  if (a.kind === 'obstacle' && u.obstacleUsed) return null
+  if (a.kind === 'danger' && (u.dangerUsed || sim.dangers.length >= DANGER_MAX)) return null
+  if (a.kind === 'checkpoint' && (u.checkpointUsed || sim.checkpoints.length >= CHECKPOINT_MAX)) return null
   // 표적: 찍어 둔 슬라임이 살아 있는 동안은 다시 안 걸림
-  if (a.kind === 'mark' && u.markId && sim.monsters.some((m) => m.id === u.markId && m.hp > 0)) return false
+  if (a.kind === 'mark' && u.markId && sim.monsters.some((m) => m.id === u.markId && m.hp > 0)) return null
   // 시험용 확률 100% 여도 난수는 똑같이 한 번 씀 (켜고 끄는 것 말고는 결과 흐름이 같게)
-  if (sim.rng.int(BP) >= (sim.cfg.forceProc ? BP : a.chanceBp)) return false
+  if (sim.rng.int(BP) >= (sim.cfg.forceProc ? BP : a.chanceBp)) return null
   const cd = a.kind === 'frenzy' ? a.cooldownMs : ABILITY_COOLDOWN_MS[a.kind]
-  if (cd) u.abilityReadyAt = sim.tick + msToTicks(sim.cfg, cd)
-  return true
+  if (cd) {
+    const nextReady = sim.tick + msToTicks(sim.cfg, cd)
+    if (slot === 2) u.ability2ReadyAt = nextReady
+    else u.abilityReadyAt = nextReady
+  }
+  return a
 }
 
 const cellOfMonster = (sim: WaveSim, m: Monster) => sim.map.path[pathIndexAt(sim.map, m.dist)]!
@@ -1005,22 +1047,27 @@ export function stepWave(sim: WaveSim) {
     }
     u.atkGauge -= full
 
-    // 특수능력 (빗나가도 발동)
-    const a = u.inst.ability
-    let proc = rollProc(sim, u) ? a : null
-    // 주사위: 쿨타임 없는 능력 중 하나를 가장 낮은 수치로 (2026-11-30 spec 20)
-    let via: AbilityKind | undefined
-    if (proc?.kind === 'random') {
-      via = 'random'
-      proc = lowestAbility(RANDOM_POOL[sim.rng.int(RANDOM_POOL.length)]!)
+    // 특수능력 (빗나가도 발동 — 총사령관 10렙+는 1·2번 슬롯 독립 판정)
+    const procs: Ability[] = []
+    for (const slot of u.inst.ability2 ? ([1, 2] as const) : ([1] as const)) {
+      let proc = rollProc(sim, u, slot)
+      if (!proc) continue
+      // 주사위: 쿨타임 없는 능력 중 하나를 가장 낮은 수치로 (2026-11-30 spec 20)
+      let via: AbilityKind | undefined
+      if (proc.kind === 'random') {
+        via = 'random'
+        proc = lowestAbility(RANDOM_POOL[sim.rng.int(RANDOM_POOL.length)]!)
+      }
+      sim.events.push({ type: 'proc', unitId: u.inst.id, kind: proc.kind, monsterId: target.id, dist: target.dist, ...(via ? { via } : {}) })
+      procs.push(proc)
     }
-    if (proc) sim.events.push({ type: 'proc', unitId: u.inst.id, kind: proc.kind, monsterId: target.id, dist: target.dist, ...(via ? { via } : {}) })
 
     const hitBp = agilityChanceBp(st.agility, monsterAgility(sim, target))
     const hit = sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp) || inDanger(sim, target)
-    // 조삼모사: 평타 약하게 + 명중하면 3×3 스플래시 (봉인되면 원래 평타)
-    const scatter = a?.kind === 'scatter' && sim.tick >= u.sealedUntil ? a : null
-    if (hit) damage(sim, u, target, st.atk, proc?.kind === 'crit', false, undefined, scatter?.mainBp)
+    // 조삼모사: 평타 약하게 + 명중하면 3×3 스플래시 (봉인되면 원래 평타, 1·2번 슬롯 모두 확인)
+    const scatter = sim.tick >= u.sealedUntil ? unitAbilities(u.inst).find((x) => x.kind === 'scatter') ?? null : null
+    const isCrit = procs.some((p) => p.kind === 'crit')
+    if (hit) damage(sim, u, target, st.atk, isCrit, false, undefined, scatter?.mainBp)
     else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     if (scatter && hit) {
       const tc = cellOfMonster(sim, target)
@@ -1030,7 +1077,7 @@ export function stepWave(sim: WaveSim) {
       }
     }
 
-    if (proc) applyUnitAbility(sim, u, target, proc, st.atk)
+    for (const proc of procs) applyUnitAbility(sim, u, target, proc, st.atk)
     // 맞은 몬스터의 능력 (빗나가도)
     monsterReact(sim, u, target)
   }

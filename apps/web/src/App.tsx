@@ -60,7 +60,7 @@ import {
   type UnitInstance,
   type WaveSim,
 } from '@def/defense'
-import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterScreenPos, monsterSprite, facesRightAtAttack, unitStrikeOrigin, newAnimState, PAD, prepMorale, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
+import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterScreenPos, monsterSprite, facesRightAtAttack, unitStrikeOrigin, newAnimState, PAD, prepMorale, prepMoraleMulBp, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
@@ -776,7 +776,7 @@ export function App() {
         const p = unitPos(ev.unitId)
         if (p && ev.kind === 'allAttack') {
           const u = sim.units.find((unit) => unit.inst.id === ev.unitId)
-          const to = u?.inst.ability?.kind === 'allAttack' ? allAttackOrbPos(p, u.inst, sim) : p
+          const to = (u?.inst.ability?.kind === 'allAttack' || u?.inst.ability2?.kind === 'allAttack') ? allAttackOrbPos(p, u.inst, sim) : p
           fxRef.current.push({ kind: 'orbFlash', born: now, life: 260, to })
         } else if (p) {
           fxRef.current.push({ kind: 'skill', born: now, life: 500, to: p, color: '#ffeb3b' })
@@ -870,7 +870,7 @@ export function App() {
             fxRef.current.push({ kind: 'lightning', born: now, life: 330, to, targetMonsterId })
             fxRef.current.push({ kind: 'text', born: now, life: 600, to, text: `${ev.amount}`, color: '#9be9ff' })
           } else {
-            if (u.inst.ability?.kind !== 'scatter') fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
+            if (u.inst.ability?.kind !== 'scatter' && u.inst.ability2?.kind !== 'scatter') fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
             fxRef.current.push({ kind: 'text', born: now + 120, life: 600, to, text: `${ev.amount}`, color: '#ffb74d' })
           }
           continue
@@ -909,7 +909,7 @@ export function App() {
           fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: 600, to, text: '빗나감', color: '#b0bec5' })
           continue
         }
-        if (u.inst.ability?.kind === 'scatter' && sim.tick >= u.sealedUntil) {
+        if ((u.inst.ability?.kind === 'scatter' || u.inst.ability2?.kind === 'scatter') && sim.tick >= u.sealedUntil) {
           const cell = map.path[pathIndexAt(map, ev.dist)]!
           fxRef.current.push({ kind: 'scatterCircle', gameTime: true, born: fireAt + travel, life: 230,
             to: { x: (cell.x + 0.5) * CELL_PX, y: (cell.y + 0.5) * CELL_PX }, radius: SCATTER_RADIUS })
@@ -1120,7 +1120,7 @@ export function App() {
       if (look.tool) ids.push(look.tool)
       if (look.tool && freezes) ids.push(look.frozenBody)
     }
-    if (units.some((u) => u.ability?.kind === 'checkpoint')) ids.push('map_checkpoint')
+    if (units.some((u) => u.ability?.kind === 'checkpoint' || u.ability2?.kind === 'checkpoint')) ids.push('map_checkpoint')
     for (const { spec } of summary) {
       const id = monsterSprite(spec)
       ids.push(id)
@@ -2232,7 +2232,7 @@ export function App() {
             )}
             <ul className="roster">
               {prepList.map((u) => (
-                <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
+                <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} moraleMulBp={placements[u.id] ? prepMoraleMulBp(cfg, roster, placements, u, placements[u.id]!) : 10_000} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
               ))}
             </ul>
             <p className="hint">병사를 고른 뒤 초록 칸을 누르면 배치 · 판 위 병사를 고르고 다른 칸을 누르면 이동·자리 바꾸기. 배치는 맵마다 기억됨</p>
@@ -3245,7 +3245,7 @@ function Settings({ cfg, onChange }: { cfg: DefenseConfig; onChange: (p: Partial
 }
 
 /** 배치 화면 목록 한 줄 (2026-11-30 성능: memo — 바뀐 줄만 다시 그림) */
-const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, selected, onToggle, onRemove }: { u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; /** 이 자리에서 사기 충전을 받나 (사거리 +1) */ morale: number; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
+const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, moraleMulBp, selected, onToggle, onRemove }: { u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; /** 이 자리에서 사기 충전을 받나 */ morale: number; /** 10렙 단위 파티 배율 */ moraleMulBp: number; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
   return (
     <UnitRow
       u={u}
@@ -3255,6 +3255,7 @@ const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, selected, on
       note={place ? `공격 칸 ${attackCellCount(cfg, map, place, u, morale)}` : undefined}
       // 사기 충전을 받는 자리면 능력치 숫자도 버프 값으로 (2026-12-02 사용자)
       plus={place ? morale : 0}
+      mulBp={place ? moraleMulBp : 10_000}
       selected={selected}
       placed={!!place}
       onClick={() => onToggle(u.id)}

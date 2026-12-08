@@ -73,7 +73,11 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
         // 새로 생긴 티켓 종류(특수능력 부여 등)는 0 으로 채움
         const zero = Object.fromEntries(Object.keys(newAccount().tickets).map((k) => [k, 0])) as Account['tickets']
         // 없어진 특수능력(예: 금수저, 2026-11-30 뺌)을 가진 병사는 특수능력 없음으로
-        const units = (a.units ?? []).map((u) => (u.ability && !ABILITY_KINDS.includes(u.ability.kind) ? { ...u, ability: null } : u))
+        const units = (a.units ?? []).map((u) => {
+          const ab1 = u.ability && !ABILITY_KINDS.includes(u.ability.kind) ? null : u.ability
+          const ab2 = u.ability2 && !ABILITY_KINDS.includes(u.ability2.kind) ? null : u.ability2
+          return ab1 !== u.ability || ab2 !== u.ability2 ? { ...u, ability: ab1, ability2: ab2 } : u
+        })
         return { ...newAccount(), ...a, units, tickets: { ...zero, ...(a.tickets ?? newAccount().tickets) } }
       }
     } catch {

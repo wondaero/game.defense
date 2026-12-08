@@ -1733,7 +1733,18 @@
   - 확인: `npm run typecheck`, `npx vitest run` (`account.test.ts` 포함 전체 통과), `npm run build` 통과, `v137` 커밋·푸시 완료.
 - 사용자 지적: 자동 모드를 스테이지 진행 도중에 껐는데 배치 페이지로 넘어가 버림("자동결과팝업 뜨고 그거 끄면 플레이페이지에 일시정지 팝업이 뒤에 있어야 함") → 원인 확인(v134에서 `cancel`을 `done`/`fail`과 같이 `prepare`로 보냈고, `autoEnd` 모달 렌더 조건에 `screen === 'play'`가 빠져 있었음) 및 즉시 수정 (`v138`).
   - 구현 (`apps/web/src/App.tsx`): `stopAuto`에서 `cancel`·`hidden`이면서 판 진행 중(`screen === 'play' && sim && !sim.done`)이면 `play` 화면을 유지하고 `askLeave`(일시정지) + 그 위 `autoEnd`(자동 결과 팝업, z 95)를 함께 표시(`autoEnd` 렌더 조건에 `screen === 'play'` 추가), `useBackClose(askLeave)`를 `useBackClose(autoEnd)`보다 앞에 등록해 뒤로가기 1번에 자동 결과 닫기 · 2번에 일시정지 해제 보장. `done`/`fail`은 기존대로 `prepare` 배치 화면 위에 `autoEnd` 표시.
-  - 확인: `npm run typecheck`, `npm run build` 통과.
+  - 확인: `npm run typecheck`, `npm run build` 통과, `v138` 커밋·푸시 완료.
+- 사용자: 능력치 변경·유지 선택 페이지 최고값 옆 `★` 아이콘 제거("테두리 효과만 줘도 충분") + **총사령관 레벨업 개편** 확정 및 푸시 요청 (`v139`), 저항 공식(`min(100%, 저항 × 3%)`)은 그대로 두고 추후 사용자 재검토 메모만 기록.
+  - 구현:
+    - 최고값 `★` 제거 (`apps/web/src/Barracks.tsx`, `styles.css`): `UnitDetail(keep)` · `ChangeDiff`에서 `★` span 및 `.stat-max-star` 제거, 금빛 배경·테두리(`.is-max`)만 유지.
+    - 총사령관 레벨업 개편 (`packages/defense/src/roster.ts`, `abilities.ts`, `autoplace.ts`, `barracks.ts`, `account.ts`, `sim.ts`, `test/commander-level.test.ts`, `apps/web/src/draw.ts`, `UnitList.tsx`, `App.tsx`, `Barracks.tsx`, `api/localApi.ts`, `docs/design.md`):
+      - 공속 상한 통일: `baseStats`와 전투(`sim.ts`) 모두 계급 공속 최대 `10`(`RANK_MAX_ATTACK_SPEED`) 적용.
+      - 사기 충전(본인 포함): `Lv.1~4` 5×5 `+2`, `Lv.5+` 판 전체 `+Lv`(5렙 `+5`, 6렙 `+6`…, 사거리 보너스는 최대 `+2`칸 유지).
+      - 10레벨 단위 아군 전체 배수(`moraleMulBpOf` · `applyMorale`, 사거리 제외 · 배수 반올림 먼저 → `+Lv` 적용 · 본인 포함): `Lv.10~19` `×1.1`, `Lv.20~29` `×1.2`, `Lv.30~39` `×1.3`….
+      - `Lv.10` 2번째 특수능력 슬롯(`UnitInstance.ability2`, `COMMANDER_ABILITY2_LEVEL = 10`): 10레벨 최초 도달 시 1번 능력과 중복되지 않는 최상급 능력(`rollTopAbilityExcluding`) 1회 자동 해금. 특수능력 변경 티켓(`rerollAbility` `slot: 1 | 2`)으로 1번·2번 슬롯 개별 교체 가능(상호 중복 금지). 전투 발동·쿨타임(`ability2ReadyAt`)·패시브(`boostAll`/`hawkeye`/`squareRange`/`ghost`/`chill`/`scatter`/`goldSpoon`) 및 시각 효과·사거리 오버레이·프리로드 모두 양 슬롯 대응.
+    - 저항 공식 메모 (`docs/handoff.md`): 현재 `min(100%, 저항 × 3%)` 유지, 사용자 재검토 예정으로 기록.
+  - 확인: `npm run typecheck`, `npx vitest run` (13파일 99테스트 통과 — `commander-level.test.ts` 5테스트 포함), `npm run build` 통과, `v139` 커밋·푸시 완료.
+
 
 
 

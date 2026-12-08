@@ -1,9 +1,8 @@
-import { rollAbility, type Ability } from './abilities.ts'
+import { ABILITY_KINDS, rollAbility, type Ability, type AbilityKind } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
 import type { Rng } from './rng.ts'
 import { IMAGES, rollUnit, statScore, unitResist, type UnitInstance } from './roster.ts'
 import { topAbilityOf } from './reference.ts'
-import { ABILITY_KINDS } from './abilities.ts'
 
 /**
  * 막사 (2026-11-27): 캐릭 뽑기 · 능력치 변경 · 특수능력 변경 · 합성. 규칙은 docs/design.md 6장.
@@ -93,13 +92,24 @@ export function rerollStats(cfg: DefenseConfig, rng: Rng, u: UnitInstance, keep:
   return out
 }
 
-/** 특수능력 변경권: 특수능력만 다시 (종류·수치 새로). 특수능력 없는 캐릭엔 못 씀 → null.
- * 종류·수치가 전과 완전히 같으면 바뀔 때까지 다시 뽑음 (2026-11-30 사용자, 약 1.9%). 같은 종류에 수치만 다른 건 바뀐 것 */
-export function rerollAbility(rng: Rng, u: UnitInstance): UnitInstance | null {
-  if (!u.ability) return null
+/** 총사령관 두 번째 특수능력 해금 레벨 (최상급 1개, 1번 능력과 중복 금지 — 2026-12-08 사용자) */
+export const COMMANDER_ABILITY2_LEVEL = 10
+
+/** 제외할 종류(excludeKind)를 뺀 나머지 중 무작위 종류의 최상급 특수능력 1개 */
+export function rollTopAbilityExcluding(rng: Rng, excludeKind?: AbilityKind): Ability {
+  const pool = excludeKind ? ABILITY_KINDS.filter((k) => k !== excludeKind) : ABILITY_KINDS
+  return topAbilityOf(pool[rng.int(pool.length)]!)
+}
+
+/** 특수능력 변경권: 지정 슬롯(기본 1, 총사령관 10렙+는 1 또는 2)의 특수능력만 다시 뽑음 (종류·수치 새로).
+ * 종류·수치가 전과 완전히 같거나 상대 슬롯과 종류가 겹치면 바뀔 때까지 다시 뽑음. */
+export function rerollAbility(rng: Rng, u: UnitInstance, slot: 1 | 2 = 1): UnitInstance | null {
+  const cur = slot === 2 ? u.ability2 : u.ability
+  const other = slot === 2 ? u.ability : u.ability2
+  if (!cur) return null
   let a = rollAbility(rng)
-  for (let tries = 0; tries < 100 && sameAbility(a, u.ability); tries++) a = rollAbility(rng)
-  return { ...u, ability: a }
+  for (let tries = 0; tries < 200 && (sameAbility(a, cur) || (other && a.kind === other.kind)); tries++) a = rollAbility(rng)
+  return slot === 2 ? { ...u, ability2: a } : { ...u, ability: a }
 }
 
 /** 특수능력 두 개가 종류·수치까지 같은가 */
@@ -135,7 +145,7 @@ export function promoteInput(cfg: DefenseConfig, to: PromoteTo, u: UnitInstance)
 /** 승급으로 나오는 병사 (id 는 부르는 쪽이 정함) */
 export function promoteUnit(cfg: DefenseConfig, rng: Rng, to: PromoteTo, id: string): UnitInstance {
   const image = IMAGES[rng.int(IMAGES.length)]!
-  const ability = to === 'legend' ? topAbilityOf(ABILITY_KINDS[rng.int(ABILITY_KINDS.length)]!) : rollAbility(rng)
+  const ability = to === 'legend' ? rollTopAbilityExcluding(rng) : rollAbility(rng)
   const top = { atk: cfg.atk.max, range: cfg.range.max, attackSpeed: cfg.attackSpeed.max, agility: cfg.agility.max, resist: cfg.resist.max }
   return { id, image, ...top, ability, ...(to === 'commander' ? {} : { rank: to }) }
 }

@@ -417,8 +417,8 @@ export function abilityDesc(a: Ability): string {
  * 출전 인원 (2026-12-01 spec 24 깍두기): 배치된 병사 수 − (깍두기가 하나라도 있으면 1).
  * 화면·판정·자동 배치가 모두 이걸로 셈
  */
-export function deployCount(units: readonly { id: string; ability: Ability | null }[], ids: readonly string[]): number {
+export function deployCount(units: readonly { id: string; ability: Ability | null; ability2?: Ability | null }[], ids: readonly string[]): number {
   const set = new Set(ids)
-  const ghost = units.some((u) => set.has(u.id) && u.ability?.kind === 'ghost')
+  const ghost = units.some((u) => set.has(u.id) && (u.ability?.kind === 'ghost' || u.ability2?.kind === 'ghost'))
   return ids.length - (ghost ? 1 : 0)
 }

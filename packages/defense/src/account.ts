@@ -1,9 +1,11 @@
 import {
+  COMMANDER_ABILITY2_LEVEL,
   drawUnit,
   drawRainbowUnit,
   mergeReward,
   rerollAbility,
   rerollStats,
+  rollTopAbilityExcluding,
   START_TICKETS,
   STAT_TICKET_KEEP,
   TICKET_NAMES,
@@ -18,12 +20,12 @@ import {
   promoteUnit,
   type PromoteTo,
 } from './barracks.ts'
-import { deployCount, rollAbility } from './abilities.ts'
+import { deployCount, rollAbility, type Ability } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
 import { parseMap } from './map.ts'
 import { MAP_DEFS } from './maps.ts'
 import type { Rng } from './rng.ts'
-import { commanderDeployCount, commanderLevelOf, type UnitInstance } from './roster.ts'
+import { commanderDeployCount, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
 
@@ -89,7 +91,7 @@ export type BarracksAction =
   /** 모두 뽑기 (2026-11-29): 뽑기 티켓을 막사 자리가 허락하는 만큼 한 번에 */
   | { type: 'drawAll' }
   | { type: 'rerollStats'; unitId: string; grade: StatGrade; keep: StatKey[] }
-  | { type: 'rerollAbility'; unitId: string }
+  | { type: 'rerollAbility'; unitId: string; slot?: 1 | 2 }
   /** 특수능력 부여: 특수능력 없는 캐릭에 하나 붙임 (2026-11-28) */
   | { type: 'grantAbility'; unitId: string }
   /** 합성: 만들 권(target)을 고르고 그 필요 인원의 배수만큼 (2026-11-28) */
@@ -135,10 +137,10 @@ export type BarracksOutcome =
   /** bonus = 뽑기 덤으로 받은 능력치 변경 티켓(보통) 장 수 (2026-11-29, 뽑을 때마다 DRAW_BONUS_BP) */
   | { type: 'drawn'; unit: UnitInstance; bonus: number }
   | { type: 'drawnMany'; units: UnitInstance[]; bonus: number }
-  | { type: 'changed'; before: UnitInstance; after: UnitInstance; used: TicketKind; gainedAbility: boolean }
+  | { type: 'changed'; before: UnitInstance; after: UnitInstance; used: TicketKind; gainedAbility: boolean; slot?: 1 | 2 }
   | { type: 'merged'; count: number; target: ShopTicketKind; rewards: TicketKind[] }
   | { type: 'giftClaimed'; ticket: TicketKind }
-  | { type: 'commanderLeveled'; level: number; success: boolean }
+  | { type: 'commanderLeveled'; level: number; success: boolean; unlockedAbility2?: Ability }
   /** expandedTo = 이번 전설로 막사 확장 공사가 끝났으면 새 최대 인원 */
   | { type: 'promoted'; to: PromoteTo; unit: UnitInstance; count: number; expandedTo?: number }
   | { type: 'bought'; kind: ShopTicketKind; price: number; count: number }
@@ -184,14 +186,16 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const cost = commanderLevelCost(level)
       if ((acc.tickets.commanderLevel ?? 0) < cost) return fail(`총사령관 레벨업 티켓이 ${cost}장 필요해요.`)
       const nextLevel = level + 1
+      // Lv.10 최초 도달 시 1번 능력과 중복되지 않는 최상급 특수능력 1개 해금 (2026-12-08 사용자)
+      const unlockedAbility2 = nextLevel >= COMMANDER_ABILITY2_LEVEL && !u.ability2 ? rollTopAbilityExcluding(rng, u.ability?.kind) : undefined
       return {
         ok: true,
         account: {
           ...acc,
           tickets: { ...acc.tickets, commanderLevel: (acc.tickets.commanderLevel ?? 0) - cost },
-          units: acc.units.map((x) => (x.id === u.id ? { ...x, commanderLevel: nextLevel } : x)),
+          units: acc.units.map((x) => (x.id === u.id ? { ...x, commanderLevel: nextLevel, ...(unlockedAbility2 ? { ability2: unlockedAbility2 } : {}) } : x)),
         },
-        value: { type: 'commanderLeveled', level: nextLevel, success: true },
+        value: { type: 'commanderLeveled', level: nextLevel, success: true, ...(unlockedAbility2 ? { unlockedAbility2 } : {}) },
       }
     }
     case 'drawRainbow': {
@@ -244,12 +248,13 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const u = unit(action.unitId)
       if (!u) return fail('없는 병사예요.')
       if (acc.tickets.ability < 1) return fail('특수능력 변경 티켓이 없어요.')
-      const after = rerollAbility(rng, u)
-      if (!after) return fail('특수능력이 없는 병사엔 못 써요.')
+      const slot = action.slot ?? 1
+      const after = rerollAbility(rng, u, slot)
+      if (!after) return fail(slot === 2 ? '두 번째 특수능력이 아직 없어요.' : '특수능력이 없는 병사엔 못 써요.')
       return {
         ok: true,
         account: { ...acc, units: acc.units.map((x) => (x.id === u.id ? after : x)), tickets: spend('ability') },
-        value: { type: 'changed', before: u, after, used: 'ability', gainedAbility: false },
+        value: { type: 'changed', before: u, after, used: 'ability', gainedAbility: false, slot },
       }
     }
     case 'grantAbility': {
@@ -475,11 +480,12 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
   const sim = createWave(cfg, map, stage, acc.units, rep.placements, cfg.startLives, rep.seed)
   const r = runWave(sim)
   const n = rep.stageNo
-  // 출전한 금수저 중 가장 높은 배율 (2026-11-30 spec 22)
+  // 출전한 금수저 중 가장 높은 배율 (2026-11-30 spec 22, 총사령관 2번 슬롯 포함)
   let spoonBp = 10_000
   for (const id of ids) {
-    const a = acc.units.find((u) => u.id === id)?.ability
-    if (a?.kind === 'goldSpoon' && a.mulBp > spoonBp) spoonBp = a.mulBp
+    const u = acc.units.find((x) => x.id === id)
+    if (!u) continue
+    for (const a of unitAbilities(u)) if (a.kind === 'goldSpoon' && a.mulBp > spoonBp) spoonBp = a.mulBp
   }
   const rolled = rollStageReward(acc, n, r.cleared, r.stars, rng, spoonBp)
   // 40탄·100탄 돌파 선물: 처음 해당 탄 이상을 깨면 무지개 티켓 1장 확정 (난수 안 씀)

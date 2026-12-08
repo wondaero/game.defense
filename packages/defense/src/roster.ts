@@ -22,11 +22,21 @@ export interface UnitInstance {
   resist?: number
   /** 특수능력 0~1개 */
   ability: Ability | null
+  /** 두 번째 특수능력 (총사령관 Lv.10 달성 시 최상급 1개 해금, 1번 능력과 중복 불가 — 2026-12-08 사용자) */
+  ability2?: Ability | null
   /** 계급 (2026-12-01 사용자): 사령관 3명 합성 = 총사령관(supreme), 총사령관 5명 합성 = 전설(legend). 사령관은 점수 100 (따로 표시 안 함) */
   rank?: UnitRank
   commanderLevel?: number
   /** 예전 전설 이름 (2026-12-01~12-04): 이름 짓기는 없앰 — 지은 이름은 저장만 남겨 두고 화면엔 안 씀 (되살릴 수 있게 저장값은 둠) */
   name?: string
+}
+
+/** 이 병사가 가진 특수능력 목록 (1번 + 총사령관 10렙 2번) */
+export function unitAbilities(u: Pick<UnitInstance, 'ability' | 'ability2'>): Ability[] {
+  const out: Ability[] = []
+  if (u.ability) out.push(u.ability)
+  if (u.ability2) out.push(u.ability2)
+  return out
 }
 
 export const commanderLevelOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) =>
@@ -84,49 +94,53 @@ export function rollRoster(cfg: DefenseConfig, rngState: RngState): { units: Uni
 export const LEGACY_RESIST = 10
 export const unitResist = (u: { resist?: number }) => u.resist ?? LEGACY_RESIST
 
-export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist' | 'ability' | 'rank' | 'commanderLevel'>, sealed = false) {
+export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist' | 'ability' | 'ability2' | 'rank' | 'commanderLevel'>, sealed = false) {
   let { atk, range, attackSpeed, agility } = u
   let resist = unitResist(u)
-  // 계급 (총사령관 ×1.5 · 사거리 +1, 전설 ×2 · 사거리 +2) — 봉인과 상관없이 늘 (특수능력이 아님)
+  // 계급 (사령관 ×1.5 · 사거리 +1, 총사령관 ×2 · 사거리 +2) — 봉인과 상관없이 늘 (특수능력이 아님)
   const rk = u.rank ? RANK_STATS[u.rank] : null
   if (rk) {
     const m = (v: number) => Math.floor((v * rk.mulBp + 5000) / 10_000)
     atk = m(atk)
     range += rk.rangePlus
-    attackSpeed = m(attackSpeed)
+    attackSpeed = Math.min(RANK_MAX_ATTACK_SPEED, m(attackSpeed))
     agility = m(agility)
     resist = m(resist)
     const level = commanderLevelOf(u)
     if (level > 1) {
       const multiplier = 1.1 ** (level - 1)
-      // 기존 정수 전투 공식에서 안전하게 곱할 수 있는 범위.
+      // 기존 정수 전투 공식에서 안전하게 곱할 수 있는 범위. 총사령관 공속도 최대 10 유지 (2026-12-08 사용자)
       const scale = (stat: number) => Math.min(1_000_000_000, Math.round(stat * multiplier))
       atk = scale(atk)
       range = scale(range)
-      attackSpeed = scale(attackSpeed)
+      attackSpeed = Math.min(RANK_MAX_ATTACK_SPEED, scale(attackSpeed))
       agility = scale(agility)
       resist = scale(resist)
     }
   }
-  const a = sealed ? null : u.ability
-  if (a && a.kind === 'boostAll') {
-    // 반올림 (정수 계산: .5 는 올림)
-    const rnd = (v: number) => Math.floor((v * a.mulBp + 5000) / 10_000)
-    atk = rnd(atk)
-    range = rnd(range)
-    attackSpeed = rnd(attackSpeed)
-    agility = rnd(agility)
-    resist = rnd(resist)
+  if (!sealed) {
+    for (const a of unitAbilities(u)) {
+      if (a.kind === 'boostAll') {
+        // 반올림 (정수 계산: .5 는 올림)
+        const rnd = (v: number) => Math.floor((v * a.mulBp + 5000) / 10_000)
+        atk = rnd(atk)
+        range = rnd(range)
+        attackSpeed = rnd(attackSpeed)
+        agility = rnd(agility)
+        resist = rnd(resist)
+      }
+      // 호크아이: 원래 사거리 + 1/2/3 (2026-11-27)
+      if (a.kind === 'hawkeye') range += a.plus
+    }
+    if (rk) attackSpeed = Math.min(RANK_MAX_ATTACK_SPEED, attackSpeed)
   }
-  // 호크아이: 원래 사거리 + 1/2/3 (2026-11-27)
-  if (a && a.kind === 'hawkeye') range += a.plus
   void cfg
   return { atk, range, attackSpeed, agility, resist }
 }
 
-/** 병사가 from 에서 to 칸을 칠 수 있나 (사거리 오류면 네모 (2r+1)×(2r+1) — 레벨업·사기 충전으로 오른 사거리도 네모, 봉인 중이면 원래 모양) */
-export function unitReaches(cfg: DefenseConfig, ability: UnitInstance['ability'] | undefined, from: Cell, to: Cell, range: number, sealed = false): boolean {
-  if (!sealed && ability?.kind === 'squareRange' && inRange(from, to, range, 'square')) return true
+/** 병사가 from 에서 to 칸을 칠 수 있나 (네모 사거리면 (2r+1)×(2r+1) — 레벨업·사기 충전으로 오른 사거리도 네모, 봉인 중이면 원래 모양) */
+export function unitReaches(cfg: DefenseConfig, ability: UnitInstance['ability'] | undefined, from: Cell, to: Cell, range: number, sealed = false, ability2?: UnitInstance['ability2']): boolean {
+  if (!sealed && (ability?.kind === 'squareRange' || ability2?.kind === 'squareRange') && inRange(from, to, range, 'square')) return true
   return inRange(from, to, range, cfg.rangeShape)
 }
 
