@@ -19,6 +19,9 @@ import {
   statTier,
   STAT_TIERS,
   TICKET_NAMES,
+  commanderBaseLevelCost,
+  commanderFailsOf,
+  commanderLevelChanceBp,
   commanderLevelCost,
   commanderLevelOf,
   applyMorale,
@@ -145,7 +148,11 @@ export function Barracks(props: {
         ? `Lv.${o.level} 달성!\n두 번째 특수능력(최상급) 해금: ${ABILITY_NAMES[o.unlockedAbility2.kind]}`
         : o.success
           ? `Lv.${o.level} 달성!`
-          : `레벨업에 실패했어요. Lv.${o.level} 유지`
+          : o.nextCost === 0
+            ? `레벨업에 실패했어요. Lv.${o.level} 유지\n다음 도전은 무료(100% 확정)예요!`
+            : typeof o.nextCost === 'number'
+              ? `레벨업에 실패했어요. Lv.${o.level} 유지\n다음 도전 비용이 ${o.nextCost}장으로 할인됐어요!`
+              : `레벨업에 실패했어요. Lv.${o.level} 유지`
       void showAlert(msg, '총사령관 레벨업')
     }
   }
@@ -741,13 +748,24 @@ function BarracksPopup(props: {
           <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} />
           {u.rank === 'legend' && (() => {
             const lv = commanderLevelOf(u)
-            const cost = commanderLevelCost(lv)
+            const fails = commanderFailsOf(u)
+            const cost = commanderLevelCost(lv, fails)
+            const baseCost = commanderBaseLevelCost(lv)
+            const chanceBp = commanderLevelChanceBp(lv, fails)
             const have = props.tickets.commanderLevel ?? 0
+            const sub =
+              cost === 0
+                ? '무료 확정 · 티켓 0장'
+                : chanceBp >= 10_000
+                  ? `확정 · 티켓 ${have} / ${cost}장`
+                  : cost < baseCost
+                    ? `성공 ${chanceBp / 100}% · 할인 ${cost}장(원래 ${baseCost}) · 보유 ${have}장`
+                    : `성공 ${chanceBp / 100}% · 티켓 ${have} / ${cost}장`
             return (
               <div className="ud-actions commander-level-action">
                 <button className="act stat grade-statLegend" disabled={have < cost} onClick={() => void props.onLevelCommander(u)}>
                   <span className="a-main"><Icon name="crown" /> 레벨업 Lv.{lv} → Lv.{lv + 1}</span>
-                  <span className="a-sub">{`확정 · 티켓 ${have} / ${cost}장`}</span>
+                  <span className="a-sub">{sub}</span>
                 </button>
               </div>
             )

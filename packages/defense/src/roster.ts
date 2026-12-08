@@ -27,6 +27,8 @@ export interface UnitInstance {
   /** 계급 (2026-12-01 사용자): 사령관 3명 합성 = 총사령관(supreme), 총사령관 5명 합성 = 전설(legend). 사령관은 점수 100 (따로 표시 안 함) */
   rank?: UnitRank
   commanderLevel?: number
+  /** 총사령관 현재 레벨에서 연속 실패 횟수 (반값 할인 누적, 성공 시 초기화 — 2026-12-08 사용자) */
+  commanderFails?: number
   /** 예전 전설 이름 (2026-12-01~12-04): 이름 짓기는 없앰 — 지은 이름은 저장만 남겨 두고 화면엔 안 씀 (되살릴 수 있게 저장값은 둠) */
   name?: string
 }
@@ -41,6 +43,9 @@ export function unitAbilities(u: Pick<UnitInstance, 'ability' | 'ability2'>): Ab
 
 export const commanderLevelOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) =>
   u.rank === 'legend' && Number.isSafeInteger(u.commanderLevel) && u.commanderLevel! > 1 ? u.commanderLevel! : 1
+
+export const commanderFailsOf = (u: Pick<UnitInstance, 'rank' | 'commanderFails'>) =>
+  u.rank === 'legend' && Number.isSafeInteger(u.commanderFails) && u.commanderFails! > 0 ? u.commanderFails! : 0
 
 export const commanderDeployCount = (roster: readonly UnitInstance[], ids: readonly string[]) =>
   roster.filter((u) => u.rank === 'legend' && ids.includes(u.id)).length

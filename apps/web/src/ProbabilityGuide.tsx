@@ -2,7 +2,12 @@ import { useMemo } from 'react'
 import {
   ABILITY_KINDS,
   BOSS_FIRST_CLEAR_GOLD,
+  COMMANDER_GUARANTEED_MAX_LEVEL,
+  COMMANDER_MIN_SUCCESS_BP,
   COMMANDER_UNLOCK_TICKETS,
+  commanderBaseLevelCost,
+  commanderLevelChanceBp,
+  commanderTicketBp,
   DRAW_BONUS_BP,
   FIRST_CLEAR_TICKET_TABLE,
   GIFT100_STAGE,
@@ -150,6 +155,75 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
       </section>
 
       <section>
+        <h3>총사령관 레벨업</h3>
+        <ul className="guide-list">
+          <li>
+            Lv.2~{COMMANDER_GUARANTEED_MAX_LEVEL}: <b>100% 확정</b> (목표 레벨만큼 티켓 소모 · 2렙 2장, 3렙 3장…)
+          </li>
+          <li>
+            Lv.{COMMANDER_GUARANTEED_MAX_LEVEL + 1}부터: 성공 확률 <b>(100 − 목표 레벨)%</b> (최소 {pct(COMMANDER_MIN_SUCCESS_BP)} · 실패해도 <b>레벨 하락 없음</b>)
+          </li>
+          <li>
+            <b>실패 할인</b>: 같은 레벨에서 실패할 때마다 다음 도전 비용이 반값(반올림)으로 줄고, 1장에서 실패하면 다음은 <b>무료(0장 · 100% 확정)</b>예요. 성공하면 할인이 초기화돼요.
+            <ul>
+              <li>예) Lv.11 도전: 11 → 6 → 3 → 2 → 1 → 무료(확정)</li>
+            </ul>
+          </li>
+        </ul>
+        <h4 className="prob-sub">레벨별 성공 확률 · 기본 비용</h4>
+        <table className="prob-table">
+          <tbody>
+            {[
+              { label: `Lv.2~${COMMANDER_GUARANTEED_MAX_LEVEL}`, bp: commanderLevelChanceBp(1), cost: `2~${COMMANDER_GUARANTEED_MAX_LEVEL}장` },
+              ...[11, 20, 30, 50, 99].map((target) => ({
+                label: target === 99 ? 'Lv.99~' : `Lv.${target}`,
+                bp: commanderLevelChanceBp(target - 1),
+                cost: target === 99 ? `${commanderBaseLevelCost(target - 1)}장~` : `${commanderBaseLevelCost(target - 1)}장`,
+              })),
+            ].map((row) => (
+              <tr key={row.label}>
+                <td>{row.label}</td>
+                <td className="dim">기본 {row.cost}</td>
+                <td className="num">{pct(row.bp)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <h4 className="prob-sub">레벨업 티켓 얻는 확률 (일반 티켓과 별도 · 동시 획득)</h4>
+        <ul className="guide-list">
+          <li>{LAST_NORMAL_STAGE}탄 첫 돌파 선물 {COMMANDER_UNLOCK_TICKETS}장</li>
+          <li>무한({LAST_NORMAL_STAGE + 1}탄~) 뉴클리어: ★★★ 탄÷10% · ★★ 절반 · ★ 그 절반 (반올림)</li>
+          <li>무한 보스 탄(170·180…) 뉴클리어는 ×2 · 상한 없음 (100%마다 1장 확정 + 나머지 % 추가 획득)</li>
+          <li>리클리어(이미 깬 탄, 별 갱신 포함): 기본 확률의 1/{REPLAY_TICKET_DIV} (보스 ×2 미적용)</li>
+        </ul>
+        <table className="prob-table prob-table-compact">
+          <thead>
+            <tr>
+              <th>탄</th>
+              <th className="num">뉴클(★★★/★★/★)</th>
+              <th className="num">리클(★★★)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[161, 170, 300, 500, 510].map((stage) => {
+              const boss = stage % 10 === 0
+              const f3 = commanderTicketBp(stage, 3, true) / 100
+              const f2 = commanderTicketBp(stage, 2, true) / 100
+              const f1 = commanderTicketBp(stage, 1, true) / 100
+              const r3 = commanderTicketBp(stage, 3, false)
+              return (
+                <tr key={stage}>
+                  <td>{boss ? `${stage}보스` : `${stage}탄`}</td>
+                  <td className="num">{`${f3} / ${f2} / ${f1}%`}</td>
+                  <td className="num">{pct(r3)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
         <h3>스테이지 보상</h3>
         <ul className="guide-list">
           <li>
@@ -175,14 +249,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
             </ul>
           </li>
           <li>
-            총사령관 레벨업 티켓 (일반 티켓과 별도 판정 · 동시 획득 가능)
-            <ul>
-              <li>{LAST_NORMAL_STAGE}탄 돌파 선물 {COMMANDER_UNLOCK_TICKETS}장</li>
-              <li>무한({LAST_NORMAL_STAGE + 1}탄~) 뉴클리어: ★★★ 탄÷10% · ★★ 절반 · ★ 그 절반 (반올림, 예: 161탄 16/8/4%)</li>
-              <li>무한 보스 탄(170·180…) 뉴클리어는 ×2 · 상한 없음 (100% 초과 시 100%마다 1장 확정 + 나머지 %로 추가 획득)</li>
-              <li>리클리어(이미 깬 탄, 별 갱신 포함)는 기본 확률의 1/{REPLAY_TICKET_DIV} (보스 ×2 미적용)</li>
-              <li>Lv.n → Lv.(n+1)에 티켓 (n+1)장 소모 (100% 확정 · 2렙 2장, 3렙 3장…)</li>
-            </ul>
+            무한({LAST_NORMAL_STAGE + 1}탄~)에서는 위 일반 티켓과 별도로 <b>총사령관 레벨업 티켓</b>도 따로 판정해요 (위 표 참고)
           </li>
           <li>
             10탄 묶음(1~10, 11~20 …)을 모두 ★★★ 로 깨면 티켓 1장 더 (묶음마다 한 번)

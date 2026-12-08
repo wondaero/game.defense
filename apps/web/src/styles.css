@@ -1397,9 +1397,15 @@ html, body { touch-action: manipulation; }
 .prob-guide .prob-sub { margin: 12px 0 6px; font-size: 14px; }
 .prob-guide .prob-note { margin: 6px 0 0; font-size: 12.5px; }
 .prob-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.prob-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
-.prob-table td.num { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prob-table th, .prob-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+.prob-table th { font-size: 12px; color: var(--muted, #7a6b57); font-weight: 700; }
+.prob-table th.num, .prob-table td.num { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .prob-table td .tl-dot { display: inline-block; vertical-align: -2px; }
+.prob-table-compact { margin-top: 6px; font-size: 13px; }
+@media (max-width: 340px) {
+  .prob-table-compact { font-size: 12px; }
+  .prob-table-compact th, .prob-table-compact td { padding: 5px 2px; }
+}
 .sound-settings.compact + .sound-settings.compact { margin-top: 0; } /* 일시정지 창: 소리 상자 아래 명장면 상자 (2026-11-29) */
 .sound-settings.compact + .sound-settings.compact .sound-row { padding-bottom: 2px; } /* 명장면 상자: 위(2px)와 같게 아래 여백 줄임 */
 .prob-guide > section + section { margin-top: 12px; } /* 확률 안내 상자 사이 여백 */

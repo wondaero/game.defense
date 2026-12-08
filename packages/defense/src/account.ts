@@ -25,7 +25,7 @@ import type { DefenseConfig } from './config.ts'
 import { parseMap } from './map.ts'
 import { MAP_DEFS } from './maps.ts'
 import type { Rng } from './rng.ts'
-import { commanderDeployCount, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
+import { commanderDeployCount, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
 
@@ -63,8 +63,35 @@ export const gift40Pending = (acc: Pick<Account, 'best' | 'gift40'>) => acc.best
 /** 100탄 돌파 선물 (무지개 티켓 1장, 2026-12-07 사용자) */
 export const GIFT100_STAGE = 100
 export const gift100Pending = (acc: Pick<Account, 'best' | 'gift100'>) => acc.best >= GIFT100_STAGE && !acc.gift100
-/** 총사령관 Lv.n → Lv.(n+1)에 필요한 레벨업 티켓 수 (2026-12-07 사용자: 1→2렙 2장, 2→3렙 3장…, 100% 확정) */
-export const commanderLevelCost = (level: number) => Math.max(2, level + 1)
+/** 총사령관 확정 레벨업 최대 목표 레벨 (1→2 … 9→10렙은 100% 확정, 11렙부터 확률 적용 — 2026-12-08 사용자) */
+export const COMMANDER_GUARANTEED_MAX_LEVEL = 10
+/** 총사령관 11렙+ 레벨업 최소 성공 확률 (bp, 100 = 1% — 99렙 이상 1%) */
+export const COMMANDER_MIN_SUCCESS_BP = 100
+/** 총사령관 Lv.n → Lv.(n+1) 기본 티켓 비용 (2렙 2장 · 3렙 3장…) */
+export const commanderBaseLevelCost = (level: number) => Math.max(2, level + 1)
+/**
+ * 총사령관 Lv.n → Lv.(n+1) 현재 시도 티켓 비용 (실패 할인 적용).
+ * 실패할 때마다 반값 반올림(⌊(현재+1)/2⌋), 1장에서 실패하면 0(무료).
+ * 예) 11 → 6 → 3 → 2 → 1 → 0(무료)
+ */
+export function commanderLevelCost(level: number, fails = 0): number {
+  let c = commanderBaseLevelCost(level)
+  const n = Math.max(0, Math.floor(fails))
+  for (let i = 0; i < n && c > 0; i++) c = c <= 1 ? 0 : Math.floor((c + 1) / 2)
+  return c
+}
+/**
+ * 총사령관 Lv.n → Lv.(n+1) 성공 확률 (bp, 10000 = 100%).
+ * - 목표 2~10렙: 100% 확정
+ * - 무료(0장) 도달 시: 100% 확정 천장
+ * - 목표 11~99렙: (100 - 목표레벨)% (11렙 89% · 12렙 88% … 50렙 50% … 99렙 1%), 100렙+ 1% 하한
+ */
+export function commanderLevelChanceBp(level: number, fails = 0): number {
+  const target = level + 1
+  if (target <= COMMANDER_GUARANTEED_MAX_LEVEL) return 10_000
+  if (commanderLevelCost(level, fails) === 0) return 10_000
+  return Math.max(COMMANDER_MIN_SUCCESS_BP, (100 - target) * 100)
+}
 /** 마지막 일반탄(160탄) 첫 돌파 시 지급하는 총사령관 레벨업 티켓 수 */
 export const COMMANDER_UNLOCK_TICKETS = 2
 /**
@@ -155,7 +182,7 @@ export type BarracksOutcome =
   | { type: 'changed'; before: UnitInstance; after: UnitInstance; used: TicketKind; gainedAbility: boolean; slot?: 1 | 2 }
   | { type: 'merged'; count: number; target: ShopTicketKind; rewards: TicketKind[] }
   | { type: 'giftClaimed'; ticket: TicketKind }
-  | { type: 'commanderLeveled'; level: number; success: boolean; unlockedAbility2?: Ability }
+  | { type: 'commanderLeveled'; level: number; success: boolean; unlockedAbility2?: Ability; nextCost?: number }
   /** expandedTo = 이번 전설로 막사 확장 공사가 끝났으면 새 최대 인원 */
   | { type: 'promoted'; to: PromoteTo; unit: UnitInstance; count: number; expandedTo?: number }
   | { type: 'bought'; kind: ShopTicketKind; price: number; count: number }
@@ -198,8 +225,25 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const u = unit(action.unitId)
       if (u?.rank !== 'legend') return fail('총사령관만 레벨업할 수 있어요.')
       const level = commanderLevelOf(u)
-      const cost = commanderLevelCost(level)
+      const fails = commanderFailsOf(u)
+      const cost = commanderLevelCost(level, fails)
+      const chanceBp = commanderLevelChanceBp(level, fails)
       if ((acc.tickets.commanderLevel ?? 0) < cost) return fail(`총사령관 레벨업 티켓이 ${cost}장 필요해요.`)
+      const tickets = cost > 0 ? { ...acc.tickets, commanderLevel: (acc.tickets.commanderLevel ?? 0) - cost } : acc.tickets
+      const success = chanceBp >= 10_000 || rng.int(10_000) < chanceBp
+      if (!success) {
+        const nextFails = fails + 1
+        const nextCost = commanderLevelCost(level, nextFails)
+        return {
+          ok: true,
+          account: {
+            ...acc,
+            tickets,
+            units: acc.units.map((x) => (x.id === u.id ? { ...x, commanderFails: nextFails } : x)),
+          },
+          value: { type: 'commanderLeveled', level, success: false, nextCost },
+        }
+      }
       const nextLevel = level + 1
       // Lv.10 최초 도달 시 1번 능력과 중복되지 않는 최상급 특수능력 1개 해금 (2026-12-08 사용자)
       const unlockedAbility2 = nextLevel >= COMMANDER_ABILITY2_LEVEL && !u.ability2 ? rollTopAbilityExcluding(rng, u.ability?.kind) : undefined
@@ -207,8 +251,13 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         ok: true,
         account: {
           ...acc,
-          tickets: { ...acc.tickets, commanderLevel: (acc.tickets.commanderLevel ?? 0) - cost },
-          units: acc.units.map((x) => (x.id === u.id ? { ...x, commanderLevel: nextLevel, ...(unlockedAbility2 ? { ability2: unlockedAbility2 } : {}) } : x)),
+          tickets,
+          units: acc.units.map((x) => {
+            if (x.id !== u.id) return x
+            const next: UnitInstance = { ...x, commanderLevel: nextLevel, ...(unlockedAbility2 ? { ability2: unlockedAbility2 } : {}) }
+            delete next.commanderFails
+            return next
+          }),
         },
         value: { type: 'commanderLeveled', level: nextLevel, success: true, ...(unlockedAbility2 ? { unlockedAbility2 } : {}) },
       }

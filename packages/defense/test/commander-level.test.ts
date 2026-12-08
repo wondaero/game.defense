@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyBarracks, autoPlace, baseStats, commanderDeployCount, commanderTicketBp, createRngState,
-  createWave, DEFAULT_CONFIG, judgeStage, MAP_DEFS, moraleBonusAt, moraleMulBpOf, moraleOf, newAccount,
-  parseMap, Rng, rollRoster, smartPlace, stageDef, stageSkillPower, unitStatsNow, validatePlacements,
-  type UnitInstance,
+  applyBarracks, autoPlace, baseStats, commanderDeployCount, commanderFailsOf, commanderLevelChanceBp,
+  commanderLevelCost, commanderTicketBp, createRngState, createWave, DEFAULT_CONFIG, judgeStage, MAP_DEFS,
+  moraleBonusAt, moraleMulBpOf, moraleOf, newAccount, parseMap, Rng, rollRoster, smartPlace, stageDef,
+  stageSkillPower, unitStatsNow, validatePlacements, type UnitInstance,
 } from '../src/index.ts'
 
 const cfg = DEFAULT_CONFIG
@@ -126,9 +126,10 @@ describe('총사령관 레벨업', () => {
     expect(u10.ability2).toEqual(lv10.value.unlockedAbility2)
     expect(u10.ability2!.kind).not.toBe(u10.ability!.kind)
 
-    // Lv.10 → Lv.11: 이미 ability2가 있으므로 다시 덮어쓰지 않음
-    const lv11 = applyBarracks(cfg, lv10.account, { type: 'levelCommander', unitId: leg.id }, new Rng(createRngState('lv11')))
+    // Lv.10 → Lv.11: 이미 ability2가 있으므로 다시 덮어쓰지 않음 (성공 판정 고정)
+    const lv11 = applyBarracks(cfg, lv10.account, { type: 'levelCommander', unitId: leg.id }, rolls(0))
     if (!lv11.ok) throw new Error(lv11.error)
+    expect(lv11.value.type === 'commanderLeveled' && lv11.value.success).toBe(true)
     expect(lv11.account.units[0]!.ability2).toEqual(u10.ability2)
 
     // 2번 슬롯만 변경: 1번은 그대로, 2번은 1번과 종류 중복 금지
@@ -145,6 +146,45 @@ describe('총사령관 레벨업', () => {
     const uAfter1 = reroll1.account.units[0]!
     expect(uAfter1.ability2).toEqual(uAfter2.ability2)
     expect(uAfter1.ability!.kind).not.toBe(uAfter1.ability2!.kind)
+  })
+
+  it('10렙까지 100% 확정, 11렙부터 (100-목표)% (99렙+ 1%), 실패 시 레벨 유지 + 반값 반올림 할인(11→6→3→2→1→무료 확정)', () => {
+    expect(commanderLevelChanceBp(1)).toBe(10_000)
+    expect(commanderLevelChanceBp(9)).toBe(10_000)
+    expect(commanderLevelChanceBp(10)).toBe(8900)
+    expect(commanderLevelChanceBp(11)).toBe(8800)
+    expect(commanderLevelChanceBp(49)).toBe(5000)
+    expect(commanderLevelChanceBp(50)).toBe(4900)
+    expect(commanderLevelChanceBp(98)).toBe(100)
+    expect(commanderLevelChanceBp(99)).toBe(100)
+    expect(commanderLevelChanceBp(120)).toBe(100)
+
+    expect([0, 1, 2, 3, 4, 5, 6].map((f) => commanderLevelCost(10, f))).toEqual([11, 6, 3, 2, 1, 0, 0])
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((f) => commanderLevelCost(44, f))).toEqual([45, 23, 12, 6, 3, 2, 1, 0])
+    expect(commanderLevelChanceBp(10, 5)).toBe(10_000)
+    expect(commanderLevelChanceBp(98, 8)).toBe(10_000)
+
+    // Lv.10 → Lv.11 연속 실패 5회(11+6+3+2+1 = 23장 소모, 레벨 10 유지) → 6회째 0장 무료 확정 성공 & 할인 초기화
+    const leg10: UnitInstance = { ...commander, commanderLevel: 10, ability2: { kind: 'crit', chanceBp: 2000 } }
+    let acc = newAccount([leg10])
+    acc.tickets.commanderLevel = 23
+    const expectedNext = [6, 3, 2, 1, 0]
+    for (let i = 0; i < expectedNext.length; i++) {
+      const r = applyBarracks(cfg, acc, { type: 'levelCommander', unitId: leg10.id }, rolls(8900))
+      if (!r.ok) throw new Error(r.error)
+      expect(r.value).toEqual({ type: 'commanderLeveled', level: 10, success: false, nextCost: expectedNext[i] })
+      expect(r.account.units[0]!.commanderLevel).toBe(10)
+      expect(commanderFailsOf(r.account.units[0]!)).toBe(i + 1)
+      acc = r.account
+    }
+    expect(acc.tickets.commanderLevel).toBe(0)
+    // 무료(0장) 상태에서는 티켓 0장 + 최악 난수(9999)여도 100% 확정 성공
+    const freeWin = applyBarracks(cfg, acc, { type: 'levelCommander', unitId: leg10.id }, rolls(9999))
+    if (!freeWin.ok) throw new Error(freeWin.error)
+    expect(freeWin.value).toEqual({ type: 'commanderLeveled', level: 11, success: true })
+    expect(freeWin.account.units[0]!.commanderLevel).toBe(11)
+    expect(commanderFailsOf(freeWin.account.units[0]!)).toBe(0)
+    expect(freeWin.account.units[0]!.commanderFails).toBeUndefined()
   })
 
   it('수동 검증과 자동 배치에서 총사령관은 한 명만 출전한다', () => {

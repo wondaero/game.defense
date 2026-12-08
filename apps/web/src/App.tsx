@@ -2510,6 +2510,16 @@ const RARE_STAT_GUIDE: { kind: TicketKind; icon: IconName; detail: string[] }[] 
   { kind: 'statRare', icon: 'rerollRare', detail: ['능력치 5개 중 3개를 골라 그대로 두고, 나머지 2개를 다시 뽑아요.', '다시 뽑는 2개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '탄 보상으로만 나와요 (상점·합성엔 없음).', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
   { kind: 'statLegend', icon: 'rerollLegend', detail: ['능력치 5개 중 4개를 골라 그대로 두고, 나머지 1개만 다시 뽑아요.', '다시 뽑는 1개는 꼭 전과 다른 값이 나와요.', '모범병사까지 한 칸 남은 무지개 병사를 마무리할 때 써요.', '탄 보상으로만 나와요 (상점·합성엔 없음).', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
 ]
+const COMMANDER_LEVEL_GUIDE: { kind: TicketKind; icon: IconName; detail: string[] } = {
+  kind: 'commanderLevel',
+  icon: 'crown',
+  detail: [
+    '총사령관의 레벨을 올려 사기 충전 배율과 범위를 키워요 (5렙 판 전체 개방 · 10렙 2번째 최상급 특수능력 해금).',
+    'Lv.2~10은 100% 확정(목표 레벨만큼 소모), Lv.11부터는 (100 − 목표 레벨)% 확률(최소 1%)로 성공하며 실패해도 레벨은 유지돼요.',
+    '실패할 때마다 다음 도전 비용이 반값(반올림)으로 줄고, 1장에서 실패하면 다음은 무료(100% 확정)예요.',
+    '160탄 돌파 선물 2장과 무한(161탄~) 클리어 보상으로 얻어요 (자세한 확률은 설정 › 확률 안내).',
+  ],
+}
 
 /**
  * 개발자: 지금 상태 저장 · 불러오기 (2026-11-28) — 시험(티켓 잔뜩 등) 전에 진짜 진행을 저장해 두고 나중에 되돌림.
@@ -2986,7 +2996,7 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
           막사에서 병사를 누르고 버튼을 누르면 바로 적용돼요 (B급·A급·S급·SS급은 남길 능력치를 고른 뒤). 되돌릴 수 없어요
         </p>
         <ul className="guide-list">
-          {[...(['statNormal', 'statHigh', 'statTop'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!), ...RARE_STAT_GUIDE, ...(['ability', 'abilityGrant'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!)].map((it) => (
+          {[...(['statNormal', 'statHigh', 'statTop'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!), ...RARE_STAT_GUIDE, ...(['ability', 'abilityGrant'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!), COMMANDER_LEVEL_GUIDE].map((it) => (
             <li key={it.kind}>
               <b>
                 <Icon name={it.icon} /> {TICKET_NAMES[it.kind]}
