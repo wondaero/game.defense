@@ -280,20 +280,52 @@ const waterBalloon = (tier, T) => {
 const toolRect = (x, y, width, height, radius, fill) =>
   `<rect ${attrs({ x, y, width, height, rx: radius, fill, stroke: OUT, 'stroke-width': SW })}/>`
 
-// 검문 고깔. 원점은 병사가 잡는 검은 받침의 중앙이다.
-const checkpointCone = (T) =>
+// 공사중 라바콘 (구 검문 고깔 이식). 원점은 병사가 잡는 검은 받침의 중앙이다.
+const constructionCone = (T) =>
   path('M-12,-3 H12 L15,3 Q15,5 12,5 H-12 Q-15,5 -15,3 Z', T('#302b34')) +
   path('M-10,-2 L-3,-29 Q-2,-32 0,-32 Q2,-32 3,-29 L10,-2 Q0,2 -10,-2 Z', T('#f04b29')) +
   path('M-4.7,-22 Q0,-20.5 4.7,-22 L5.9,-17.5 Q0,-15.7 -5.9,-17.5 Z', T('#fff7eb'), { 'stroke-width': 0 }) +
   path('M-7.1,-13 Q0,-11 7.1,-13 L8.4,-8 Q0,-5.5 -8.4,-8 Z', T('#fff7eb'), { 'stroke-width': 0 })
 
-const checkpointBarrier = () =>
+// 공사중 가로대와 라바콘 (노랑·검정 사선 가로대로 검문 차단기와 색 분리)
+const constructionBarrier = () =>
   ell(0, 3, 37, 4.5, '#513c14', { 'stroke-width': 0, opacity: 0.18 }) +
-  path('M-25,-24 H25 V-14 H-25 Z', '#ed4929') +
-  path('M-23,-24 H-15 L-21,-14 H-25 V-20 Z M-7,-24 H1 L-5,-14 H-13 Z M9,-24 H17 L11,-14 H3 Z M25,-24 V-14 H19 Z', '#fff7eb', { 'stroke-width': 0 }) +
+  path('M-25,-24 H25 V-14 H-25 Z', '#ffcf33') +
+  path('M-23,-24 H-15 L-21,-14 H-25 V-20 Z M-7,-24 H1 L-5,-14 H-13 Z M9,-24 H17 L11,-14 H3 Z M25,-24 V-14 H19 Z', '#2e2a33', { 'stroke-width': 0 }) +
   path('M-25,-24 H25 V-14 H-25 Z', 'none') +
-  g('translate(-24 0)', checkpointCone((color) => color)) +
-  g('translate(24 0)', checkpointCone((color) => color))
+  g('translate(-24 0)', constructionCone((color) => color)) +
+  g('translate(24 0)', constructionCone((color) => color))
+
+// 검문 경광봉 (손 도구 및 투척). 원점은 손이 잡는 손잡이 부근.
+const checkpointBaton = (T) =>
+  g('rotate(10)',
+    ell(0, -18, 7.5, 14, T('#ff3b30'), { 'stroke-width': 0, opacity: 0.22 }) +
+    path('M-2,9 Q-5,13 0,14 Q4,14 3,9', 'none', { stroke: OUT, 'stroke-width': 1.7 }) +
+    toolRect(-3.6, -2, 7.2, 11.5, 2.2, T('#323542')) +
+    path('M-2.2,2 H2.2 M-2.2,5.5 H2.2', 'none', { stroke: T('#686e82'), 'stroke-width': 1.2 }) +
+    toolRect(-4.8, -5.2, 9.6, 3.8, 1.6, T('#52576a')) +
+    toolRect(-4.3, -33.5, 8.6, 29, 4.3, T('#ff3b30')) +
+    `<rect ${attrs({ x: -1.9, y: -30.5, width: 2.7, height: 22, rx: 1.35, fill: T('#ff9a8b'), 'stroke-width': 0 })}/>` +
+    path('M-0.8,-28.5 V-13', 'none', { stroke: '#ffffff', 'stroke-width': 1.4, opacity: 0.88 }) +
+    path('M-4,-24 H4 M-4,-16 H4 M-4,-9 H4', 'none', { stroke: T('#b71c1c'), 'stroke-width': 1.1, opacity: 0.4 }),
+  )
+
+// 검문 차단기 (남색 경찰 기둥 + 빨강/파랑 미니 경광등 + 빨강/흰색 사선 톨게이트 차단바)
+const checkpointGate = () =>
+  ell(0, 3, 37, 4.5, '#513c14', { 'stroke-width': 0, opacity: 0.2 }) +
+  toolRect(23, -22, 8, 25, 2, '#5e6b7d') +
+  toolRect(20, 0, 14, 5, 2, '#323846') +
+  toolRect(-24, -25, 57, 11, 3.4, '#fffaf4') +
+  path('M-16,-25 H-7 L-13,-14 H-22 Z M2,-25 H11 L5,-14 H-4 Z M20,-25 H29 L23,-14 H14 Z', '#e53935', { 'stroke-width': 0 }) +
+  toolRect(-24, -25, 57, 11, 3.4, 'none') +
+  toolRect(-34, -36, 19, 39, 3.4, '#2f446b') +
+  `<rect ${attrs({ x: -32, y: -12, width: 15, height: 5, fill: '#ffcf33', 'stroke-width': 0 })}/>` +
+  toolRect(-37, 0, 25, 5.5, 2.2, '#282d3a') +
+  circ(-24.5, -19.5, 4.6, '#dbe3ec') +
+  circ(-24.5, -19.5, 1.6, OUT, { 'stroke-width': 0 }) +
+  path('M-31,-36 V-41 Q-31,-45 -24.5,-45 V-36 Z', '#ff3b30', { 'stroke-width': 0 }) +
+  path('M-24.5,-45 Q-18,-45 -18,-41 V-36 H-24.5 Z', '#2979ff', { 'stroke-width': 0 }) +
+  path('M-31,-36 V-41 Q-31,-45 -24.5,-45 Q-18,-45 -18,-41 V-36 Z', 'none')
 
 const TOOLS = {
   ...Object.fromEntries(TIERS.filter((tier) => !['unit_cmd', 'unit_sup'].includes(tier.id)).map((tier) => [
@@ -389,8 +421,9 @@ const TOOLS = {
     path('M6,-18 L4,-24 H16 L14,-18 Q23,-13 22,-5 Q21,1 10,1 Q-1,1 -2,-5 Q-3,-13 6,-18 Z', T('#a1887f')) +
     path('M6,-18 H14', 'none', { stroke: T('#ffca28'), 'stroke-width': 2.5 }) +
     circ(10,-8,4,T('#ffca28'), { 'stroke-width': 1.5 }) },
-  // 2026-12-01 spec 23: 위험 표지판 (노란 삼각형 + 느낌표) — 판 위 위험지역 칸에도 같은 표지판
-  checkpoint: { name: '교통 고깔 — 검문', draw: (T) => g('translate(2 -1)', checkpointCone(T)) },
+  // 2026-12-08: 검문 = 경광봉, 공사중(구 늪 분리) = 라바콘, 위험지역 = 노란 삼각 표지판
+  checkpoint: { name: '경광봉 — 검문', draw: (T) => checkpointBaton(T) },
+  construction: { name: '라바콘 — 공사중', draw: (T) => g('translate(2 -1)', constructionCone(T)) },
   danger: { name: '위험 표지판 — 위험지역', draw: (T) => handle(T('#a36a40'), 'M0,7 L5,-17') + path('M6,-37 L21,-14 H-9 Z', T('#ffdb35'), { 'stroke-linejoin': 'round' }) + path('M6,-30 V-22', 'none', { 'stroke-width': 2.8 }) + circ(6,-18,1.6,OUT, { 'stroke-width': 0 }) },
   mark: { name: '과녁 깃발 — 표적', draw: (T) => handle(T('#9d6236'), 'M0,7 L6,-17') + circ(8,-25,11,T('#fff8ef')) + circ(8,-25,8,T('#e83133'), { 'stroke-width': 0 }) + circ(8,-25,5,T('#fff8ef'), { 'stroke-width': 0 }) + circ(8,-25,2.6,T('#e83133'), { 'stroke-width': 0 }) },
   // 2026-12-05 spec 26: 미니 눈사람 — 감속 (사용자: 손에 미니 눈사람)
@@ -1154,9 +1187,14 @@ export function entities() {
   const { throw: _throw, ...TOOL_MOTIONS } = UNIT_MOTIONS
   for (const [kind, t] of Object.entries(TOOLS)) list.push({ id: `tool_${kind}`, name: t.name, kind: 'unit', motions: TOOL_MOTIONS, draw: (p) => toolLayer(kind, p) })
   list.push({
-    id: 'map_checkpoint', name: '검문 가로대와 교통 고깔', kind: 'monster',
+    id: 'map_checkpoint', name: '검문 차단기', kind: 'monster',
     motions: { idle: { fps: 1, loop: false, frames: [{}] } },
-    draw: () => g('translate(48 88)', checkpointBarrier()),
+    draw: () => g('translate(48 88)', checkpointGate()),
+  })
+  list.push({
+    id: 'map_construction', name: '공사중 가로대와 라바콘', kind: 'monster',
+    motions: { idle: { fps: 1, loop: false, frames: [{}] } },
+    draw: () => g('translate(48 88)', constructionBarrier()),
   })
   list.push({
     id: 'map_banana_peel', name: '길에 놓인 바나나 껍질', kind: 'monster',

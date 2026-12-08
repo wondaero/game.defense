@@ -102,7 +102,9 @@ export function topAbilityOf(kind: Ability['kind']): Ability {
     case 'stun':
       return { kind, chanceBp: max(t.stun.chanceBp), durationMs: max(t.stun.durationMs) }
     case 'obstacle':
-      return { kind, chanceBp: max(t.obstacle.chanceBp), obstacle: 'slow', amountBp: max(t.obstacle.slowBp), count: max(t.obstacle.count) }
+      return { kind, chanceBp: max(t.obstacle.chanceBp), obstacle: 'damage', amountBp: max(t.obstacle.damageBp), count: max(t.obstacle.count) }
+    case 'construction':
+      return { kind, chanceBp: max(t.construction.chanceBp), slowBp: max(t.construction.slowBp), count: max(t.construction.count) }
     case 'teamLevel':
       return { kind, chanceBp: max(t.teamLevel.chanceBp), stat: 'all', level: max(t.teamLevel.level) }
     case 'poison':

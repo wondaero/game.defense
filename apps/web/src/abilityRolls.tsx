@@ -48,13 +48,17 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'crit':
       return { main: [chance(t.crit.chanceBp), ' 확률로 2배 데미지'], notes: [['피해 = 공격력×2 − 방어력']] }
     case 'obstacle': {
-      const kindNames = { damage: '가시', slow: '늪' } as const
       const amount = a.obstacle === 'damage' ? o(t.obstacle.damageBp, a.amountBp, pct, '%') : o(t.obstacle.slowBp, a.amountBp, pct, '%')
       return {
-        main: [chance(t.obstacle.chanceBp), ' 확률로 길 무작위 칸에 ', o(t.obstacle.count, a.count ?? 1, String, '개'), ' ', o(t.obstacle.obstacle, a.obstacle, (k) => kindNames[k]), ' 장애물'],
-        notes: a.obstacle === 'damage' ? [['슬라임이 처음 밟을 때 ', `${SPIKE_HIT_BP / 100}%`, ' 확률로 최대 체력의 ', amount], ['판 전체 최대 ', `${SPIKE_MAX}개`], ['판당 1회']] : [['늪에 들어갈 때 ', `${SWAMP_HIT_BP / 100}%`, ' 확률로 밟는 동안 속도 −', amount], ['판 전체 최대 ', `${SWAMP_MAX}개`], ['판당 1회']],
+        main: [chance(t.obstacle.chanceBp), ' 확률로 길 무작위 칸에 ', o(t.obstacle.count, a.count ?? 1, String, '개'), a.obstacle === 'damage' ? ' 가시 장애물' : ' 공사중 구역'],
+        notes: a.obstacle === 'damage' ? [['슬라임이 처음 밟을 때 ', `${SPIKE_HIT_BP / 100}%`, ' 확률로 최대 체력의 ', amount], ['판 전체 최대 ', `${SPIKE_MAX}개`], ['판당 1회']] : [['공사중 칸에 들어갈 때 ', `${SWAMP_HIT_BP / 100}%`, ' 확률로 지나가는 동안 속도 −', amount], ['판 전체 최대 ', `${SWAMP_MAX}개`], ['판당 1회']],
       }
     }
+    case 'construction':
+      return {
+        main: [chance(t.construction.chanceBp), ' 확률로 길 무작위 칸에 공사중 구역 ', o(t.construction.count, a.count, String, '개')],
+        notes: [['공사중 칸에 들어갈 때 ', `${SWAMP_HIT_BP / 100}%`, ' 확률로 지나가는 동안 속도 −', o(t.construction.slowBp, a.slowBp, pct, '%')], ['판 전체 최대 ', `${SWAMP_MAX}개`], ['판당 1회']],
+      }
     case 'recall':
       return { main: [chance(t.recall.chanceBp), ' 확률로 때린 슬라임을 출발지로'], notes: cd(a.kind).map((x) => [x]) }
     case 'teamLevel':
@@ -98,11 +102,11 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       return { main: [chance(t.danger.chanceBp), ' 확률로 길 무작위 빈칸에 위험지역 1칸: 그 칸의 슬라임은 모든 병사의 공격이 무조건 명중'], notes: [['판 끝까지'], ['판당 1회'], [`판 전체 최대 ${DANGER_MAX}칸`], ['특수능력 저항은 그대로']] }
     case 'checkpoint':
       return {
-        main: [chance(t.checkpoint.chanceBp), ' 확률로 길 무작위 빈칸에 검문 표지판 ', o(t.checkpoint.count, a.count, String, '개'), `: 지나가는 슬라임마다 ${CHECKPOINT_HIT_BP / 100}% 확률로 ${CHECKPOINT_MS / 1000}초 멈추고 그동안 방어·민첩·속도 절반`],
+        main: [chance(t.checkpoint.chanceBp), ' 확률로 길 무작위 빈칸에 검문 차단기 ', o(t.checkpoint.count, a.count, String, '개'), `: 지나가는 슬라임마다 ${CHECKPOINT_HIT_BP / 100}% 확률로 ${CHECKPOINT_MS / 1000}초 멈추고 그동안 방어·회피·속도 절반`],
         notes: [['판당 1회'], [`판 전체 최대 ${CHECKPOINT_MAX}개`], ['보스도 걸림']],
       }
     case 'chill':
-      return { main: [chance(t.chill.chanceBp), ' 확률로 때린 슬라임 이동 속도 −', o(t.chill.slowBp, a.slowBp, pct, '%'), `, ${sec(CHILL_MS)}초 동안`], notes: [['슬라임의 얼림에 안 걸림'], ['여러 번 걸리면 센 쪽 하나'], ['늪과 겹치면 센 쪽 하나'], ...cd(a.kind).map((x) => [x])] }
+      return { main: [chance(t.chill.chanceBp), ' 확률로 때린 슬라임 이동 속도 −', o(t.chill.slowBp, a.slowBp, pct, '%'), `, ${sec(CHILL_MS)}초 동안`], notes: [['슬라임의 얼림에 안 걸림'], ['여러 번 걸리면 센 쪽 하나'], ['공사중과 겹치면 센 쪽 하나'], ...cd(a.kind).map((x) => [x])] }
     case 'scatter': {
       const w = SCATTER_RADIUS * 2 + 1
       return { main: ['평타 공격력 ', o(t.scatter.mainBp, a.mainBp, pct, '%'), ` · 맞힌 슬라임 둘레 ${w}×${w} 슬라임 모두 공격력 `, o(t.scatter.splashBp, a.splashBp, pct, '%'), ' 피해'], notes: [['피해 = 공격력×% − 방어력'], ['명중할 때만 둘레 피해'], ['항상'], ['봉인되면 원래 평타']] }
@@ -169,6 +173,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: t.stun.chanceBp[0], durationMs: t.stun.durationMs[0] }
     case 'obstacle':
       return { kind, chanceBp: t.obstacle.chanceBp[0], obstacle: 'damage', amountBp: t.obstacle.damageBp[0], count: t.obstacle.count[0] }
+    case 'construction':
+      return { kind, chanceBp: t.construction.chanceBp[0], slowBp: t.construction.slowBp[0], count: t.construction.count[0] }
     case 'teamLevel':
       return { kind, chanceBp: t.teamLevel.chanceBp[0], stat: t.teamLevel.stat[0]!, level: t.teamLevel.level[0] }
     case 'poison':

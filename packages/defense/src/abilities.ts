@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -18,9 +18,10 @@ export type Ability =
   | { kind: 'stun'; chanceBp: number; durationMs: number }
   | { kind: 'splash'; chanceBp: number }
   | { kind: 'crit'; chanceBp: number }
-  /** amountBp: 가시 = 1초마다 몬스터 최대 체력의 %, 늪 = 속도 감소 % */
-  /** count = 놓는 장애물 수 1/2 (2026-11-28 spec 4, 예전 캐릭은 없음 = 1개) */
+  /** 가시 장애물 (예전 obstacle='slow' 구 저장은 normalizeAbility로 construction 전환). count = 놓는 개수 1/2 */
   | { kind: 'obstacle'; chanceBp: number; obstacle: ObstacleKind; amountBp: number; count?: number }
+  /** 공사중 (2026-12-08 사용자: 구 늪 분리, 라바콘+가로대). 들어갈 때 80% 확률로 지나가는 동안 속도 −40/50/60%, 판 전체 최대 4개 */
+  | { kind: 'construction'; chanceBp: number; slowBp: number; count: number }
   | { kind: 'recall'; chanceBp: number }
   | { kind: 'teamLevel'; chanceBp: number; stat: BuffStat; level: number }
   | { kind: 'allAttack'; chanceBp: number }
@@ -93,13 +94,13 @@ export type Ability =
    */
   | { kind: 'scatter'; chanceBp: 0; mainBp: number; splashBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
   splash: '광역공격',
   crit: '2배 데미지',
-  obstacle: '장애물 추가',
+  obstacle: '가시 장애물',
   recall: '출발지로 보내기',
   teamLevel: '아군 전체 레벨업',
   allAttack: '전체 공격',
@@ -123,9 +124,10 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   checkpoint: '검문',
   chill: '스노우맨',
   scatter: '조삼모사',
+  construction: '공사중',
 }
 
-/** 쿨타임 (0 = 없음). 장애물은 판당 1회라 따로 */
+/** 쿨타임 (0 = 없음). 장애물·공사중은 판당 1회라 따로 */
 export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   stun: 3000,
   splash: 0,
@@ -154,6 +156,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   checkpoint: 0,
   chill: 2000,
   scatter: 0,
+  construction: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -161,8 +164,10 @@ export const ROLL_TABLE = {
   stun: { chanceBp: [500, 1000, 1500], durationMs: [500, 1000, 1500] },
   splash: { chanceBp: [300, 500] },
   crit: { chanceBp: [500, 1000] },
-  /** 2026-11-28: 확률은 10% 고정 (뽑는 숫자는 개수·수치 2개까지 규칙) */
-  obstacle: { chanceBp: [1000], obstacle: ['damage', 'slow'] as ObstacleKind[], damageBp: [1000, 2000], slowBp: [4000, 5000, 6000], count: [1, 2] },
+  /** 가시 장애물 (2026-12-08: 늪은 construction 공사중으로 분리) */
+  obstacle: { chanceBp: [1000], obstacle: ['damage'] as ObstacleKind[], damageBp: [1000, 2000], slowBp: [4000, 5000, 6000], count: [1, 2] },
+  /** 공사중 (2026-12-08: 구 늪 장애물 분리, 라바콘+가로대) */
+  construction: { chanceBp: [1000], slowBp: [4000, 5000, 6000], count: [1, 2] },
   recall: { chanceBp: [300, 500] },
   teamLevel: { chanceBp: [500], stat: ['atk', 'range', 'speed', 'agility', 'resist', 'all'] as BuffStat[], level: [1, 2, 3] },
   allAttack: { chanceBp: [200, 300, 400, 500] },
@@ -188,21 +193,21 @@ export const ROLL_TABLE = {
   goldSpoon: { mulBp: [12_000, 13_000, 14_000, 15_000] },
   /** spec 23 위험지역: 10% 고정, 1칸 고정 (원안 1/2칸 → 시뮬레이션 보고 2026-12-01 사용자 A안) */
   danger: { chanceBp: [1000] },
-  /** spec 25 검문: 10% 고정(장애물처럼), 표지판 1/2개 */
+  /** spec 25 검문: 10% 고정(장애물처럼), 차단기 1/2개 */
   checkpoint: { chanceBp: [1000], count: [1, 2] },
   /** spec 26 감속: 5/10% · 이속 −40/50% (2026-12-05 사용자, 처음 20/30% 1초 → 시뮬레이션 보고 바꿈) */
   chill: { chanceBp: [500, 1000], slowBp: [4000, 5000] },
   /** 조삼모사 (2026-12-07 사용자): 평타 70/80/90% · 스플래시 50/60/70% 따로 뽑음 (원안 60/70/80 · 30/40/50 은 능력 없음보다 약해 올림) */
   scatter: { mainBp: [7000, 8000, 9000], splashBp: [5000, 6000, 7000] },
 } as const
-/** 검문 (2026-12-02 spec 25): 판 전체 최대 표지판 수 · 지나갈 때 걸릴 확률 · 멈춤(과 능력치 절반) 시간 */
+/** 검문 (2026-12-02 spec 25): 판 전체 최대 차단기 수 · 지나갈 때 걸릴 확률 · 멈춤(과 능력치 절반) 시간 */
 export const CHECKPOINT_MAX = 2
 export const CHECKPOINT_HIT_BP = 8000
 export const CHECKPOINT_MS = 1000
 /** 가시 장애물 (2026-12-02 사용자 결정): 판 전체 최대 SPIKE_MAX 개 · 밟을 때 SPIKE_HIT_BP 확률로만 깎임 — 예전엔 상한 없이 무조건이라 가시 병사 5명이면 1~100탄 95개를 깼음 */
 export const SPIKE_MAX = 4
 export const SPIKE_HIT_BP = 8000
-/** 늪 장애물 (2026-12-02 사용자: 가시처럼) — 판 전체 최대 SWAMP_MAX 개 · 슬라임이 늪에 들어갈 때 SWAMP_HIT_BP 확률로만 느려짐 */
+/** 공사중 (구 늪, 2026-12-08 분리) — 판 전체 최대 SWAMP_MAX 개 · 슬라임이 들어갈 때 SWAMP_HIT_BP 확률로만 느려짐 */
 export const SWAMP_MAX = 4
 export const SWAMP_HIT_BP = 8000
 /** 위험지역: 판 전체 최대 칸 수 (*임시* 2, 2026-12-01) — 여럿이 가져도 길이 위험지역으로 덮이지 않게 */
@@ -286,9 +291,10 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: pick(rng, t.crit.chanceBp) }
     case 'obstacle': {
       const chanceBp = pick(rng, t.obstacle.chanceBp)
-      const obstacle = pick(rng, t.obstacle.obstacle)
-      return { kind, chanceBp, obstacle, amountBp: pick(rng, obstacle === 'damage' ? t.obstacle.damageBp : t.obstacle.slowBp), count: pick(rng, t.obstacle.count) }
+      return { kind, chanceBp, obstacle: 'damage', amountBp: pick(rng, t.obstacle.damageBp), count: pick(rng, t.obstacle.count) }
     }
+    case 'construction':
+      return { kind, chanceBp: pick(rng, t.construction.chanceBp), slowBp: pick(rng, t.construction.slowBp), count: pick(rng, t.construction.count) }
     case 'recall':
       return { kind, chanceBp: pick(rng, t.recall.chanceBp) }
     case 'teamLevel':
@@ -338,6 +344,16 @@ export function rollAbility(rng: Rng): Ability {
   }
 }
 
+/** 구 저장 데이터 마이그레이션: 예전 늪(obstacle: 'slow') → 새 'construction'(공사중)으로 무손실 변환 */
+export function normalizeAbility(a: Ability | null | undefined): Ability | null {
+  if (!a) return null
+  if (a.kind === 'obstacle' && a.obstacle === 'slow') {
+    return { kind: 'construction', chanceBp: a.chanceBp, slowBp: a.amountBp, count: a.count ?? 1 }
+  }
+  if (!ABILITY_KINDS.includes(a.kind)) return null
+  return a
+}
+
 const pct = (bp: number) => `${bp / 100}%`
 const sec = (ms: number) => `${ms / 1000}초`
 export const STAT_NAMES: Readonly<Record<BuffStat, string>> = { atk: '공격력', range: '사거리', speed: '공속', agility: '명중률', resist: '저항', all: '전체' }
@@ -362,8 +378,10 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 2배 데미지 (피해 = 공격력×2 − 방어력)`
     case 'obstacle':
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 ${a.count ?? 1}개 ${
-        a.obstacle === 'damage' ? `가시 장애물 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `늪 장애물 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 밟는 동안 속도 −${pct(a.amountBp)}, 판 전체 최대 ${SWAMP_MAX}개)`
+        a.obstacle === 'damage' ? `가시 장애물 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `공사중 구역 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.amountBp)}, 판 전체 최대 ${SWAMP_MAX}개)`
       } · 판당 1회`
+    case 'construction':
+      return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 공사중 구역 ${a.count}개 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.slowBp)}, 판 전체 최대 ${SWAMP_MAX}개) · 판당 1회`
     case 'recall':
       return `${pct(a.chanceBp)} 확률로 때린 슬라임을 출발지로${tail}`
     case 'teamLevel':
@@ -403,9 +421,9 @@ export function abilityDesc(a: Ability): string {
     case 'goldSpoon':
       return `전투 효과 없음. 출전해서 탄을 깨면 탄 골드 × ${a.mulBp / 10000} (금수저가 여럿이면 가장 높은 것 하나)`
     case 'checkpoint':
-      return `${pct(a.chanceBp)} 확률로 길 무작위 빈칸에 검문 표지판 ${a.count}개: 지나가는 슬라임마다 ${pct(CHECKPOINT_HIT_BP)} 확률로 ${sec(CHECKPOINT_MS)} 멈추고 그동안 방어·민첩·속도 절반 (판당 1회, 판 전체 최대 ${CHECKPOINT_MAX}개, 보스도)`
+      return `${pct(a.chanceBp)} 확률로 길 무작위 빈칸에 검문 차단기 ${a.count}개: 지나가는 슬라임마다 ${pct(CHECKPOINT_HIT_BP)} 확률로 ${sec(CHECKPOINT_MS)} 멈추고 그동안 방어·회피·속도 절반 (판당 1회, 판 전체 최대 ${CHECKPOINT_MAX}개, 보스도)`
     case 'chill':
-      return `${pct(a.chanceBp)} 확률로 때린 슬라임 이동 속도 −${pct(a.slowBp)}, ${sec(CHILL_MS)} 동안 (여러 번이면 센 쪽 하나, 늪과도 센 쪽 하나). 슬라임의 얼림에 안 걸림${tail}`
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임 이동 속도 −${pct(a.slowBp)}, ${sec(CHILL_MS)} 동안 (여러 번이면 센 쪽 하나, 공사중과도 센 쪽 하나). 슬라임의 얼림에 안 걸림${tail}`
     case 'scatter':
       return `평타 공격력 ${pct(a.mainBp)} · 맞힌 슬라임 둘레 ${SCATTER_RADIUS * 2 + 1}×${SCATTER_RADIUS * 2 + 1} 슬라임 모두 공격력 ${pct(a.splashBp)} 피해 (피해 = 공격력×% − 방어력, 명중할 때만 둘레 피해, 항상, 봉인되면 원래 평타)`
     case 'ghost':

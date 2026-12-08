@@ -24,13 +24,19 @@ describe('codexMeta: 7일 NEW 배지 & 정렬', () => {
     expect(isCodexNew(ABILITY_ADDED_AT.chill, dec8)).toBe(true)
     expect(isCodexNew(ABILITY_ADDED_AT.checkpoint, dec8)).toBe(true)
     expect(isCodexNew(ABILITY_ADDED_AT.ghost, dec8)).toBe(false)
+    expect(isCodexNew(ABILITY_ADDED_AT.construction, dec8)).toBe(true)
     expect(isCodexNew(MONSTER_ABILITY_ADDED_AT.giant, dec8)).toBe(true)
     expect(hasNewCodexEntry(dec8)).toBe(true)
 
-    // 2026-12-14(가장 최근 12-07 추가 능력도 7일 경과)에는 모두 소멸
+    // 2026-12-14에는 12-07(scatter)은 소멸, 12-08(construction)은 유지 → 2026-12-15에 모두 소멸
     const dec14 = new Date(2026, 11, 14)
     expect(isCodexNew(ABILITY_ADDED_AT.scatter, dec14)).toBe(false)
-    expect(hasNewCodexEntry(dec14)).toBe(false)
+    expect(isCodexNew(ABILITY_ADDED_AT.construction, dec14)).toBe(true)
+    expect(hasNewCodexEntry(dec14)).toBe(true)
+
+    const dec15 = new Date(2026, 11, 15)
+    expect(isCodexNew(ABILITY_ADDED_AT.construction, dec15)).toBe(false)
+    expect(hasNewCodexEntry(dec15)).toBe(false)
   })
 
   it('기본 최신순(내림차순), 등록순(오름차순), 가나다순 정렬이 정확히 동작함', () => {

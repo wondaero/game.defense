@@ -1821,6 +1821,23 @@
   - 엔진 (`packages/defense/src/roster.ts`, `account.ts`, `test/commander-level.test.ts`): `UnitInstance.commanderFails` · `commanderFailsOf`, `COMMANDER_GUARANTEED_MAX_LEVEL = 10`, `COMMANDER_MIN_SUCCESS_BP = 100`(1%), `commanderBaseLevelCost`, `commanderLevelCost(lv, fails)`(`11→6→3→2→1→0`), `commanderLevelChanceBp(lv, fails)`(`Lv.2~10` 100% · `Lv.11~99` `(100-목표)%` · `Lv.100+` 1% · 무료 `0장` 도달 시 100% 확정 천장). `levelCommander` 실패 시 레벨 유지(렙다운 없음) + `commanderFails+1` + `nextCost` 반환, 성공 시 `commanderFails` 초기화.
   - 화면·가이드 (`apps/web/src/Barracks.tsx`, `ProbabilityGuide.tsx`, `App.tsx`, `styles.css`, `updates.json`, `docs/design.md`): 막사 버튼에 성공 확률·할인 비용·무료 확정 표시 및 실패 팝업 할인 안내, `설정 > 확률 안내`에 독립 `총사령관 레벨업` 섹션(규칙 + 레벨별 성공률 표 + 무한 티켓 드랍 표, 280px 대응), `설정 > 능력 설명`(`#guide-tickets`)에 `총사령관 레벨업 티켓` 항목 추가.
   - 확인: `npm run typecheck`, `npx vitest run` (13파일 100테스트 통과), `npm run build` 통과, `v144` 커밋·푸시 완료.
+- 사용자 질문("늪을 보니까 게임에서 방지턱을 쓰는데 그냥 방지턱으로 바꾸는 건 어떤지 / 혹은 공사중…") → 의견 전달(코드 미변경 · 답 대기): 현재 그래픽(`apps/web/src/draw.ts` 노란 사선 감속판 + 달팽이 서행 표지판) 및 감속 기능과 100% 일치하고 `검문`(교통 고깔·가로대)과 겹치지 않는 **`방지턱`** 강력 추천(내부 키 `slow` 유지, 문구만 `abilities.ts` · `abilityRolls.tsx` · `DevUnitEditor.tsx` 교체). 진행 여부 답 대기.
+- 사용자 추가 아이디어("오히려 검문의 라바콘을 늪한테 주고 공사중으로 가는 건? 검문은 딴 거 해야지…") → 의견 전달(코드 미변경 · 답 대기): `장애물 추가` 손 도구가 이미 **삽**(`art.mjs:326`)이라 **`공사중`(라바콘+가로대)**와 콘셉트가 완벽하게 이어지고, `검문`을 **① 빨간 팔각 STOP 표지판(추천)** 또는 **② 빨간 경찰 유도봉+빨강/흰 차단기**로 교체하면 판 위 오브젝트 3종(`위험지역` 노랑 · `공사중` 주황/노랑 · `검문` 빨강) 색·실루엣이 완전 분리됨. 선택 대기.
+- 사용자 질문("가시 설치하는 애도 삽 같은 거잖아? 능력을 분리해야 할 듯해. 가능해?") → 가능 여부·영향 분석 전달(코드 미변경 · 답 대기): **완전 가능하며 2개 능력 분리 추천** — 기존 세이브(`obstacle: damage/slow`) 무손실 마이그레이션 가능, 27→28종 균등(각 1.85% → 3.57%로 기존 절반 확률 불균형 해소), 기준 덱(능력 없음) 보정 영향 없음. 이름(`가시 함정`/`공사중`), `검문` 새 소품(STOP 표지판 vs 유도봉+차단바), 가시·공사중 길 칸 비겹침 여부 확인 대기.
+- 사용자 제안("가시는 그대로 가 / 늪은 공사중으로 바꾸고 라바콘 세우기 / 검문은 아예 새로 그리자 / 어때") → 적극 찬성 의견 및 `검문` 새 디자인 3안(A: 빨간 팔각 정지 표지판 · B: 경찰 유도봉+빨강/흰 차단바 · C: 손=정지 표지판 / 판=차단바+정지 팻말) 제시(코드 미변경 · 답 대기).
+- 사용자 질문("경광봉 들자 어때 / 경광봉 던지고 / 검문은 뭘 설치하지") → 찬성(`unitThrowTool`로 손 도구인 빨간 경광봉이 자동 투척됨) + `검문` 길 위 설치물 3후보(① 빨강/흰색 검문 차단기+미니 경광등 추천 ② 빨간 팔각 STOP 표지판 ③ 미니 경찰 검문 표지) 제시(코드 미변경 · 답 대기).
+- 사용자("응 한번해봐 / 그리고 시안 보여줘") → `checkpoint_construction_preview.html` 시안 미리보기 아티팩트 작성(빨간 경광봉 대기·투척 + 검문 설치물 A 차단기 / B STOP 표지판 / C 차단기+STOP + 공사중 가로대 노랑검정/빨강흰 토글 + 4종 테마별 비교). 시안 선택 대기(게임 코드 미변경).
+- 사용자("응 올려줘 볼게") → 추천 시안(A안 검문 차단기+경광등 · 빨간 경광봉 · 공사중 라바콘+노랑/검정 가로대 · 가시/공사중 능력 분리) 일괄 구현·검증 및 **`v145`** 커밋·푸시:
+  - 엔진 (`packages/defense/src/abilities.ts`, `reference.ts`, `sim.ts`, `test/spec4-spike.test.ts`): `construction`('공사중', 28종 균등) 분리, `obstacle`('가시 장애물')은 가시 전용(최상급도 가시), `normalizeAbility`로 구 늪(`obstacle:'slow'`) 무손실 자동 변환, `sim.ts` `constructionUsed` 별도 1회 플래그(가시와 길 칸 비겹침 · 판 전체 최대 4개).
+  - 스프라이트·화면 (`scripts/sprites/art.mjs`, `apps/web/src/draw.ts`, `App.tsx`, `abilityRolls.tsx`, `DevUnitEditor.tsx`, `codexMeta.ts`, `api/localApi.ts`, `updates.json`): `tool_construction`(주황 라바콘) · `map_construction`(라바콘+노랑/검정 공사 가로대), `tool_checkpoint`(빨간 경광봉, 자동 투척) · `map_checkpoint`(남색 경찰 기둥+경광등+빨강/흰 차단기), `draw.ts` 감속판 → `map_construction` 교체, `App.tsx` 프리로드, `localApi.ts` 자동 마이그레이션, `codexMeta.ts` NEW 등록.
+  - 확인: `npm run typecheck`, `npx vitest run`, `npm run build` 전부 통과 및 `v145` 푸시 완료.
+
+
+
+
+
+
+
 
 
 

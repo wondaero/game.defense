@@ -23,21 +23,24 @@ const STATS: [StatKey, string][] = [
 type Field = { label: string; key: string; opts: readonly (number | string)[]; fmt: (v: number | string) => string }
 const pct = (v: number | string) => `${Number(v) / 100}%`
 const sec = (v: number | string) => `${Number(v) / 1000}초`
-function fieldsOf(kind: AbilityKind, a: Ability): Field[] {
+function fieldsOf(kind: AbilityKind): Field[] {
   const t = ROLL_TABLE as unknown as Record<string, Record<string, readonly (number | string)[]>>
   const chance = (k: string): Field[] => (t[k]?.chanceBp ? [{ label: '확률', key: 'chanceBp', opts: t[k]!.chanceBp!, fmt: pct }] : [])
   switch (kind) {
     case 'stun':
       return [...chance('stun'), { label: '시간', key: 'durationMs', opts: t.stun!.durationMs!, fmt: sec }]
-    case 'obstacle': {
-      const ob = (a as Extract<Ability, { kind: 'obstacle' }>).obstacle
+    case 'obstacle':
       return [
         ...chance('obstacle'),
-        { label: '종류', key: 'obstacle', opts: t.obstacle!.obstacle!, fmt: (v) => (v === 'damage' ? '가시' : '늪') },
-        { label: ob === 'damage' ? '피해' : '느려짐', key: 'amountBp', opts: ob === 'damage' ? t.obstacle!.damageBp! : t.obstacle!.slowBp!, fmt: pct },
+        { label: '피해', key: 'amountBp', opts: t.obstacle!.damageBp!, fmt: pct },
         { label: '개수', key: 'count', opts: t.obstacle!.count!, fmt: (v) => `${v}개` },
       ]
-    }
+    case 'construction':
+      return [
+        ...chance('construction'),
+        { label: '감속', key: 'slowBp', opts: t.construction!.slowBp!, fmt: pct },
+        { label: '개수', key: 'count', opts: t.construction!.count!, fmt: (v) => `${v}개` },
+      ]
     case 'teamLevel':
       return [...chance('teamLevel'), { label: '능력치', key: 'stat', opts: t.teamLevel!.stat!, fmt: (v) => STAT_NAMES[v as BuffStat] }, { label: '레벨', key: 'level', opts: t.teamLevel!.level!, fmt: (v) => `+${v}` }]
     case 'poison':
@@ -56,7 +59,7 @@ function fieldsOf(kind: AbilityKind, a: Ability): Field[] {
     case 'multishot':
       return [...chance('multishot'), { label: '마릿수', key: 'count', opts: t.multishot!.count!, fmt: (v) => `${v}마리` }]
     case 'checkpoint':
-      return [...chance('checkpoint'), { label: '표지판', key: 'count', opts: t.checkpoint!.count!, fmt: (v) => `${v}개` }]
+      return [...chance('checkpoint'), { label: '차단기', key: 'count', opts: t.checkpoint!.count!, fmt: (v) => `${v}개` }]
     case 'chill':
       return [...chance('chill'), { label: '감속', key: 'slowBp', opts: t.chill!.slowBp!, fmt: pct }]
     case 'scatter':
@@ -80,7 +83,7 @@ export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseCon
       return { ...x, ability: next }
     })
   const all = (pick: 'max' | 'min') => setU((x) => ({ ...x, atk: range.atk[pick], range: range.range[pick], attackSpeed: range.attackSpeed[pick], agility: range.agility[pick], resist: range.resist[pick] }))
-  const fields = u.ability ? fieldsOf(u.ability.kind, u.ability) : []
+  const fields = u.ability ? fieldsOf(u.ability.kind) : []
 
   return (
     <div className="dev-edit">

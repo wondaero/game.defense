@@ -831,76 +831,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.fill()
       }
     } else {
-      // 감속 칸은 길 방향과 상관없이 같은 정사각형 판으로 표시한다.
-      ctx.save()
-      ctx.translate(cx, cy)
-      ctx.fillStyle = '#594a36'
-      ctx.beginPath()
-      ctx.roundRect(-19, -17, 38, 38, 5)
-      ctx.fill()
-      ctx.fillStyle = '#383e48'
-      ctx.beginPath()
-      ctx.roundRect(-19, -19, 38, 38, 5)
-      ctx.fill()
-      ctx.fillStyle = '#606975'
-      ctx.fillRect(-14, -16, 28, 3)
-      ctx.fillStyle = '#ffd25e'
-      for (const x of [-10, 0, 10]) {
-        ctx.beginPath()
-        ctx.moveTo(x, -8)
-        ctx.lineTo(x + 6, -8)
-        ctx.lineTo(x + 1, 10)
-        ctx.lineTo(x - 5, 10)
-        ctx.closePath()
-        ctx.fill()
-      }
-
-      ctx.translate(16, -16)
-      ctx.strokeStyle = '#493128'
-      ctx.lineWidth = 2.5
-      ctx.beginPath()
-      ctx.moveTo(0, 7)
-      ctx.lineTo(0, 20)
-      ctx.stroke()
-      ctx.fillStyle = '#ffe069'
-      ctx.lineWidth = 1.8
-      ctx.lineJoin = 'round'
-      ctx.beginPath()
-      ctx.moveTo(0, -11)
-      ctx.lineTo(11, 0)
-      ctx.lineTo(0, 11)
-      ctx.lineTo(-11, 0)
-      ctx.closePath()
-      ctx.fill()
-      ctx.stroke()
-
-      // 달팽이는 몸과 껍데기의 실루엣을 따로 보여 준다.
-      ctx.fillStyle = '#342924'
-      ctx.beginPath()
-      ctx.arc(2, 0, 3.7, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.moveTo(-6.6, -0.3)
-      ctx.quadraticCurveTo(-5.5, -1.6, -4.5, 0.5)
-      ctx.lineTo(-3.4, 2.2)
-      ctx.lineTo(6.5, 2.2)
-      ctx.quadraticCurveTo(6, 4, 3.5, 4)
-      ctx.lineTo(-4.8, 4)
-      ctx.quadraticCurveTo(-6.6, 3.7, -6.6, -0.3)
-      ctx.fill()
-      ctx.strokeStyle = '#342924'
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(-5.7, 0)
-      ctx.lineTo(-6.3, -2.6)
-      ctx.moveTo(-4.8, 0)
-      ctx.lineTo(-4.3, -2.3)
-      ctx.stroke()
-      ctx.fillStyle = '#ffe069'
-      ctx.beginPath()
-      ctx.arc(2, 0, 1.45, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.restore()
+      // 공사중 (구 늪, 2026-12-08 분리): 라바콘 + 노랑/검정 공사 가로대 스프라이트
+      drawSprite(ctx, 'map_construction', 'idle', 0, (c.x + 0.5) * CELL_PX, (c.y + 0.66) * CELL_PX, CELL_PX)
     }
     ctx.lineWidth = 1
   }

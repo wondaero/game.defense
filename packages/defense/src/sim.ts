@@ -145,8 +145,10 @@ export interface SimUnit {
   abilityReadyAt: number
   /** 두 번째 특수능력 다음 발동 가능 틱 (총사령관 Lv.10+, 독립 쿨타임) */
   ability2ReadyAt: number
-  /** 장애물 추가는 판당 1회 */
+  /** 장애물 추가(가시)는 판당 1회 */
   obstacleUsed: boolean
+  /** 공사중은 판당 1회 (구 늪 분리) */
+  constructionUsed: boolean
   /** 위험지역을 이미 놓았나 (판당 1회) */
   dangerUsed: boolean
   checkpointUsed: boolean
@@ -284,7 +286,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   return {
     cfg,
@@ -731,6 +733,7 @@ function rollProc(sim: WaveSim, u: SimUnit, slot: 1 | 2 = 1): Ability | null {
   const readyAt = slot === 2 ? u.ability2ReadyAt : u.abilityReadyAt
   if (!a || sim.tick < readyAt || sim.tick < u.sealedUntil || a.chanceBp <= 0) return null
   if (a.kind === 'obstacle' && u.obstacleUsed) return null
+  if (a.kind === 'construction' && u.constructionUsed) return null
   if (a.kind === 'danger' && (u.dangerUsed || sim.dangers.length >= DANGER_MAX)) return null
   if (a.kind === 'checkpoint' && (u.checkpointUsed || sim.checkpoints.length >= CHECKPOINT_MAX)) return null
   // 표적: 찍어 둔 슬라임이 살아 있는 동안은 다시 안 걸림
@@ -795,12 +798,23 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (!free.length) break
         // 가시는 판 전체 최대 SPIKE_MAX 개 (2026-12-02)
         if (proc.obstacle === 'damage' && sim.obstacles.filter((o) => o.kind === 'damage').length >= SPIKE_MAX) break
-        // 늪도 판 전체 최대 SWAMP_MAX 개 (2026-12-02 사용자)
+        // 구 저장 늪 호환: 최대 SWAMP_MAX 개
         if (proc.obstacle === 'slow' && sim.obstacles.filter((o) => o.kind === 'slow').length >= SWAMP_MAX) break
         const index = free[sim.rng.int(free.length)]!
         sim.obstacles.push({ index, kind: proc.obstacle, amountBp: proc.amountBp, ownerId: u.inst.id })
       }
       u.obstacleUsed = true
+      break
+    }
+    case 'construction': {
+      // 공사중 (구 늪 분리): 가시와 같은 칸에 안 겹치게, 판 전체 최대 SWAMP_MAX 개
+      for (let c = 0; c < proc.count; c++) {
+        const free = map.path.map((_, i) => i).filter((i) => !sim.obstacles.some((o) => o.index === i))
+        if (!free.length || sim.obstacles.filter((o) => o.kind === 'slow').length >= SWAMP_MAX) break
+        const index = free[sim.rng.int(free.length)]!
+        sim.obstacles.push({ index, kind: 'slow', amountBp: proc.slowBp, ownerId: u.inst.id })
+      }
+      u.constructionUsed = true
       break
     }
     case 'danger': {

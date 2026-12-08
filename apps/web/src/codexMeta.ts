@@ -18,6 +18,7 @@ export const ABILITY_ADDED_AT: Readonly<Partial<Record<AbilityKind, string>>> = 
   checkpoint: '2026-12-02',
   chill: '2026-12-05',
   scatter: '2026-12-07',
+  construction: '2026-12-08',
 }
 
 /** 슬라임 능력 추가일 (YYYY-MM-DD, 새 능력 추가 시 여기에 한 줄 추가) */
