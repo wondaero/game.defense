@@ -33,7 +33,7 @@ import {
   SHOP_PRICES,
   rosterCap,
 } from '@def/defense'
-import { AbBox, AbilityDesc, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
+import { AbBox, AbilityDesc, CommanderLevelBadge, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { abilityText, unitLook } from './format.ts'
 import type { GameApi } from './api/api.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
@@ -418,7 +418,10 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
       <div className="ud-head">
         <UnitFace body={look.body} tool={look.tool} rainbow={look.tier === 6} big />
         <div className="ud-title">
-          <b className={`tier-pill t${look.tier} ${look.special ?? ''}`}>{look.title}</b>
+          <div className="ud-name-row">
+            <b className={`tier-pill t${look.tier} ${look.special ?? ''}`}>{look.title}</b>
+            <CommanderLevelBadge u={u} big />
+          </div>
           {/* 등급 사다리 (2026-11-28): 흰 - 노랑 - 초록 - 파랑 - 보라 - 무지개, 내 등급만 크게 */}
           <div className="tier-ladder" aria-label={`${look.tierName} 등급`}>
             {STAT_TIERS.map((t, i) => (
@@ -1067,12 +1070,18 @@ function ChangeDiff({ before, after, cfg, statReroll }: { before: UnitInstance; 
       {/* 전 → 후: 이름 꼬리표 + 캐릭 그림, 양쪽 각각 가운데 정렬 */}
       <div className="cd-name">
         <div className="cd-side">
-          {pill(lb)}
+          <span className="cd-pill-row">
+            {pill(lb)}
+            <CommanderLevelBadge u={before} />
+          </span>
           <UnitFace body={lb.body} tool={lb.tool} rainbow={lb.tier === 6} big />
         </div>
         <span className="arrow">→</span>
         <div className="cd-side">
-          {pill(la)}
+          <span className="cd-pill-row">
+            {pill(la)}
+            <CommanderLevelBadge u={after} />
+          </span>
           <UnitFace body={la.body} tool={la.tool} rainbow={la.tier === 6} big />
         </div>
       </div>

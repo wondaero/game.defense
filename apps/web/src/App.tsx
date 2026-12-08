@@ -73,6 +73,7 @@ import { monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } f
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
 import { UpdateHistory } from './UpdateBanner.tsx'
+import { hasNewCodexEntry } from './codexMeta.ts'
 import type { DevSnapshot, GameApi } from './api/api.ts'
 import { createLocalApi } from './api/localApi.ts'
 
@@ -2779,7 +2780,7 @@ function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; o
         </h3>
         <button onClick={() => setView('codex')}>
           <span>
-            <Icon name="book" /> 도감
+            <Icon name="book" /> 도감 {hasNewCodexEntry() && <b className="new-badge">NEW</b>}
           </span>
           <small className="dim">병사 특수능력 · 슬라임 능력</small>
           <i>›</i>

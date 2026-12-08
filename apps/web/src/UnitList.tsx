@@ -1,7 +1,7 @@
 import { referenceUnitTool, unitThrowTool, usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
 import { Icon } from './Icon.tsx'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { baseStats, MAX_ATTACK_SPEED, RANK_MAX_ATTACK_SPEED, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { baseStats, commanderLevelOf, MAX_ATTACK_SPEED, RANK_MAX_ATTACK_SPEED, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { abilityText, unitLook } from './format.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
 import { faceUrl } from './sprites.ts'
@@ -47,12 +47,12 @@ const FILTER_LABELS: [RosterView['filter'], string][] = [
 
 export function viewRoster(cfg: DefenseConfig, roster: UnitInstance[], view: RosterView): UnitInstance[] {
   const list = roster.filter((u) => matchFilter(cfg, u, view.filter))
-  // 실제로 쓰는 값(전체 강화·호크아이 반영)으로 높은 순, 같으면 점수 → 계급(전설 > 총사령관 > 나머지, 2026-12-01 사용자: 셋 다 100점이라 얻은 순으로 섞이던 것) → 원래 순서(얻은 순)
+  // 실제로 쓰는 값(전체 강화·호크아이 반영)으로 높은 순, 같으면 점수 → 계급(총사령관 > 사령관 > 나머지) → 총사령관 레벨 높은 순 → 원래 순서(얻은 순)
   const key = (u: UnitInstance) => (view.sort === 'score' ? statScore(cfg, u) : baseStats(cfg, u)[view.sort])
   const rankW = (u: UnitInstance) => (u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0)
   return list
-    .map((u, i) => ({ u, i, k: key(u), s: statScore(cfg, u), r: rankW(u) }))
-    .sort((a, b) => b.k - a.k || b.s - a.s || b.r - a.r || a.i - b.i)
+    .map((u, i) => ({ u, i, k: key(u), s: statScore(cfg, u), r: rankW(u), lv: commanderLevelOf(u) }))
+    .sort((a, b) => b.k - a.k || b.s - a.s || b.r - a.r || b.lv - a.lv || a.i - b.i)
     .map((x) => x.u)
 }
 
@@ -195,6 +195,13 @@ export function statText(cfg: DefenseConfig, u: UnitInstance): string {
     .join(' · ')
 }
 
+/** 총사령관 레벨 배지 (A안: 이름 알약 옆 독립 금빛 배지, Lv.1은 연한 톤 · Lv.2+는 진금색) */
+export function CommanderLevelBadge({ u, big }: { u: Pick<UnitInstance, 'rank' | 'commanderLevel'>; big?: boolean }) {
+  if (u.rank !== 'legend') return null
+  const lv = commanderLevelOf(u)
+  return <b className={`lv-badge ${lv <= 1 ? 'lv1' : ''} ${big ? 'big' : ''}`}>Lv.{lv}</b>
+}
+
 /**
  * 병사 한 줄. 2026-11-30 성능: memo — 목록 100줄이 부모가 다시 그려질 때마다 다 다시 그려지던 것.
  * 줄마다 새 함수(onClick={() => …})를 넘기면 memo 가 소용없으니, 목록에선 onPick(u) 처럼 늘 같은 함수를 넘길 것
@@ -239,6 +246,7 @@ export const UnitRow = memo(function UnitRow(props: {
   const name = (
     <div className="unit-name">
       <b className={`tier-pill t${look.tier} ${look.special ?? ''}`}>{look.title}</b>
+      <CommanderLevelBadge u={u} />
       {props.note && <span className="tag note">{props.note}</span>}
     </div>
   )

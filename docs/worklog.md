@@ -1718,6 +1718,12 @@
     - 총사령관 레벨업: `commanderLevelCost(lv) = lv + 1` (1→2렙 2장, 2→3렙 3장…) **100% 확정**, 160탄 첫 돌파 시 `COMMANDER_UNLOCK_TICKETS = 2`장 지급, 무한(161탄~) 첫 클리어 2% · 리클리어 0.2% 드랍.
   - 확인: `npm run typecheck`, `npx vitest run` (12파일 95테스트 통과 — `account.test.ts` · `commander-level.test.ts` 갱신 포함), `npm run build` 통과. 업데이트 `v133`으로 커밋·푸시 완료.
 - 사용자: 자동 모드 결과 팝업(`done`·`fail`·`cancel`)이 뜰 때 뒤에 1판 결과 창이 겹치지 않도록 바로 **배치 화면(`prepare`)**으로 이동하고, 게임 도중 앱을 끈 경우(`hidden`)만 기존대로 게임 화면(`play`) 유지 요청(자동 모드 실행 버튼은 결과 창 전용 유지) → `apps/web/src/App.tsx`의 `stopAuto`에서 `reason !== 'hidden'`일 때 전투 상태 정리 후 `prepare`로 전환, `autoEnd` 모달 표시 조건을 `prepare || result`로 확장하고 뒤로 가기 닫기(`useBackClose`)·`closeAllPopups` 정리 추가. `npm run typecheck` · `npm run build` 통과, 업데이트 `v134`으로 커밋·푸시 완료.
+- 사용자: 총사령관 레벨업 상세·막사 미리보기 확인 후 **레벨 배지 A안(이름 옆 독립 금빛 `Lv.n`)** 채택 + **설정 > 도감(특수능력 설명)에 기본 최신순(내림차순) · 정렬 전환(최신순/등록순/가나다순) · 추가 후 7일 자동 소멸 `NEW` 배지(설정 메뉴 `도감` 버튼 포함)** 진행 승인 (`v135`).
+  - 구현:
+    - 총사령관 레벨 배지 (`apps/web/src/UnitList.tsx`, `Barracks.tsx`, `styles.css`): `CommanderLevelBadge` 추가(`Lv.1` 연한 톤 · `Lv.2+` 진금색) → 막사·배치 목록(`UnitRow`), 상세 상단(`UnitDetail`), 변경 결과(`ChangeDiff`) 이름 알약 옆 표시, `viewRoster` 점수순 정렬에 총사령관 레벨 내림차순 동점 기준 추가.
+    - 설정 > 도감 최신순·정렬·7일 `NEW` (`apps/web/src/codexMeta.ts`, `Codex.tsx`, `App.tsx`, `styles.css`, `apps/web/test/codexMeta.test.ts`): 병사/슬라임 능력별 `addedAt` 날짜 및 `isCodexNew`(추가일 포함 7일, 이후 자동 소멸)·`sortCodexKinds`(기본 `newest` 내림차순 / `oldest` 등록순 / `name` 가나다순)·`hasNewCodexEntry` 분리(도감 지연 로드 유지). 설정 메뉴 `도감` 버튼에도 7일 이내 `NEW` 항목이 있으면 `NEW` 배지 표시.
+  - 확인: `npm run typecheck`, `npx vitest run` (13파일 98테스트 통과 — `codexMeta.test.ts` 3테스트 포함), `npm run build` 통과, `v135` 커밋·푸시 완료.
+
 
 
 
