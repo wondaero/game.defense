@@ -1731,6 +1731,10 @@
 - 사용자: 136탄 골드 감소 원인 확인(v133에서 무한 2배 시작이 101→161탄으로 이동) 후 **101~160탄(빙산) 기본 골드 1.5배** 확정 및 푸시 요청 (`v137`).
   - 구현 (`packages/defense/src/account.ts`, `packages/defense/test/account.test.ts`, `apps/web/src/ProbabilityGuide.tsx`, `docs/design.md`): `stageBaseGold(n)`을 `1~100탄` 1배(`6×(10+n)`) · `101~160탄` 1.5배(`9×(10+n)`) · `161탄~` 2배(`12×(10+n)`)의 정확한 정수 공식으로 변경(136탄 리클리어 ★★★ + 금수저 1.5배 = 196골드, 5% 행운 시 393골드).
   - 확인: `npm run typecheck`, `npx vitest run` (`account.test.ts` 포함 전체 통과), `npm run build` 통과, `v137` 커밋·푸시 완료.
+- 사용자 지적: 자동 모드를 스테이지 진행 도중에 껐는데 배치 페이지로 넘어가 버림("자동결과팝업 뜨고 그거 끄면 플레이페이지에 일시정지 팝업이 뒤에 있어야 함") → 원인 확인(v134에서 `cancel`을 `done`/`fail`과 같이 `prepare`로 보냈고, `autoEnd` 모달 렌더 조건에 `screen === 'play'`가 빠져 있었음) 및 즉시 수정 (`v138`).
+  - 구현 (`apps/web/src/App.tsx`): `stopAuto`에서 `cancel`·`hidden`이면서 판 진행 중(`screen === 'play' && sim && !sim.done`)이면 `play` 화면을 유지하고 `askLeave`(일시정지) + 그 위 `autoEnd`(자동 결과 팝업, z 95)를 함께 표시(`autoEnd` 렌더 조건에 `screen === 'play'` 추가), `useBackClose(askLeave)`를 `useBackClose(autoEnd)`보다 앞에 등록해 뒤로가기 1번에 자동 결과 닫기 · 2번에 일시정지 해제 보장. `done`/`fail`은 기존대로 `prepare` 배치 화면 위에 `autoEnd` 표시.
+  - 확인: `npm run typecheck`, `npm run build` 통과.
+
 
 
 

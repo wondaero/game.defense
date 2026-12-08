@@ -255,19 +255,25 @@ export function App() {
     void wakeLockRef.current?.release().catch(() => {})
     wakeLockRef.current = null
     setAutoEnd({ ...a, reason })
-    if (reason !== 'hidden') {
-      runRef.current = null
-      simRef.current = null
-      fxRef.current = []
-      animRef.current = newAnimState()
-      finaleRef.current = null
-      bossOnRef.current = false
-      bgm.setTrack('peace')
-      setSelectedId(null)
-      setResult(null)
-      live.current.screen = 'prepare'
-      setScreen('prepare')
+    const midStage = (reason === 'cancel' || reason === 'hidden') && live.current.screen === 'play' && simRef.current && !simRef.current.done
+    if (midStage) {
+      // 스테이지 도중에 끈 경우(취소·뒤로가기·앱 내림): 플레이 화면 유지 + 뒤에 일시정지 팝업, 그 위에 자동 결과 팝업
+      setAskLeave({ wasPaused: false })
+      setPaused(true)
+      return
     }
+    // 판이 끝난 경우(done·fail) 또는 판 사이 찰나: 바로 배치 화면 위에 자동 결과 팝업
+    runRef.current = null
+    simRef.current = null
+    fxRef.current = []
+    animRef.current = newAnimState()
+    finaleRef.current = null
+    bossOnRef.current = false
+    bgm.setTrack('peace')
+    setSelectedId(null)
+    setResult(null)
+    live.current.screen = 'prepare'
+    setScreen('prepare')
   }
   const [selectedId, setSelectedId] = useState<string | null>(null)
   /** 판 위 마우스 칸 (2026-11-30 성능: 상태였을 땐 칸을 옮길 때마다 App 전체 + 목록 100줄을 다시 그림 → ref, 그리기 루프만 읽음) */
@@ -314,6 +320,7 @@ export function App() {
     }
   }
   // 팝업이 열렸을 때 뒤로 가기 = 그 팝업만 닫기 (2026-11-30 사용자, backClose.ts)
+  // 일시정지(askLeave)가 자동 결과(autoEnd)보다 아래에 깔리므로 먼저 등록 → 뒤로가기 1번에 자동 결과 닫힘, 2번에 일시정지 해제
   useBackClose(!!monsterInfo, closeInfo)
   useBackClose(!!unitInfo, closeInfo)
   useBackClose(!!shopInfo, () => setShopInfo(null))
@@ -322,9 +329,8 @@ export function App() {
   useBackClose(askClear, () => setAskClear(false))
   useBackClose(devAsk, () => setDevAsk(false))
   useBackClose(showSprites, () => setShowSprites(false))
-  useBackClose(!!autoEnd, () => setAutoEnd(null))
-  // 진행 중 일시정지 창에서 뒤로 가기 한 번 더 = 창 닫고 게임 재개 (2026-12-08 사용자)
   useBackClose(!!askLeave, resumeFromAskLeave)
+  useBackClose(!!autoEnd, () => setAutoEnd(null))
   // 판 진행 중엔 '새 버전' 띠를 숨김 (2026-11-30, pwa.ts)
   useEffect(() => setPlaying(screen === 'play'), [screen])
   /** 안전장치 (2026-11-30): 화면이 바뀌거나 다른 탄에 들어가면 열려 있던 팝업을 모두 닫음 */
@@ -1032,10 +1038,6 @@ export function App() {
       const a = autoRef.current
       if (a) {
         stopAutoRef.current('hidden', a)
-        if (live.current.screen === 'play' && sim && !sim.done) {
-          setAskLeave({ wasPaused: false })
-          setPaused(true)
-        }
         return
       }
       if (live.current.screen !== 'play' || !sim || sim.done || finaleRef.current) return
@@ -1920,8 +1922,8 @@ export function App() {
           </div>
         </div>
       )}
-      {/* 자동 모드 결과 (멈춘 까닭 + 모은 보상) */}
-      {autoEnd && (screen === 'prepare' || screen === 'result') && !askAutoMode && (
+      {/* 자동 모드 결과 (멈춘 까닭 + 모은 보상) — 진행 중 취소·앱 내림이면 플레이 화면 일시정지 창 위에 뜸 */}
+      {autoEnd && (screen === 'play' || screen === 'prepare' || screen === 'result') && !askAutoMode && (
         <div className="modal-backdrop auto-back" onClick={() => setAutoEnd(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">{{ done: '자동 모드 끝', fail: '실패해서 멈췄어요', cancel: '자동 모드를 멈췄어요', hidden: '자동 모드가 풀렸어요' }[autoEnd.reason]}</div>
