@@ -355,7 +355,7 @@ const TOOLS = {
     path('M4,-30 Q5,-36 11,-34', 'none', { stroke: T('#996342'), 'stroke-width': 2.3 }) +
     star(13,-35,3.7,T('#ffce60'))) },
   crit: { name: '칼 — 2배 데미지', draw: (T) => handle(T('#855232'), 'M0,6 L4,-7') + path('M2,-8 L8,-31 L14,-36 L15,-27 L8,-6 Z', T('#e4ebef')) + path('M9,-28 L6,-12', 'none', { stroke: '#ffffff', 'stroke-width': 1.6 }) + toolRect(-2,-10,16,5,2,T('#ffc33d')) },
-  obstacle: { name: '삽 — 장애물 추가', draw: (T) => handle(T('#a46d43'), 'M-2,6 L9,-22') + path('M3,-20 L5,-28 Q11,-37 17,-31 L20,-23 Q19,-20 16,-19 Z', T('#aeb3b8')) + path('M-4,1 L-9,9 L0,11 Z', T('#a46d43')) },
+  obstacle: { name: '삽 — 가시 장애물', draw: (T) => handle(T('#a46d43'), 'M-2,6 L9,-22') + path('M3,-20 L5,-28 Q11,-37 17,-31 L20,-23 Q19,-20 16,-19 Z', T('#aeb3b8')) + path('M-4,1 L-9,9 L0,11 Z', T('#a46d43')) },
   recall: { name: '되돌림 지팡이 — 출발지로 보내기', draw: (T) =>
     handle(T('#f179ae'), 'M0,6 L7,-16') + circ(7,-23,9,T('#eb71a5')) +
     path('M13,-20 Q12,-28 4,-25 L0,-23 M4,-28 L0,-23 L5,-20', 'none', { stroke: '#fff6d6', 'stroke-width': 2.2 }) },

@@ -1831,6 +1831,14 @@
   - 엔진 (`packages/defense/src/abilities.ts`, `reference.ts`, `sim.ts`, `test/spec4-spike.test.ts`): `construction`('공사중', 28종 균등) 분리, `obstacle`('가시 장애물')은 가시 전용(최상급도 가시), `normalizeAbility`로 구 늪(`obstacle:'slow'`) 무손실 자동 변환, `sim.ts` `constructionUsed` 별도 1회 플래그(가시와 길 칸 비겹침 · 판 전체 최대 4개).
   - 스프라이트·화면 (`scripts/sprites/art.mjs`, `apps/web/src/draw.ts`, `App.tsx`, `abilityRolls.tsx`, `DevUnitEditor.tsx`, `codexMeta.ts`, `api/localApi.ts`, `updates.json`): `tool_construction`(주황 라바콘) · `map_construction`(라바콘+노랑/검정 공사 가로대), `tool_checkpoint`(빨간 경광봉, 자동 투척) · `map_checkpoint`(남색 경찰 기둥+경광등+빨강/흰 차단기), `draw.ts` 감속판 → `map_construction` 교체, `App.tsx` 프리로드, `localApi.ts` 자동 마이그레이션, `codexMeta.ts` NEW 등록.
   - 확인: `npm run typecheck`, `npx vitest run`, `npm run build` 전부 통과 및 `v145` 푸시 완료.
+- 사용자 요청("시계 화면 그냥 디지털로 바꾸자 / 전력 덜 낭비하는데 화려한 거로") → OLED 초저전력(완전 검정 `#000` · 1Hz 갱신 · 블러/그림자 0 · 1분 미세 이동 유지) 디지털 시계 시안 3종 `auto_digital_clock_preview.html` 작성(A 네온 프리즘 · B 럭셔리 골드 링 · C 무지개 LED). 시안 선택 대기(게임 코드 미변경).
+- 사용자 선택("3번 ㄱㄱ") → **C안(무지개 LED 디지털 시계)** 로컬 구현 (`apps/web/src/App.tsx`, `styles.css`, `scripts/sprites/art.mjs` 삽 개발자 라벨 `'삽 — 가시 장애물'` 정리 포함): 기존 아날로그 투르비용 SVG·톱니바퀴 경로 제거 후 무지개 그라데이션 대형 `HH:MM` + 1초 깜빡임 콜론 + 초 + 30칸 무지개 LED 바(2초=1칸) + 날짜/요일, 1Hz ref 직접 갱신 · GPU 블러/그림자 0 · 1분 2px 미세 이동 유지. `npm run typecheck` · `npm run build` 통과, 푸시 요청 대기.
+- 사용자 추가 요청("자동 꺼지면 진동 한 번" + 버그 제보: 게임 중 캐릭 상세로 정지 → 앱 전환 후 일시정지 팝업에서 재개 누르면 상세 창이 열려 있는데도 게임이 진행됨 → "올려줘") → 즉시 수정 및 **`v146`** 커밋·푸시 (`apps/web/src/App.tsx`, `styles.css`, `updates.json`, `scripts/sprites/art.mjs`):
+  - C안 무지개 LED 디지털 시계 + `stopAuto` `vibrate(200)` 1회 추가 + `askToLeave` `live.current.paused` 보존 및 `resumeFromAskLeave`·`closeInfo` 상호 가드(상세 창이 닫힐 때까지 멈춤 유지).
+  - 확인: `npm run typecheck`, `npx vitest run` (13파일 100테스트 통과), `npm run build` 통과, `v146` 커밋·푸시 완료.
+
+
+
 
 
 
