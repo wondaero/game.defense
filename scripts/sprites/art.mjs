@@ -507,7 +507,7 @@ const REFERENCE_HELMET = {
   frozen: 'M21,41 Q24,15 47,15 Q67,15 71,41 Z',
 }
 
-function recolorReferenceHelmet(figure, pose, id, channels, matte = false) {
+function recolorReferenceHelmet(figure, pose, id, channels, matte = false, curve = [.025, .30, .80, .95, .99]) {
   const mask = `helmet-${id}-${pose}`
   const matrix = channels.map(([scale, offset]) =>
     `${.23 * scale} ${.56 * scale} ${.11 * scale} 0 ${offset}`,
@@ -515,7 +515,7 @@ function recolorReferenceHelmet(figure, pose, id, channels, matte = false) {
   const tone = matte
     ? '<feColorMatrix type="saturate" values="0"/><feComponentTransfer>' +
       channels.map(([scale, offset], i) => {
-        const values = [.025, .30, .80, .95, .99].map((value) => Math.min(1, value * scale + offset)).join(' ')
+        const values = curve.map((value) => Math.min(1, value * scale + offset)).join(' ')
         return `<feFunc${'RGB'[i]} type="table" tableValues="${values}"/>`
       }).join('') + '</feComponentTransfer>'
     : `<feColorMatrix type="matrix" values="${matrix}"/>`
@@ -555,7 +555,8 @@ function profileThrow(t, phase) {
     path('M25,35 Q26,13 47,12 Q67,12 71,39 Q48,38 25,35Z', helmet) +
     path('M25,31 Q47,31 70,36 L71,40 Q44,36 22,36Z', t.rainbow ? 'url(#profile-rainbow)' : mix(t.helmet, '#302632', .18)) +
     circ(32, 28, 4.3, t.rainbow ? '#54cef4' : 'none', { 'stroke-width': 1.8 }) +
-    path('M34,21 Q39,16 47,16', 'none', { stroke: '#fff', 'stroke-width': 2.2, opacity: .68 }),
+    path('M34,21 Q39,16 47,16', 'none', { stroke: '#fff', 'stroke-width': 2.2, opacity: .68 }) +
+    (t.pearl ? pearlSheen('pearl-profile', 'M28 30 Q33 15 47 15 Q61 15 67 34Z', 'M34 22 Q40 17 47 17', 'M27 34 Q45 34 68 38') : ''),
   )
   const [hx, hy] = ready ? [28, 45] : release ? [17, 58] : [24, 69]
   const shoulderX = 39 + shift
@@ -582,6 +583,50 @@ function basicReference(tier, p) {
   return posed(p, recolorReferenceHelmet(rainbowReference.unit_t6[p.reference], p.reference, tier.id, channels, matte))
 }
 
+// 내부 색 면만 겹쳐 원본 외곽선과 투척 소품을 보존한다.
+function pearlSheen(id, shell, highlight, brim = '', reference = false) {
+  const axes = reference ? 'x1="27" y1="13" x2="64" y2="43" gradientUnits="userSpaceOnUse"' : 'x2="1" y2="1"'
+  return `<defs><linearGradient id="${id}" ${axes}>
+    <stop stop-color="#fff6dc" stop-opacity=".8"/>
+    <stop offset=".27" stop-color="#fff5fa" stop-opacity=".3"/>
+    <stop offset=".53" stop-color="#f0aee0" stop-opacity=".55"/>
+    <stop offset=".72" stop-color="#bfa9fa" stop-opacity=".65"/>
+    <stop offset=".89" stop-color="#9eddf4" stop-opacity=".7"/>
+    <stop offset="1" stop-color="#def7ea" stop-opacity=".7"/>
+  </linearGradient></defs>
+  <path d="${shell}" fill="url(#${id})"/>
+  ${highlight ? `<path d="${highlight}" fill="none" stroke="#fffdfb" stroke-width="2.4" stroke-linecap="round" opacity=".92"/>` : ''}
+  ${brim ? `<path d="${brim}" fill="none" stroke="${reference ? `url(#${id})` : '#eadcf7'}" stroke-opacity="${reference ? 1 : .65}" stroke-width="2"/>` : ''}`
+}
+
+const REFERENCE_PEARL_OFFSETS = {
+  idle: [0, 0], gather: [0, 6], release: [0, 4], frozen: [0, 1],
+}
+const BALLOON_PEARL_FRONT = ['M26 32 Q30 16 44 16 Q59 16 64 32Z', 'M27 35 Q44 32 64 35']
+const BALLOON_PEARL = {
+  horizontal: [
+    BALLOON_PEARL_FRONT,
+    ['M30 32 Q34 15 48 15 Q62 15 68 34Z', 'M30 35 L68 37'],
+    ['M29 27 Q36 13 48 15 Q59 15 63 31 L53 30 Q48 29 46 34 L30 31Z', 'M29 32 L46 36'],
+    ['M35 29 Q37 15 48 15 Q61 15 64 33Z', 'M35 34 L64 38'],
+    BALLOON_PEARL_FRONT,
+  ],
+  vertical: [
+    BALLOON_PEARL_FRONT,
+    ['M31 30 Q33 23 38 20 L41 30Z M53 29 L55 19 Q62 23 63 30Z', 'M31 35 Q47 33 63 35'],
+    BALLOON_PEARL_FRONT,
+    ['M30 32 Q34 16 47 16 Q58 16 63 27 Q53 33 30 32Z', 'M30 36 Q49 36 62 31'],
+    ['M32 37 Q35 28 39 28 Q46 34 51 29 Q57 30 60 37Z'],
+    ['M32 33 Q34 13 49 13 Q62 13 67 33Z', 'M34 37 Q50 39 66 36'],
+  ],
+}
+function pearlBalloonFrames(frames, direction) {
+  return frames.map((frame, i) => {
+    const [shell, brim] = BALLOON_PEARL[direction][i]
+    return frame + pearlSheen(`pearl-balloon-${direction}-${i}`, shell, '', brim)
+  })
+}
+
 function rankedReference(p, pearl = false) {
   const { lens: [x, y], cape } = SUPREME_TRIM[p.reference]
   const frozen = p.reference === 'frozen'
@@ -595,7 +640,15 @@ function rankedReference(p, pearl = false) {
   let figure = rainbowReference.unit_cmd[p.reference]
   if (pearl) {
     const tint = frozen ? [.08, .13, .19] : [.18, .15, .20]
-    figure = recolorReferenceHelmet(figure, p.reference, 'legend', tint.map((offset) => [.9, offset]))
+    figure = frozen
+      ? recolorReferenceHelmet(figure, p.reference, 'legend', tint.map((offset) => [.9, offset]))
+      : recolorReferenceHelmet(figure, p.reference, 'legend', [[1, 0], [.98, 0], [1, 0]], true,
+        [0, .12, .48, .79, .93, .96, .98, .99, 1])
+    const offset = REFERENCE_PEARL_OFFSETS[p.reference]
+    const id = `pearl-ref-${p.reference}`
+    figure += `<g opacity="${frozen ? .52 : 1}">` + g(`translate(${offset[0]} ${offset[1]})`, pearlSheen(id,
+      'M24 37 Q28 15 47 15 Q64 15 69 37Z',
+      'M30 28 Q33 21 41 19', 'M25 38 H69', true)) + '</g>'
   }
   const sparkle = pearl && !frozen ? twinkle(72, 19, 4) + twinkle(23, 15, 2.5) : ''
   return posed(p, (frozen ? figure + cloak : cloak + figure) + trim + sparkle)
@@ -643,7 +696,9 @@ const balloonMotions = (horizontal, vertical) => ({
 })
 const RAINBOW_BALLOON_MOTIONS = balloonMotions(rainbowBalloonFrames, rainbowVerticalBalloonFrames)
 const RANK_BALLOON_MOTIONS = Object.fromEntries(Object.entries(rankBalloonFrames).map(
-  ([id, { horizontal, vertical }]) => [id, balloonMotions(horizontal, vertical)],
+  ([id, { horizontal, vertical }]) => [id, id === 'unit_leg'
+    ? balloonMotions(pearlBalloonFrames(horizontal, 'horizontal'), pearlBalloonFrames(vertical, 'vertical'))
+    : balloonMotions(horizontal, vertical)],
 ))
 
 // 타격 프레임의 왼쪽 주먹 바깥쪽을 발밑 기준 좌표로 계산한다.
