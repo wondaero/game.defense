@@ -100,7 +100,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
   splash: '광역공격',
   crit: '2배 데미지',
-  obstacle: '가시 장애물',
+  obstacle: '철조망',
   recall: '출발지로 보내기',
   teamLevel: '아군 전체 레벨업',
   allAttack: '전체 공격',
@@ -377,8 +377,8 @@ export function abilityDesc(a: Ability): string {
     case 'crit':
       return `${pct(a.chanceBp)} 확률로 2배 데미지 (피해 = 공격력×2 − 방어력)`
     case 'obstacle':
-      return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 ${a.count ?? 1}개 ${
-        a.obstacle === 'damage' ? `가시 장애물 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `공사중 구역 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.amountBp)}, 판 전체 최대 ${SWAMP_MAX}개)`
+      return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 ${
+        a.obstacle === 'damage' ? `철조망 ${a.count ?? 1}개 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `공사중 구역 ${a.count ?? 1}개 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.amountBp)}, 판 전체 최대 ${SWAMP_MAX}개)`
       } · 판당 1회`
     case 'construction':
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 공사중 구역 ${a.count}개 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.slowBp)}, 판 전체 최대 ${SWAMP_MAX}개) · 판당 1회`

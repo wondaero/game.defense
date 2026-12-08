@@ -1127,6 +1127,7 @@ export function App() {
       if (look.tool && freezes) ids.push(look.frozenBody)
     }
     if (units.some((u) => u.ability?.kind === 'checkpoint' || u.ability2?.kind === 'checkpoint')) ids.push('map_checkpoint')
+    if (units.some((u) => (u.ability?.kind === 'obstacle' && u.ability.obstacle === 'damage') || (u.ability2?.kind === 'obstacle' && u.ability2.obstacle === 'damage'))) ids.push('map_obstacle')
     if (units.some((u) => u.ability?.kind === 'construction' || u.ability2?.kind === 'construction' || (u.ability?.kind === 'obstacle' && u.ability.obstacle === 'slow') || (u.ability2?.kind === 'obstacle' && u.ability2.obstacle === 'slow'))) ids.push('map_construction')
     for (const { spec } of summary) {
       const id = monsterSprite(spec)

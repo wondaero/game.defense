@@ -50,7 +50,7 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'obstacle': {
       const amount = a.obstacle === 'damage' ? o(t.obstacle.damageBp, a.amountBp, pct, '%') : o(t.obstacle.slowBp, a.amountBp, pct, '%')
       return {
-        main: [chance(t.obstacle.chanceBp), ' 확률로 길 무작위 칸에 ', o(t.obstacle.count, a.count ?? 1, String, '개'), a.obstacle === 'damage' ? ' 가시 장애물' : ' 공사중 구역'],
+        main: [chance(t.obstacle.chanceBp), ' 확률로 길 무작위 칸에 ', a.obstacle === 'damage' ? '철조망 ' : '공사중 구역 ', o(t.obstacle.count, a.count ?? 1, String, '개')],
         notes: a.obstacle === 'damage' ? [['슬라임이 처음 밟을 때 ', `${SPIKE_HIT_BP / 100}%`, ' 확률로 최대 체력의 ', amount], ['판 전체 최대 ', `${SPIKE_MAX}개`], ['판당 1회']] : [['공사중 칸에 들어갈 때 ', `${SWAMP_HIT_BP / 100}%`, ' 확률로 지나가는 동안 속도 −', amount], ['판 전체 최대 ', `${SWAMP_MAX}개`], ['판당 1회']],
       }
     }

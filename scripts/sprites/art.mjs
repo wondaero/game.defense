@@ -327,6 +327,55 @@ const checkpointGate = () =>
   path('M-24.5,-45 Q-18,-45 -18,-41 V-36 H-24.5 Z', '#2979ff', { 'stroke-width': 0 }) +
   path('M-31,-36 V-41 Q-31,-45 -24.5,-45 Q-18,-45 -18,-41 V-36 Z', 'none')
 
+// 철조망 공통 도우미 (굵은 은빛 철사 + X자 가시 매듭)
+const wireStrand = (d, col, w = 2.4, ow = 5.4) =>
+  path(d, 'none', { stroke: OUT, 'stroke-width': ow }) +
+  path(d, 'none', { stroke: col, 'stroke-width': w })
+const wireBarb = (x, y, ang = 0, s = 1, col = '#eef6fc') =>
+  g(`translate(${x} ${y}) rotate(${ang}) scale(${s})`,
+    path('M-4.8,-3.5 L4.8,3.5 M-4.8,3.5 L4.8,-3.5', 'none', { stroke: OUT, 'stroke-width': 3.9 }) +
+    path('M-4.3,-3.1 L4.3,3.1 M-4.3,3.1 L4.3,-3.1', 'none', { stroke: col, 'stroke-width': 1.7 }),
+  )
+
+// 철조망 손 소품 (윤형 철조망 롤 — 40px 아이콘에서도 뚫린 은빛 고리 + 굵은 가시가 읽히게)
+const barbedWireRoll = (T) =>
+  g('translate(8 -3) rotate(2)',
+    circ(-1.5, -16, 11.5, 'none', { stroke: OUT, 'stroke-width': 5.6 }) +
+    circ(-1.5, -16, 11.5, 'none', { stroke: T('#7f92a6'), 'stroke-width': 2.5 }) +
+    circ(2, -17.5, 11.5, 'none', { stroke: OUT, 'stroke-width': 6.0 }) +
+    circ(2, -17.5, 11.5, 'none', { stroke: T('#dce8f4'), 'stroke-width': 2.9 }) +
+    path('M-3,-27.5 Q3,-29.5 9,-25 M12,-14 Q11,-9 7,-7', 'none', { stroke: '#ffffff', 'stroke-width': 1.5, opacity: 0.95 }) +
+    wireBarb(2, -29, 8, 1.08, T('#eef6fc')) +
+    wireBarb(13.5, -17, 25, 1.05, T('#eef6fc')) +
+    wireBarb(-11, -18, -18, 1.02, T('#eef6fc')) +
+    wireBarb(4, -6, -12, 1.0, T('#eef6fc')),
+  )
+
+// 길 위 윤형 철조망 구조물 (양쪽 X자 나무 말뚝 + 4바퀴 은빛 콘서티나 코일 + 굵은 가시 매듭)
+const barbedWireBarrier = () =>
+  g('scale(1.06)',
+    ell(0, 3, 35, 5.2, '#3b2d18', { 'stroke-width': 0, opacity: 0.22 }) +
+    handle('#7c502e', 'M-29,2 L-21,-29') +
+    handle('#7c502e', 'M29,2 L21,-29') +
+    wireStrand('M-24,-25 C-16,-32 -6,-30 -4,-17 C-2,-4 -14,-1 -18,-10', '#7e90a2', 2.4, 5.2) +
+    wireStrand('M-8,-26 C2,-32 12,-30 14,-17 C16,-4 4,-1 0,-10', '#7e90a2', 2.4, 5.2) +
+    wireStrand('M10,-26 C20,-32 30,-28 28,-15 C26,-3 16,-1 14,-10', '#7e90a2', 2.4, 5.2) +
+    handle('#ab7244', 'M-19,3 L-30,-27') +
+    handle('#ab7244', 'M19,3 L30,-27') +
+    wireStrand('M-29,-10 C-29,-28 -16,-33 -12,-18 C-8,-4 -19,3 -25,-6', '#dce8f2', 2.7, 5.8) +
+    wireStrand('M-15,-10 C-15,-29 -2,-34 2,-18 C6,-4 -6,3 -12,-6', '#e6f0fa', 2.7, 5.8) +
+    wireStrand('M-1,-10 C-1,-29 12,-34 16,-18 C20,-4 8,3 2,-6', '#e6f0fa', 2.7, 5.8) +
+    wireStrand('M12,-10 C12,-28 25,-33 29,-18 C32,-5 21,3 16,-6', '#dce8f2', 2.7, 5.8) +
+    path('M-24,-25 Q-19,-29 -15,-24 M-10,-26 Q-5,-30 -1,-25 M4,-26 Q9,-30 13,-25 M17,-25 Q22,-29 25,-24', 'none', { stroke: '#ffffff', 'stroke-width': 1.5, opacity: 0.92 }) +
+    wireBarb(-21, -27, 15, 0.95) +
+    wireBarb(-7, -28, -10, 1.0) +
+    wireBarb(7, -28, 15, 1.0) +
+    wireBarb(21, -27, -15, 0.95) +
+    wireBarb(-13, -6, 20, 0.9) +
+    wireBarb(0, -5, -15, 0.95) +
+    wireBarb(13, -6, 10, 0.9),
+  )
+
 const TOOLS = {
   ...Object.fromEntries(TIERS.filter((tier) => !['unit_cmd', 'unit_sup'].includes(tier.id)).map((tier) => [
     `water_${tier.id}`, { name: `물풍선 — ${tier.name}`, draw: (T) => waterBalloon(tier, T) },
@@ -355,7 +404,7 @@ const TOOLS = {
     path('M4,-30 Q5,-36 11,-34', 'none', { stroke: T('#996342'), 'stroke-width': 2.3 }) +
     star(13,-35,3.7,T('#ffce60'))) },
   crit: { name: '칼 — 2배 데미지', draw: (T) => handle(T('#855232'), 'M0,6 L4,-7') + path('M2,-8 L8,-31 L14,-36 L15,-27 L8,-6 Z', T('#e4ebef')) + path('M9,-28 L6,-12', 'none', { stroke: '#ffffff', 'stroke-width': 1.6 }) + toolRect(-2,-10,16,5,2,T('#ffc33d')) },
-  obstacle: { name: '삽 — 가시 장애물', draw: (T) => handle(T('#a46d43'), 'M-2,6 L9,-22') + path('M3,-20 L5,-28 Q11,-37 17,-31 L20,-23 Q19,-20 16,-19 Z', T('#aeb3b8')) + path('M-4,1 L-9,9 L0,11 Z', T('#a46d43')) },
+  obstacle: { name: '윤형 철조망 — 철조망', draw: (T) => barbedWireRoll(T) },
   recall: { name: '되돌림 지팡이 — 출발지로 보내기', draw: (T) =>
     handle(T('#f179ae'), 'M0,6 L7,-16') + circ(7,-23,9,T('#eb71a5')) +
     path('M13,-20 Q12,-28 4,-25 L0,-23 M4,-28 L0,-23 L5,-20', 'none', { stroke: '#fff6d6', 'stroke-width': 2.2 }) },
@@ -1190,6 +1239,11 @@ export function entities() {
     id: 'map_checkpoint', name: '검문 차단기', kind: 'monster',
     motions: { idle: { fps: 1, loop: false, frames: [{}] } },
     draw: () => g('translate(48 88)', checkpointGate()),
+  })
+  list.push({
+    id: 'map_obstacle', name: '윤형 철조망 구조물', kind: 'monster',
+    motions: { idle: { fps: 1, loop: false, frames: [{}] } },
+    draw: () => g('translate(48 88)', barbedWireBarrier()),
   })
   list.push({
     id: 'map_construction', name: '공사중 가로대와 라바콘', kind: 'monster',

@@ -795,46 +795,11 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     ctx.lineWidth = 1
   }
 
-  // 장애물: 금속 가시판 · 감속턱
+  // 장애물: 윤형 철조망(피해) · 공사중(감속)
   for (const o of d.sim?.obstacles ?? []) {
     const c = map.path[o.index]!
-    const cx = (c.x + 0.5) * CELL_PX
-    const cy = (c.y + 0.5) * CELL_PX
-    if (o.kind === 'damage') {
-      const base = cy + 8
-      ctx.fillStyle = '#364353'
-      ctx.strokeStyle = '#252938'
-      ctx.lineWidth = 1.6
-      ctx.beginPath()
-      ctx.roundRect(cx - 22, base - 3, 44, 11, 3)
-      ctx.fill()
-      ctx.stroke()
-      ctx.fillStyle = '#8695a4'
-      ctx.fillRect(cx - 18, base - 2, 36, 3)
-
-      for (const dx of [-13, 0, 13]) {
-        const x = cx + dx
-        ctx.fillStyle = '#d9e6ef'
-        ctx.beginPath()
-        ctx.moveTo(x - 5, base)
-        ctx.lineTo(x, base - 19)
-        ctx.lineTo(x + 5, base)
-        ctx.closePath()
-        ctx.fill()
-        ctx.stroke()
-        ctx.fillStyle = '#849bad'
-        ctx.beginPath()
-        ctx.moveTo(x, base - 15)
-        ctx.lineTo(x + 4, base - 1)
-        ctx.lineTo(x, base - 1)
-        ctx.closePath()
-        ctx.fill()
-      }
-    } else {
-      // 공사중 (구 늪, 2026-12-08 분리): 라바콘 + 노랑/검정 공사 가로대 스프라이트
-      drawSprite(ctx, 'map_construction', 'idle', 0, (c.x + 0.5) * CELL_PX, (c.y + 0.66) * CELL_PX, CELL_PX)
-    }
-    ctx.lineWidth = 1
+    const spriteId = o.kind === 'damage' ? 'map_obstacle' : 'map_construction'
+    drawSprite(ctx, spriteId, 'idle', 0, (c.x + 0.5) * CELL_PX, (c.y + 0.66) * CELL_PX, CELL_PX)
   }
 
   // 위험지역 (2026-12-01 spec 23): 칸에 붉은 경고 바닥(테두리가 천천히 깜빡) + 노란 삼각 표지판(느낌표). 그 칸의 슬라임은 무조건 맞음
