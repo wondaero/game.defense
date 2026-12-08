@@ -91,6 +91,8 @@ export function Barracks(props: {
   dev?: boolean
   /** 설정 > 능력 설명의 티켓 설명 열기 (2026-11-30) */
   onOpenGuide?: () => void
+  /** 병사 뽑기 티켓 0장일 때 상점으로 이동 (2026-12-08 사용자) */
+  onOpenShop?: () => void
   /** 병사가 배치된 스테이지 글 (자세히 창에 보임, 2026-12-01) */
   usedStages?: (unitId: string) => string
 }) {
@@ -100,7 +102,18 @@ export function Barracks(props: {
   /** 방금 눌러 본 병사 (2026-12-01 사용자): 창을 닫아도 목록에서 초록 테두리로 표시 — 어디까지 봤는지 */
   const [lastId, setLastId] = useState<string | null>(null)
   const [popup, setPopup] = useState<Popup>(null)
-  useBackClose(!!popup, () => setPopup(null))
+  // 합성·승급 선택 모드 먼저 등록 → 위에 뜬 팝업이 닫힌 뒤 한 번 더 뒤로가면 선택 모드 취소
+  useBackClose(!!mode, () => setMode(null))
+  const popupBackKey = !popup ? false : popup.kind === 'unit' && popup.rare ? 'unit:rare' : popup.kind
+  useBackClose(popupBackKey, () =>
+    setPopup((p) => {
+      if (!p) return null
+      if (p.kind === 'gradePick') return { kind: 'unit', unitId: p.unitId }
+      if (p.kind === 'statPick' || p.kind === 'abilityPick' || p.kind === 'devEdit') return { kind: 'unit', unitId: p.unit.id }
+      if (p.kind === 'unit' && p.rare) return { kind: 'unit', unitId: p.unitId }
+      return null
+    }),
+  )
   const [busy, setBusy] = useState(false)
   // 2026-11-30 성능: 창·바쁨 상태가 바뀔 때마다 100명을 다시 정렬하지 않게
   const shown = useMemo(() => viewRoster(cfg, units, props.view), [cfg, units, props.view])
@@ -127,6 +140,16 @@ export function Barracks(props: {
   }
 
   const draw = async () => {
+    if ((tickets.draw ?? 0) < 1) {
+      const go = await showConfirm({
+        title: '병사 뽑기 티켓 부족',
+        message: '병사 뽑기 티켓이 없어요.\n상점으로 이동할까요?',
+        ok: '네',
+        cancel: '아니오',
+      })
+      if (go) props.onOpenShop?.()
+      return
+    }
     const o = await send({ type: 'draw' })
     if (o?.type === 'drawn') setPopup({ kind: 'drawn', unit: o.unit, bonus: o.bonus })
   }

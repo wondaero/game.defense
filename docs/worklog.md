@@ -1723,6 +1723,12 @@
     - 총사령관 레벨 배지 (`apps/web/src/UnitList.tsx`, `Barracks.tsx`, `styles.css`): `CommanderLevelBadge` 추가(`Lv.1` 연한 톤 · `Lv.2+` 진금색) → 막사·배치 목록(`UnitRow`), 상세 상단(`UnitDetail`), 변경 결과(`ChangeDiff`) 이름 알약 옆 표시, `viewRoster` 점수순 정렬에 총사령관 레벨 내림차순 동점 기준 추가.
     - 설정 > 도감 최신순·정렬·7일 `NEW` (`apps/web/src/codexMeta.ts`, `Codex.tsx`, `App.tsx`, `styles.css`, `apps/web/test/codexMeta.test.ts`): 병사/슬라임 능력별 `addedAt` 날짜 및 `isCodexNew`(추가일 포함 7일, 이후 자동 소멸)·`sortCodexKinds`(기본 `newest` 내림차순 / `oldest` 등록순 / `name` 가나다순)·`hasNewCodexEntry` 분리(도감 지연 로드 유지). 설정 메뉴 `도감` 버튼에도 7일 이내 `NEW` 항목이 있으면 `NEW` 배지 표시.
   - 확인: `npm run typecheck`, `npx vitest run` (13파일 98테스트 통과 — `codexMeta.test.ts` 3테스트 포함), `npm run build` 통과, `v135` 커밋·푸시 완료.
+- 사용자: 뒤로가기 전체 정비(포인트 지점 = **스테이지**: 설정 하위 → 설정 → 스테이지 → 타이틀 → 종료, 막사·상점도 뒤로가면 스테이지, 전투 일시정지 창에서 뒤로가면 게임 재개) + 막사 병사 뽑기 티켓 0장 클릭 시 상점 이동 컨펌창(`네`/`아니오`) 및 확인 창 너비 확대 요청 (`v136`).
+  - 구현:
+    - 뒤로가기 (`apps/web/src/backClose.ts`, `App.tsx`, `Barracks.tsx`, `Title.tsx`): `useBackClose` 다단계 키·`restore` 옵션 지원, `onPop`에서 `tab !== 'stages'`이면 `stages`로 복귀(`tabRef` 동기 참조, `leavingRef` 우선 검사로 `[스테이지로]` 버튼 경합 방지), `SettingsPage` 하위 화면(`view !== 'main'`) 뒤로가기, `askAutoMode`·`askLeave`(재개 + `Escape` 토글) 뒤로가기, `Barracks` 합성·승급 `mode` 취소 및 다단계 팝업(`gradePick`/`statPick`/`abilityPick`/`devEdit`/`unit:rare`) 한 단계 복귀, `Title` 설정 모달 임시 `titleModal` 히스토리 가드 추가.
+    - 막사 0장 상점 컨펌 & 다이얼로그 너비 (`apps/web/src/Barracks.tsx`, `App.tsx`, `styles.css`): `draw()`에서 `tickets.draw < 1`이면 `showConfirm`("병사 뽑기 티켓이 없어요.\n상점으로 이동할까요?", `네`/`아니오`) → `네` 선택 시 `onOpenShop`으로 상점 탭 이동. `.modal.dialog` 최대 폭 `380px` + `.pause-row button` `flex: 1` 균등 폭으로 확장.
+  - 확인: `npm run typecheck`, `npx vitest run`, `npm run build` 통과.
+
 
 
 

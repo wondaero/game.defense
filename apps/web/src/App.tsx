@@ -151,6 +151,8 @@ export function App() {
   const [view, setView] = useState<RosterView>({ filter: 'all', sort: 'score' })
   // 아래 고정 메뉴 (2026-11-27): 막사 · 스테이지 · 상점
   const [tab, setTab] = useState<Tab>('stages')
+  const tabRef = useRef<Tab>('stages')
+  tabRef.current = tab
   /** 타이틀 화면 (2026-11-29): 앱을 열면 먼저. [게임 시작]·[설정]으로 첫 화면, 첫 화면에서 뒤로 가기 = 타이틀 */
   const [onTitle, setOnTitle] = useState(true)
   const onTitleRef = useRef(true)
@@ -277,6 +279,14 @@ export function App() {
   const [paused, setPaused] = useState(false)
   /** 진행 중 뒤로 가기를 눌렀을 때 묻는 창 (wasPaused = 창을 띄우기 전 일시정지였나) */
   const [askLeave, setAskLeave] = useState<{ wasPaused: boolean } | null>(null)
+  const askLeaveRef = useRef(askLeave)
+  askLeaveRef.current = askLeave
+  const resumeFromAskLeave = () => {
+    const cur = askLeaveRef.current
+    if (!cur) return
+    setPaused(cur.wasPaused)
+    setAskLeave(null)
+  }
   /** 배치 화면 "모두 빼기" 확인 창 */
   const [askClear, setAskClear] = useState(false)
   /** 배치 화면 "자동 배치" 확인 창 */
@@ -308,10 +318,13 @@ export function App() {
   useBackClose(!!unitInfo, closeInfo)
   useBackClose(!!shopInfo, () => setShopInfo(null))
   useBackClose(askAuto, () => setAskAuto(false))
+  useBackClose(askAutoMode, () => setAskAutoMode(false))
   useBackClose(askClear, () => setAskClear(false))
   useBackClose(devAsk, () => setDevAsk(false))
   useBackClose(showSprites, () => setShowSprites(false))
   useBackClose(!!autoEnd, () => setAutoEnd(null))
+  // 진행 중 일시정지 창에서 뒤로 가기 한 번 더 = 창 닫고 게임 재개 (2026-12-08 사용자)
+  useBackClose(!!askLeave, resumeFromAskLeave)
   // 판 진행 중엔 '새 버전' 띠를 숨김 (2026-11-30, pwa.ts)
   useEffect(() => setPlaying(screen === 'play'), [screen])
   /** 안전장치 (2026-11-30): 화면이 바뀌거나 다른 탄에 들어가면 열려 있던 팝업을 모두 닫음 */
@@ -319,6 +332,7 @@ export function App() {
     closeInfo()
     setShopInfo(null)
     setAskAuto(false)
+    setAskAutoMode(false)
     setAskClear(false)
     setDevAsk(false)
     setAutoEnd(null)
@@ -1030,10 +1044,12 @@ export function App() {
     document.addEventListener('visibilitychange', onHide)
     return () => document.removeEventListener('visibilitychange', onHide)
   }, [])
-  // Esc(취소) 키 = 일시정지 창 (기기 뒤로 가기와 같음)
+  // Esc(취소) 키 = 일시정지 창 열기/닫기 (기기 뒤로 가기와 같음)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && live.current.screen === 'play') askToLeave()
+      if (e.key !== 'Escape' || live.current.screen !== 'play') return
+      if (askLeaveRef.current) resumeFromAskLeave()
+      else askToLeave()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -1042,8 +1058,8 @@ export function App() {
 
   useEffect(() => {
     const onPop = () => {
-      // 팝업이 열려 있으면 그 팝업만 닫고 끝 (화면은 그대로)
-      if (handleBackClose()) return
+      // 화면 버튼으로 명시적 이동(goSelect) 중이 아니면 열린 팝업·하위 화면 하나만 닫고 끝
+      if (!leavingRef.current && handleBackClose()) return
       const sc = live.current.screen
       if (leavingRef.current || sc === 'prepare' || sc === 'result' || sc === 'bench') {
         leavingRef.current = false
@@ -1054,12 +1070,13 @@ export function App() {
         return
       }
       if (sc === 'play') {
-        // 바로 나가지 않음: 기록을 다시 채워 두고 물어봄
+        // 바로 나가지 않음: 기록을 다시 채워 두고 일시정지 창을 띄움
         history.pushState({ sub: true }, '')
         askToLeave()
         return
       }
-      // 첫 화면(막사·스테이지·상점·설정)에서 뒤로 = 타이틀, 타이틀에서 뒤로 = 바로 종료 (2026-11-30 사용자: 묻는 창 뺌 — [종료] 버튼으로는 웹 앱이 안 꺼져서)
+      // 포인트 지점 = 스테이지 (2026-12-08 사용자):
+      // 막사·상점·설정·개발자에서 뒤로가기 → 스테이지 탭, 스테이지 탭에서 뒤로가기 → 타이틀, 타이틀에서 뒤로가기 → 종료.
       // 뒤로 가기를 마구 눌러도 반드시 타이틀을 거치게: 타이틀에 온 뒤 TITLE_HOLD_MS 동안은 보초 기록으로 뒤로 가기를 받아 둠,
       // 그 뒤엔 보초를 조용히 빼서 다음 뒤로 가기 한 번에 앱이 꺼지게 (안드로이드 설치 앱은 닫힘, 웹은 이전 페이지)
       if (sc === 'select') {
@@ -1068,6 +1085,11 @@ export function App() {
           return
         }
         if (!onTitleRef.current) {
+          if (tabRef.current !== 'stages') {
+            history.pushState({ main: true }, '')
+            setTab('stages')
+            return
+          }
           setOnTitle(true)
           holdTitle()
           return
@@ -1412,6 +1434,7 @@ export function App() {
               setSettingsOpen({ view: 'guide', anchor: 'guide-tickets' })
               setTab('settings')
             }}
+            onOpenShop={() => setTab('shop')}
             cfg={cfg}
             account={account}
             api={api}
@@ -2695,6 +2718,8 @@ function DevCodeModal({ onClose, onOk }: { onClose: () => void; onOk: () => void
  */
 function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; onSecret: () => void; open?: { view: 'guide'; anchor?: string } | null; onOpened?: () => void }) {
   const [view, setView] = useState<'main' | 'codex' | 'guide' | 'prob' | 'lite' | 'updates'>(open?.view ?? 'main')
+  // 도감·능력 설명·최적화·업데이트·확률 안내에서 뒤로가기 → 설정 메뉴로 (설정에서 한 번 더 뒤로가기 → 스테이지)
+  useBackClose(view !== 'main' ? view : false, () => setView('main'))
   // 다른 화면에서 "자세히" 로 들어왔으면 그 페이지 · 그 자리로 (2026-11-30)
   useEffect(() => {
     if (!open) return

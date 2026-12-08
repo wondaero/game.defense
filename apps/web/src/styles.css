@@ -2325,3 +2325,29 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
   box-shadow: 0 0 0 1px rgba(230, 168, 23, 0.25);
 }
 
+/* 알림·확인 창 너비 및 버튼 폭 보강 (2026-12-08 사용자: 확인 창이 너무 좁아 보이던 것) */
+.modal.dialog {
+  max-width: 380px;
+  width: min(380px, calc(100vw - 24px));
+  padding: 20px 18px 16px;
+}
+.modal.dialog .dialog-msg {
+  margin: 8px 0 16px;
+  font-size: 14.5px;
+  color: var(--text);
+}
+.modal.dialog .pause-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  width: 100%;
+}
+.modal.dialog .pause-row button {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+
