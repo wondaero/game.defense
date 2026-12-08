@@ -346,9 +346,9 @@ export interface StageReport {
  * - 처음 깬 탄은 + 낮은 확률로 권 1장 (어느 탄이든 같은 확률). 내림 (작은 탄의 실패는 0 일 수 있음)
  */
 export const CURRENCY_NAME = '골드'
-/** 기본 골드 = 처음 ★★★ 로 깼을 때 */
-/** 2026-11-30 사용자: 무한 탄(101~)은 2배 */
-export const stageBaseGold = (n: number) => 6 * (10 + n) * (n > LAST_NORMAL_STAGE ? 2 : 1)
+/** 기본 골드 = 처음 ★★★ 로 깼을 때: 1~100탄 1배 · 101~160탄(빙산) 1.5배 · 161탄~(무한) 2배 (2026-12-08 사용자) */
+export const stageBaseGold = (n: number) =>
+  n > LAST_NORMAL_STAGE ? 12 * (10 + n) : n > GIFT100_STAGE ? 9 * (10 + n) : 6 * (10 + n)
 /** 별 개수별 골드 배율 (basis point): [실패, ★, ★★, ★★★] */
 export const STAR_GOLD_BP: readonly number[] = [500, 5000, 8000, 10_000]
 /** 이미 깬 탄을 다시 할 때 나누는 수 */

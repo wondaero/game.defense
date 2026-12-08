@@ -220,8 +220,11 @@ describe('2026-12-07 티켓 확률 탄마다 +0.05% 무제한 · 161탄(무한)�
     expect(stageTicketBp(300, 3)).toBe(4500)
     expect(stageTicketBp(2000, 3)).toBe(10_000)
     expect(stageTicketBp(50, 0)).toBe(0)
-    expect(stageBaseGold(160)).toBe(6 * 170)
-    expect(stageBaseGold(161)).toBe(6 * 171 * 2)
+    expect(stageBaseGold(100)).toBe(6 * 110)
+    expect(stageBaseGold(101)).toBe(9 * 111)
+    expect(stageBaseGold(136)).toBe(9 * 146)
+    expect(stageBaseGold(160)).toBe(9 * 170)
+    expect(stageBaseGold(161)).toBe(12 * 171)
     // 100탄 돌파 무지개 선물 소급 지급(claimGift100)
     const base = { ...newAccount(rollRoster(DEFAULT_CONFIG, createRngState('g100')).units.slice(0, 5)), best: 100, gift40: true }
     expect(gift100Pending(base)).toBe(true)

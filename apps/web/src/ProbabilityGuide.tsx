@@ -155,7 +155,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
           <li>
             골드 = 기본 골드 × 별 배율
             <ul>
-              <li>기본 골드 = 6 × (10 + 탄 번호), 무한({LAST_NORMAL_STAGE + 1}탄~)은 2배</li>
+              <li>기본 골드 = 6 × (10 + 탄 번호), {GIFT100_STAGE + 1}~{LAST_NORMAL_STAGE}탄은 1.5배 · 무한({LAST_NORMAL_STAGE + 1}탄~)은 2배</li>
               <li>{stars.map((s, i) => `${s} ${pct(STAR_GOLD_BP[i]!)}`).reverse().join(' · ')}</li>
               <li>리클리어(이미 깬 탄)는 1/{REPLAY_GOLD_DIV}</li>
               <li>보스 탄을 처음 깨면 +{BOSS_FIRST_CLEAR_GOLD}</li>

@@ -1727,7 +1727,11 @@
   - 구현:
     - 뒤로가기 (`apps/web/src/backClose.ts`, `App.tsx`, `Barracks.tsx`, `Title.tsx`): `useBackClose` 다단계 키·`restore` 옵션 지원, `onPop`에서 `tab !== 'stages'`이면 `stages`로 복귀(`tabRef` 동기 참조, `leavingRef` 우선 검사로 `[스테이지로]` 버튼 경합 방지), `SettingsPage` 하위 화면(`view !== 'main'`) 뒤로가기, `askAutoMode`·`askLeave`(재개 + `Escape` 토글) 뒤로가기, `Barracks` 합성·승급 `mode` 취소 및 다단계 팝업(`gradePick`/`statPick`/`abilityPick`/`devEdit`/`unit:rare`) 한 단계 복귀, `Title` 설정 모달 임시 `titleModal` 히스토리 가드 추가.
     - 막사 0장 상점 컨펌 & 다이얼로그 너비 (`apps/web/src/Barracks.tsx`, `App.tsx`, `styles.css`): `draw()`에서 `tickets.draw < 1`이면 `showConfirm`("병사 뽑기 티켓이 없어요.\n상점으로 이동할까요?", `네`/`아니오`) → `네` 선택 시 `onOpenShop`으로 상점 탭 이동. `.modal.dialog` 최대 폭 `380px` + `.pause-row button` `flex: 1` 균등 폭으로 확장.
-  - 확인: `npm run typecheck`, `npx vitest run`, `npm run build` 통과.
+  - 확인: `npm run typecheck`, `npx vitest run`, `npm run build` 통과, `v136` 커밋·푸시 완료.
+- 사용자: 136탄 골드 감소 원인 확인(v133에서 무한 2배 시작이 101→161탄으로 이동) 후 **101~160탄(빙산) 기본 골드 1.5배** 확정 및 푸시 요청 (`v137`).
+  - 구현 (`packages/defense/src/account.ts`, `packages/defense/test/account.test.ts`, `apps/web/src/ProbabilityGuide.tsx`, `docs/design.md`): `stageBaseGold(n)`을 `1~100탄` 1배(`6×(10+n)`) · `101~160탄` 1.5배(`9×(10+n)`) · `161탄~` 2배(`12×(10+n)`)의 정확한 정수 공식으로 변경(136탄 리클리어 ★★★ + 금수저 1.5배 = 196골드, 5% 행운 시 393골드).
+  - 확인: `npm run typecheck`, `npx vitest run` (`account.test.ts` 포함 전체 통과), `npm run build` 통과, `v137` 커밋·푸시 완료.
+
 
 
 
