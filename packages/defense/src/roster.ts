@@ -108,11 +108,13 @@ export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'ran
     resist = m(resist)
     const level = commanderLevelOf(u)
     if (level > 1) {
-      const multiplier = 1.1 ** (level - 1)
-      // 기존 정수 전투 공식에서 안전하게 곱할 수 있는 범위. 총사령관 공속도 최대 10 유지 (2026-12-08 사용자)
-      const scale = (stat: number) => Math.min(1_000_000_000, Math.round(stat * multiplier))
+      // 결정적 정수 계산: 레벨업마다 이전 값 × 1.1 반올림 (실수 ** 금지). 사거리는 기본 4 유지, 공속은 최대 10 유지
+      const scale = (stat: number) => {
+        let v = stat
+        for (let i = 1; i < level && v < 1_000_000_000; i++) v = Math.min(1_000_000_000, Math.floor((v * 11 + 5) / 10))
+        return v
+      }
       atk = scale(atk)
-      range = scale(range)
       attackSpeed = Math.min(RANK_MAX_ATTACK_SPEED, scale(attackSpeed))
       agility = scale(agility)
       resist = scale(resist)

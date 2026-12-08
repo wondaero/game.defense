@@ -175,9 +175,12 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
             </ul>
           </li>
           <li>
-            총사령관 레벨업 티켓
+            총사령관 레벨업 티켓 (일반 티켓과 별도 판정 · 동시 획득 가능)
             <ul>
-              <li>{LAST_NORMAL_STAGE}탄 돌파 선물 {COMMANDER_UNLOCK_TICKETS}장 · 무한({LAST_NORMAL_STAGE + 1}탄~) 첫 클리어 2% · 리클리어 0.2%</li>
+              <li>{LAST_NORMAL_STAGE}탄 돌파 선물 {COMMANDER_UNLOCK_TICKETS}장</li>
+              <li>무한({LAST_NORMAL_STAGE + 1}탄~) 뉴클리어: ★★★ 탄÷10% · ★★ 절반 · ★ 그 절반 (반올림, 예: 161탄 16/8/4%)</li>
+              <li>무한 보스 탄(170·180…) 뉴클리어는 ×2 · 상한 없음 (100% 초과 시 100%마다 1장 확정 + 나머지 %로 추가 획득)</li>
+              <li>리클리어(이미 깬 탄, 별 갱신 포함)는 기본 확률의 1/{REPLAY_TICKET_DIV} (보스 ×2 미적용)</li>
               <li>Lv.n → Lv.(n+1)에 티켓 (n+1)장 소모 (100% 확정 · 2렙 2장, 3렙 3장…)</li>
             </ul>
           </li>

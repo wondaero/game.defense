@@ -67,6 +67,21 @@ export const gift100Pending = (acc: Pick<Account, 'best' | 'gift100'>) => acc.be
 export const commanderLevelCost = (level: number) => Math.max(2, level + 1)
 /** 마지막 일반탄(160탄) 첫 돌파 시 지급하는 총사령관 레벨업 티켓 수 */
 export const COMMANDER_UNLOCK_TICKETS = 2
+/**
+ * 무한 탄(161탄~) 총사령관 레벨업 티켓 드랍 확률 (bp, 10000 = 100%, 상한 없음).
+ * - 기본 % = round(n / (10 * 2^(3-별))) (예: 161탄 ★★★ 16% · ★★ 8% · ★ 4%, 170탄 ★★★ 17% · ★★ 9% · ★ 4%)
+ * - 뉴클리어 보스탄(n % 10 === 0)만 × 2 (170보스 34/18/8%, 500보스 100/50/26%)
+ * - 리클리어(이미 깬 탄, 별 갱신 포함): 보스 보너스 없이 기본 % ÷ 10
+ * - 100% 초과는 100%마다 1장 확정 + 나머지 %로 1장 추가 판정 (예: 102% = 1장 확정 + 2%로 2장)
+ */
+export function commanderTicketBp(n: number, stars: number, firstClear: boolean): number {
+  if (n <= LAST_NORMAL_STAGE || stars <= 0) return 0
+  const s = Math.min(3, Math.max(1, stars))
+  const denom = 10 * (1 << (3 - s))
+  const basePct = Math.floor((n + denom / 2) / denom)
+  if (!firstClear) return basePct * 10
+  return basePct * 100 * (n % 10 === 0 ? 2 : 1)
+}
 
 /** 막사 확장 뒤 최대 인원 (2026-12-03 사용자) */
 export const EXPANDED_ROSTER = 200
@@ -500,9 +515,15 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
     if (acc.best < LAST_NORMAL_STAGE && n >= LAST_NORMAL_STAGE) {
       reward.commanderLevelTicket = 'unlock'
       reward.commanderLevelCount = COMMANDER_UNLOCK_TICKETS
-    } else if (n > LAST_NORMAL_STAGE && rng.int(10_000) < (rolled.firstClear ? 200 : 20)) {
-      reward.commanderLevelTicket = 'clear'
-      reward.commanderLevelCount = 1
+    } else if (n > LAST_NORMAL_STAGE) {
+      const bp = commanderTicketBp(n, r.stars, rolled.firstClear)
+      const guaranteed = Math.floor(bp / 10_000)
+      const rem = bp % 10_000
+      const count = guaranteed + (rem > 0 && rng.int(10_000) < rem ? 1 : 0)
+      if (count > 0) {
+        reward.commanderLevelTicket = 'clear'
+        reward.commanderLevelCount = count
+      }
     }
   }
   const extraTickets: (TicketKind | null)[] = [

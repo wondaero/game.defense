@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyBarracks, autoPlace, baseStats, commanderDeployCount, createRngState,
+  applyBarracks, autoPlace, baseStats, commanderDeployCount, commanderTicketBp, createRngState,
   createWave, DEFAULT_CONFIG, judgeStage, MAP_DEFS, moraleBonusAt, newAccount,
   parseMap, Rng, rollRoster, smartPlace, stageDef, unitStatsNow, validatePlacements,
   type UnitInstance,
@@ -60,13 +60,14 @@ describe('총사령관 레벨업', () => {
       expect(moraleBonusAt(simReg, far)).toBe(bonus)
       expect(unitStatsNow(simReg, regUnit).atk).toBe(Math.floor((20 * mulBp + 5000) / 10_000) + bonus)
       expect(unitStatsNow(simReg, regUnit).range).toBe(2 + Math.min(2, bonus))
-      // 총사령관 본인: baseStats·전투 모두 공속 10 상한 + 본인도 배수 & +Lv(1~4렙은 +2) 받음
+      // 총사령관 본인: baseStats·전투 모두 공속 10 상한, 개인 사거리 4 고정(사기충전 +2 → 6), 본인도 배수 & +Lv(1~4렙은 +2) 받음
       const legBase = baseStats(cfg, leg)
       const legSelfPlus = level >= 5 ? level : 2
+      expect(legBase.range).toBe(4)
       expect(legBase.attackSpeed).toBe(10)
       expect(unitStatsNow(simReg, legUnit).attackSpeed).toBe(10)
       expect(unitStatsNow(simReg, legUnit).atk).toBe(Math.floor((legBase.atk * mulBp + 5000) / 10_000) + legSelfPlus)
-      expect(unitStatsNow(simReg, legUnit).range).toBe(legBase.range + 2)
+      expect(unitStatsNow(simReg, legUnit).range).toBe(6)
       legUnit.sealedUntil = simReg.tick + 1
       expect(moraleBonusAt(simReg, far)).toBe(0)
 
@@ -141,14 +142,25 @@ describe('총사령관 레벨업', () => {
     expect(validatePlacements(cfg, map, roster, { ...placements, [commander.id]: placements.second! })).toContain('한 명')
   })
 
-  it('160탄 돌파 선물 2장은 한 번, 무한(161탄~) 첫 클리어 2%와 리클리어 0.2% 경계가 적용된다', () => {
-    const roster: UnitInstance[] = units.slice(0, 10).map((u) => ({ ...u, ability: null, atk: 100_000, range: 12, attackSpeed: 10, agility: 10_000, resist: 100 }))
+  it('160탄 돌파 선물 2장, 무한(161탄~) 탄 연동 공식·보스 뉴클리어 ×2·리클리어 /10·100% 초과 다중 드랍·일반 티켓 동시 지급', () => {
+    // 공식 검증: 161탄(16/8/4%), 170탄 보스(기본 17/9/4 → 첫클 34/18/8%, 리클 1.7/0.9/0.4%), 500탄 보스(100/50/26%), 510탄 보스(102%)
+    expect(commanderTicketBp(160, 3, true)).toBe(0)
+    expect([commanderTicketBp(161, 3, true), commanderTicketBp(161, 2, true), commanderTicketBp(161, 1, true)]).toEqual([1600, 800, 400])
+    expect([commanderTicketBp(161, 3, false), commanderTicketBp(161, 2, false), commanderTicketBp(161, 1, false)]).toEqual([160, 80, 40])
+    expect([commanderTicketBp(170, 3, true), commanderTicketBp(170, 2, true), commanderTicketBp(170, 1, true)]).toEqual([3400, 1800, 800])
+    expect([commanderTicketBp(170, 3, false), commanderTicketBp(170, 2, false), commanderTicketBp(170, 1, false)]).toEqual([170, 90, 40])
+    expect([commanderTicketBp(500, 3, true), commanderTicketBp(500, 2, true), commanderTicketBp(500, 1, true)]).toEqual([10_000, 5000, 2600])
+    expect(commanderTicketBp(510, 3, true)).toBe(10_200)
+    expect(commanderTicketBp(1000, 3, true)).toBe(20_000)
+
+    const roster: UnitInstance[] = units.slice(0, 10).map((u) => ({ ...u, ability: null, atk: 1_000_000_000, range: 12, attackSpeed: 10, agility: 10_000, resist: 100 }))
     const account = { ...newAccount(roster), best: 159, gift40: true, gift100: true }
-    const clear = (acc: ReturnType<typeof newAccount>, stage: number, ticketRoll: number) => {
+    const clear = (acc: ReturnType<typeof newAccount>, stage: number, ticketRoll: number, baseTicketRoll = 9_999) => {
       const report = { stageNo: stage, placements: smartPlace(cfg, mapFor(stage), roster), seed: 1 }
-      // 기본 티켓 실패, 보스면 확정 티켓 종류, 골드 판정, 마지막에 레벨업 티켓 판정.
-      const rng = stage === 160 && !acc.stars[stage] ? rolls(9_999, 9_999, 9_999, ticketRoll) : rolls(9_999, 9_999, ticketRoll)
-      const result = judgeStage(cfg, acc, report, rng)
+      // 기본 티켓 판정 (+ 당첨 또는 보스 첫클이면 종류 굴림), 골드 판정, 마지막에 레벨업 티켓 판정.
+      const baseWins = baseTicketRoll < 1 || (stage % 10 === 0 && !acc.stars[stage])
+      const rng = baseWins ? rolls(baseTicketRoll, 0, 9_999, ticketRoll) : rolls(baseTicketRoll, 9_999, ticketRoll)
+      const result = judgeStage(cfg, acc, report, rng, true)
       if (!result.ok) throw new Error(result.error)
       expect(result.value.cleared).toBe(true)
       return result
@@ -158,11 +170,28 @@ describe('총사령관 레벨업', () => {
     expect(unlock.value.reward.commanderLevelCount).toBe(2)
     expect(unlock.account.tickets.commanderLevel).toBe(2)
     expect(clear(unlock.account, 160, 0).account.tickets.commanderLevel).toBe(2)
-    expect(clear(unlock.account, 161, 200).value.reward.commanderLevelTicket).toBeUndefined()
-    const first = clear(unlock.account, 161, 199)
+
+    // 161탄 ★★★ 뉴클리어 16% (1600bp) — 경계 1600 실패 / 1599 성공 + 일반 티켓 동시 지급 확인
+    expect(clear(unlock.account, 161, 1600).value.reward.commanderLevelTicket).toBeUndefined()
+    const first = clear(unlock.account, 161, 1599, 0)
+    expect(first.value.reward.ticket).toBeTruthy()
     expect(first.value.reward.commanderLevelTicket).toBe('clear')
     expect(first.value.reward.commanderLevelCount).toBe(1)
-    expect(clear(first.account, 161, 20).value.reward.commanderLevelTicket).toBeUndefined()
-    expect(clear(first.account, 161, 19).account.tickets.commanderLevel).toBe(4)
+
+    // 161탄 이미 ★2로 깬 계정이 ★3으로 다시 깨도 리클리어(1.6% = 160bp) 적용
+    const twoStarAcc = { ...first.account, stars: { ...first.account.stars, 161: 2 } }
+    expect(clear(twoStarAcc, 161, 160).value.reward.commanderLevelTicket).toBeUndefined()
+    expect(clear(twoStarAcc, 161, 159).value.reward.commanderLevelCount).toBe(1)
+
+    // 170탄 보스 ★★★ 뉴클리어 34% (3400bp), 리클리어는 보스 ×2 없이 1.7% (170bp)
+    expect(clear(first.account, 170, 3400).value.reward.commanderLevelTicket).toBeUndefined()
+    const bossFirst = clear(first.account, 170, 3399)
+    expect(bossFirst.value.reward.commanderLevelCount).toBe(1)
+    expect(clear(bossFirst.account, 170, 170).value.reward.commanderLevelTicket).toBeUndefined()
+    expect(clear(bossFirst.account, 170, 169).value.reward.commanderLevelCount).toBe(1)
+
+    // 510탄 보스 ★★★ 뉴클리어 102% (10200bp): 1장 확정 + 2%(200bp) 확률로 2장
+    expect(clear(first.account, 510, 200).value.reward.commanderLevelCount).toBe(1)
+    expect(clear(first.account, 510, 199).value.reward.commanderLevelCount).toBe(2)
   })
 })
