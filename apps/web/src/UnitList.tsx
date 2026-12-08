@@ -2,7 +2,7 @@ import { referenceUnitTool, unitThrowTool, usesRainbowReference } from '../../..
 import { Icon } from './Icon.tsx'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ABILITY_NAMES, applyMorale, baseStats, commanderLevelOf, MAX_ATTACK_SPEED, RANK_MAX_ATTACK_SPEED, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
-import { abilityText, unitLook } from './format.ts'
+import { abilityText, fmtCompact, unitLook } from './format.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
 import { faceUrl } from './sprites.ts'
 import { useOnScreen } from './onScreen.ts'
@@ -259,7 +259,7 @@ export const UnitRow = memo(function UnitRow(props: {
     <StatTagRow measureKey={tags.map((t) => `${t.value}${t.up ? '^' : ''}`).join('|')}>
       {tags.map((t) => (
         <span key={t.label} className={`${t.up ? 'up' : ''} ${t.max ? 'max' : ''}`} title={t.max ? '최고값' : undefined}>
-          {t.label} <b>{t.value}</b>
+          {t.label} <b>{fmtCompact(t.value)}</b>
           {t.up && '▲'}
         </span>
       ))}

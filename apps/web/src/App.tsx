@@ -11,7 +11,7 @@ import {
   deployCount,
   commanderDeployCount,
   RESIST_POWER,
-  RESIST_CUT_PER_POINT_BP,
+  BASE_SKILL_POWER,
   SKILL_STAGE_DIV,
   STAT_TIERS,
   pierceLine,
@@ -69,7 +69,7 @@ import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
-import { monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
+import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
 import { UpdateHistory } from './UpdateBanner.tsx'
@@ -830,7 +830,7 @@ export function App() {
         continue
       }
       if (ev.type === 'poison') {
-        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: `${ev.amount}`, color: '#ce93d8' })
+        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: fmtCompact(ev.amount), color: '#ce93d8' })
         continue
       }
       // 검문에 걸림 (spec 25): 머리 위에 "검문!"
@@ -843,7 +843,7 @@ export function App() {
         continue
       }
       if (ev.type === 'thorn') {
-        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: `${ev.amount}`, color: '#ef9a9a' })
+        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: fmtCompact(ev.amount), color: '#ef9a9a' })
         continue
       }
       if (ev.type === 'kill') {
@@ -868,10 +868,10 @@ export function App() {
         if (ev.type === 'hit' && ev.splash) {
           if (ev.lightning) {
             fxRef.current.push({ kind: 'lightning', born: now, life: 330, to, targetMonsterId })
-            fxRef.current.push({ kind: 'text', born: now, life: 600, to, text: `${ev.amount}`, color: '#9be9ff' })
+            fxRef.current.push({ kind: 'text', born: now, life: 600, to, text: fmtCompact(ev.amount), color: '#9be9ff' })
           } else {
             if (u.inst.ability?.kind !== 'scatter' && u.inst.ability2?.kind !== 'scatter') fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
-            fxRef.current.push({ kind: 'text', born: now + 120, life: 600, to, text: `${ev.amount}`, color: '#ffb74d' })
+            fxRef.current.push({ kind: 'text', born: now + 120, life: 600, to, text: fmtCompact(ev.amount), color: '#ffb74d' })
           }
           continue
         }
@@ -914,7 +914,7 @@ export function App() {
           fxRef.current.push({ kind: 'scatterCircle', gameTime: true, born: fireAt + travel, life: 230,
             to: { x: (cell.x + 0.5) * CELL_PX, y: (cell.y + 0.5) * CELL_PX }, radius: SCATTER_RADIUS })
         } else if (!water) fxRef.current.push({ kind: 'burst', gameTime: true, born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
-        fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${ev.amount}!!` : `${ev.amount}`, color: crit ? '#ff5252' : '#fff' })
+        fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${fmtCompact(ev.amount)}!!` : fmtCompact(ev.amount), color: crit ? '#ff5252' : '#fff' })
         if (crit) anim.shakeUntil = now + (releaseMs + travel) / (finaleRef.current ? 1 : live.current.speed) + 160
       } else if (ev.type === 'instakill') {
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
@@ -2906,7 +2906,7 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
     { k: '사거리', r: `${cfg.range.min} ~ ${cfg.range.max}칸`, d: [`이 칸 수 안의 슬라임을 공격 (${cfg.rangeShape === 'diamond' ? '마름모: 가로 + 세로 칸 수' : '네모: 대각선도 1칸'})`, '여러 마리면 도착에 가장 가까운 슬라임부터', '호크아이로 더 늘어날 수 있어요'] },
     { k: '공속', r: `${cfg.attackSpeed.min} ~ ${cfg.attackSpeed.max}`, d: ['1초에 공격하는 횟수'] },
     { k: '명중률', r: `${cfg.agility.min} ~ ${cfg.agility.max}`, d: ['예전 "민첩"이 이름이 바뀌었어요 (슬라임 쪽은 "회피")', '맞힐 확률 = 내 명중률 ÷ (내 명중률 + 슬라임 회피)', '예) 명중률 10 · 슬라임 회피 8 → 10/18 ≈ 56%', `슬라임에게 거는 특수능력(스턴 등)은 슬라임이 ${RESIST_POWER} ÷ (${RESIST_POWER} + 슬라임 회피) 확률로만 걸려요 (못 걸리면 "버팀!")`] },
-    { k: '저항', r: `${cfg.resist.min} ~ ${cfg.resist.max}`, d: [`슬라임 기술(회복·질주·순간이동·얼리기·봉인 등)이 터질 확률을 1점당 ${RESIST_CUT_PER_POINT_BP / 100}% 줄여요 — 저항 10이면 ${(RESIST_CUT_PER_POINT_BP * 10) / 100}%`, '그 슬라임을 때린 병사의 저항으로 한 번만 따져요. 터지면 걸리는 병사는 모두 걸려요 (얼리기는 슬라임 주변 3×3 함께)', `슬라임 기술은 탄이 오를수록 자주 터져요: 기본 × (1 + 탄/${SKILL_STAGE_DIV}) — 30% 기술이 100탄이면 45%, 200탄이면 60%`, '예) 100탄 30% 기술: 저항 1 → 43.6% · 저항 5 → 38.3% · 저항 10 → 31.5%', '막으면 병사 위에 "저항!"', '저항이 생기기 전에 뽑은 병사는 모두 저항 10이에요'] },
+    { k: '저항', r: `${cfg.resist.min} ~ ${cfg.resist.max}`, d: [`슬라임 기술(회복·질주·순간이동·얼리기·봉인 등) 발동을 내 저항 ÷ (내 저항 + 슬라임 위력) 확률로 막아요 (1~160탄 위력 ${BASE_SKILL_POWER} 고정 · 무한 161탄~ 위력도 탄마다 ×1.025 복리)`, '예) 1~160탄: 저항 10 → 33.3% · 저항 15 → 42.9% · 저항 20 → 50.0% 차단 (절대 100% 면역 안 됨)', '그 슬라임을 때린 병사의 저항으로 한 번만 따져요. 터지면 걸리는 병사는 모두 걸려요 (얼리기는 슬라임 주변 3×3 함께)', `슬라임 기술은 탄이 오를수록 자주 터져요: 기본 × (1 + 탄/${SKILL_STAGE_DIV}) — 30% 기술이 100탄이면 45%, 200탄이면 60%`, '막으면 병사 위에 "저항!"', '저항이 생기기 전에 뽑은 병사는 모두 저항 10이에요'] },
   ]
   return (
     <>
@@ -2970,9 +2970,9 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
           <li>
             <b>총사령관</b> = 사령관 5명
             <ul>
-              <li>능력치 × 2 · 사거리 +2 · 공속 최대 10 · 사기 충전 +2 (<b>주변 5×5</b>)</li>
+              <li>기본 능력치 = 모범병사 × 2 · 사거리 +2 · 공속 최대 10 · 사기 충전(본인 포함: 1~4렙 주변 5×5 / 5렙+ 판 전체, 복리 ×1.01·×1.02… 최대 ×1.30 후 +max(2, Lv))</li>
               <li>하얀 진주 헬멧 · 금테 선글라스 · 흰 망토 · 반짝반짝 · 판 위에서 1.2배</li>
-              <li><b>특수능력은 종류 무작위, 수치는 최상급</b> (나중에 특수능력 변경 티켓으로 바꾸면 수치도 무작위)</li>
+              <li><b>특수능력은 종류 무작위, 수치는 최상급</b> (10렙 달성 시 중복 없는 최상급 2번째 특수능력 해금)</li>
             </ul>
           </li>
           <li>사령관 · 총사령관은 능력치 변경 티켓을 못 써요 (특수능력 변경은 돼요)</li>

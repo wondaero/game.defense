@@ -251,6 +251,27 @@ export const LAST_NORMAL_STAGE = 160
 export const HP_GROWTH_AFTER_BP = 10_250
 /** 체력 배율 상한 (정수 범위 안전) */
 const HP_BP_CAP = 1e13
+/** 전투 정수 안전 상한 (1000억: ×10000 bp 계산 시에도 JS 안전 정수 9e15 이내) */
+export const MAX_COMBAT_STAT = 100_000_000_000
+/** 1~160탄 슬라임 기술 위력 기본값 (저항 차단 공식: 병사 저항 / (병사 저항 + 슬라임 위력)) */
+export const BASE_SKILL_POWER = 20
+
+const INF_SCALE_UNIT = 1_000_000n
+const INF_SCALE_CAP = 10_000_000_000_000_000n
+function infMulScaled(n: number): bigint {
+  let m = INF_SCALE_UNIT
+  for (let k = LAST_NORMAL_STAGE + 1; k <= n && m < INF_SCALE_CAP; k++) {
+    m = (m * BigInt(HP_GROWTH_AFTER_BP) + 5000n) / 10_000n
+  }
+  return m < INF_SCALE_CAP ? m : INF_SCALE_CAP
+}
+function infScaleValue(base160: number, n: number): number {
+  if (n <= LAST_NORMAL_STAGE) return base160
+  const scaled = (BigInt(base160) * infMulScaled(n) + INF_SCALE_UNIT / 2n) / INF_SCALE_UNIT
+  return scaled > BigInt(MAX_COMBAT_STAT) ? MAX_COMBAT_STAT : Number(scaled)
+}
+/** n탄 슬라임 기술 위력 (1~160탄 = 20 고정, 161탄~ 무한 = 20 × 1.025^(n-160) 복리) */
+export const stageSkillPower = (n: number): number => infScaleValue(BASE_SKILL_POWER, n)
 
 /**
  * n 탄 체력 배율 (basis point, MONSTER_BASES 기본 체력에 곱함). 표가 없으면(보정 전) 100%
@@ -412,24 +433,30 @@ export function stageDefWithHp(n: number, hpBp: number, bossBp = hpBp): StageDef
   }
 
   const monsters: StageDef['monsters'] = {}
+  const inf = n > LAST_NORMAL_STAGE
+  const baseArmorAdd = inf ? Math.floor(LAST_NORMAL_STAGE / 10) : armorAdd
+  const baseAgiAdd = Math.floor((inf ? LAST_NORMAL_STAGE : n) / 25)
+  const scaledArmorUp = infScaleValue(4 + baseArmorAdd, n)
   for (const t of types) {
     const b = MONSTER_BASES[t]
     const bt = t === 'boss' ? bossTraits : []
     const has = (k: MonsterTrait) => bt.includes(k)
     const baseHp = has('hp') ? Math.floor((b.hp * BOSS_TRAIT_BONUS.hpBp) / 10_000) : b.hp
     const baseSpeed = has('spd') ? Math.floor((b.speed * BOSS_TRAIT_BONUS.speedBp) / 10_000) : b.speed
+    const armor160 = b.armor + (has('armor') ? BOSS_TRAIT_BONUS.armor : 0) + baseArmorAdd
+    const agi160 = b.agility + (has('agi') ? BOSS_TRAIT_BONUS.agility : 0) + baseAgiAdd
     monsters[t] = {
       id: t,
       name: t === 'boss' ? `보스 (${bt.map((k) => TRAIT_NAMES[k]).join('·')})` : b.name,
       hp: Math.max(1, Math.floor((baseHp * (t === 'boss' ? bossBp : hpBp)) / 10_000)),
-      armor: b.armor + (has('armor') ? BOSS_TRAIT_BONUS.armor : 0) + armorAdd,
-      // 민첩: 25탄마다 +1 (임시)
-      agility: b.agility + (has('agi') ? BOSS_TRAIT_BONUS.agility : 0) + Math.floor(n / 25),
+      armor: infScaleValue(armor160, n),
+      // 민첩: 1~160탄은 25탄마다 +1, 161탄~ 무한은 160탄 기준에서 ×1.025 복리
+      agility: infScaleValue(agi160, n),
       speed: Math.floor((baseSpeed * speedMulBp) / 10_000),
       traits: t === 'boss' ? bt : [...b.traits],
       leak: b.leak,
       abilities: abilitiesFor(t),
-      armorUpAmount: 4 + Math.floor(n / 10),
+      armorUpAmount: scaledArmorUp,
       immunities: [],
       color: b.color,
       size: b.size,

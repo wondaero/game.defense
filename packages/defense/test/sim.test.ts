@@ -679,8 +679,8 @@ describe('총사령관 사기 충전 (2026-11-29)', () => {
     const s = (id: string) => unitStatsNow(sim, sim.units.find((u) => u.inst.id === id)!)
     expect(s('near')).toMatchObject({ atk: 17, range: 3, attackSpeed: 4, agility: 8 })
     expect(s('away')).toMatchObject({ atk: 15, range: 1 })
-    // 60 + 2 · 공속 10 + 2 = 12 → 최대 10
-    expect(s('leg')).toMatchObject({ atk: 62, range: 6, attackSpeed: 10 })
+    // round(60 × 1.01) + 2 = 63 · 공속 10 + 2 = 12 → 최대 10
+    expect(s('leg')).toMatchObject({ atk: 63, range: 6, attackSpeed: 10 })
   })
 })
 

@@ -95,9 +95,15 @@ describe('막사', () => {
     expect([...seen].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   })
 
-  it('저항 계산: 1점당 3% 깎음 · 슬라임 기술은 탄 따라 비례로 (× (1 + 탄/200))', () => {
-    expect([1, 5, 10].map(resistCutBp)).toEqual([300, 1500, 3000])
-    expect(resistCutBp(40)).toBe(10_000)
+  it('저항 계산: 저항 ÷ (저항 + 탄 기술위력) · 1~160탄 위력 20 · 무한 161탄~ 위력 ×1.025 복리 · 슬라임 기술은 탄 따라 비례로', () => {
+    expect(resistCutBp(10, 1)).toBe(3333)
+    expect(resistCutBp(15, 100)).toBe(4285)
+    expect(resistCutBp(20, 160)).toBe(5000)
+    // 절대 100% 면역 안 됨
+    expect(resistCutBp(100, 160)).toBeLessThan(10_000)
+    // 500탄: 기술위력도 복리로 올라 같은 저항 20은 크게 낮아지지만, 복리 저항(예: 5만)은 36%대 유지
+    expect(resistCutBp(20, 500)).toBeLessThan(10)
+    expect(resistCutBp(50_000, 500)).toBeGreaterThan(3000)
     expect(monsterSkillChanceBp(3000, 0)).toBe(3000)
     expect(monsterSkillChanceBp(3000, 100)).toBe(4500)
     expect(monsterSkillChanceBp(2000, 1)).toBe(2010)

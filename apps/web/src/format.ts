@@ -8,6 +8,25 @@ export const stageName = (n: number) => (n > LAST_NORMAL_STAGE ? `무한 ${n - L
 export const stageRangeName = (a: number, b: number) => (a > LAST_NORMAL_STAGE ? `무한 ${a - LAST_NORMAL_STAGE}~${b - LAST_NORMAL_STAGE}탄` : `${a}~${b}탄`)
 /** 지도 동그라미 안 글자: 100까지는 숫자, 그 뒤는 ∞1, ∞2 … */
 export const stageShort = (n: number) => (n > LAST_NORMAL_STAGE ? `∞${n - LAST_NORMAL_STAGE}` : `${n}`)
+/** 큰 능력치·체력·피해 숫자 축약 (280px 가독성): 1만 미만 그대로 · 1만~9999만 `1.2만`/`16만` · 1억~ `1.2억` */
+export function fmtCompact(n: number): string {
+  const a = Math.abs(n)
+  const sign = n < 0 ? '-' : ''
+  if (a < 10_000) return `${Math.round(n)}`
+  if (a < 100_000_000) {
+    const v = a / 10_000
+    return `${sign}${v >= 100 ? Math.round(v) : Number(v.toFixed(1))}만`
+  }
+  const v = a / 100_000_000
+  return `${sign}${v >= 100 ? Math.round(v) : Number(v.toFixed(1))}억`
+}
+/** 복리 배율(basis point, 10000 = ×1.00) 보기 좋은 문자열로 */
+export function fmtMul(mulBp: number): string {
+  const m = mulBp / 10_000
+  if (m < 10) return `×${m.toFixed(2)}`
+  if (m < 100) return `×${m.toFixed(1)}`
+  return `×${fmtCompact(Math.round(m))}`
+}
 
 /** 판과 지도가 공유하는 테마 경계. 무한 탄 번호는 LAST_NORMAL_STAGE를 따른다. */
 export const THEME_START = { cherry: 1, grass: 41, sand: 61, sea: 81, ice: 101, space: 161 } as const

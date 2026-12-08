@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyBarracks, autoPlace, baseStats, commanderDeployCount, commanderTicketBp, createRngState,
-  createWave, DEFAULT_CONFIG, judgeStage, MAP_DEFS, moraleBonusAt, newAccount,
-  parseMap, Rng, rollRoster, smartPlace, stageDef, unitStatsNow, validatePlacements,
+  createWave, DEFAULT_CONFIG, judgeStage, MAP_DEFS, moraleBonusAt, moraleMulBpOf, moraleOf, newAccount,
+  parseMap, Rng, rollRoster, smartPlace, stageDef, stageSkillPower, unitStatsNow, validatePlacements,
   type UnitInstance,
 } from '../src/index.ts'
 
@@ -19,7 +19,7 @@ function rolls(...values: number[]) {
 }
 
 describe('총사령관 레벨업', () => {
-  it('기존 병사는 1렙, 목표 레벨만큼(2→3→4장) 소모해 확정 레벨업한다', () => {
+  it('기존 병사는 1렙, 목표 레벨만큼(2→3→4장) 소모해 확정 레벨업하며 기본 능력치는 모범병사 2배 고정', () => {
     const account = newAccount([commander, units[1]!])
     account.tickets.commanderLevel = 5
     const level = (acc: typeof account) =>
@@ -32,7 +32,9 @@ describe('총사령관 레벨업', () => {
     expect(lv2.value).toEqual({ type: 'commanderLeveled', level: 2, success: true })
     expect(lv2.account.tickets.commanderLevel).toBe(3)
     const leveled = lv2.account.units[0]!
-    expect(baseStats(cfg, leveled, true).atk).toBe(Math.round(baseStats(cfg, commander, true).atk * 1.1))
+    // 개인 기본 능력치는 이중 곱셈 없이 모범병사 2배 유지, 레벨 성장은 사기 충전 복리 배율에 반영
+    expect(baseStats(cfg, leveled, true).atk).toBe(baseStats(cfg, commander, true).atk)
+    expect(moraleMulBpOf(leveled)).toBeGreaterThan(moraleMulBpOf(commander))
     // Lv.2→3: 3장 소모, 100% 확정
     const lv3 = level(lv2.account)
     if (!lv3.ok) throw new Error(lv3.error)
@@ -43,45 +45,59 @@ describe('총사령관 레벨업', () => {
     expect(applyBarracks(cfg, account, { type: 'levelCommander', unitId: units[1]!.id }, rolls(0)).ok).toBe(false)
   })
 
-  it('5렙부터 판 전체 +Lv, 10렙마다 배수(×1.1/×1.2/×1.3) 먼저 적용 후 +Lv, 사거리 +2 한도 · 공속 최대 10', () => {
+  it('사기 충전 복리(×1.01·×1.02… 30렙+ ×1.30 상한) 먼저 곱한 뒤 +max(2,Lv), 5렙+ 판 전체, 사거리 +2 · 공속 최대 10', () => {
     const map = mapFor(1)
     const slots = map.tiles.flatMap((row, y) => row.flatMap((t, x) => t === 'slot' ? [{ x, y }] : []))
     const origin = slots[0]!
+    const near = slots.find(({ x, y }) => (x !== origin.x || y !== origin.y) && Math.max(Math.abs(x - origin.x), Math.abs(y - origin.y)) <= 2)!
     const far = slots.find(({ x, y }) => Math.max(Math.abs(x - origin.x), Math.abs(y - origin.y)) > 2)!
     const regular: UnitInstance = { id: 'reg1', image: 'img1', atk: 20, range: 2, attackSpeed: 4, agility: 8, resist: 8, ability: null }
     const supreme: UnitInstance = { id: 'sup1', image: 'img2', atk: 30, range: 2, attackSpeed: 5, agility: 10, resist: 10, ability: null, rank: 'supreme' }
-    // 사령관 기본 능력치: atk 45, range 3, attackSpeed 8, agility 15, resist 15
-    for (const [level, bonus, mulBp] of [[4, 0, 10_000], [5, 5, 10_000], [6, 6, 10_000], [10, 10, 11_000], [20, 20, 12_000], [30, 30, 13_000]] as const) {
+
+    // 사용자 4렙 검산: 모범병사×2(=60) × 1.01 × 1.02 × 1.03 × 1.04 + 4 = 66 + 4 = 70 / 사령관(45) → 50 + 4 = 54
+    const leg4: UnitInstance = { ...commander, atk: 30, range: 2, attackSpeed: 5, agility: 10, resist: 10, ability: null, commanderLevel: 4 }
+    expect(moraleOf(leg4)).toBe(4)
+    expect(moraleMulBpOf(leg4)).toBe(11_036)
+    const sim4 = createWave(cfg, map, stageDef(1), [leg4, supreme], { [leg4.id]: origin, [supreme.id]: near }, cfg.startLives, 1)
+    expect(unitStatsNow(sim4, sim4.units.find((u) => u.inst.id === leg4.id)!).atk).toBe(70)
+    expect(unitStatsNow(sim4, sim4.units.find((u) => u.inst.id === supreme.id)!).atk).toBe(54)
+
+    // 1~4렙 원거리 미적용, 5렙+ 판 전체 적용, 30렙+ ×1.30 상한 검증
+    expect(moraleOf({ rank: 'legend', commanderLevel: 1 })).toBe(2)
+    expect(moraleOf({ rank: 'legend', commanderLevel: 2 })).toBe(2)
+    expect(moraleOf({ rank: 'legend', commanderLevel: 3 })).toBe(3)
+    expect(moraleMulBpOf({ rank: 'legend', commanderLevel: 1 })).toBe(10_100)
+    expect(moraleMulBpOf({ rank: 'legend', commanderLevel: 31 })).toBe(Math.round(moraleMulBpOf({ rank: 'legend', commanderLevel: 30 }) * 1.3))
+
+    for (const level of [4, 5, 10, 30, 45] as const) {
       const leg: UnitInstance = { ...commander, atk: 30, range: 2, attackSpeed: 5, agility: 10, resist: 10, ability: null, commanderLevel: level }
-      // 1) 일반 병사(자체 사기 충전 없음): 4렙 원거리 및 봉인 시 0, 5렙+ 판 전체 +Lv & 10렙 단위 배수 적용
+      const plus = level >= 5 ? level : 0
+      const mulBp = level >= 5 ? moraleMulBpOf(leg) : 10_000
       const simReg = createWave(cfg, map, stageDef(1), [leg, regular], { [leg.id]: origin, [regular.id]: far }, cfg.startLives, 1)
       const regUnit = simReg.units.find((u) => u.inst.id === regular.id)!
       const legUnit = simReg.units.find((u) => u.inst.id === leg.id)!
-      expect(moraleBonusAt(simReg, far)).toBe(bonus)
-      expect(unitStatsNow(simReg, regUnit).atk).toBe(Math.floor((20 * mulBp + 5000) / 10_000) + bonus)
-      expect(unitStatsNow(simReg, regUnit).range).toBe(2 + Math.min(2, bonus))
-      // 총사령관 본인: baseStats·전투 모두 공속 10 상한, 개인 사거리 4 고정(사기충전 +2 → 6), 본인도 배수 & +Lv(1~4렙은 +2) 받음
+      expect(moraleBonusAt(simReg, far)).toBe(plus)
+      expect(unitStatsNow(simReg, regUnit).atk).toBe(Math.floor((20 * mulBp + 5000) / 10_000) + plus)
+      expect(unitStatsNow(simReg, regUnit).range).toBe(2 + Math.min(2, plus))
+      // 총사령관 본인: 기본 60/4/10/20/20, 공속 10 상한, 사거리 4+2=6 고정
       const legBase = baseStats(cfg, leg)
-      const legSelfPlus = level >= 5 ? level : 2
+      expect(legBase.atk).toBe(60)
       expect(legBase.range).toBe(4)
       expect(legBase.attackSpeed).toBe(10)
       expect(unitStatsNow(simReg, legUnit).attackSpeed).toBe(10)
-      expect(unitStatsNow(simReg, legUnit).atk).toBe(Math.floor((legBase.atk * mulBp + 5000) / 10_000) + legSelfPlus)
+      expect(unitStatsNow(simReg, legUnit).atk).toBe(Math.floor((60 * moraleMulBpOf(leg) + 5000) / 10_000) + Math.max(2, level))
       expect(unitStatsNow(simReg, legUnit).range).toBe(6)
       legUnit.sealedUntil = simReg.tick + 1
       expect(moraleBonusAt(simReg, far)).toBe(0)
-
-      // 2) 사령관(자체 +1 사기 충전): 5렙+에서 총사령관 오라가 사령관 +1을 덮고 배수 먼저 → +Lv 적용, 사거리 최대 +2
-      if (level >= 5) {
-        const simSup = createWave(cfg, map, stageDef(1), [leg, supreme], { [leg.id]: origin, [supreme.id]: far }, cfg.startLives, 1)
-        const supUnit = simSup.units.find((u) => u.inst.id === supreme.id)!
-        const st = unitStatsNow(simSup, supUnit)
-        expect(st.atk).toBe(Math.floor((45 * mulBp + 5000) / 10_000) + bonus)
-        expect(st.resist).toBe(Math.floor((15 * mulBp + 5000) / 10_000) + bonus)
-        expect(st.range).toBe(3 + 2)
-        expect(st.attackSpeed).toBeLessThanOrEqual(10)
-      }
     }
+
+    // 무한(161탄~) 슬라임 방어·회피·기술위력 복리 확인 (1~160탄은 기존 유지)
+    expect(stageDef(139).monsters.normal!.armor).toBe(15)
+    expect(stageDef(160).monsters.normal!.armor).toBe(18)
+    expect(stageSkillPower(160)).toBe(20)
+    expect(stageDef(500).monsters.normal!.armor).toBeGreaterThan(70_000)
+    expect(stageDef(500).monsters.agi!.agility).toBeGreaterThan(60_000)
+    expect(stageSkillPower(500)).toBeGreaterThan(80_000)
   })
 
   it('10렙 달성 시 1번 능력과 중복되지 않는 최상급 2번 특수능력 해금 및 슬롯별 개별 변경', () => {

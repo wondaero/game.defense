@@ -21,6 +21,7 @@ import {
   TICKET_NAMES,
   commanderLevelCost,
   commanderLevelOf,
+  applyMorale,
   moraleMulBpOf,
   moraleOf,
   moraleRadiusOf,
@@ -37,7 +38,7 @@ import {
   rosterCap,
 } from '@def/defense'
 import { AbBox, AbilityDesc, CommanderLevelBadge, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
-import { abilityText, unitLook } from './format.ts'
+import { abilityText, fmtCompact, fmtMul, unitLook } from './format.ts'
 import type { GameApi } from './api/api.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
 import { DevUnitEditor } from './DevUnitEditor.tsx'
@@ -513,9 +514,10 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
       {(look.special === 'commander' || look.special === 'supreme' || look.special === 'legend') && (() => {
         const m = moraleOf(u)
         const mul = moraleMulBpOf(u)
-        const mulText = mul > 10_000 ? `×${(mul / 10_000).toFixed(1)}` : ''
+        const mulText = mul > 10_000 ? fmtMul(mul) : ''
         const radius = moraleRadiusOf(u)
         const area = radius === Infinity ? '판 전체' : radius === 2 ? '주변 5×5(24칸)' : '주변 8칸'
+        const selfBuffed = u.rank === 'legend' ? applyMorale(baseStats(cfg, u), m, mul) : null
         return (
           <div className="ab2 big unique-ab">
             <b className="ab2-title">
@@ -523,21 +525,26 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
             </b>
             <p className="ab2-box">
               <span className="ab-desc">
-                {area} 아군의 능력치 {mulText ? `${mulText} 후 ` : ''}+{m} (판 내내)
+                {area} 아군(본인 포함) 능력치 {mulText ? `${mulText} 후 ` : ''}+{m} (판 내내)
               </span>
               <span className="ab-note">
-                공격력 · 공속 · 명중률 · 저항{mulText ? ` ${mulText} 후` : ''} +{m} · 사거리 +{Math.min(2, m)}칸(최대 +2) · 여럿이 겹치면 가장 센 것 하나 · 봉인되면 꺼짐
+                공격력 · 공속 · 명중률 · 저항{mulText ? ` ${mulText} 후` : ''} +{m} · 공속 최대 10 · 사거리 +{Math.min(2, m)}칸(최대 +2) · 여럿이 겹치면 가장 센 것 하나 · 봉인되면 꺼짐
               </span>
+              {selfBuffed && (
+                <span className="ab-note">
+                  전투 적용(본인): 공격 {fmtCompact(selfBuffed.atk)} · 사거리 {selfBuffed.range} · 공속 {Math.min(10, selfBuffed.attackSpeed)} · 명중 {fmtCompact(selfBuffed.agility)} · 저항 {fmtCompact(selfBuffed.resist)}
+                </span>
+              )}
             </p>
             {u.rank && (
               <p className="ab2-box rank-note">
                 <span className="ab-desc">
-                  {look.title}: 능력치 × {RANK_STATS[u.rank].mulBp / 10000} (반올림) · 사거리 +{RANK_STATS[u.rank].rangePlus} · 공속 최대 10
+                  {look.title}: 기본 능력치 × {RANK_STATS[u.rank].mulBp / 10000} (반올림) · 사거리 +{RANK_STATS[u.rank].rangePlus} · 공속 최대 10
                 </span>
                 {u.rank === 'legend' && (
                   <>
-                    <span className="ab-note">Lv.{commanderLevelOf(u)} · 레벨당 개인 능력치 ×1.1 (공속 최대 10)</span>
-                    <span className="ab-note">5렙 전맵 +Lv · 10렙 능력치 ×1.1 &amp; 특수능력 2슬롯(최상급) · 20렙 ×1.2 · 30렙 ×1.3…</span>
+                    <span className="ab-note">Lv.{commanderLevelOf(u)} · 1렙 ×1.01 · 2렙 ×1.02 · 3렙 ×1.03… 복리(30렙+ ×1.30 상한) 후 +max(2, Lv)</span>
+                    <span className="ab-note">5렙 판 전체 개방 · 10렙 최상급 2번째 특수능력 슬롯 자동 해금</span>
                   </>
                 )}
                 <span className="ab-note">능력치 변경 티켓은 못 써요 · 특수능력 변경은 돼요</span>
