@@ -3,7 +3,7 @@ import {
   applyBarracks, autoPlace, baseStats, commanderDeployCount, commanderFailsOf, commanderLevelChanceBp,
   commanderLevelCost, commanderTicketBp, createRngState, createWave, DEFAULT_CONFIG, judgeStage, MAP_DEFS,
   moraleBonusAt, moraleMulBpOf, moraleOf, newAccount, parseMap, Rng, rollRoster, smartPlace, stageDef,
-  stageSkillPower, unitStatsNow, validatePlacements, type UnitInstance,
+  stageSkillPower, stepWave, unitStatsNow, validatePlacements, type Ability, type UnitInstance,
 } from '../src/index.ts'
 
 const cfg = DEFAULT_CONFIG
@@ -267,5 +267,87 @@ describe('총사령관 레벨업', () => {
     expect(baseStats(cfg, a)).toEqual(baseStats(cfg, b))
     expect(baseStats(cfg, a).range).toBe(8) // round(4 * 1.3) + 3 = 5 + 3 = 8
   })
-})
 
+  it('아군 전체 레벨업 버프는 사기 충전 복리 배수보다 먼저 더해진다 (선계산)', () => {
+    const map = mapFor(1)
+    const slots = map.tiles.flatMap((row, y) => row.flatMap((t, x) => t === 'slot' ? [{ x, y }] : []))
+    const leg30: UnitInstance = { ...commander, atk: 30, range: 2, attackSpeed: 5, agility: 10, resist: 10, ability: null, commanderLevel: 30 }
+    const sup: UnitInstance = { id: 'sup-lvl', image: 'img2', atk: 30, range: 2, attackSpeed: 5, agility: 10, resist: 10, ability: null, rank: 'supreme' }
+    const sim = createWave(cfg, map, stageDef(1), [leg30, sup], { [leg30.id]: slots[0]!, [sup.id]: slots[1]! }, cfg.startLives, 1)
+    const supUnit = sim.units.find((u) => u.inst.id === sup.id)!
+    const mulBp = moraleMulBpOf(leg30)
+    const plus = moraleOf(leg30)
+    const before = unitStatsNow(sim, supUnit)
+
+    sim.levelBuffs.push({ stat: 'all', level: 3, until: sim.tick + 10 })
+    const after = unitStatsNow(sim, supUnit)
+    // 사령관 기본 45/3/8/15/15 + 레벨업 3단계(+6/+2/+3/+3/+3) → 복리 배수 곱 후 +30
+    expect(after.atk).toBe(Math.floor(((45 + 6) * mulBp + 5000) / 10_000) + plus)
+    expect(after.agility).toBe(Math.floor(((15 + 3) * mulBp + 5000) / 10_000) + plus)
+    expect(after.resist).toBe(Math.floor(((15 + 3) * mulBp + 5000) / 10_000) + plus)
+    expect(after.range).toBe(before.range + 2)
+    expect(after.attackSpeed).toBe(10)
+    // 선계산 효과: Lv.30에서도 사령관 공격 +13.3% / 명중 +20% 유지
+    expect(after.atk / before.atk).toBeGreaterThan(1.13)
+    expect(after.agility / before.agility).toBeGreaterThan(1.19)
+  })
+
+  it('아군 전체 레벨업은 중첩되지 않고 활성 버프 중 가장 높은 단계만 적용된다', () => {
+    const map = mapFor(1)
+    const slots = map.tiles.flatMap((row, y) => row.flatMap((t, x) => t === 'slot' ? [{ x, y }] : []))
+    // 일반 병사(모범병사 사기충전 제외)로 순수 레벨업 수치 확인
+    const u: UnitInstance = { id: 'u-nostack', image: 'img1', atk: 20, range: 2, attackSpeed: 4, agility: 8, resist: 8, ability: null }
+    const sim = createWave(cfg, map, stageDef(1), [u], { [u.id]: slots[0]! }, cfg.startLives, 1)
+    const su = sim.units[0]!
+
+    // +3 두 개가 동시에 켜져도 +3 한 번만 적용 (중첩 금지)
+    sim.levelBuffs.push({ stat: 'all', level: 3, until: 100 }, { stat: 'all', level: 3, until: 120 })
+    expect(unitStatsNow(sim, su)).toEqual({ atk: 26, range: 4, attackSpeed: 7, agility: 11, resist: 11 })
+
+    // +2(긴 시간) + +3(짧은 시간) → 둘 다 활성일 땐 +3, +3 만료 후엔 +2로 내려옴
+    sim.levelBuffs = [
+      { stat: 'all', level: 2, until: 200 },
+      { stat: 'all', level: 3, until: 100 },
+    ]
+    sim.tick = 50
+    expect(unitStatsNow(sim, su)).toEqual({ atk: 26, range: 4, attackSpeed: 7, agility: 11, resist: 11 })
+    sim.tick = 100
+    expect(unitStatsNow(sim, su)).toEqual({ atk: 24, range: 3, attackSpeed: 6, agility: 10, resist: 10 })
+  })
+
+  it('아군 전체 레벨업 쿨타임은 개체별로 뽑힌 값(8/10/12/15초)을 따른다', () => {
+    const st = stageDef(1)
+    const map = mapFor(1)
+    const slot = map.tiles.flatMap((row, y) => row.flatMap((t, x) => t === 'slot' ? [{ x, y }] : []))[0]!
+    const procTicks = (cooldownMs: number) => {
+      const u: UnitInstance = {
+        id: 'u-cd',
+        image: 'img1',
+        atk: 1,
+        range: 16,
+        attackSpeed: 5,
+        agility: 100,
+        resist: 10,
+        ability: { kind: 'teamLevel', chanceBp: 10_000, stat: 'all', level: 3, cooldownMs } as Ability,
+      }
+      const sim = createWave(cfg, map, { ...st, groups: [{ monster: 'normal', count: 1, delayMs: 0, intervalMs: 0 }] }, [u], { [u.id]: slot }, cfg.startLives, 1)
+      const ticks: number[] = []
+      for (let t = 0; t < 620; t++) {
+        stepWave(sim)
+        const m = sim.monsters[0]
+        if (m) {
+          m.hp = m.maxHp = 1e9
+          m.speed = 0
+        }
+        for (const e of sim.events) if (e.type === 'proc' && e.kind === 'teamLevel') ticks.push(sim.tick - 1)
+      }
+      return ticks
+    }
+    const t8 = procTicks(8000)
+    const t15 = procTicks(15_000)
+    expect(t8.length).toBe(4) // 0, 8, 16, 24초 (20틱/초 → 160틱 간격)
+    expect(t8[1]! - t8[0]!).toBe(160)
+    expect(t15.length).toBe(3) // 0, 15, 30초 (20틱/초 → 300틱 간격)
+    expect(t15[1]! - t15[0]!).toBe(300)
+  })
+})

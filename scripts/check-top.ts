@@ -21,7 +21,7 @@ function topAbility(rng: Rng): Ability {
   const max = (xs: readonly number[]) => Math.max(...xs)
   switch (a.kind) {
     case 'stun': return { ...a, chanceBp: 1500, durationMs: 1500 }
-    case 'teamLevel': return { ...a, stat: 'all', level: 3 }
+    case 'teamLevel': return { ...a, stat: 'all', level: 3, cooldownMs: 8000 }
     case 'poison': return { ...a, chanceBp: 1000, pctBp: 4000 }
     case 'boostAll': return { ...a, mulBp: 13_000 }
     case 'frenzy': return { ...a, chanceBp: 1000, cooldownMs: 5000 }

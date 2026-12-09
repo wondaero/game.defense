@@ -396,19 +396,30 @@ export function applyMorale(
   return { atk, range, attackSpeed, agility, resist }
 }
 
-/** 레벨업 버프를 반영한 능력치. plus/mulBp = 사기 충전(배수 먼저 → +수치 나중) */
+/** 레벨업 버프를 반영한 능력치. 아군 전체 레벨업은 중첩 금지(활성 중 가장 높은 단계만 적용) · 선계산 후 사기 충전(배수 먼저 → +수치 나중) 적용 */
 export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0, mulBp = 10_000) {
   // 강화 특수능력이면 올라간 능력치에서 시작 (봉인 중엔 원래 값)
-  let { atk, range, attackSpeed, agility, resist } = applyMorale(baseStats(sim.cfg, inst, sealed), plus, mulBp)
+  const base = { ...baseStats(sim.cfg, inst, sealed) }
+  // 중첩 금지: 활성 버프 중 능력치별 가장 높은 단계 1개만 적용 (현재 아군 전체 레벨업은 무조건 all이지만 구 테스트 호환 위해 stat별 max)
+  let lvAtk = 0
+  let lvRange = 0
+  let lvSpeed = 0
+  let lvAgi = 0
+  let lvResist = 0
   for (const b of sim.levelBuffs) {
     if (sim.tick >= b.until) continue
-    const has = (s: BuffStat) => b.stat === s || b.stat === 'all'
-    if (has('atk')) atk += levelBonus('atk', b.level)
-    if (has('range')) range += levelBonus('range', b.level)
-    if (has('speed')) attackSpeed += levelBonus('speed', b.level)
-    if (has('agility')) agility += levelBonus('agility', b.level)
-    if (has('resist')) resist += levelBonus('resist', b.level)
+    if ((b.stat === 'atk' || b.stat === 'all') && b.level > lvAtk) lvAtk = b.level
+    if ((b.stat === 'range' || b.stat === 'all') && b.level > lvRange) lvRange = b.level
+    if ((b.stat === 'speed' || b.stat === 'all') && b.level > lvSpeed) lvSpeed = b.level
+    if ((b.stat === 'agility' || b.stat === 'all') && b.level > lvAgi) lvAgi = b.level
+    if ((b.stat === 'resist' || b.stat === 'all') && b.level > lvResist) lvResist = b.level
   }
+  if (lvAtk) base.atk += levelBonus('atk', lvAtk)
+  if (lvRange) base.range += levelBonus('range', lvRange)
+  if (lvSpeed) base.attackSpeed += levelBonus('speed', lvSpeed)
+  if (lvAgi) base.agility += levelBonus('agility', lvAgi)
+  if (lvResist) base.resist += levelBonus('resist', lvResist)
+  const { atk, range, attackSpeed, agility, resist } = applyMorale(base, plus, mulBp)
   // 한 틱에 두 번 치지 않게 windowTicks 이하로도 묶음 (초당 20틱이면 20)
   // 사령관 · 총사령관은 공속 최대 10 (2026-12-01, 2026-12-08 재확정)
   return { atk, range, attackSpeed: Math.max(1, Math.min(inst.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, sim.windowTicks, attackSpeed)), agility, resist }
@@ -751,7 +762,7 @@ function rollProc(sim: WaveSim, u: SimUnit, slot: 1 | 2 = 1): Ability | null {
   if (a.kind === 'mark' && u.markId && sim.monsters.some((m) => m.id === u.markId && m.hp > 0)) return null
   // 시험용 확률 100% 여도 난수는 똑같이 한 번 씀 (켜고 끄는 것 말고는 결과 흐름이 같게)
   if (sim.rng.int(BP) >= (sim.cfg.forceProc ? BP : a.chanceBp)) return null
-  const cd = a.kind === 'frenzy' ? a.cooldownMs : ABILITY_COOLDOWN_MS[a.kind]
+  const cd = a.kind === 'frenzy' ? a.cooldownMs : a.kind === 'teamLevel' ? (a.cooldownMs ?? (a.stat === 'all' ? 8000 : 12_000)) : ABILITY_COOLDOWN_MS[a.kind]
   if (cd) {
     const nextReady = sim.tick + msToTicks(sim.cfg, cd)
     if (slot === 2) u.ability2ReadyAt = nextReady
@@ -937,7 +948,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       u.agiCopyUntil = sim.tick + msToTicks(cfg, AGI_COPY_MS)
       break
     case 'teamLevel':
-      sim.levelBuffs.push({ stat: proc.stat, level: proc.level, until: sim.tick + msToTicks(cfg, TEAM_LEVEL_MS) })
+      sim.levelBuffs.push({ stat: 'all', level: proc.level, until: sim.tick + msToTicks(cfg, TEAM_LEVEL_MS) })
       break
     case 'crit':
     case 'random':

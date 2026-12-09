@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ABILITY_KINDS, ABILITY_NAMES, ROLL_TABLE, STAT_NAMES, type Ability, type AbilityKind, type BuffStat, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { ABILITY_KINDS, ABILITY_NAMES, ROLL_TABLE, type Ability, type AbilityKind, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { sampleAbility } from './abilityRolls.tsx'
 import { UnitRow } from './UnitList.tsx'
 
@@ -42,7 +42,7 @@ function fieldsOf(kind: AbilityKind): Field[] {
         { label: '개수', key: 'count', opts: t.construction!.count!, fmt: (v) => `${v}개` },
       ]
     case 'teamLevel':
-      return [...chance('teamLevel'), { label: '능력치', key: 'stat', opts: t.teamLevel!.stat!, fmt: (v) => STAT_NAMES[v as BuffStat] }, { label: '레벨', key: 'level', opts: t.teamLevel!.level!, fmt: (v) => `+${v}` }]
+      return [...chance('teamLevel'), { label: '레벨', key: 'level', opts: t.teamLevel!.level!, fmt: (v) => `+${v}` }, { label: '쿨타임', key: 'cooldownMs', opts: t.teamLevel!.cooldownMs!, fmt: sec }]
     case 'poison':
       return [...chance('poison'), { label: '1초 피해', key: 'pctBp', opts: t.poison!.pctBp!, fmt: pct }]
     case 'boostAll':

@@ -9,10 +9,8 @@ import {
   LULLABY_WAKE_HITS,
   ROLL_TABLE,
   SPLASH_RADIUS,
-  STAT_NAMES,
   TEAM_LEVEL_MS,
   type Ability,
-  type BuffStat,
   SPIKE_HIT_BP,
   SPIKE_MAX,
   SWAMP_HIT_BP,
@@ -63,8 +61,12 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       return { main: [chance(t.recall.chanceBp), ' 확률로 때린 슬라임을 출발지로'], notes: cd(a.kind).map((x) => [x]) }
     case 'teamLevel':
       return {
-        main: [chance(t.teamLevel.chanceBp), ' 확률로 아군 전체 ', o(t.teamLevel.stat, a.stat, (s: BuffStat) => STAT_NAMES[s]), ' 레벨 +', o(t.teamLevel.level, a.level, String)],
-        notes: [[`${sec(TEAM_LEVEL_MS)}초 동안`], ...cd(a.kind).map((x) => [x])],
+        main: [chance(t.teamLevel.chanceBp), ` 확률로 ${sec(TEAM_LEVEL_MS)}초 동안 아군 전체 능력치 레벨 +`, o(t.teamLevel.level, a.level, String)],
+        notes: [
+          ['쿨타임 ', o(t.teamLevel.cooldownMs, a.cooldownMs ?? (a.stat === 'all' ? 8000 : 12_000), sec, '초')],
+          ['중첩 안 됨 (높은 단계만)'],
+          ['사기 충전 배수 전 선계산'],
+        ],
       }
     case 'allAttack':
       return { main: [chance(t.allAttack.chanceBp), ' 확률로 맵에 있는 슬라임 전체 공격'], notes: [['피해 = 공격력 − 방어력'], ...cd(a.kind).map((x) => [x])] }
@@ -176,7 +178,7 @@ export function sampleAbility(kind: Ability['kind']): Ability {
     case 'construction':
       return { kind, chanceBp: t.construction.chanceBp[0], slowBp: t.construction.slowBp[0], count: t.construction.count[0] }
     case 'teamLevel':
-      return { kind, chanceBp: t.teamLevel.chanceBp[0], stat: t.teamLevel.stat[0]!, level: t.teamLevel.level[0] }
+      return { kind, chanceBp: t.teamLevel.chanceBp[0], stat: 'all', level: t.teamLevel.level[0], cooldownMs: t.teamLevel.cooldownMs[0] }
     case 'poison':
       return { kind, chanceBp: t.poison.chanceBp[0], pctBp: t.poison.pctBp[0] }
     case 'boostAll':

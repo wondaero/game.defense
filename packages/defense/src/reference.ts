@@ -106,7 +106,7 @@ export function topAbilityOf(kind: Ability['kind']): Ability {
     case 'construction':
       return { kind, chanceBp: max(t.construction.chanceBp), slowBp: max(t.construction.slowBp), count: max(t.construction.count) }
     case 'teamLevel':
-      return { kind, chanceBp: max(t.teamLevel.chanceBp), stat: 'all', level: max(t.teamLevel.level) }
+      return { kind, chanceBp: max(t.teamLevel.chanceBp), stat: 'all', level: max(t.teamLevel.level), cooldownMs: Math.min(...t.teamLevel.cooldownMs) }
     case 'poison':
       return { kind, chanceBp: max(t.poison.chanceBp), pctBp: max(t.poison.pctBp) }
     case 'boostAll':

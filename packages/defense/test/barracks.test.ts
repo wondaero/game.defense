@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBarracks, promoteInput, rosterCap, EXPANDED_ROSTER, baseStats, newAccount, ROLL_TABLE, isCommander, createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type UnitInstance } from '../src/index.ts'
+import { applyBarracks, promoteInput, rosterCap, EXPANDED_ROSTER, baseStats, newAccount, normalizeAbility, ROLL_TABLE, rollAbility, topAbilityOf, isCommander, createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type Ability, type UnitInstance } from '../src/index.ts'
 
 const cfg = makeConfig({})
 const base: UnitInstance = { id: 'u1', image: 'img1', atk: 10, range: 1, attackSpeed: 1, agility: 5, ability: null }
@@ -150,6 +150,7 @@ describe('막사', () => {
       const ab = c.value.unit.ability as unknown as Record<string, unknown>
       if (ab.kind === 'stun') expect([ab.chanceBp, ab.durationMs]).toEqual([Math.max(...ROLL_TABLE.stun.chanceBp), Math.max(...ROLL_TABLE.stun.durationMs)])
       if (ab.kind === 'frenzy') expect(ab.cooldownMs).toBe(Math.min(...ROLL_TABLE.frenzy.cooldownMs))
+      if (ab.kind === 'teamLevel') expect([ab.stat, ab.level, ab.cooldownMs]).toEqual(['all', Math.max(...ROLL_TABLE.teamLevel.level), Math.min(...ROLL_TABLE.teamLevel.cooldownMs)])
       if (ab.kind === 'goldSpoon') expect(ab.mulBp).toBe(Math.max(...ROLL_TABLE.goldSpoon.mulBp))
     }
   })
@@ -167,5 +168,39 @@ describe('막사', () => {
     expect(rosterCap(cfg, r.account)).toBe(EXPANDED_ROSTER)
     // 전설이 없어져도(나중을 대비) 확장은 그대로
     expect(rosterCap(cfg, { ...r.account, units: [] })).toBe(EXPANDED_ROSTER)
+  })
+
+  it('아군 전체 레벨업 (2026-12-09 개편): 무조건 전체 + 쿨타임 8/10/12/15초 뽑기 · 최상급 · 구 저장 마이그레이션', () => {
+    // 최상급 = 전체 +3 · 쿨타임 8초
+    expect(topAbilityOf('teamLevel')).toEqual({ kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 3, cooldownMs: 8000 })
+
+    // 새로 뽑는 teamLevel 은 항상 stat='all', level∈[1,2,3], cooldownMs∈[8000,10000,12000,15000]
+    const rng = new Rng(createRngState('tl-roll'))
+    const levels = new Set<number>()
+    const cds = new Set<number>()
+    for (let i = 0; i < 4000; i++) {
+      const ab = rollAbility(rng)
+      if (ab.kind !== 'teamLevel') continue
+      expect(ab.chanceBp).toBe(500)
+      expect(ab.stat).toBe('all')
+      expect(ROLL_TABLE.teamLevel.level).toContain(ab.level)
+      expect(ROLL_TABLE.teamLevel.cooldownMs).toContain(ab.cooldownMs)
+      levels.add(ab.level)
+      cds.add(ab.cooldownMs!)
+    }
+    expect([...levels].sort((a, b) => a - b)).toEqual([1, 2, 3])
+    expect([...cds].sort((a, b) => a - b)).toEqual([8000, 10_000, 12_000, 15_000])
+
+    // 구 저장 마이그레이션: 기존 전체(all) → 쿨 8초, 기존 부분 능력치 → 전체(all) + 쿨 12초 (나머지 수치 유지)
+    const oldAll3: Ability = { kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 3 }
+    const oldAll1: Ability = { kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 1 }
+    const oldAtk2: Ability = { kind: 'teamLevel', chanceBp: 500, stat: 'atk', level: 2 }
+    const oldRange3: Ability = { kind: 'teamLevel', chanceBp: 500, stat: 'range', level: 3 }
+    const alreadyNew: Ability = { kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 2, cooldownMs: 10_000 }
+    expect(normalizeAbility(oldAll3)).toEqual({ kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 3, cooldownMs: 8000 })
+    expect(normalizeAbility(oldAll1)).toEqual({ kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 1, cooldownMs: 8000 })
+    expect(normalizeAbility(oldAtk2)).toEqual({ kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 2, cooldownMs: 12_000 })
+    expect(normalizeAbility(oldRange3)).toEqual({ kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 3, cooldownMs: 12_000 })
+    expect(normalizeAbility(alreadyNew)).toBe(alreadyNew) // 이미 신규 형식이면 참조 유지
   })
 })

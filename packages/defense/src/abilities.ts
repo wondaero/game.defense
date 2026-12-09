@@ -23,7 +23,8 @@ export type Ability =
   /** 공사중 (2026-12-08 사용자: 구 늪 분리, 라바콘+가로대). 들어갈 때 80% 확률로 지나가는 동안 속도 −40/50/60%, 판 전체 최대 4개 */
   | { kind: 'construction'; chanceBp: number; slowBp: number; count: number }
   | { kind: 'recall'; chanceBp: number }
-  | { kind: 'teamLevel'; chanceBp: number; stat: BuffStat; level: number }
+  /** 아군 전체 레벨업 (2026-12-09 개편): 무조건 전체(all) · 레벨 +1/2/3 · 지속 5초 · 쿨타임 8/10/12/15초 · 중첩 금지 · 선계산 */
+  | { kind: 'teamLevel'; chanceBp: number; stat: BuffStat; level: number; cooldownMs?: number }
   | { kind: 'allAttack'; chanceBp: number }
   /** pctBp: 1초마다 공격력의 % (몬스터당 한 번, 중첩 없음, 죽을 때까지) */
   | { kind: 'poison'; chanceBp: number; pctBp: number }
@@ -134,7 +135,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   crit: 0,
   obstacle: 0,
   recall: 20_000,
-  teamLevel: 20_000,
+  teamLevel: 0, // 개체마다 다름 (Ability.cooldownMs: 8/10/12/15초)
   allAttack: 1000,
   poison: 0,
   boostAll: 0,
@@ -169,7 +170,8 @@ export const ROLL_TABLE = {
   /** 공사중 (2026-12-08: 구 늪 장애물 분리, 라바콘+가로대) */
   construction: { chanceBp: [1000], slowBp: [4000, 5000, 6000], count: [1, 2] },
   recall: { chanceBp: [300, 500] },
-  teamLevel: { chanceBp: [500], stat: ['atk', 'range', 'speed', 'agility', 'resist', 'all'] as BuffStat[], level: [1, 2, 3] },
+  /** 아군 전체 레벨업 (2026-12-09 개편): 5% 고정 · 무조건 전체(all) · +1/2/3 · 쿨타임 8/10/12/15초 · 중첩 금지 */
+  teamLevel: { chanceBp: [500], stat: ['all'] as BuffStat[], level: [1, 2, 3], cooldownMs: [8000, 10_000, 12_000, 15_000] },
   allAttack: { chanceBp: [200, 300, 400, 500] },
   poison: { chanceBp: [500, 1000], pctBp: [2000, 3000, 4000] },
   boost: { mulBp: [11_000, 12_000, 13_000] },
@@ -298,7 +300,7 @@ export function rollAbility(rng: Rng): Ability {
     case 'recall':
       return { kind, chanceBp: pick(rng, t.recall.chanceBp) }
     case 'teamLevel':
-      return { kind, chanceBp: pick(rng, t.teamLevel.chanceBp), stat: pick(rng, t.teamLevel.stat), level: pick(rng, t.teamLevel.level) }
+      return { kind, chanceBp: pick(rng, t.teamLevel.chanceBp), stat: 'all', level: pick(rng, t.teamLevel.level), cooldownMs: pick(rng, t.teamLevel.cooldownMs) }
     case 'allAttack':
       return { kind, chanceBp: pick(rng, t.allAttack.chanceBp) }
     case 'poison':
@@ -344,11 +346,22 @@ export function rollAbility(rng: Rng): Ability {
   }
 }
 
-/** 구 저장 데이터 마이그레이션: 예전 늪(obstacle: 'slow') → 새 'construction'(공사중)으로 무손실 변환 */
+/** 구 저장 데이터 마이그레이션:
+ * - 예전 늪(obstacle: 'slow') → 'construction'(공사중)으로 무손실 변환
+ * - 예전 아군 전체 레벨업(teamLevel, cooldownMs 없음): 기존 'all' → all + 쿨 8초, 부분 능력치 → all + 쿨 12초 (나머지 수치 유지)
+ */
 export function normalizeAbility(a: Ability | null | undefined): Ability | null {
   if (!a) return null
   if (a.kind === 'obstacle' && a.obstacle === 'slow') {
     return { kind: 'construction', chanceBp: a.chanceBp, slowBp: a.amountBp, count: a.count ?? 1 }
+  }
+  if (a.kind === 'teamLevel') {
+    if (a.cooldownMs != null && a.stat === 'all') return a
+    return {
+      ...a,
+      stat: 'all',
+      cooldownMs: a.cooldownMs ?? (a.stat === 'all' ? 8000 : 12_000),
+    }
   }
   if (!ABILITY_KINDS.includes(a.kind)) return null
   return a
@@ -384,8 +397,10 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 공사중 구역 ${a.count}개 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.slowBp)}, 판 전체 최대 ${SWAMP_MAX}개) · 판당 1회`
     case 'recall':
       return `${pct(a.chanceBp)} 확률로 때린 슬라임을 출발지로${tail}`
-    case 'teamLevel':
-      return `${pct(a.chanceBp)} 확률로 아군 전체 레벨 +${a.level}: ${levelText(a.stat, a.level)} (${sec(TEAM_LEVEL_MS)} 동안)${tail}`
+    case 'teamLevel': {
+      const tcd = a.cooldownMs ?? (a.stat === 'all' ? 8000 : 12_000)
+      return `${pct(a.chanceBp)} 확률로 ${sec(TEAM_LEVEL_MS)} 동안 아군 전체 레벨 +${a.level}: ${levelText('all', a.level)} (중첩 없음, 쿨타임 ${sec(tcd)})`
+    }
     case 'allAttack':
       return `${pct(a.chanceBp)} 확률로 맵에 있는 슬라임 전체 공격 (피해 = 공격력 − 방어력)${tail}`
     case 'poison':
