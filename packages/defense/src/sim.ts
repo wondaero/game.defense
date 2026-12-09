@@ -619,7 +619,7 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
       }
       case 'scatter': {
         const free = freeSlots(sim)
-        if (!free.length || sim.bananas.length >= BANANA_MAX) fired = false
+        if (!free.length) fired = false
         else {
           u.cell = free[sim.rng.int(free.length)]!
           hitIds.push(u.inst.id)
@@ -659,8 +659,8 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         break
       }
       case 'selfCleanse': {
-        // 자기에게 걸린 것만: 스턴·빙결·잠·맹독·최면(뒤로 가기)·표적. 걸린 게 없으면 안 씀 (쿨타임도 안 씀)
-        const has = sim.tick < m.stunnedUntil || sim.tick < m.iceUntil || sim.tick < m.sleepUntil || m.poisonDmg > 0 || m.hypnoLeft > 0 || sim.units.some((x) => x.markId === m.id)
+        // 자기에게 걸린 것만: 스턴·빙결·잠·감속(스노우맨)·맹독·최면(뒤로 가기)·표적. 걸린 게 없으면 안 씀 (쿨타임도 안 씀)
+        const has = sim.tick < m.stunnedUntil || sim.tick < m.iceUntil || sim.tick < m.sleepUntil || sim.tick < m.chillUntil || m.poisonDmg > 0 || m.hypnoLeft > 0 || sim.units.some((x) => x.markId === m.id)
         if (!has) {
           fired = false
           break
@@ -668,6 +668,8 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         m.stunnedUntil = 0
         m.iceUntil = 0
         m.sleepUntil = 0
+        m.chillUntil = 0
+        m.chillBp = 0
         m.poisonDmg = 0
         m.hypnoLeft = 0
         for (const x of sim.units) if (x.markId === m.id) x.markId = 0
@@ -675,7 +677,7 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
       }
       case 'cleanse': {
         // 걸린 것이 하나도 없으면 안 씀
-        const has = sim.monsters.some((o) => o.hp > 0 && (sim.tick < o.stunnedUntil || sim.tick < o.iceUntil || sim.tick < o.sleepUntil || o.poisonDmg > 0 || o.hypnoLeft > 0)) || sim.units.some((x) => x.markId)
+        const has = sim.monsters.some((o) => o.hp > 0 && (sim.tick < o.stunnedUntil || sim.tick < o.iceUntil || sim.tick < o.sleepUntil || sim.tick < o.chillUntil || o.poisonDmg > 0 || o.hypnoLeft > 0)) || sim.units.some((x) => x.markId)
         if (!has) {
           fired = false
           break
@@ -684,6 +686,8 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
           o.stunnedUntil = 0
           o.iceUntil = 0
           o.sleepUntil = 0
+          o.chillUntil = 0
+          o.chillBp = 0
           o.poisonDmg = 0
           o.hypnoLeft = 0
         }
@@ -691,7 +695,11 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         break
       }
       case 'banana': {
-        // 길의 빈 칸 중 무작위 (출발·도착 칸 · 바나나 · 장애물 칸 제외, 2026-11-30 사용자). 빈 칸이 없으면 안 씀
+        // 길의 빈 칸 중 무작위 (출발·도착 칸 · 바나나 · 장애물 칸 제외, 2026-11-30 사용자). 한 판 최대 BANANA_MAX 개, 빈 칸이 없으면 안 씀
+        if (sim.bananas.length >= BANANA_MAX) {
+          fired = false
+          break
+        }
         const free: number[] = []
         for (let i = 1; i < map.path.length - 1; i++) if (!sim.bananas.includes(i) && !sim.obstacles.some((o) => o.index === i)) free.push(i)
         if (!free.length) fired = false
@@ -732,8 +740,11 @@ function rollProc(sim: WaveSim, u: SimUnit, slot: 1 | 2 = 1): Ability | null {
   const a = slot === 2 ? u.inst.ability2 : u.inst.ability
   const readyAt = slot === 2 ? u.ability2ReadyAt : u.abilityReadyAt
   if (!a || sim.tick < readyAt || sim.tick < u.sealedUntil || a.chanceBp <= 0) return null
-  if (a.kind === 'obstacle' && u.obstacleUsed) return null
-  if (a.kind === 'construction' && u.constructionUsed) return null
+  if (a.kind === 'obstacle') {
+    const cap = a.obstacle === 'slow' ? SWAMP_MAX : SPIKE_MAX
+    if (u.obstacleUsed || sim.obstacles.filter((o) => o.kind === a.obstacle).length >= cap) return null
+  }
+  if (a.kind === 'construction' && (u.constructionUsed || sim.obstacles.filter((o) => o.kind === 'slow').length >= SWAMP_MAX)) return null
   if (a.kind === 'danger' && (u.dangerUsed || sim.dangers.length >= DANGER_MAX)) return null
   if (a.kind === 'checkpoint' && (u.checkpointUsed || sim.checkpoints.length >= CHECKPOINT_MAX)) return null
   // 표적: 찍어 둔 슬라임이 살아 있는 동안은 다시 안 걸림
@@ -763,7 +774,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
   }
   switch (proc.kind) {
     case 'stun':
-      if (!blocked('stun') && sim.tick >= target.stunImmuneUntil && sim.tick >= target.stunnedUntil && lands()) {
+      if (!blocked('stun') && target.hp > 0 && sim.tick >= target.stunImmuneUntil && sim.tick >= target.stunnedUntil && lands()) {
         target.stunnedUntil = sim.tick + msToTicks(cfg, proc.durationMs)
         target.stunImmuneUntil = target.stunnedUntil + msToTicks(cfg, STUN_IMMUNE_MS)
       }
@@ -792,11 +803,12 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       }
       break
     case 'obstacle': {
-      // count 개(1/2)를 서로 다른 빈 칸에 (칸 중첩 없음)
+      // count 개(1/2)를 서로 다른 빈 칸에 (출발·도착 칸 제외, 칸 중첩 없음)
       for (let c = 0; c < (proc.count ?? 1); c++) {
-        const free = map.path.map((_, i) => i).filter((i) => !sim.obstacles.some((o) => o.index === i))
+        const free: number[] = []
+        for (let i = 1; i < map.path.length - 1; i++) if (!sim.obstacles.some((o) => o.index === i)) free.push(i)
         if (!free.length) break
-        // 가시는 판 전체 최대 SPIKE_MAX 개 (2026-12-02)
+        // 철조망은 판 전체 최대 SPIKE_MAX 개 (2026-12-02)
         if (proc.obstacle === 'damage' && sim.obstacles.filter((o) => o.kind === 'damage').length >= SPIKE_MAX) break
         // 구 저장 늪 호환: 최대 SWAMP_MAX 개
         if (proc.obstacle === 'slow' && sim.obstacles.filter((o) => o.kind === 'slow').length >= SWAMP_MAX) break
@@ -807,9 +819,10 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       break
     }
     case 'construction': {
-      // 공사중 (구 늪 분리): 가시와 같은 칸에 안 겹치게, 판 전체 최대 SWAMP_MAX 개
+      // 공사중 (구 늪 분리): 출발·도착 칸 제외, 철조망과 같은 칸에 안 겹치게, 판 전체 최대 SWAMP_MAX 개
       for (let c = 0; c < proc.count; c++) {
-        const free = map.path.map((_, i) => i).filter((i) => !sim.obstacles.some((o) => o.index === i))
+        const free: number[] = []
+        for (let i = 1; i < map.path.length - 1; i++) if (!sim.obstacles.some((o) => o.index === i)) free.push(i)
         if (!free.length || sim.obstacles.filter((o) => o.kind === 'slow').length >= SWAMP_MAX) break
         const index = free[sim.rng.int(free.length)]!
         sim.obstacles.push({ index, kind: 'slow', amountBp: proc.slowBp, ownerId: u.inst.id })
@@ -859,8 +872,9 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       break
     case 'instakill':
       // 왕에겐 안 통함 (2026-11-28)
+      if (target.hp <= 0) break
       if (target.spec.id === 'boss') sim.events.push({ type: 'immune', unitId: u.inst.id, monsterId: target.id, dist: target.dist, kind: 'instakill' })
-      else if (!blocked('instakill') && target.hp > 0 && lands()) {
+      else if (!blocked('instakill') && lands()) {
         target.hp = 0
         sim.events.push({ type: 'instakill', monsterId: target.id, dist: target.dist })
       }

@@ -113,7 +113,8 @@ export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'ran
     resist = m(resist)
   }
   if (!sealed) {
-    for (const a of unitAbilities(u)) {
+    const abs = unitAbilities(u)
+    for (const a of abs) {
       if (a.kind === 'boostAll') {
         // 반올림 (정수 계산: .5 는 올림)
         const rnd = (v: number) => Math.floor((v * a.mulBp + 5000) / 10_000)
@@ -123,7 +124,9 @@ export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'ran
         agility = rnd(agility)
         resist = rnd(resist)
       }
-      // 호크아이: 원래 사거리 + 1/2/3 (2026-11-27)
+    }
+    // 호크아이: 원래 사거리 + 1/2/3 (2026-11-27) — 1·2번 슬롯 순서와 무관하게 전체 강화 배율 뒤에 더함
+    for (const a of abs) {
       if (a.kind === 'hawkeye') range += a.plus
     }
     if (rk) attackSpeed = Math.min(RANK_MAX_ATTACK_SPEED, attackSpeed)

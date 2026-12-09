@@ -1844,6 +1844,12 @@
   - `scripts/sprites/art.mjs`: `barbedWireRoll`(소품 1 윤형 철조망 롤 · `tool_obstacle`), `barbedWireBarrier`(구조물 A 윤형 철조망 · `map_obstacle`) 추가.
   - `apps/web/src/draw.ts` · `App.tsx` · `abilityRolls.tsx`, `packages/defense/src/abilities.ts`: `map_obstacle` 렌더·프리로드 교체 및 명칭·설명 `가시 장애물` → `철조망` 통일.
   - 검증: `npm run typecheck` · `npx vitest run` (13파일 100테스트) · `npm run build` 통과 및 실제 렌더 확인. 사용자 "올려줘" 승인으로 `updates.json` `v147` 추가 후 커밋·푸시 완료.
+- 사용자 요청(3가지 수정사항 가능성·확인 먼저, 코드 미변경): ① 총사령관 버프 원·효과 황금→진주색 변경 가능(`draw.ts` `AURA_COLORS.legend`·`moraleZone`, 시안 제시 가능) ② 1배속 vs 4배속 클리어 차이 점검 → 엔진(`stepWave`)·최종 판정(`runWave`) 모두 배속 무관 100% 결정적(동일 시드 실측 521틱 완전 일치), 매 판 새 시드(`localApi.ts`) + 4배속 연출 압축에 따른 체감 차이 안내 ③ 병사 특수능력 28종 전수 코드·시뮬 점검 → 28종 동작·스프라이트 정상이나 버그/불일치 5건 발견(`roster.ts` 2슬롯 `boostAll`+`hawkeye` 순서 의존, `sim.ts` 철조망/공사중 상한 4개 도달 시 허탕 발동 및 출발·도착 칸 후보 포함, `stun` 죽은 대상 저항 굴림, `cleanse` 스노우맨 미해제, 슬라임 `scatter` `BANANA_MAX` 복붙 버그). 진행·수정 범위 답 대기.
+- 사용자 승인("버그들 다 고치고 총사령관 버프 색상 바꾸고 버프색상은 시안좀") → 버그 5건 로컬 수정·재보정 완료 + 총사령관 진주 오라 시안 3종 미리보기(`commander_pearl_aura_preview.html`) 제시(미푸시):
+  - 엔진 수정 (`packages/defense/src/roster.ts`, `sim.ts`, `stageHp.ts`): `boostAll`→`hawkeye` 순서 고정, 철조망·공사중 상한(4개) 도달 시 허탕 미발동 및 출발(0)/도착(마지막) 칸 제외, `stun`/`instakill` `target.hp > 0` 가드, `selfCleanse`/`cleanse` 스노우맨 감속(`chillUntil`/`chillBp`) 해제 추가, 슬라임 `scatter` `BANANA_MAX` 제거 및 `banana`에 `BANANA_MAX` 상한 제자리 복구.
+  - 재보정·검증: `npm run calibrate` 완료(66.3초), 회귀 테스트 5건 추가(`spec4-spike.test.ts`, `commander-level.test.ts`, `sim.test.ts`), `npm run typecheck` · `npx vitest run` (13파일 105테스트 통과) · `npm run build` 전부 통과.
+  - 시안: `commander_pearl_aura_preview.html` (현재 황금 vs A 오로라 진주 추천 / B 크림 샴페인 진주 / C 실버 문스톤 진주 · 발밑 원/빛기둥/알갱이 + `moraleZone` + 3계급 비교 + 6테마 바닥 전환). 시안 선택 후 `draw.ts` 반영 대기.
+- 사용자 선택("a안좋다 ㄱㄱ") → `apps/web/src/draw.ts`에 **A안(오로라 진주)** 반영(`AURA_COLORS.legend` · `blessAura` · `BLESS_SPARKLES` 3색 진주 광택 알갱이 · 총사령관 포함 시 `moraleZone` 오로라 진주 구역) 후 사용자 승인("일단 반영하자")으로 `updates.json` `v148` 추가, `npm run typecheck` · `npx vitest run`(13파일 105테스트) · `npm run build` 검증 후 `v148` 커밋·푸시 완료.
 
 
 

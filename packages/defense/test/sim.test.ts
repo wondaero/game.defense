@@ -825,3 +825,106 @@ describe('2026-11-30 주사위', () => {
     for (const k of kinds) expect((RANDOM_POOL as readonly string[]).includes(k)).toBe(true)
   })
 })
+
+describe('2026-12-08 특수능력·슬라임 기술 버그 회귀', () => {
+  it('정화(selfCleanse/cleanse)가 스노우맨 감속(chill)도 해제한다', async () => {
+    const { MONSTER_ABILITIES } = await import('../src/index.ts')
+    const st = stageDef(1)
+    const map = maps[st.mapId]!
+    const slot = (() => {
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++)
+          if (map.tiles[y]![x] === 'slot' && map.path.slice(0, 4).some((c) => Math.abs(c.x - x) + Math.abs(c.y - y) <= 2)) return { x, y }
+      return { x: 0, y: 0 }
+    })()
+    const def = MONSTER_ABILITIES.selfCleanse as { chanceBp: number }
+    const saved = def.chanceBp
+    def.chanceBp = 10_000
+    try {
+      const customSt = {
+        ...st,
+        groups: [{ monster: 'normal' as const, count: 1, delayMs: 0, intervalMs: 1000 }],
+        monsters: { ...st.monsters, normal: { ...st.monsters.normal!, hp: 10_000, abilities: ['selfCleanse' as const] } },
+      }
+      const u: UnitInstance = { id: 'u', image: 'img1', atk: 5, range: 2, attackSpeed: 5, agility: 10, resist: 0, ability: { kind: 'chill', chanceBp: 10_000, slowBp: 5000 } }
+      const sim = createWave(makeConfig({ forceProc: true }), map, customSt, [u], { u: slot }, 20, 1)
+      let cleared = false
+      for (let t = 0; t < 300 && !sim.done; t++) {
+        stepWave(sim)
+        if (sim.events.some((e) => e.type === 'mskill' && e.kind === 'selfCleanse')) {
+          cleared = sim.monsters.every((m) => m.chillUntil === 0 && m.chillBp === 0)
+          break
+        }
+      }
+      expect(cleared).toBe(true)
+    } finally {
+      def.chanceBp = saved
+    }
+  })
+
+  it('슬라임 분산(scatter)은 바나나가 가득 차도 발동하고, 바나나는 BANANA_MAX 상한을 지킨다', async () => {
+    const { BANANA_MAX, MONSTER_ABILITIES } = await import('../src/index.ts')
+    const st = stageDef(1)
+    const map = maps[st.mapId]!
+    const slot = (() => {
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++)
+          if (map.tiles[y]![x] === 'slot' && map.path.slice(0, 4).some((c) => Math.abs(c.x - x) + Math.abs(c.y - y) <= 2)) return { x, y }
+      return { x: 0, y: 0 }
+    })()
+    const defS = MONSTER_ABILITIES.scatter as { chanceBp: number }
+    const defB = MONSTER_ABILITIES.banana as { chanceBp: number }
+    const savedS = defS.chanceBp
+    const savedB = defB.chanceBp
+    defS.chanceBp = 10_000
+    defB.chanceBp = 10_000
+    try {
+      const customSt = {
+        ...st,
+        groups: [{ monster: 'normal' as const, count: 6, delayMs: 0, intervalMs: 300 }],
+        monsters: { ...st.monsters, normal: { ...st.monsters.normal!, hp: 10_000, abilities: ['banana' as const, 'scatter' as const] } },
+      }
+      const u: UnitInstance = { id: 'u', image: 'img1', atk: 1, range: 2, attackSpeed: 5, agility: 10, resist: 0, ability: null }
+      const sim = createWave(makeConfig(), map, customSt, [u], { u: slot }, 20, 1)
+      // 바나나가 이미 상한까지 깔린 상태에서 분산(scatter)이 정상 발동해야 함
+      sim.bananas.push(1, 2, 3)
+      let scattered = false
+      for (let t = 0; t < 200 && !sim.done; t++) {
+        stepWave(sim)
+        if (sim.events.some((e) => e.type === 'mskill' && e.kind === 'scatter')) scattered = true
+      }
+      expect(scattered).toBe(true)
+      expect(sim.bananas.length).toBe(BANANA_MAX)
+    } finally {
+      defS.chanceBp = savedS
+      defB.chanceBp = savedB
+    }
+  })
+
+  it('스턴은 평타로 이미 죽은 슬라임에 저항 굴림/버팀 이벤트를 만들지 않는다', () => {
+    const st = stageDef(1)
+    const map = maps[st.mapId]!
+    const slot = (() => {
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++)
+          if (map.tiles[y]![x] === 'slot' && map.path.slice(0, 4).some((c) => Math.abs(c.x - x) + Math.abs(c.y - y) <= 2)) return { x, y }
+      return { x: 0, y: 0 }
+    })()
+    const customSt = {
+      ...st,
+      groups: [{ monster: 'normal' as const, count: 5, delayMs: 0, intervalMs: 400 }],
+      monsters: { ...st.monsters, normal: { ...st.monsters.normal!, hp: 1, agility: 10_000, armor: 0, abilities: [] } },
+    }
+    const u: UnitInstance = { id: 'u', image: 'img1', atk: 100, range: 2, attackSpeed: 5, agility: 10_000, resist: 10, ability: { kind: 'stun', chanceBp: 10_000, durationMs: 1000 } }
+    const sim = createWave(makeConfig({ forceProc: true }), map, customSt, [u], { u: slot }, 20, 1)
+    // 모든 길 칸을 위험지역으로 두어 평타가 100% 명중·즉시 처치되도록 보장
+    for (let i = 0; i < map.path.length; i++) sim.dangers.push(i)
+    let stunResists = 0
+    for (let t = 0; t < 300 && !sim.done; t++) {
+      stepWave(sim)
+      for (const e of sim.events) if (e.type === 'resist' && e.kind === 'stun') stunResists++
+    }
+    expect(stunResists).toBe(0)
+  })
+})
+

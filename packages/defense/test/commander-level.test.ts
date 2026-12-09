@@ -250,4 +250,22 @@ describe('총사령관 레벨업', () => {
     expect(clear(first.account, 510, 200).value.reward.commanderLevelCount).toBe(1)
     expect(clear(first.account, 510, 199).value.reward.commanderLevelCount).toBe(2)
   })
+
+  it('총사령관 2슬롯에서 전체 강화(boostAll)와 호크아이(hawkeye)는 슬롯 순서와 무관하게 같은 사거리', () => {
+    const a: UnitInstance = {
+      ...commander,
+      atk: 30,
+      range: 2,
+      attackSpeed: 5,
+      agility: 10,
+      resist: 10,
+      commanderLevel: 10,
+      ability: { kind: 'boostAll', chanceBp: 0, mulBp: 13_000 },
+      ability2: { kind: 'hawkeye', chanceBp: 0, plus: 3 },
+    }
+    const b: UnitInstance = { ...a, ability: a.ability2!, ability2: a.ability }
+    expect(baseStats(cfg, a)).toEqual(baseStats(cfg, b))
+    expect(baseStats(cfg, a).range).toBe(8) // round(4 * 1.3) + 3 = 5 + 3 = 8
+  })
 })
+

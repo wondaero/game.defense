@@ -383,7 +383,17 @@ onCanvasWipe(() => freeCanvasMap(auraCache))
 
 type AuraRank = 'commander' | 'supreme' | 'legend'
 const AURA_PRIORITY = { commander: 0, supreme: 1, legend: 2 }
-const AURA_COLORS = {
+type AuraPalette = {
+  fill: string
+  fillGrad?: readonly string[]
+  light: string
+  lightStops?: readonly (readonly [number, string])[]
+  edge: string
+  ring: string
+  ringGrad?: readonly string[]
+  sparkles?: readonly string[]
+}
+const AURA_COLORS: Record<AuraRank, AuraPalette> = {
   commander: {
     fill: 'rgba(77,246,217,0.43)',
     light: '0,207,179',
@@ -396,11 +406,21 @@ const AURA_COLORS = {
     edge: 'rgba(78,35,122,0.9)',
     ring: '#e9bcff',
   },
+  // 총사령관 (2026-12-08 사용자 A안 확정): 헬멧 진주 광택과 통일된 오로라 진주 오라
   legend: {
-    fill: 'rgba(242,146,24,0.58)',
-    light: '239,113,13',
-    edge: 'rgba(125,49,12,1)',
-    ring: '#ffca55',
+    fill: 'rgba(246,240,255,0.62)',
+    fillGrad: ['#fff6dc', '#f6d6ef', '#d6ccff', '#c2ecfa', '#ffffff'],
+    light: '235,228,255',
+    lightStops: [
+      [0, 'rgba(210,196,255,0)'],
+      [0.26, 'rgba(240,184,230,0.28)'],
+      [0.6, 'rgba(196,216,255,0.62)'],
+      [1, 'rgba(255,250,255,0.92)'],
+    ],
+    edge: 'rgba(84,70,124,0.94)',
+    ring: '#fff9ff',
+    ringGrad: ['#fff6dc', '#f2b8e4', '#c5b4ff', '#a8e4fa', '#fffdfb'],
+    sparkles: ['#ffffff', '#f7c8ec', '#b6ecff'],
   },
 }
 
@@ -421,12 +441,16 @@ function blessAura(res: number, rank: AuraRank): HTMLCanvasElement {
   c.scale(r, r)
 
   const palette = AURA_COLORS[rank]
-  // 고리 폭 전체를 한 색으로 채우고 위와 양옆만 서서히 흐린다.
+  // 고리 폭 전체를 채우고 위와 양옆만 서서히 흐린다.
   const glow = c.createLinearGradient(0, 0, 0, foot)
-  glow.addColorStop(0, `rgba(${palette.light},0)`)
-  glow.addColorStop(0.24, `rgba(${palette.light},0.30)`)
-  glow.addColorStop(0.58, `rgba(${palette.light},0.69)`)
-  glow.addColorStop(1, `rgba(${palette.light},0.94)`)
+  if (palette.lightStops) {
+    for (const [stop, col] of palette.lightStops) glow.addColorStop(stop, col)
+  } else {
+    glow.addColorStop(0, `rgba(${palette.light},0)`)
+    glow.addColorStop(0.24, `rgba(${palette.light},0.30)`)
+    glow.addColorStop(0.58, `rgba(${palette.light},0.69)`)
+    glow.addColorStop(1, `rgba(${palette.light},0.94)`)
+  }
   c.fillStyle = glow
   c.beginPath()
   c.moveTo(cx - BLESS_RING_RX, 0)
@@ -448,12 +472,28 @@ function blessAura(res: number, rank: AuraRank): HTMLCanvasElement {
 
   c.beginPath()
   c.ellipse(cx, foot, BLESS_RING_RX, BLESS_RING_RY, 0, 0, Math.PI * 2)
-  c.fillStyle = palette.fill
-  c.fill()
+  if (palette.fillGrad) {
+    const fg = c.createLinearGradient(cx - BLESS_RING_RX, foot, cx + BLESS_RING_RX, foot)
+    palette.fillGrad.forEach((col, i) => fg.addColorStop(i / (palette.fillGrad!.length - 1), col))
+    c.save()
+    c.globalAlpha = 0.68
+    c.fillStyle = fg
+    c.fill()
+    c.restore()
+  } else {
+    c.fillStyle = palette.fill
+    c.fill()
+  }
   c.strokeStyle = palette.edge
   c.lineWidth = 3.5
   c.stroke()
-  c.strokeStyle = palette.ring
+  if (palette.ringGrad) {
+    const rg = c.createLinearGradient(cx - BLESS_RING_RX, foot - BLESS_RING_RY, cx + BLESS_RING_RX, foot + BLESS_RING_RY)
+    palette.ringGrad.forEach((col, i) => rg.addColorStop(i / (palette.ringGrad!.length - 1), col))
+    c.strokeStyle = rg
+  } else {
+    c.strokeStyle = palette.ring
+  }
   c.lineWidth = 2
   c.stroke()
   auraCache.set(ck, cv)
@@ -468,9 +508,9 @@ function blessAura(res: number, rank: AuraRank): HTMLCanvasElement {
 /** 사기 충전 범위 그림 (최근 2장, 2026-11-30) — 판 + 여백(PAD) 크기, 바깥 번짐이 여백까지 나가도 되게 */
 const zoneCache = new Map<string, HTMLCanvasElement>()
 onCanvasWipe(() => freeCanvasMap(zoneCache))
-/** cmds: 사기 충전을 가진 병사 칸 + 범위 r (사령관·총사령관 1 = 3×3, 전설 2 = 5×5) */
-function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number): HTMLCanvasElement {
-  const key = `${map.id}|${cmds.map((c) => c.x + ',' + c.y + ',' + c.r).sort().join(';')}|${res}`
+/** cmds: 사기 충전을 가진 병사 칸 + 범위 r (모범병사·사령관 1 = 3×3, 총사령관 2 = 5×5 / 5렙+ 판 전체) */
+function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number, pearl = false): HTMLCanvasElement {
+  const key = `${map.id}|${cmds.map((c) => c.x + ',' + c.y + ',' + c.r).sort().join(';')}|${pearl ? 'p' : 'g'}|${res}`
   const hit = zoneCache.get(key)
   if (hit) return hit
   const W = map.width * CELL_PX + PAD * 2
@@ -483,7 +523,7 @@ function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number): 
   c.scale(res, res)
   c.translate(PAD, PAD)
   const inZ = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && cmds.some((m) => Math.abs(m.x - x) <= m.r && Math.abs(m.y - y) <= m.r)
-  // 1) 안쪽: 총사령관 칸에서 퍼지는 은은한 금빛 (범위 밖으로는 안 나가게 범위 모양으로 자름)
+  // 1) 안쪽: 총사령관이면 오로라 진주빛, 일반 지휘관이면 은은한 금빛 (범위 모양으로 자름)
   c.save()
   c.beginPath()
   for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (inZ(x, y)) c.rect(x * CELL_PX, y * CELL_PX, CELL_PX, CELL_PX)
@@ -492,14 +532,20 @@ function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number): 
     const cx = (m.x + 0.5) * CELL_PX
     const cy = (m.y + 0.5) * CELL_PX
     const g = c.createRadialGradient(cx, cy, CELL_PX * 0.2, cx, cy, CELL_PX * 1.75)
-    g.addColorStop(0, 'rgba(255,236,150,0.34)')
-    g.addColorStop(0.6, 'rgba(255,214,64,0.16)')
-    g.addColorStop(1, 'rgba(255,200,40,0.26)')
+    if (pearl) {
+      g.addColorStop(0, 'rgba(255,248,255,0.36)')
+      g.addColorStop(0.6, 'rgba(222,202,255,0.18)')
+      g.addColorStop(1, 'rgba(176,226,252,0.24)')
+    } else {
+      g.addColorStop(0, 'rgba(255,236,150,0.34)')
+      g.addColorStop(0.6, 'rgba(255,214,64,0.16)')
+      g.addColorStop(1, 'rgba(255,200,40,0.26)')
+    }
     c.fillStyle = g
     c.fillRect(cx - CELL_PX * 2, cy - CELL_PX * 2, CELL_PX * 4, CELL_PX * 4)
   }
   c.restore()
-  // 2) 테두리: 범위 밖과 맞닿는 변만 (겹친 총사령관은 하나로 이어짐) — 바깥 번짐 · 짙은 금 · 밝은 금 · 가는 흰 빛줄
+  // 2) 테두리: 범위 밖과 맞닿는 변만 (겹친 지휘관은 하나로 이어짐)
   const edges = new Path2D()
   for (let y = 0; y < map.height; y++)
     for (let x = 0; x < map.width; x++) {
@@ -513,13 +559,22 @@ function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number): 
     }
   c.lineCap = 'round'
   c.lineJoin = 'round'
-  for (const [w, col] of [
-    [14, 'rgba(255,200,40,0.16)'],
-    [9, 'rgba(255,200,40,0.28)'],
-    [5.5, '#a8740a'],
-    [3.5, '#ffd54f'],
-    [1.2, 'rgba(255,255,230,0.95)'],
-  ] as const) {
+  const strokes = pearl
+    ? ([
+        [14, 'rgba(205,186,255,0.20)'],
+        [9, 'rgba(182,222,255,0.30)'],
+        [5.5, '#6a5a96'],
+        [3.5, '#f6e9ff'],
+        [1.3, 'rgba(255,255,255,0.98)'],
+      ] as const)
+    : ([
+        [14, 'rgba(255,200,40,0.16)'],
+        [9, 'rgba(255,200,40,0.28)'],
+        [5.5, '#a8740a'],
+        [3.5, '#ffd54f'],
+        [1.2, 'rgba(255,255,230,0.95)'],
+      ] as const)
+  for (const [w, col] of strokes) {
     c.lineWidth = w
     c.strokeStyle = col
     c.stroke(edges)
@@ -527,14 +582,14 @@ function moraleZone(map: GameMap, cmds: (Cell & { r: number })[], res: number): 
   // 3) 바깥으로 튀어나온 모서리마다 반짝이 별 (빛 번짐 + 네 갈래 별)
   const star = (x: number, y: number, r: number) => {
     const g = c.createRadialGradient(x, y, 0, x, y, r * 1.9)
-    g.addColorStop(0, 'rgba(255,248,200,0.9)')
-    g.addColorStop(1, 'rgba(255,214,64,0)')
+    g.addColorStop(0, pearl ? 'rgba(255,250,255,0.95)' : 'rgba(255,248,200,0.9)')
+    g.addColorStop(1, pearl ? 'rgba(196,178,255,0)' : 'rgba(255,214,64,0)')
     c.fillStyle = g
     c.beginPath()
     c.arc(x, y, r * 1.9, 0, Math.PI * 2)
     c.fill()
-    c.fillStyle = '#fffde7'
-    c.strokeStyle = '#e0a800'
+    c.fillStyle = pearl ? '#ffffff' : '#fffde7'
+    c.strokeStyle = pearl ? '#9c86d6' : '#e0a800'
     c.lineWidth = 1
     c.beginPath()
     c.moveTo(x, y - r)
@@ -745,9 +800,17 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   // 멈춘 그림 한 장(자리가 바뀔 때만 새로) — 배치 화면은 바뀔 때만 그려서 움직이는 효과는 안 넣음(성능). 총사령관을 옮기는 중이면 마우스 칸 기준
   if (!d.sim) {
     const cmds: (Cell & { r: number })[] = []
-    for (const b of onBoard) if (isCommander(cfg, b.u) && !(selected && b.u.id === selected.id && rangeOrigin && rangeOrigin !== selectedCell)) cmds.push({ x: b.x, y: b.y, r: moraleRadiusOf(b.u) })
-    if (selected && rangeOrigin && rangeOrigin !== selectedCell && isCommander(cfg, selected)) cmds.push({ ...rangeOrigin, r: moraleRadiusOf(selected) })
-    if (cmds.length) ctx.drawImage(moraleZone(map, cmds, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2))), -PAD, -PAD, map.width * CELL_PX + PAD * 2, map.height * CELL_PX + PAD * 2)
+    let hasLegend = false
+    for (const b of onBoard)
+      if (isCommander(cfg, b.u) && !(selected && b.u.id === selected.id && rangeOrigin && rangeOrigin !== selectedCell)) {
+        cmds.push({ x: b.x, y: b.y, r: moraleRadiusOf(b.u) })
+        if (b.u.rank === 'legend') hasLegend = true
+      }
+    if (selected && rangeOrigin && rangeOrigin !== selectedCell && isCommander(cfg, selected)) {
+      cmds.push({ ...rangeOrigin, r: moraleRadiusOf(selected) })
+      if (selected.rank === 'legend') hasLegend = true
+    }
+    if (cmds.length) ctx.drawImage(moraleZone(map, cmds, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2)), hasLegend), -PAD, -PAD, map.width * CELL_PX + PAD * 2, map.height * CELL_PX + PAD * 2)
   }
 
   // 사거리 미리 보기 (2026-11-28): 풀밭·얼음 어디서나 튀는 진한 분홍 — 공격 닿는 길 칸은 진하게 채우고 테두리, 범위 바깥선은 굵게, 천천히 숨쉬기
@@ -1041,13 +1104,15 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     if (facesRight) ctx.restore()
     if (aura && drawn && !isLite()) {
       // 둥근 빛 알갱이가 서로 다른 속도로 떠오르며 밝아졌다 옅어진다.
-      const glow = glowGlyph(AURA_COLORS[aura].ring, 4, gres)
+      const palette = AURA_COLORS[aura]
+      const cols = palette.sparkles ?? [palette.ring]
       for (let k = 0; k < BLESS_SPARKLES.length; k++) {
         const p = BLESS_SPARKLES[k]!
         const t = (d.now / (2250 + k * 360) + k / BLESS_SPARKLES.length + x * 0.21 + y * 0.37) % 1
         const fade = Math.sin(t * Math.PI)
         const sx = cx + p.x * BLESS_RING_RX + p.x * t * 4 + Math.sin(t * Math.PI * 2) * 2
         const sy = foot + p.y * BLESS_RING_RY - t * CELL_PX * p.rise
+        const glow = glowGlyph(cols[k % cols.length]!, 4, gres)
         ctx.globalAlpha = fade * 0.92
         drawGlyph(ctx, glow, sx, sy, (k === 2 ? 0.56 : 0.79) + fade * 0.25)
       }
