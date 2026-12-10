@@ -174,7 +174,8 @@ export function Barracks(props: {
         `· 총사령관의 ${lv > 1 ? `레벨(Lv.${lv})과 ` : ''}${abilities}은 사라져요\n` +
         (lv > 1 ? '· 레벨업에 쓴 티켓은 돌려받지 못해요\n' : '') +
         `· 사령관 ${DISBAND_COUNT}명은 능력치가 모두 최고이고, 특수능력은 각자 새로 무작위로 붙어요\n` +
-        `· 총사령관은 사령관 5명으로 만들어요 (분해하면 ${DISBAND_COUNT}명)\n\n` +
+        `· 총사령관은 사령관 5명으로 만들어요 (분해하면 ${DISBAND_COUNT}명)\n` +
+        `· 막사 자리가 ${DISBAND_COUNT - 1}칸 비어 있어야 해요 (1명 → ${DISBAND_COUNT}명)\n\n` +
         '되돌릴 수 없어요.',
       ok: '분해하기',
       danger: true,

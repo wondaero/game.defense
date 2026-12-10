@@ -1,6 +1,6 @@
 # 인수인계서 (새 세션·다른 AI가 바로 메인으로 이어받기용)
 
-> 마지막 갱신: 2026-12-10 (`v152` — 총사령관 분해 · 1명 출전 안내 · 총사령관 중복 승급 확인 창)
+> 마지막 갱신: 2026-12-10 (`v153` 분해 확인 창 막사 3칸 안내 · `v152` — 총사령관 분해 · 1명 출전 안내 · 총사령관 중복 승급 확인 창)
 > **새 세션·다른 AI 시작 순서:** ① 이 문서 → ② [CLAUDE.md](../CLAUDE.md) → ③ [docs/worklog.md](worklog.md) 맨 아래(최근 2~3일) → ④ [docs/design.md](design.md).
 > **이 문서의 목적:** ① 어떤 세션·모델이든 읽고 즉시 메인 담당자로 작업하게 ② **이미 사용자와 확정한 방향을 임의로 뒤집지 않게.** 여기 적힌 결정을 바꾸고 싶으면 먼저 근거와 함께 사용자에게 묻는다.
 > 매 요청을 마치기 전에 이 문서를 최신화하고, 상세 근거·수치·재현 명령은 [docs/worklog.md](worklog.md) 맨 아래에 남긴다.
@@ -101,7 +101,7 @@
 
 ## 4. 현재 상태 · 사용자 답 대기 항목
 
-**배포 상태:** `v152` `origin/main` 푸시 완료 (2026-12-10, `typecheck` · `vitest` 14파일 116테스트 · `build` 통과). v151(나머지 12종 능력표 개편)은 사용자가 직접 올림.
+**배포 상태:** `v153`(분해 확인 창에 막사 3칸 안내) · `v152` `origin/main` 푸시 완료 (2026-12-10, `typecheck` · `vitest` 14파일 116테스트 · `build` 통과). v151(나머지 12종 능력표 개편)은 사용자가 직접 올림.
 
 ### 로컬 구현 완료 (미푸시 — `v151` 후보, 2026-12-09)
 - **나머지 12종 능력표 개편 + `표적` 공격 배율 신설 + `migrateV = 2` 1회성 전환 ([`abilities.ts`](../packages/defense/src/abilities.ts), [`sim.ts`](../packages/defense/src/sim.ts), [`reference.ts`](../packages/defense/src/reference.ts), [`account.ts`](../packages/defense/src/account.ts), [`abilityRolls.tsx`](../apps/web/src/abilityRolls.tsx), [`DevUnitEditor.tsx`](../apps/web/src/DevUnitEditor.tsx))**:
