@@ -58,10 +58,11 @@ export type Ability =
    */
   | { kind: 'multishot'; chanceBp: number; count: number }
   /**
-   * 표적 (2026-11-29 spec 19): 때린 슬라임에 표적을 남김 → 이 병사는 그 슬라임이 죽거나 통과할 때까지
-   * 사거리와 상관없이 그 슬라임만 공격. 표적이 있는 동안은 다시 발동 안 함 (쿨타임 = 표적이 없어질 때까지)
+   * 표적 (2026-11-29 spec 19, 2026-12-09 개편): 때린 슬라임에 표적을 남김 → 이 병사는 그 슬라임이 죽거나 통과할 때까지
+   * 사거리와 상관없이 그 슬라임만 공격하며 표적 대상을 때릴 때 공격력 × mulBp (1 / 1.1 / 1.2배, 반올림).
+   * 표적이 있는 동안은 다시 발동 안 함 (쿨타임 = 표적이 없어질 때까지)
    */
-  | { kind: 'mark'; chanceBp: number }
+  | { kind: 'mark'; chanceBp: number; mulBp?: number }
   /**
    * 흉내내기 (2026-11-30 spec 20, 처음 이름 주사위): 발동하면 쿨타임 없는 능력(RANDOM_POOL) 중 하나를 그 능력의 **가장 낮은 수치**로 씀 (따라 하기라서, 사용자)
    */
@@ -165,38 +166,43 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
 export const ROLL_TABLE = {
   /** 스턴 (2026-12-09 개편): 15/20/25/30% · 0.5/1/1.5초 · 쿨 없음 (풀린 뒤 1초 면역 유지, 기절·면역 중 미발동) */
   stun: { chanceBp: [1500, 2000, 2500, 3000], durationMs: [500, 1000, 1500] },
-  splash: { chanceBp: [300, 500] },
-  crit: { chanceBp: [500, 1000] },
-  /** 가시 장애물 (2026-12-08: 늪은 construction 공사중으로 분리) */
-  obstacle: { chanceBp: [1000], obstacle: ['damage'] as ObstacleKind[], damageBp: [1000, 2000], slowBp: [4000, 5000, 6000], count: [1, 2] },
-  /** 공사중 (2026-12-08: 구 늪 장애물 분리, 라바콘+가로대) */
-  construction: { chanceBp: [1000], slowBp: [4000, 5000, 6000], count: [1, 2] },
+  /** 광역공격 (2026-12-09 개편): 2/4/6/8% */
+  splash: { chanceBp: [200, 400, 600, 800] },
+  /** 2배 데미지 (2026-12-09 개편): 3/5/8/10/12% */
+  crit: { chanceBp: [300, 500, 800, 1000, 1200] },
+  /** 철조망 (2026-12-09 개편): 피해 5/10/15/20% · 1/2개 */
+  obstacle: { chanceBp: [1000], obstacle: ['damage'] as ObstacleKind[], damageBp: [500, 1000, 1500, 2000], slowBp: [3000, 4000, 5000, 6000, 7000], count: [1, 2] },
+  /** 공사중 (2026-12-09 개편): 감속 −30/40/50/60/70% · 1/2개 */
+  construction: { chanceBp: [1000], slowBp: [3000, 4000, 5000, 6000, 7000], count: [1, 2] },
   /** 출발지로 보내기 (2026-12-09 개편): 3~10% · 쿨타임 15~20초 */
   recall: { chanceBp: [300, 400, 500, 600, 700, 800, 900, 1000], cooldownMs: [15_000, 16_000, 17_000, 18_000, 19_000, 20_000] },
   /** 아군 전체 레벨업 (2026-12-09 개편): 5% 고정 · 무조건 전체(all) · +1/2/3 · 쿨타임 8/10/12/15초 · 중첩 금지 */
   teamLevel: { chanceBp: [500], stat: ['all'] as BuffStat[], level: [1, 2, 3], cooldownMs: [8000, 10_000, 12_000, 15_000] },
-  allAttack: { chanceBp: [200, 300, 400, 500] },
+  /** 전체 공격 (2026-12-09 개편): 2/3/4/5/6% · 쿨 1초 유지 */
+  allAttack: { chanceBp: [200, 300, 400, 500, 600] },
   /** 맹독 (2026-12-09 개편): 8~12% · 초당 공격력의 20/30/40% */
   poison: { chanceBp: [800, 900, 1000, 1100, 1200], pctBp: [2000, 3000, 4000] },
   boost: { mulBp: [11_000, 12_000, 13_000] },
-  /** 확률·쿨타임 따로 뽑음 (spec: 5/10% · 쿨 5/8초) */
-  frenzy: { chanceBp: [500, 1000], cooldownMs: [5000, 8000] },
+  /** 광폭화 (2026-12-09 개편): 확률 3/5/8/10/15% · 쿨 5/8초 */
+  frenzy: { chanceBp: [300, 500, 800, 1000, 1500], cooldownMs: [5000, 8000] },
   hawkeye: { plus: [1, 2, 3] },
   /** 최면 (2026-12-09 개편): 8~15% */
   hypnosis: { chanceBp: [800, 900, 1000, 1100, 1200, 1300, 1400, 1500] },
-  instakill: { chanceBp: [100] },
+  /** 즉사 (2026-12-09 개편): 0.5/1/1.5% */
+  instakill: { chanceBp: [50, 100, 150] },
   /** 빙결 (2026-12-09 개편): 3~10% · 1초 얼림 · 쿨타임 2/3/4초 (빙결 1초 + 1/2/3초) */
   iceTile: { chanceBp: [300, 400, 500, 600, 700, 800, 900, 1000], cooldownMs: [2000, 3000, 4000] },
-  lullaby: { chanceBp: [100, 200, 300] },
+  /** 자장가 (2026-12-09 개편): 2/3/4/5/6% · 쿨 20초 */
+  lullaby: { chanceBp: [200, 300, 400, 500, 600] },
   agiCopy: { chanceBp: [500, 1000] },
-  /** spec 17 원안 20/30% → 2026-11-28 사용자 결정 10/15% */
-  pierce: { chanceBp: [1000, 1500] },
-  /** spec 18 원안 10/20% → 2026-11-29 추천대로 10/15%, 최대 3/4/5마리(맞힌 대상 포함) */
-  multishot: { chanceBp: [1000, 1500], count: [3, 4, 5] },
-  /** spec 19: 5/10% */
-  mark: { chanceBp: [500, 1000] },
-  /** spec 20: 3/5% */
-  random: { chanceBp: [300, 500] },
+  /** 관통 (2026-12-09 개편): 5/10/15/20/25% */
+  pierce: { chanceBp: [500, 1000, 1500, 2000, 2500] },
+  /** 멀티샷 (2026-12-09 개편): 5/10/15/20% · 최대 3/4/5/6/7마리(맞힌 대상 포함) */
+  multishot: { chanceBp: [500, 1000, 1500, 2000], count: [3, 4, 5, 6, 7] },
+  /** 표적 (2026-12-09 개편): 5/10/15/20% · 표적 대상 공격 시 공격력 × 1/1.1/1.2배 */
+  mark: { chanceBp: [500, 1000, 1500, 2000], mulBp: [10_000, 11_000, 12_000] },
+  /** 흉내내기 (2026-12-09 개편): 3/5/8/10% */
+  random: { chanceBp: [300, 500, 800, 1000] },
   /** spec 22 금수저: 골드 배율 1.2/1.3/1.4/1.5 */
   goldSpoon: { mulBp: [12_000, 13_000, 14_000, 15_000] },
   /** spec 23 위험지역: 10% 고정, 1칸 고정 (원안 1/2칸 → 시뮬레이션 보고 2026-12-01 사용자 A안) */
@@ -332,7 +338,7 @@ export function rollAbility(rng: Rng): Ability {
     case 'multishot':
       return { kind, chanceBp: pick(rng, t.multishot.chanceBp), count: pick(rng, t.multishot.count) }
     case 'mark':
-      return { kind, chanceBp: pick(rng, t.mark.chanceBp) }
+      return { kind, chanceBp: pick(rng, t.mark.chanceBp), mulBp: pick(rng, t.mark.mulBp) }
     case 'danger':
       return { kind, chanceBp: pick(rng, t.danger.chanceBp) }
     case 'random':
@@ -357,6 +363,7 @@ export function rollAbility(rng: Rng): Ability {
  * - 예전 아군 전체 레벨업(teamLevel, cooldownMs 없음): 기존 'all' → all + 쿨 8초, 부분 능력치 → all + 쿨 12초 (나머지 수치 유지)
  * - 예전 출발지로 보내기(recall, cooldownMs 없음): 기존 3% → 5%/18초, 기존 5% → 10%/15초
  * - 예전 빙결(iceTile, cooldownMs 없음): 기존 3% → 5%/3초, 기존 5% → 10%/2초
+ * - 예전 표적(mark, mulBp 없음): 기존 5% → 10%/1배, 기존 10% → 20%/1.2배
  */
 export function normalizeAbility(a: Ability | null | undefined): Ability | null {
   if (!a) return null
@@ -376,6 +383,9 @@ export function normalizeAbility(a: Ability | null | undefined): Ability | null 
   }
   if (a.kind === 'iceTile' && a.cooldownMs == null) {
     return a.chanceBp <= 300 ? { ...a, chanceBp: 500, cooldownMs: 3000 } : { ...a, chanceBp: 1000, cooldownMs: 2000 }
+  }
+  if (a.kind === 'mark' && a.mulBp == null) {
+    return a.chanceBp <= 500 ? { ...a, chanceBp: 1000, mulBp: 10_000 } : { ...a, chanceBp: 2000, mulBp: 12_000 }
   }
   if (!ABILITY_KINDS.includes(a.kind)) return null
   return a
@@ -407,6 +417,69 @@ export function migrateAbilityV1(a: Ability | null | undefined): Ability | null 
     case 'poison': {
       const chanceBp = a.chanceBp === 500 ? 1000 : a.chanceBp === 1000 ? 1200 : a.chanceBp
       return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    default:
+      return a
+  }
+}
+
+/**
+ * 나머지 12종 능력표 개편(2026-12-09) 1회성 수치 전환 (migrateAccount 에서 migrateV < 2 일 때만 1번 실행):
+ * - 광역공격: 3% → 4%, 5% → 8%
+ * - 2배 데미지: 5% → 5%, 10% → 12%
+ * - 철조망: 10% → 10%, 20% → 20% (유지)
+ * - 전체공격: 2→2, 3→3, 4→5, 5→6%
+ * - 광폭화: 5% → 8%, 10% → 15% (쿨 유지)
+ * - 즉사: 1% → 1.5%
+ * - 자장가: 1→2, 2→4, 3→6%
+ * - 관통: 10% → 15%, 15% → 25%
+ * - 멀티샷: 확률 10→10 / 15→20%, 마릿수 3→3 / 4→5 / 5→7
+ * - 흉내내기: 3% → 5%, 5% → 10%
+ * - 공사중: 감속 40→40 / 50→60 / 60→70% (개수 유지)
+ */
+export function migrateAbilityV2(a: Ability | null | undefined): Ability | null {
+  if (!a) return null
+  switch (a.kind) {
+    case 'splash': {
+      const chanceBp = a.chanceBp === 300 ? 400 : a.chanceBp === 500 ? 800 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'crit': {
+      const chanceBp = a.chanceBp === 1000 ? 1200 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'allAttack': {
+      const chanceBp = a.chanceBp === 400 ? 500 : a.chanceBp === 500 ? 600 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'frenzy': {
+      const chanceBp = a.chanceBp === 500 ? 800 : a.chanceBp === 1000 ? 1500 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'instakill': {
+      const chanceBp = a.chanceBp === 100 ? 150 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'lullaby': {
+      const chanceBp = a.chanceBp === 100 ? 200 : a.chanceBp === 200 ? 400 : a.chanceBp === 300 ? 600 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'pierce': {
+      const chanceBp = a.chanceBp === 1000 ? 1500 : a.chanceBp === 1500 ? 2500 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'multishot': {
+      const chanceBp = a.chanceBp === 1500 ? 2000 : a.chanceBp
+      const count = a.count === 4 ? 5 : a.count === 5 ? 7 : a.count
+      return chanceBp === a.chanceBp && count === a.count ? a : { ...a, chanceBp, count }
+    }
+    case 'random': {
+      const chanceBp = a.chanceBp === 300 ? 500 : a.chanceBp === 500 ? 1000 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'construction': {
+      const slowBp = a.slowBp === 5000 ? 6000 : a.slowBp === 6000 ? 7000 : a.slowBp
+      return slowBp === a.slowBp ? a : { ...a, slowBp }
     }
     default:
       return a
@@ -472,7 +545,7 @@ export function abilityDesc(a: Ability): string {
     case 'multishot':
       return `${pct(a.chanceBp)} 확률로 멀티샷: 사거리 안 슬라임을 최대 ${a.count}마리 함께 공격 (맞힌 대상 포함, 슬라임마다 명중 판정, 피해 = 공격력 − 방어력)`
     case 'mark':
-      return `${pct(a.chanceBp)} 확률로 때린 슬라임에 표적: 그 슬라임이 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격 (표적이 있는 동안 다시 안 걸림)`
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임에 표적 (공격력 × ${(a.mulBp ?? 10_000) / 10000}배): 그 슬라임이 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격 (표적이 있는 동안 다시 안 걸림)`
     case 'random':
       return `${pct(a.chanceBp)} 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나를 가장 낮은 수치로 씀`
     case 'squareRange':

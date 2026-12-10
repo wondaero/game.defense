@@ -1134,8 +1134,16 @@ export function stepWave(sim: WaveSim) {
     const hit = sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp) || inDanger(sim, target)
     // 조삼모사: 평타 약하게 + 명중하면 3×3 스플래시 (봉인되면 원래 평타, 1·2번 슬롯 모두 확인)
     const scatter = sim.tick >= u.sealedUntil ? unitAbilities(u.inst).find((x) => x.kind === 'scatter') ?? null : null
+    // 표적(2026-12-09 개편): 표적 대상을 때릴 때(표적을 심은 타격 포함) 공격력 × mulBp (봉인 중 제외)
+    const markAb = sim.tick >= u.sealedUntil ? unitAbilities(u.inst).find((x) => x.kind === 'mark') ?? null : null
+    const isMarkedHit = !!(
+      markAb &&
+      (markAb.mulBp ?? 10_000) > 10_000 &&
+      (u.markId === target.id || procs.some((p) => p.kind === 'mark' && !target.spec.immunities.includes('mark')))
+    )
+    const targetAtk = isMarkedHit ? Number((BigInt(st.atk) * BigInt(markAb!.mulBp!) + 5000n) / 10_000n) : st.atk
     const isCrit = procs.some((p) => p.kind === 'crit')
-    if (hit) damage(sim, u, target, st.atk, isCrit, false, undefined, scatter?.mainBp)
+    if (hit) damage(sim, u, target, targetAtk, isCrit, false, undefined, scatter?.mainBp)
     else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     if (scatter && hit) {
       const tc = cellOfMonster(sim, target)

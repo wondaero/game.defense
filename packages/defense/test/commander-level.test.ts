@@ -410,4 +410,48 @@ describe('총사령관 레벨업', () => {
     expect(measuredCooldownTicks({ kind: 'recall', chanceBp: 10_000, cooldownMs: 15_000 })).toBe(300) // 15초 = 300틱
     expect(measuredCooldownTicks({ kind: 'recall', chanceBp: 10_000, cooldownMs: 20_000 })).toBe(400) // 20초 = 400틱
   })
+
+  it('표적(개편): 표적 대상을 공격할 때 공격력 × mulBp(1/1.1/1.2배)가 적용되고 봉인 중엔 원래 공격력으로 들어간다', () => {
+    const st = stageDef(1)
+    const map = mapFor(1)
+    const slot = map.tiles.flatMap((row, y) => row.flatMap((t, x) => t === 'slot' ? [{ x, y }] : []))[0]!
+    const u: UnitInstance = {
+      id: 'u-mark',
+      image: 'img1',
+      atk: 20,
+      range: 16,
+      attackSpeed: 5,
+      agility: 100,
+      resist: 10,
+      ability: { kind: 'mark', chanceBp: 10_000, mulBp: 12_000 } as Ability,
+    }
+    const sim = createWave(
+      cfg,
+      map,
+      { ...st, monsters: { ...st.monsters, normal: { ...st.monsters.normal!, armor: 0, agility: 0, abilities: [] } }, groups: [{ monster: 'normal', count: 1, delayMs: 0, intervalMs: 0 }] },
+      [u],
+      { [u.id]: slot },
+      cfg.startLives,
+      1,
+    )
+    const hitsNormal: number[] = []
+    const hitsSealed: number[] = []
+    for (let t = 0; t < 20; t++) {
+      if (t === 10) sim.units[0]!.sealedUntil = 100
+      stepWave(sim)
+      const m = sim.monsters[0]
+      if (m) {
+        m.hp = m.maxHp = 1e9
+        m.speed = 0
+      }
+      for (const e of sim.events) {
+        if (e.type === 'hit') (t < 10 ? hitsNormal : hitsSealed).push(e.amount)
+      }
+    }
+    // 20 × 1.2 = 24 (표적을 심은 첫 타격 포함), 봉인 중엔 20
+    expect(hitsNormal.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(hitsNormal)).toEqual(new Set([24]))
+    expect(hitsSealed.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(hitsSealed)).toEqual(new Set([20]))
+  })
 })

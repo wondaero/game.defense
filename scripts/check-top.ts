@@ -27,10 +27,13 @@ function topAbility(rng: Rng): Ability {
     case 'poison': return { ...a, chanceBp: 1200, pctBp: 4000 }
     case 'chill': return { ...a, chanceBp: 1200, slowBp: 6000 }
     case 'boostAll': return { ...a, mulBp: 13_000 }
-    case 'frenzy': return { ...a, chanceBp: 1000, cooldownMs: 5000 }
+    case 'frenzy': return { ...a, chanceBp: 1500, cooldownMs: 5000 }
     case 'hawkeye': return { ...a, plus: 3 }
-    case 'obstacle': return { ...a, chanceBp: 1000, obstacle: 'slow', amountBp: 6000 }
-    default: return { ...a, chanceBp: max([a.chanceBp, ...({ splash: [500], crit: [1000], allAttack: [500], hypnosis: [1500], instakill: [100], lullaby: [300], agiCopy: [1000], pierce: [1500] } as Record<string, number[]>)[a.kind] ?? []]) } as Ability
+    case 'multishot': return { ...a, chanceBp: 2000, count: 7 }
+    case 'mark': return { ...a, chanceBp: 2000, mulBp: 12_000 }
+    case 'construction': return { ...a, chanceBp: 1000, slowBp: 7000, count: 2 }
+    case 'obstacle': return { ...a, chanceBp: 1000, obstacle: 'damage', amountBp: 2000, count: 2 }
+    default: return { ...a, chanceBp: max([a.chanceBp, ...({ splash: [800], crit: [1200], allAttack: [600], hypnosis: [1500], instakill: [150], lullaby: [600], agiCopy: [1000], pierce: [2500], random: [1000] } as Record<string, number[]>)[a.kind] ?? []]) } as Ability
   }
 }
 

@@ -253,4 +253,63 @@ describe('막사', () => {
     ])
     expect(migrateAccount(fresh)).toBe(fresh)
   })
+
+  it('나머지 12종 능력표 개편 (2026-12-09): 최상급 · v2 1회성 마이그레이션 · 중복 승격 방지', () => {
+    expect(topAbilityOf('splash')).toEqual({ kind: 'splash', chanceBp: 800 })
+    expect(topAbilityOf('crit')).toEqual({ kind: 'crit', chanceBp: 1200 })
+    expect(topAbilityOf('obstacle')).toEqual({ kind: 'obstacle', chanceBp: 1000, obstacle: 'damage', amountBp: 2000, count: 2 })
+    expect(topAbilityOf('allAttack')).toEqual({ kind: 'allAttack', chanceBp: 600 })
+    expect(topAbilityOf('frenzy')).toEqual({ kind: 'frenzy', chanceBp: 1500, cooldownMs: 5000 })
+    expect(topAbilityOf('instakill')).toEqual({ kind: 'instakill', chanceBp: 150 })
+    expect(topAbilityOf('lullaby')).toEqual({ kind: 'lullaby', chanceBp: 600 })
+    expect(topAbilityOf('pierce')).toEqual({ kind: 'pierce', chanceBp: 2500 })
+    expect(topAbilityOf('multishot')).toEqual({ kind: 'multishot', chanceBp: 2000, count: 7 })
+    expect(topAbilityOf('mark')).toEqual({ kind: 'mark', chanceBp: 2000, mulBp: 12_000 })
+    expect(topAbilityOf('random')).toEqual({ kind: 'random', chanceBp: 1000 })
+    expect(topAbilityOf('construction')).toEqual({ kind: 'construction', chanceBp: 1000, slowBp: 7000, count: 2 })
+
+    // migrateV: 1 계정(v1은 이미 완료, v2만 1회 실행되어야 함)
+    const v1Units: UnitInstance[] = [
+      { ...base, id: 'u1', ability: { kind: 'splash', chanceBp: 300 }, ability2: { kind: 'splash', chanceBp: 500 } },
+      { ...base, id: 'u2', ability: { kind: 'crit', chanceBp: 500 }, ability2: { kind: 'crit', chanceBp: 1000 } },
+      { ...base, id: 'u3', ability: { kind: 'allAttack', chanceBp: 400 }, ability2: { kind: 'allAttack', chanceBp: 500 } },
+      { ...base, id: 'u4', ability: { kind: 'frenzy', chanceBp: 500, cooldownMs: 8000 }, ability2: { kind: 'frenzy', chanceBp: 1000, cooldownMs: 5000 } },
+      { ...base, id: 'u5', ability: { kind: 'instakill', chanceBp: 100 }, ability2: { kind: 'lullaby', chanceBp: 200 } },
+      { ...base, id: 'u6', ability: { kind: 'lullaby', chanceBp: 300 }, ability2: { kind: 'pierce', chanceBp: 1000 } },
+      { ...base, id: 'u7', ability: { kind: 'pierce', chanceBp: 1500 }, ability2: { kind: 'multishot', chanceBp: 1000, count: 4 } },
+      { ...base, id: 'u8', ability: { kind: 'multishot', chanceBp: 1500, count: 5 }, ability2: { kind: 'mark', chanceBp: 500 } },
+      { ...base, id: 'u9', ability: { kind: 'mark', chanceBp: 1000 }, ability2: { kind: 'random', chanceBp: 300 } },
+      { ...base, id: 'u10', ability: { kind: 'random', chanceBp: 500 }, ability2: { kind: 'construction', chanceBp: 1000, slowBp: 5000, count: 2 } },
+      { ...base, id: 'u11', ability: { kind: 'construction', chanceBp: 1000, slowBp: 6000, count: 1 }, ability2: { kind: 'hypnosis', chanceBp: 1000 } },
+    ]
+    const v1Acc = { ...newAccount(v1Units), migrateV: 1 }
+    const m = migrateAccount(v1Acc)
+    expect(m.migrateV).toBe(CURRENT_MIGRATE_V)
+    expect(m.units[0]!.ability).toEqual({ kind: 'splash', chanceBp: 400 })
+    expect(m.units[0]!.ability2).toEqual({ kind: 'splash', chanceBp: 800 })
+    expect(m.units[1]!.ability).toEqual({ kind: 'crit', chanceBp: 500 })
+    expect(m.units[1]!.ability2).toEqual({ kind: 'crit', chanceBp: 1200 })
+    expect(m.units[2]!.ability).toEqual({ kind: 'allAttack', chanceBp: 500 })
+    expect(m.units[2]!.ability2).toEqual({ kind: 'allAttack', chanceBp: 600 })
+    expect(m.units[3]!.ability).toEqual({ kind: 'frenzy', chanceBp: 800, cooldownMs: 8000 })
+    expect(m.units[3]!.ability2).toEqual({ kind: 'frenzy', chanceBp: 1500, cooldownMs: 5000 })
+    expect(m.units[4]!.ability).toEqual({ kind: 'instakill', chanceBp: 150 })
+    expect(m.units[4]!.ability2).toEqual({ kind: 'lullaby', chanceBp: 400 })
+    expect(m.units[5]!.ability).toEqual({ kind: 'lullaby', chanceBp: 600 })
+    expect(m.units[5]!.ability2).toEqual({ kind: 'pierce', chanceBp: 1500 })
+    expect(m.units[6]!.ability).toEqual({ kind: 'pierce', chanceBp: 2500 })
+    expect(m.units[6]!.ability2).toEqual({ kind: 'multishot', chanceBp: 1000, count: 5 })
+    expect(m.units[7]!.ability).toEqual({ kind: 'multishot', chanceBp: 2000, count: 7 })
+    expect(m.units[7]!.ability2).toEqual({ kind: 'mark', chanceBp: 1000, mulBp: 10_000 })
+    expect(m.units[8]!.ability).toEqual({ kind: 'mark', chanceBp: 2000, mulBp: 12_000 })
+    expect(m.units[8]!.ability2).toEqual({ kind: 'random', chanceBp: 500 })
+    expect(m.units[9]!.ability).toEqual({ kind: 'random', chanceBp: 1000 })
+    expect(m.units[9]!.ability2).toEqual({ kind: 'construction', chanceBp: 1000, slowBp: 6000, count: 2 })
+    expect(m.units[10]!.ability).toEqual({ kind: 'construction', chanceBp: 1000, slowBp: 7000, count: 1 })
+    // v1은 재실행되면 안 되므로 hypnosis 10%는 그대로 유지
+    expect(m.units[10]!.ability2).toEqual({ kind: 'hypnosis', chanceBp: 1000 })
+
+    // 멱등성: 다시 돌려도 참조 동일, 5%→6% 등 중복 승격 0
+    expect(migrateAccount(m)).toBe(m)
+  })
 })

@@ -62,6 +62,8 @@ function fieldsOf(kind: AbilityKind): Field[] {
       return [{ label: '배율', key: 'mulBp', opts: t.goldSpoon!.mulBp!, fmt: (v) => `×${Number(v) / 10000}` }]
     case 'multishot':
       return [...chance('multishot'), { label: '마릿수', key: 'count', opts: t.multishot!.count!, fmt: (v) => `${v}마리` }]
+    case 'mark':
+      return [...chance('mark'), { label: '공격 배율', key: 'mulBp', opts: t.mark!.mulBp!, fmt: (v) => `×${Number(v) / 10000}` }]
     case 'checkpoint':
       return [...chance('checkpoint'), { label: '차단기', key: 'count', opts: t.checkpoint!.count!, fmt: (v) => `${v}개` }]
     case 'chill':

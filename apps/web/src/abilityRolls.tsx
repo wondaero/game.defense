@@ -105,7 +105,10 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'multishot':
       return { main: [chance(t.multishot.chanceBp), ' 확률로 사거리 안 슬라임 최대 ', o(t.multishot.count, a.count, String, '마리'), ' 함께 공격'], notes: [['맞힌 대상 포함'], ['출구에 가까운 순'], ['슬라임마다 명중 판정'], ['피해 = 공격력 − 방어력']] }
     case 'mark':
-      return { main: [chance(t.mark.chanceBp), ' 확률로 때린 슬라임에 표적: 죽거나 통과할 때까지 사거리와 상관없이 그것만 공격'], notes: [['표적이 있는 동안 다시 안 걸림']] }
+      return {
+        main: [chance(t.mark.chanceBp), ' 확률로 때린 슬라임에 표적 (공격력 × ', o(t.mark.mulBp, a.mulBp ?? 10_000, (m) => `${m / 10000}`), '배)'],
+        notes: [['죽거나 통과할 때까지 사거리와 상관없이 그것만 공격'], ['표적이 있는 동안 다시 안 걸림']],
+      }
     case 'danger':
       return { main: [chance(t.danger.chanceBp), ' 확률로 길 무작위 빈칸에 위험지역 1칸: 그 칸의 슬라임은 모든 병사의 공격이 무조건 명중'], notes: [['판 끝까지'], ['판당 1회'], [`판 전체 최대 ${DANGER_MAX}칸`], ['특수능력 저항은 그대로']] }
     case 'checkpoint':
@@ -205,6 +208,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: 0, mulBp: t.goldSpoon.mulBp[0] }
     case 'multishot':
       return { kind, chanceBp: t.multishot.chanceBp[0], count: t.multishot.count[0] }
+    case 'mark':
+      return { kind, chanceBp: t.mark.chanceBp[0], mulBp: t.mark.mulBp[0] }
     case 'checkpoint':
       return { kind, chanceBp: t.checkpoint.chanceBp[0], count: t.checkpoint.count[0] }
     case 'chill':
