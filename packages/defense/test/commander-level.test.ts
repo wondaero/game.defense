@@ -350,4 +350,64 @@ describe('총사령관 레벨업', () => {
     expect(t15.length).toBe(3) // 0, 15, 30초 (20틱/초 → 300틱 간격)
     expect(t15[1]! - t15[0]!).toBe(300)
   })
+
+  it('스턴(무쿨 개편): 이미 기절 중이거나 풀린 뒤 1초 면역 중인 대상엔 발동 판정(노란 원) 자체를 생략한다', () => {
+    const st = stageDef(1)
+    const map = mapFor(1)
+    const slot = map.tiles.flatMap((row, y) => row.flatMap((t, x) => t === 'slot' ? [{ x, y }] : []))[0]!
+    const u: UnitInstance = {
+      id: 'u-stun',
+      image: 'img1',
+      atk: 1,
+      range: 16,
+      attackSpeed: 5,
+      agility: 100,
+      resist: 10,
+      ability: { kind: 'stun', chanceBp: 10_000, durationMs: 1500 } as Ability,
+    }
+    const sim = createWave(cfg, map, { ...st, groups: [{ monster: 'normal', count: 1, delayMs: 0, intervalMs: 0 }] }, [u], { [u.id]: slot }, cfg.startLives, 1)
+    let illegalProcs = 0
+    const stunTicks: number[] = []
+    for (let t = 0; t < 200; t++) {
+      const mBefore = sim.monsters[0]
+      const blocked = mBefore ? sim.tick < mBefore.stunnedUntil || sim.tick < mBefore.stunImmuneUntil : false
+      const prevStun = mBefore?.stunnedUntil ?? 0
+      stepWave(sim)
+      const m = sim.monsters[0]
+      if (m) {
+        m.hp = m.maxHp = 1e9
+        m.speed = 0
+      }
+      if (sim.events.some((e) => e.type === 'proc' && e.kind === 'stun')) {
+        if (blocked) illegalProcs++
+        if (m && m.stunnedUntil > prevStun) stunTicks.push(sim.tick - 1)
+      }
+    }
+    // 기절/면역 중 허탕 발동(노란 원)은 단 1번도 없어야 함
+    expect(illegalProcs).toBe(0)
+    // 10초 동안 2.5초 사이클(1.5초 기절 + 1초 면역)로 최소 2회 이상 기절
+    expect(stunTicks.length).toBeGreaterThanOrEqual(2)
+    expect(stunTicks[1]! - stunTicks[0]!).toBeGreaterThanOrEqual(50) // 2.5초 = 50틱
+  })
+
+  it('빙결(2/3/4초)과 출발지(15~20초) 쿨타임은 개체별로 뽑힌 값을 따른다', () => {
+    const st = stageDef(1)
+    const map = mapFor(1)
+    const slot = map.tiles.flatMap((row, y) => row.flatMap((t, x) => t === 'slot' ? [{ x, y }] : []))[0]!
+    const measuredCooldownTicks = (ability: Ability) => {
+      const u: UnitInstance = { id: 'u-cd2', image: 'img1', atk: 1, range: 16, attackSpeed: 5, agility: 100, resist: 10, ability }
+      const sim = createWave(cfg, map, { ...st, groups: [{ monster: 'normal', count: 1, delayMs: 0, intervalMs: 0 }] }, [u], { [u.id]: slot }, cfg.startLives, 1)
+      for (let t = 0; t < 20; t++) {
+        stepWave(sim)
+        if (sim.events.some((e) => e.type === 'proc' && e.kind === ability.kind)) {
+          return sim.units[0]!.abilityReadyAt - (sim.tick - 1)
+        }
+      }
+      return -1
+    }
+    expect(measuredCooldownTicks({ kind: 'iceTile', chanceBp: 10_000, cooldownMs: 2000 })).toBe(40) // 2초 = 40틱
+    expect(measuredCooldownTicks({ kind: 'iceTile', chanceBp: 10_000, cooldownMs: 4000 })).toBe(80) // 4초 = 80틱
+    expect(measuredCooldownTicks({ kind: 'recall', chanceBp: 10_000, cooldownMs: 15_000 })).toBe(300) // 15초 = 300틱
+    expect(measuredCooldownTicks({ kind: 'recall', chanceBp: 10_000, cooldownMs: 20_000 })).toBe(400) // 20초 = 400틱
+  })
 })

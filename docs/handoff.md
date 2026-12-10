@@ -1,6 +1,6 @@
 # 인수인계서 (새 세션·다른 AI가 바로 메인으로 이어받기용)
 
-> 마지막 갱신: 2026-12-09 (`v149` 기준)
+> 마지막 갱신: 2026-12-09 (`v150` 기준)
 > **새 세션·다른 AI 시작 순서:** ① 이 문서 → ② [CLAUDE.md](../CLAUDE.md) → ③ [docs/worklog.md](worklog.md) 맨 아래(최근 2~3일) → ④ [docs/design.md](design.md).
 > **이 문서의 목적:** ① 어떤 세션·모델이든 읽고 즉시 메인 담당자로 작업하게 ② **이미 사용자와 확정한 방향을 임의로 뒤집지 않게.** 여기 적힌 결정을 바꾸고 싶으면 먼저 근거와 함께 사용자에게 묻는다.
 > 매 요청을 마치기 전에 이 문서를 최신화하고, 상세 근거·수치·재현 명령은 [docs/worklog.md](worklog.md) 맨 아래에 남긴다.
@@ -14,17 +14,17 @@
    git fetch origin main && git status -sb
    ```
    - `main`이 뒤처졌으면 `git merge --ff-only origin/main` (로컬 수정·충돌이 있으면 덮어쓰지 말고 사용자에게 보고).
-   - 현재 기준 배포 버전: `main` = `origin/main` (`v149`, 작업 트리 깨끗함).
+   - 현재 기준 배포 버전: `main` = `origin/main` (`v150`, 작업 트리 깨끗함).
 2. **현재 요청의 성격 판별** (가장 중요 — 3장 규칙 준수)
    - 질문·제안(`~할까?`, `어때?`, `~할 수 있어?`) 또는 사용자 초안(`이렇게 하자`, `~로`) → **먼저 내 의견(장단점·위험·추천·필요 시 시뮬 수치)과 애매한 점 질문만 답하고 멈춤** (코드 수정 금지).
    - 명시적 실행 지시(`해줘`, `진행해줘`, `고쳐줘`, `바꿔줘`, `ㄱㄱ`) → **바로 구현·검증**.
    - 커밋·푸시 → **`"올려줘"` 요청이 있을 때만**.
 3. **핵심 코드 빠른 지도**
-   - **결정적 정수 엔진 (`packages/defense/src/`)**: `roster.ts`(뽑기·등급·총사령관 레벨업 비용/확률/할인), `account.ts`(계정 처리·보상·`commanderTicketBp`·`levelCommander`), `stages.ts`(1~160 + 무한 161~ 공식·`stageSkillPower`·슬라임 능력), `abilities.ts`(병사 특수능력 28종·`normalizeAbility`), `sim.ts`(전투 틱·사기 충전 복리 `moraleMulBpOf`·저항/명중·철조망/공사중/검문), `stageHp.ts`(`npm run calibrate` 자동 생성), `maps.ts`(`docs/map유형.xlsx` → `npm run maps` 자동 생성).
-   - **웹 화면 (`apps/web/src/`)**: `App.tsx`(메인 게임 루프·자동 모드 C안 시계·일시정지/상세창 가드·능력 설명), `Barracks.tsx`(막사·티켓·총사령관 레벨업 UI), `ProbabilityGuide.tsx`(확률 안내·총사령관 표), `StageMap.tsx` + `Scenery.tsx` + `ground.ts`(6개 테마 지도·소품·바닥), `draw.ts` + `sprites.ts` + `glyphs.ts`(캔버스 렌더링·오라/범위/스프라이트 캐시), `Codex.tsx` + `codexMeta.ts`(도감·7일 NEW 배지), `api/localApi.ts`(브라우저 저장·구 데이터 무손실 마이그레이션), `updates.json`(릴리즈 노트).
+   - **결정적 정수 엔진 (`packages/defense/src/`)**: `roster.ts`(뽑기·등급·총사령관 레벨업 비용/확률/할인), `account.ts`(계정 처리·보상·`commanderTicketBp`·`levelCommander`·`migrateAccount`), `stages.ts`(1~160 + 무한 161~ 공식·`stageSkillPower`·슬라임 능력), `abilities.ts`(병사 특수능력 28종·`normalizeAbility`·`migrateAbilityV1`), `sim.ts`(전투 틱·사기 충전 복리 `moraleMulBpOf`·저항/명중·철조망/공사중/검문), `stageHp.ts`(`npm run calibrate` 자동 생성), `maps.ts`(`docs/map유형.xlsx` → `npm run maps` 자동 생성).
+   - **웹 화면 (`apps/web/src/`)**: `App.tsx`(메인 게임 루프·자동 모드 C안 시계·일시정지/상세창 가드·능력 설명), `Barracks.tsx`(막사·티켓·총사령관 레벨업 UI), `ProbabilityGuide.tsx`(확률 안내·총사령관 표), `StageMap.tsx` + `Scenery.tsx` + `ground.ts`(6개 테마 지도·소품·바닥), `draw.ts` + `sprites.ts` + `glyphs.ts`(캔버스 렌더링·오라/범위/스프라이트 캐시), `Codex.tsx` + `codexMeta.ts`(도감·7일 NEW 배지), `api/localApi.ts`(브라우저 저장·구 데이터 무손실 1회성 마이그레이션), `updates.json`(릴리즈 노트).
    - **그림 (`scripts/sprites/art.mjs`)**: PNG 없음. SVG 코드를 `sprites.ts`가 런타임에 필요한 시트만 픽셀화. 그림 수정 = `art.mjs`만 편집.
 4. **기본 검증 명령**
-   - 코드 검증: `npm run typecheck && npx vitest run && npm run build` (현재 기준 13파일 109테스트 통과).
+   - 코드 검증: `npm run typecheck && npx vitest run && npm run build` (현재 기준 13파일 112테스트 통과).
    - 밸런스 재보정/시뮬: `npm run calibrate`, `SIM=1 npx vitest run`, `npx vite-node scripts/sim-progress.ts [명] [다시 깨기 한도]`.
    - 화면/성능 검증: 280px·360px 넘침 확인(Playwright), 그리기/캐시 변경 시 `npm run perf:browser`.
 
@@ -101,7 +101,19 @@
 
 ## 4. 현재 상태 · 사용자 답 대기 항목
 
-**배포 상태:** `v149` `origin/main` 푸시 완료 (`npm run typecheck` · `npx vitest run` 13파일 109테스트 · `npm run build` 전부 통과, 작업 트리 깨끗함).
+**배포 상태:** `v150` `origin/main` 푸시 완료 (`npm run typecheck` · `npx vitest run` 13파일 112테스트 · `npm run build` 전부 통과, 작업 트리 깨끗함).
+
+### 최근 배포 요약 (`v150`, 2026-12-09)
+- **`버팀!` 6종 발동 확률 상향·경우의 수 확대 + 1회성 마이그레이션 ([`abilities.ts`](../packages/defense/src/abilities.ts), [`sim.ts`](../packages/defense/src/sim.ts), [`reference.ts`](../packages/defense/src/reference.ts), [`account.ts`](../packages/defense/src/account.ts), [`localApi.ts`](../apps/web/src/api/localApi.ts), [`abilityRolls.tsx`](../apps/web/src/abilityRolls.tsx), [`DevUnitEditor.tsx`](../apps/web/src/DevUnitEditor.tsx))**:
+  1. `출발지(recall)`: `3~10%` · 쿨 `15~20초` (48가지, 최상급 `10%/15초`), 구 저장 `3%→5%/18초 · 5%→10%/15초`.
+  2. `빙결(iceTile)`: `3~10%` · 쿨 `2/3/4초` (24가지, 최상급 `10%/2초`), 구 저장 `3%→5%/3초 · 5%→10%/2초`.
+  3. `스노우맨(chill)`: `8~12%` · 감속 `-30/-40/-50/-60%` · 쿨 `2초` 유지 (20가지, 최상급 `12%/-60%`), 구 저장 `5→10%/10→12% · -40→-50%/-50→-60%`.
+  4. `스턴(stun)`: `15/20/25/30%` · `0.5/1/1.5초` · **쿨 없음** + **A안 가드**(이미 기절·1초 면역 중엔 `rollProc` 발동 판정 생략, 노란 원 스팸 차단), 구 저장 `5→20% · 10→25% · 15→30%`.
+  5. `최면(hypnosis)`: `8~15%` (8가지), 구 저장 `5→10% · 10→15%`.
+  6. `맹독(poison)`: `8~12%` · `20/30/40%` (15가지), 구 저장 `5→10% · 10→12%`.
+  - `Account.migrateV` (`CURRENT_MIGRATE_V = 1`) + `migrateAccount` 도입으로 `스턴·스노우맨·최면·맹독` 1회성 전환 및 새로고침 중복 승격 원천 차단.
+  - `abilityRolls.tsx`: 후보 5개 이상 시 공백 없는 `/` 압축(`8/9/10/11/12/13/14/15%`)으로 280px 한 줄 그루핑 유지.
+  - 검증: `typecheck` · `vitest` **13파일 112테스트** · `build` · `SIM=1` 통과.
 
 ### 최근 배포 요약 (`v149`, 2026-12-09)
 1. **아군 전체 레벨업(`teamLevel`) 선계산 + 전면 개편 (`packages/defense/src/abilities.ts`, `sim.ts`, `reference.ts`, `apps/web/src/abilityRolls.tsx`, `DevUnitEditor.tsx`)**:
@@ -115,7 +127,7 @@
 2. **새 병사 능력 힐러 · 봉인구역 (`2026-12-04`)**: 시뮬 보고 완료(힐러 약함, 봉인구역 ×3 +5.2탄, 정화 토템 대안 포함). 답 대기.
 3. **조삼모사(`spec 27`) 설명 용어·임시 사항**: 설명의 `"평타"`를 `"때린 슬라임"` 등으로 바꿀지, 봉인 시 원래 평타(*임시*) 유지 여부 확인 대기.
 4. **S급·SS급 티켓 드랍 비율(7:3 *임시*) 및 채우기 티켓 (`2026-12-07`)**: 채우기 티켓은 무지개·계급 제외 추천 전달, 답 대기.
-5. **병사 특수능력 수치 경우의 수 확대 (`2026-12-08`, 의견만 · 답 대기)**: 현재 28종 중 14종이 1~2가지(최상급 50~100%)라 졸업이 너무 빠름 → 최소~최대 유지 + 중간 눈금 세분화(종류당 5~12가지) 및 5개 초과 후보의 범위 표기(`최소~최대`) 추천. 범위 방향·강도(특능 수치 변경권 고려 여부)·표기 방식 답 대기.
+5. **나머지 병사 특수능력 수치 경우의 수 확대 (`2026-12-08~09`, 답 대기)**: `아군 전체 레벨업` + `버팀!` 6종 완료, 나머지 능력(비저항 딜/유틸 능력) 경우의 수 확대 진행 여부 대기.
 6. **슬라임 특수능력 회피("버팀!") 체감 검토 (`2026-12-08`, 의견만 · 답 대기)**: 160탄 기준 35.5~44.4% 버팀 안내 및 3안(일반 버팀 삭제·보스 유지 / 분자 20→40~50 완화 / 현행 유지) 제시. 답 대기.
 7. **슬라임 새 능력 아이디어 「미끼」 · 「침묵」 검토 (`2026-12-08`, 의견만 · 답 대기)**:
    - `미끼`(도발+방어 1.5배+머리 위 화살표): 기존 21종에 없는 유일한 어그로/탱커 기믹이라 적극 추천. 보완 필요: 지속시간·쿨(영구 불가 → 3~4초 추천), 무적/흡수 중 미끼 해제, 뺄셈식 방어에서 1.5배 후반 과다 위험(1.2~1.3배 시뮬 비교), 병사 `표적` 우선순위.

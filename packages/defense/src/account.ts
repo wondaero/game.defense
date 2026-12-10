@@ -20,7 +20,7 @@ import {
   promoteUnit,
   type PromoteTo,
 } from './barracks.ts'
-import { deployCount, rollAbility, type Ability } from './abilities.ts'
+import { deployCount, migrateAbilityV1, normalizeAbility, rollAbility, type Ability } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
 import { parseMap } from './map.ts'
 import { MAP_DEFS } from './maps.ts'
@@ -54,7 +54,12 @@ export interface Account {
   gift40?: boolean
   /** 100탄 돌파 선물(무지개 티켓 1장)을 이미 받음 (2026-12-07 사용자) */
   gift100?: boolean
+  /** 계정 데이터 1회성 마이그레이션 버전 (1 = 2026-12-09 버팀 6종 수치 개편 전환 완료) */
+  migrateV?: number
 }
+
+/** 현재 계정 마이그레이션 최신 버전 */
+export const CURRENT_MIGRATE_V = 1
 
 /** 이 탄을 처음 넘으면 무지개 티켓 1장 선물 (2026-12-04 사용자) */
 export const GIFT_STAGE = 40
@@ -119,7 +124,32 @@ export function rosterCap(cfg: DefenseConfig, acc: Pick<Account, 'units' | 'barr
 }
 
 export function newAccount(units: UnitInstance[] = []): Account {
-  return { units, tickets: { ...START_TICKETS }, nextUnitId: units.length + 1, best: 0, stars: {}, gold: 0, perfectBlocks: [] }
+  return { units, tickets: { ...START_TICKETS }, nextUnitId: units.length + 1, best: 0, stars: {}, gold: 0, perfectBlocks: [], migrateV: CURRENT_MIGRATE_V }
+}
+
+/**
+ * 구 저장 계정 무손실 마이그레이션:
+ * - 모든 병사(1·2번 슬롯)에 멱등 normalizeAbility(공사중·레벨업·출발지·빙결) 적용
+ * - migrateV < 1 인 구 계정은 버팀 6종 1회성 수치 전환(migrateAbilityV1: 스턴·스노우맨·최면·맹독)을 정확히 1번만 실행하고 migrateV = CURRENT_MIGRATE_V 기록
+ * - 변경점이 없으면 원래 객체 참조 그대로 반환
+ */
+export function migrateAccount(acc: Account): Account {
+  const runV1 = (acc.migrateV ?? 0) < 1
+  const transform = (a: Ability | null | undefined) => {
+    const n = normalizeAbility(a)
+    return runV1 ? migrateAbilityV1(n) : n
+  }
+  let changed = acc.migrateV !== CURRENT_MIGRATE_V
+  const units = (acc.units ?? []).map((u) => {
+    const ab1 = transform(u.ability)
+    const ab2 = u.ability2 === undefined ? undefined : transform(u.ability2)
+    if (ab1 !== u.ability || ab2 !== u.ability2) {
+      changed = true
+      return { ...u, ability: ab1, ...(ab2 !== undefined ? { ability2: ab2 } : {}) }
+    }
+    return u
+  })
+  return changed ? { ...acc, units, migrateV: CURRENT_MIGRATE_V } : acc
 }
 
 export type StatGrade = 'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'statLegend'

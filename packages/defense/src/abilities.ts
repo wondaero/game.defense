@@ -22,7 +22,8 @@ export type Ability =
   | { kind: 'obstacle'; chanceBp: number; obstacle: ObstacleKind; amountBp: number; count?: number }
   /** 공사중 (2026-12-08 사용자: 구 늪 분리, 라바콘+가로대). 들어갈 때 80% 확률로 지나가는 동안 속도 −40/50/60%, 판 전체 최대 4개 */
   | { kind: 'construction'; chanceBp: number; slowBp: number; count: number }
-  | { kind: 'recall'; chanceBp: number }
+  /** 출발지로 보내기 (2026-12-09 개편): 확률 3~10% · 쿨타임 15~20초 뽑기 */
+  | { kind: 'recall'; chanceBp: number; cooldownMs?: number }
   /** 아군 전체 레벨업 (2026-12-09 개편): 무조건 전체(all) · 레벨 +1/2/3 · 지속 5초 · 쿨타임 8/10/12/15초 · 중첩 금지 · 선계산 */
   | { kind: 'teamLevel'; chanceBp: number; stat: BuffStat; level: number; cooldownMs?: number }
   | { kind: 'allAttack'; chanceBp: number }
@@ -40,8 +41,8 @@ export type Ability =
   | { kind: 'hypnosis'; chanceBp: number }
   /** 즉사: 때린 몬스터가 바로 죽음. 왕(보스)에겐 안 통함 (2026-11-28 spec 13) */
   | { kind: 'instakill'; chanceBp: number }
-  /** 빙결: 때린 몬스터가 있는 길 1칸의 몬스터 모두 ICE_TILE_MS 멈춤 (스턴과 같은 규칙·면역 공유, spec 14) */
-  | { kind: 'iceTile'; chanceBp: number }
+  /** 빙결 (2026-12-09 개편): 때린 몬스터가 있는 길 1칸의 몬스터 모두 ICE_TILE_MS(1초) 멈춤, 확률 3~10% · 쿨타임 2/3/4초 뽑기 (스턴 면역 공유) */
+  | { kind: 'iceTile'; chanceBp: number; cooldownMs?: number }
   /** 자장가: 판 위 몬스터 모두 LULLABY_MS 잠듦 (LULLABY_WAKE_HITS 대 맞으면 깸, spec 15, 손 도구 = 마이크) */
   | { kind: 'lullaby'; chanceBp: number }
   /** 민첩 복사: 때린 몬스터의 민첩을 AGI_COPY_MS 동안 내 민첩에 더함 (spec 16) */
@@ -128,13 +129,13 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   construction: '공사중',
 }
 
-/** 쿨타임 (0 = 없음). 장애물·공사중은 판당 1회라 따로 */
+/** 쿨타임 (0 = 없음 또는 개체별 cooldownMs). 장애물·공사중은 판당 1회라 따로 */
 export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
-  stun: 3000,
+  stun: 0, // 2026-12-09 개편: 쿨타임 없음 (이미 기절·1초 면역 중인 대상엔 미발동)
   splash: 0,
   crit: 0,
   obstacle: 0,
-  recall: 20_000,
+  recall: 0, // 개체마다 다름 (Ability.cooldownMs: 15~20초)
   teamLevel: 0, // 개체마다 다름 (Ability.cooldownMs: 8/10/12/15초)
   allAttack: 1000,
   poison: 0,
@@ -143,7 +144,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   hawkeye: 0,
   hypnosis: 0,
   instakill: 0,
-  iceTile: 3000,
+  iceTile: 0, // 개체마다 다름 (Ability.cooldownMs: 2/3/4초)
   lullaby: 20_000,
   agiCopy: 10_000,
   pierce: 0,
@@ -162,25 +163,30 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
 
 /** 뽑기 표 (docs/spec 그대로) */
 export const ROLL_TABLE = {
-  stun: { chanceBp: [500, 1000, 1500], durationMs: [500, 1000, 1500] },
+  /** 스턴 (2026-12-09 개편): 15/20/25/30% · 0.5/1/1.5초 · 쿨 없음 (풀린 뒤 1초 면역 유지, 기절·면역 중 미발동) */
+  stun: { chanceBp: [1500, 2000, 2500, 3000], durationMs: [500, 1000, 1500] },
   splash: { chanceBp: [300, 500] },
   crit: { chanceBp: [500, 1000] },
   /** 가시 장애물 (2026-12-08: 늪은 construction 공사중으로 분리) */
   obstacle: { chanceBp: [1000], obstacle: ['damage'] as ObstacleKind[], damageBp: [1000, 2000], slowBp: [4000, 5000, 6000], count: [1, 2] },
   /** 공사중 (2026-12-08: 구 늪 장애물 분리, 라바콘+가로대) */
   construction: { chanceBp: [1000], slowBp: [4000, 5000, 6000], count: [1, 2] },
-  recall: { chanceBp: [300, 500] },
+  /** 출발지로 보내기 (2026-12-09 개편): 3~10% · 쿨타임 15~20초 */
+  recall: { chanceBp: [300, 400, 500, 600, 700, 800, 900, 1000], cooldownMs: [15_000, 16_000, 17_000, 18_000, 19_000, 20_000] },
   /** 아군 전체 레벨업 (2026-12-09 개편): 5% 고정 · 무조건 전체(all) · +1/2/3 · 쿨타임 8/10/12/15초 · 중첩 금지 */
   teamLevel: { chanceBp: [500], stat: ['all'] as BuffStat[], level: [1, 2, 3], cooldownMs: [8000, 10_000, 12_000, 15_000] },
   allAttack: { chanceBp: [200, 300, 400, 500] },
-  poison: { chanceBp: [500, 1000], pctBp: [2000, 3000, 4000] },
+  /** 맹독 (2026-12-09 개편): 8~12% · 초당 공격력의 20/30/40% */
+  poison: { chanceBp: [800, 900, 1000, 1100, 1200], pctBp: [2000, 3000, 4000] },
   boost: { mulBp: [11_000, 12_000, 13_000] },
   /** 확률·쿨타임 따로 뽑음 (spec: 5/10% · 쿨 5/8초) */
   frenzy: { chanceBp: [500, 1000], cooldownMs: [5000, 8000] },
   hawkeye: { plus: [1, 2, 3] },
-  hypnosis: { chanceBp: [500, 1000] },
+  /** 최면 (2026-12-09 개편): 8~15% */
+  hypnosis: { chanceBp: [800, 900, 1000, 1100, 1200, 1300, 1400, 1500] },
   instakill: { chanceBp: [100] },
-  iceTile: { chanceBp: [300, 500] },
+  /** 빙결 (2026-12-09 개편): 3~10% · 1초 얼림 · 쿨타임 2/3/4초 (빙결 1초 + 1/2/3초) */
+  iceTile: { chanceBp: [300, 400, 500, 600, 700, 800, 900, 1000], cooldownMs: [2000, 3000, 4000] },
   lullaby: { chanceBp: [100, 200, 300] },
   agiCopy: { chanceBp: [500, 1000] },
   /** spec 17 원안 20/30% → 2026-11-28 사용자 결정 10/15% */
@@ -197,8 +203,8 @@ export const ROLL_TABLE = {
   danger: { chanceBp: [1000] },
   /** spec 25 검문: 10% 고정(장애물처럼), 차단기 1/2개 */
   checkpoint: { chanceBp: [1000], count: [1, 2] },
-  /** spec 26 감속: 5/10% · 이속 −40/50% (2026-12-05 사용자, 처음 20/30% 1초 → 시뮬레이션 보고 바꿈) */
-  chill: { chanceBp: [500, 1000], slowBp: [4000, 5000] },
+  /** spec 26 스노우맨 (2026-12-09 개편): 8~12% · 이속 −30/40/50/60% · 지속 2초 · 쿨 2초 유지 */
+  chill: { chanceBp: [800, 900, 1000, 1100, 1200], slowBp: [3000, 4000, 5000, 6000] },
   /** 조삼모사 (2026-12-07 사용자): 평타 70/80/90% · 스플래시 50/60/70% 따로 뽑음 (원안 60/70/80 · 30/40/50 은 능력 없음보다 약해 올림) */
   scatter: { mainBp: [7000, 8000, 9000], splashBp: [5000, 6000, 7000] },
 } as const
@@ -298,7 +304,7 @@ export function rollAbility(rng: Rng): Ability {
     case 'construction':
       return { kind, chanceBp: pick(rng, t.construction.chanceBp), slowBp: pick(rng, t.construction.slowBp), count: pick(rng, t.construction.count) }
     case 'recall':
-      return { kind, chanceBp: pick(rng, t.recall.chanceBp) }
+      return { kind, chanceBp: pick(rng, t.recall.chanceBp), cooldownMs: pick(rng, t.recall.cooldownMs) }
     case 'teamLevel':
       return { kind, chanceBp: pick(rng, t.teamLevel.chanceBp), stat: 'all', level: pick(rng, t.teamLevel.level), cooldownMs: pick(rng, t.teamLevel.cooldownMs) }
     case 'allAttack':
@@ -316,7 +322,7 @@ export function rollAbility(rng: Rng): Ability {
     case 'instakill':
       return { kind, chanceBp: pick(rng, t.instakill.chanceBp) }
     case 'iceTile':
-      return { kind, chanceBp: pick(rng, t.iceTile.chanceBp) }
+      return { kind, chanceBp: pick(rng, t.iceTile.chanceBp), cooldownMs: pick(rng, t.iceTile.cooldownMs) }
     case 'lullaby':
       return { kind, chanceBp: pick(rng, t.lullaby.chanceBp) }
     case 'agiCopy':
@@ -346,9 +352,11 @@ export function rollAbility(rng: Rng): Ability {
   }
 }
 
-/** 구 저장 데이터 마이그레이션:
+/** 구 저장 데이터 마이그레이션 (멱등):
  * - 예전 늪(obstacle: 'slow') → 'construction'(공사중)으로 무손실 변환
  * - 예전 아군 전체 레벨업(teamLevel, cooldownMs 없음): 기존 'all' → all + 쿨 8초, 부분 능력치 → all + 쿨 12초 (나머지 수치 유지)
+ * - 예전 출발지로 보내기(recall, cooldownMs 없음): 기존 3% → 5%/18초, 기존 5% → 10%/15초
+ * - 예전 빙결(iceTile, cooldownMs 없음): 기존 3% → 5%/3초, 기존 5% → 10%/2초
  */
 export function normalizeAbility(a: Ability | null | undefined): Ability | null {
   if (!a) return null
@@ -363,8 +371,46 @@ export function normalizeAbility(a: Ability | null | undefined): Ability | null 
       cooldownMs: a.cooldownMs ?? (a.stat === 'all' ? 8000 : 12_000),
     }
   }
+  if (a.kind === 'recall' && a.cooldownMs == null) {
+    return a.chanceBp <= 300 ? { ...a, chanceBp: 500, cooldownMs: 18_000 } : { ...a, chanceBp: 1000, cooldownMs: 15_000 }
+  }
+  if (a.kind === 'iceTile' && a.cooldownMs == null) {
+    return a.chanceBp <= 300 ? { ...a, chanceBp: 500, cooldownMs: 3000 } : { ...a, chanceBp: 1000, cooldownMs: 2000 }
+  }
   if (!ABILITY_KINDS.includes(a.kind)) return null
   return a
+}
+
+/**
+ * 버팀 6종 개편(2026-12-09) 1회성 수치 전환 (migrateAccount 에서 migrateV < 1 일 때만 1번 실행):
+ * - 스턴: 5% → 20%, 10% → 25%, 15% → 30% (지속시간 유지)
+ * - 스노우맨: 5% → 10%, 10% → 12% / 감속 −40% → −50%, −50% → −60%
+ * - 최면: 5% → 10%, 10% → 15%
+ * - 맹독: 5% → 10%, 10% → 12% (피해% 유지)
+ */
+export function migrateAbilityV1(a: Ability | null | undefined): Ability | null {
+  if (!a) return null
+  switch (a.kind) {
+    case 'stun': {
+      const chanceBp = a.chanceBp === 500 ? 2000 : a.chanceBp === 1000 ? 2500 : a.chanceBp === 1500 ? 3000 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'chill': {
+      const chanceBp = a.chanceBp === 500 ? 1000 : a.chanceBp === 1000 ? 1200 : a.chanceBp
+      const slowBp = a.slowBp === 4000 ? 5000 : a.slowBp === 5000 ? 6000 : a.slowBp
+      return chanceBp === a.chanceBp && slowBp === a.slowBp ? a : { ...a, chanceBp, slowBp }
+    }
+    case 'hypnosis': {
+      const chanceBp = a.chanceBp === 500 ? 1000 : a.chanceBp === 1000 ? 1500 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    case 'poison': {
+      const chanceBp = a.chanceBp === 500 ? 1000 : a.chanceBp === 1000 ? 1200 : a.chanceBp
+      return chanceBp === a.chanceBp ? a : { ...a, chanceBp }
+    }
+    default:
+      return a
+  }
 }
 
 const pct = (bp: number) => `${bp / 100}%`
@@ -384,7 +430,7 @@ export function abilityDesc(a: Ability): string {
   const tail = cd ? ` (쿨타임 ${sec(cd)})` : ''
   switch (a.kind) {
     case 'stun':
-      return `${pct(a.chanceBp)} 확률로 ${sec(a.durationMs)} 스턴${tail}`
+      return `${pct(a.chanceBp)} 확률로 ${sec(a.durationMs)} 스턴 (쿨타임 없음, 풀린 뒤 ${sec(STUN_IMMUNE_MS)} 면역)`
     case 'splash':
       return `${pct(a.chanceBp)} 확률로 맞힌 자리 중심 ${SPLASH_RADIUS * 2 + 1}×${SPLASH_RADIUS * 2 + 1} 광역공격`
     case 'crit':
@@ -396,7 +442,7 @@ export function abilityDesc(a: Ability): string {
     case 'construction':
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 공사중 구역 ${a.count}개 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.slowBp)}, 판 전체 최대 ${SWAMP_MAX}개) · 판당 1회`
     case 'recall':
-      return `${pct(a.chanceBp)} 확률로 때린 슬라임을 출발지로${tail}`
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임을 출발지로 (쿨타임 ${sec(a.cooldownMs ?? 18_000)})`
     case 'teamLevel': {
       const tcd = a.cooldownMs ?? (a.stat === 'all' ? 8000 : 12_000)
       return `${pct(a.chanceBp)} 확률로 ${sec(TEAM_LEVEL_MS)} 동안 아군 전체 레벨 +${a.level}: ${levelText('all', a.level)} (중첩 없음, 쿨타임 ${sec(tcd)})`
@@ -416,7 +462,7 @@ export function abilityDesc(a: Ability): string {
     case 'instakill':
       return `${pct(a.chanceBp)} 확률로 때린 슬라임 즉사 (왕에겐 안 통함)`
     case 'iceTile':
-      return `${pct(a.chanceBp)} 확률로 때린 슬라임이 있는 칸의 슬라임 모두 ${sec(ICE_TILE_MS)} 얼림${tail}`
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임이 있는 칸의 슬라임 모두 ${sec(ICE_TILE_MS)} 얼림 (쿨타임 ${sec(a.cooldownMs ?? 3000)})`
     case 'lullaby':
       return `${pct(a.chanceBp)} 확률로 슬라임 모두 ${sec(LULLABY_MS)} 잠듦 (${LULLABY_WAKE_HITS}대 맞으면 깸)${tail}`
     case 'agiCopy':

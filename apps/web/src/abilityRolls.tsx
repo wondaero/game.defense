@@ -40,7 +40,7 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
   const chance = (opts: readonly number[]) => o(opts, a.chanceBp, pct, '%')
   switch (a.kind) {
     case 'stun':
-      return { main: [chance(t.stun.chanceBp), ' 확률로 ', o(t.stun.durationMs, a.durationMs, sec, '초'), ' 스턴'], notes: cd(a.kind).map((x) => [x]) }
+      return { main: [chance(t.stun.chanceBp), ' 확률로 ', o(t.stun.durationMs, a.durationMs, sec, '초'), ' 스턴'], notes: [['쿨타임 없음'], ['풀린 뒤 1초 면역 (기절·면역 중 미발동)']] }
     case 'splash':
       return { main: [chance(t.splash.chanceBp), ` 확률로 맞힌 자리 중심 ${SPLASH_RADIUS * 2 + 1}×${SPLASH_RADIUS * 2 + 1} 광역공격`], notes: [] }
     case 'crit':
@@ -58,7 +58,10 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
         notes: [['공사중 칸에 들어갈 때 ', `${SWAMP_HIT_BP / 100}%`, ' 확률로 지나가는 동안 속도 −', o(t.construction.slowBp, a.slowBp, pct, '%')], ['판 전체 최대 ', `${SWAMP_MAX}개`], ['판당 1회']],
       }
     case 'recall':
-      return { main: [chance(t.recall.chanceBp), ' 확률로 때린 슬라임을 출발지로'], notes: cd(a.kind).map((x) => [x]) }
+      return {
+        main: [chance(t.recall.chanceBp), ' 확률로 때린 슬라임을 출발지로'],
+        notes: [['쿨타임 ', o(t.recall.cooldownMs, a.cooldownMs ?? 18_000, sec, '초')]],
+      }
     case 'teamLevel':
       return {
         main: [chance(t.teamLevel.chanceBp), ` 확률로 ${sec(TEAM_LEVEL_MS)}초 동안 아군 전체 능력치 레벨 +`, o(t.teamLevel.level, a.level, String)],
@@ -89,7 +92,10 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'instakill':
       return { main: [chance(t.instakill.chanceBp), ' 확률로 때린 슬라임 즉사'], notes: [['왕에겐 안 통함']] }
     case 'iceTile':
-      return { main: [chance(t.iceTile.chanceBp), ` 확률로 때린 슬라임이 있는 칸의 슬라임 모두 ${sec(ICE_TILE_MS)}초 얼림`], notes: cd(a.kind).map((x) => [x]) }
+      return {
+        main: [chance(t.iceTile.chanceBp), ` 확률로 때린 슬라임이 있는 칸의 슬라임 모두 ${sec(ICE_TILE_MS)}초 얼림`],
+        notes: [['쿨타임 ', o(t.iceTile.cooldownMs, a.cooldownMs ?? 3000, sec, '초')]],
+      }
     case 'lullaby':
       return { main: [chance(t.lullaby.chanceBp), ` 확률로 슬라임 모두 ${sec(LULLABY_MS)}초 잠듦`], notes: [[`${LULLABY_WAKE_HITS}대 맞으면 깸`], ...cd(a.kind).map((x) => [x])] }
     case 'agiCopy':
@@ -133,7 +139,8 @@ function Render({ ps, all }: { ps: Part[]; all?: boolean }) {
           <span key={i} className="roll">
             {p.opts.map((x, j) => (
               <span key={j}>
-                {j > 0 && <span className="roll-sep"> / </span>}
+                {/* 5개 이상 후보는 공백 없는 '/' 압축으로 280px에서도 한 줄 그루핑 유지 */}
+                {j > 0 && <span className="roll-sep">{p.opts.length >= 5 ? '/' : ' / '}</span>}
                 <span className={all ? 'roll-any' : j === p.pick ? 'roll-pick' : 'roll-other'}>{x}</span>
               </span>
             ))}
@@ -177,6 +184,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: t.obstacle.chanceBp[0], obstacle: 'damage', amountBp: t.obstacle.damageBp[0], count: t.obstacle.count[0] }
     case 'construction':
       return { kind, chanceBp: t.construction.chanceBp[0], slowBp: t.construction.slowBp[0], count: t.construction.count[0] }
+    case 'recall':
+      return { kind, chanceBp: t.recall.chanceBp[0], cooldownMs: t.recall.cooldownMs[0] }
     case 'teamLevel':
       return { kind, chanceBp: t.teamLevel.chanceBp[0], stat: 'all', level: t.teamLevel.level[0], cooldownMs: t.teamLevel.cooldownMs[0] }
     case 'poison':
@@ -187,6 +196,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: t.frenzy.chanceBp[0], cooldownMs: t.frenzy.cooldownMs[0] }
     case 'hawkeye':
       return { kind, chanceBp: 0, plus: t.hawkeye.plus[0] }
+    case 'iceTile':
+      return { kind, chanceBp: t.iceTile.chanceBp[0], cooldownMs: t.iceTile.cooldownMs[0] }
     case 'squareRange':
     case 'ghost':
       return { kind, chanceBp: 0 }

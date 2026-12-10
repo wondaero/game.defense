@@ -747,10 +747,12 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
 }
 
 /** 특수능력 발동 판정 (공격할 때, 빗나가도). 쿨타임·판당 1회 반영 (총사령관 10렙+ 2번 슬롯 독립 쿨타임) */
-function rollProc(sim: WaveSim, u: SimUnit, slot: 1 | 2 = 1): Ability | null {
+function rollProc(sim: WaveSim, u: SimUnit, target: Monster, slot: 1 | 2 = 1): Ability | null {
   const a = slot === 2 ? u.inst.ability2 : u.inst.ability
   const readyAt = slot === 2 ? u.ability2ReadyAt : u.abilityReadyAt
   if (!a || sim.tick < readyAt || sim.tick < u.sealedUntil || a.chanceBp <= 0) return null
+  // 스턴(무쿨): 이미 기절 중이거나 풀린 뒤 1초 면역 중인 대상엔 발동 판정 자체를 생략 (허탕 노란 원·효과음 스팸 방지)
+  if (a.kind === 'stun' && (sim.tick < target.stunnedUntil || sim.tick < target.stunImmuneUntil)) return null
   if (a.kind === 'obstacle') {
     const cap = a.obstacle === 'slow' ? SWAMP_MAX : SPIKE_MAX
     if (u.obstacleUsed || sim.obstacles.filter((o) => o.kind === a.obstacle).length >= cap) return null
@@ -762,7 +764,16 @@ function rollProc(sim: WaveSim, u: SimUnit, slot: 1 | 2 = 1): Ability | null {
   if (a.kind === 'mark' && u.markId && sim.monsters.some((m) => m.id === u.markId && m.hp > 0)) return null
   // 시험용 확률 100% 여도 난수는 똑같이 한 번 씀 (켜고 끄는 것 말고는 결과 흐름이 같게)
   if (sim.rng.int(BP) >= (sim.cfg.forceProc ? BP : a.chanceBp)) return null
-  const cd = a.kind === 'frenzy' ? a.cooldownMs : a.kind === 'teamLevel' ? (a.cooldownMs ?? (a.stat === 'all' ? 8000 : 12_000)) : ABILITY_COOLDOWN_MS[a.kind]
+  const cd =
+    a.kind === 'frenzy'
+      ? a.cooldownMs
+      : a.kind === 'teamLevel'
+        ? (a.cooldownMs ?? (a.stat === 'all' ? 8000 : 12_000))
+        : a.kind === 'recall'
+          ? (a.cooldownMs ?? 18_000)
+          : a.kind === 'iceTile'
+            ? (a.cooldownMs ?? 3000)
+            : ABILITY_COOLDOWN_MS[a.kind]
   if (cd) {
     const nextReady = sim.tick + msToTicks(sim.cfg, cd)
     if (slot === 2) u.ability2ReadyAt = nextReady
@@ -1107,7 +1118,7 @@ export function stepWave(sim: WaveSim) {
     // 특수능력 (빗나가도 발동 — 총사령관 10렙+는 1·2번 슬롯 독립 판정)
     const procs: Ability[] = []
     for (const slot of u.inst.ability2 ? ([1, 2] as const) : ([1] as const)) {
-      let proc = rollProc(sim, u, slot)
+      let proc = rollProc(sim, u, target, slot)
       if (!proc) continue
       // 주사위: 쿨타임 없는 능력 중 하나를 가장 낮은 수치로 (2026-11-30 spec 20)
       let via: AbilityKind | undefined

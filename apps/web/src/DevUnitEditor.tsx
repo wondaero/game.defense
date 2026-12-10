@@ -41,6 +41,8 @@ function fieldsOf(kind: AbilityKind): Field[] {
         { label: '감속', key: 'slowBp', opts: t.construction!.slowBp!, fmt: pct },
         { label: '개수', key: 'count', opts: t.construction!.count!, fmt: (v) => `${v}개` },
       ]
+    case 'recall':
+      return [...chance('recall'), { label: '쿨타임', key: 'cooldownMs', opts: t.recall!.cooldownMs!, fmt: sec }]
     case 'teamLevel':
       return [...chance('teamLevel'), { label: '레벨', key: 'level', opts: t.teamLevel!.level!, fmt: (v) => `+${v}` }, { label: '쿨타임', key: 'cooldownMs', opts: t.teamLevel!.cooldownMs!, fmt: sec }]
     case 'poison':
@@ -51,6 +53,8 @@ function fieldsOf(kind: AbilityKind): Field[] {
       return [...chance('frenzy'), { label: '쿨타임', key: 'cooldownMs', opts: t.frenzy!.cooldownMs!, fmt: sec }]
     case 'hawkeye':
       return [{ label: '사거리', key: 'plus', opts: t.hawkeye!.plus!, fmt: (v) => `+${v}` }]
+    case 'iceTile':
+      return [...chance('iceTile'), { label: '쿨타임', key: 'cooldownMs', opts: t.iceTile!.cooldownMs!, fmt: sec }]
     case 'squareRange':
     case 'ghost':
       return []

@@ -105,6 +105,8 @@ export function topAbilityOf(kind: Ability['kind']): Ability {
       return { kind, chanceBp: max(t.obstacle.chanceBp), obstacle: 'damage', amountBp: max(t.obstacle.damageBp), count: max(t.obstacle.count) }
     case 'construction':
       return { kind, chanceBp: max(t.construction.chanceBp), slowBp: max(t.construction.slowBp), count: max(t.construction.count) }
+    case 'recall':
+      return { kind, chanceBp: max(t.recall.chanceBp), cooldownMs: Math.min(...t.recall.cooldownMs) }
     case 'teamLevel':
       return { kind, chanceBp: max(t.teamLevel.chanceBp), stat: 'all', level: max(t.teamLevel.level), cooldownMs: Math.min(...t.teamLevel.cooldownMs) }
     case 'poison':
@@ -115,6 +117,8 @@ export function topAbilityOf(kind: Ability['kind']): Ability {
       return { kind, chanceBp: max(t.frenzy.chanceBp), cooldownMs: Math.min(...t.frenzy.cooldownMs) }
     case 'hawkeye':
       return { kind, chanceBp: 0, plus: max(t.hawkeye.plus) }
+    case 'iceTile':
+      return { kind, chanceBp: max(t.iceTile.chanceBp), cooldownMs: Math.min(...t.iceTile.cooldownMs) }
     case 'squareRange':
       return { kind, chanceBp: 0 }
     case 'goldSpoon':

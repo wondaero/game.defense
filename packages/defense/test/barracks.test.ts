@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBarracks, promoteInput, rosterCap, EXPANDED_ROSTER, baseStats, newAccount, normalizeAbility, ROLL_TABLE, rollAbility, topAbilityOf, isCommander, createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type Ability, type UnitInstance } from '../src/index.ts'
+import { applyBarracks, promoteInput, rosterCap, EXPANDED_ROSTER, baseStats, CURRENT_MIGRATE_V, migrateAccount, newAccount, normalizeAbility, ROLL_TABLE, rollAbility, topAbilityOf, isCommander, createRngState, drawUnit, makeConfig, mergeReward, monsterSkillChanceBp, rerollAbility, rerollStats, resistCutBp, Rng, statScore, statTier, type Ability, type UnitInstance } from '../src/index.ts'
 
 const cfg = makeConfig({})
 const base: UnitInstance = { id: 'u1', image: 'img1', atk: 10, range: 1, attackSpeed: 1, agility: 5, ability: null }
@@ -202,5 +202,55 @@ describe('막사', () => {
     expect(normalizeAbility(oldAtk2)).toEqual({ kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 2, cooldownMs: 12_000 })
     expect(normalizeAbility(oldRange3)).toEqual({ kind: 'teamLevel', chanceBp: 500, stat: 'all', level: 3, cooldownMs: 12_000 })
     expect(normalizeAbility(alreadyNew)).toBe(alreadyNew) // 이미 신규 형식이면 참조 유지
+  })
+
+  it('버팀 6종 개편 (2026-12-09): 최상급 · 뽑기 범위 · 1회성 마이그레이션 및 중복 승격 방지', () => {
+    // 최상급 확인
+    expect(topAbilityOf('recall')).toEqual({ kind: 'recall', chanceBp: 1000, cooldownMs: 15_000 })
+    expect(topAbilityOf('iceTile')).toEqual({ kind: 'iceTile', chanceBp: 1000, cooldownMs: 2000 })
+    expect(topAbilityOf('chill')).toEqual({ kind: 'chill', chanceBp: 1200, slowBp: 6000 })
+    expect(topAbilityOf('stun')).toEqual({ kind: 'stun', chanceBp: 3000, durationMs: 1500 })
+    expect(topAbilityOf('hypnosis')).toEqual({ kind: 'hypnosis', chanceBp: 1500 })
+    expect(topAbilityOf('poison')).toEqual({ kind: 'poison', chanceBp: 1200, pctBp: 4000 })
+
+    // 구 계정(migrateV 없음) 1회성 마이그레이션 검증 (1·2번 슬롯 모두)
+    const oldUnits: UnitInstance[] = [
+      { ...base, id: 'm1', ability: { kind: 'recall', chanceBp: 300 }, ability2: { kind: 'recall', chanceBp: 500 } },
+      { ...base, id: 'm2', ability: { kind: 'iceTile', chanceBp: 300 }, ability2: { kind: 'iceTile', chanceBp: 500 } },
+      { ...base, id: 'm3', ability: { kind: 'chill', chanceBp: 500, slowBp: 4000 }, ability2: { kind: 'chill', chanceBp: 1000, slowBp: 5000 } },
+      { ...base, id: 'm4', ability: { kind: 'stun', chanceBp: 500, durationMs: 500 }, ability2: { kind: 'stun', chanceBp: 1000, durationMs: 1000 } },
+      { ...base, id: 'm5', ability: { kind: 'stun', chanceBp: 1500, durationMs: 1500 }, ability2: { kind: 'hypnosis', chanceBp: 500 } },
+      { ...base, id: 'm6', ability: { kind: 'hypnosis', chanceBp: 1000 }, ability2: { kind: 'poison', chanceBp: 500, pctBp: 2000 } },
+      { ...base, id: 'm7', ability: { kind: 'poison', chanceBp: 1000, pctBp: 4000 } },
+    ]
+    const oldAcc = { ...newAccount(oldUnits), migrateV: undefined }
+    const migrated = migrateAccount(oldAcc)
+    expect(migrated.migrateV).toBe(CURRENT_MIGRATE_V)
+    expect(migrated.units[0]!.ability).toEqual({ kind: 'recall', chanceBp: 500, cooldownMs: 18_000 })
+    expect(migrated.units[0]!.ability2).toEqual({ kind: 'recall', chanceBp: 1000, cooldownMs: 15_000 })
+    expect(migrated.units[1]!.ability).toEqual({ kind: 'iceTile', chanceBp: 500, cooldownMs: 3000 })
+    expect(migrated.units[1]!.ability2).toEqual({ kind: 'iceTile', chanceBp: 1000, cooldownMs: 2000 })
+    expect(migrated.units[2]!.ability).toEqual({ kind: 'chill', chanceBp: 1000, slowBp: 5000 })
+    expect(migrated.units[2]!.ability2).toEqual({ kind: 'chill', chanceBp: 1200, slowBp: 6000 })
+    expect(migrated.units[3]!.ability).toEqual({ kind: 'stun', chanceBp: 2000, durationMs: 500 })
+    expect(migrated.units[3]!.ability2).toEqual({ kind: 'stun', chanceBp: 2500, durationMs: 1000 })
+    expect(migrated.units[4]!.ability).toEqual({ kind: 'stun', chanceBp: 3000, durationMs: 1500 })
+    expect(migrated.units[4]!.ability2).toEqual({ kind: 'hypnosis', chanceBp: 1000 })
+    expect(migrated.units[5]!.ability).toEqual({ kind: 'hypnosis', chanceBp: 1500 })
+    expect(migrated.units[5]!.ability2).toEqual({ kind: 'poison', chanceBp: 1000, pctBp: 2000 })
+    expect(migrated.units[6]!.ability).toEqual({ kind: 'poison', chanceBp: 1200, pctBp: 4000 })
+
+    // 중복 승격 방지(멱등): 다시 돌려도 그대로! (예: 5%→10% 된 최면·맹독이 다시 15%·12%로 오르면 안 됨)
+    const second = migrateAccount(migrated)
+    expect(second).toBe(migrated)
+    expect(second.units[4]!.ability2).toEqual({ kind: 'hypnosis', chanceBp: 1000 })
+    expect(second.units[5]!.ability2).toEqual({ kind: 'poison', chanceBp: 1000, pctBp: 2000 })
+    expect(second.units[2]!.ability).toEqual({ kind: 'chill', chanceBp: 1000, slowBp: 5000 })
+
+    // 신규 계정에서 새로 뽑은 10% 최면 / 15% 스턴도 migrateAccount 통과 시 승격 안 됨
+    const fresh = newAccount([
+      { ...base, id: 'f1', ability: { kind: 'hypnosis', chanceBp: 1000 }, ability2: { kind: 'stun', chanceBp: 1500, durationMs: 500 } },
+    ])
+    expect(migrateAccount(fresh)).toBe(fresh)
   })
 })
