@@ -97,6 +97,8 @@ export function commanderLevelChanceBp(level: number, fails = 0): number {
   if (commanderLevelCost(level, fails) === 0) return 10_000
   return Math.max(COMMANDER_MIN_SUCCESS_BP, (100 - target) * 100)
 }
+/** 총사령관 분해로 나오는 사령관 수 (2026-12-10 사용자: 만들 땐 5명, 분해하면 4명) */
+export const DISBAND_COUNT = 4
 /** 마지막 일반탄(160탄) 첫 돌파 시 지급하는 총사령관 레벨업 티켓 수 */
 export const COMMANDER_UNLOCK_TICKETS = 2
 /**
@@ -191,6 +193,8 @@ export type BarracksAction =
   /** 100탄 돌파 선물 받기 — 선물이 생기기 전에 이미 100탄을 넘은 계정용 (2026-12-07 사용자) */
   | { type: 'claimGift100' }
   | { type: 'levelCommander'; unitId: string }
+  /** 총사령관 분해 (2026-12-10 사용자): 총사령관 1명 → 사령관 DISBAND_COUNT명(능력치 최고 · 특수능력 각자 무작위). 레벨 상관없음 · 티켓 환급 없음 · 막사 자리 모자라면 거절 */
+  | { type: 'disband'; unitId: string }
 
 /**
  * 상점 값 (골드, 2026-11-28 *임시*). 합성 비율(능력치 보통 3명 · 뽑기 5명 · 상급 8명 · 특수능력 10명 · 최상급 12명)에 맞춰
@@ -217,6 +221,7 @@ export type BarracksOutcome =
   | { type: 'changed'; before: UnitInstance; after: UnitInstance; used: TicketKind; gainedAbility: boolean; slot?: 1 | 2 }
   | { type: 'merged'; count: number; target: ShopTicketKind; rewards: TicketKind[] }
   | { type: 'giftClaimed'; ticket: TicketKind }
+  | { type: 'disbanded'; from: UnitInstance; units: UnitInstance[] }
   | { type: 'commanderLeveled'; level: number; success: boolean; unlockedAbility2?: Ability; nextCost?: number }
   /** expandedTo = 이번 전설로 막사 확장 공사가 끝났으면 새 최대 인원 */
   | { type: 'promoted'; to: PromoteTo; unit: UnitInstance; count: number; expandedTo?: number }
@@ -256,6 +261,19 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
   }
   const spend = (k: TicketKind): Tickets => ({ ...acc.tickets, [k]: (acc.tickets[k] ?? 0) - 1 })
   switch (action.type) {
+    case 'disband': {
+      const u = unit(action.unitId)
+      if (u?.rank !== 'legend') return fail('총사령관만 분해할 수 있어요.')
+      const cap = rosterCap(cfg, acc)
+      const need = acc.units.length - 1 + DISBAND_COUNT - cap
+      if (need > 0) return fail(`막사 자리가 ${need}칸 모자라요. 병사를 비우고 다시 분해해 주세요.`)
+      const made = Array.from({ length: DISBAND_COUNT }, (_, i) => promoteUnit(cfg, rng, 'supreme', `u${acc.nextUnitId + i}`))
+      return {
+        ok: true,
+        account: { ...acc, units: [...acc.units.filter((x) => x.id !== u.id), ...made], nextUnitId: acc.nextUnitId + DISBAND_COUNT },
+        value: { type: 'disbanded', from: u, units: made },
+      }
+    }
     case 'levelCommander': {
       const u = unit(action.unitId)
       if (u?.rank !== 'legend') return fail('총사령관만 레벨업할 수 있어요.')

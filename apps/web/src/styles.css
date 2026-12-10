@@ -2331,3 +2331,12 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 }
 
 
+
+/* 총사령관 출전 규칙 안내 (2026-12-10 사용자) */
+.deploy-meter .dm-rule { font-size: 11.5px; font-weight: 700; color: #b8860b; white-space: nowrap; line-height: 1.1; }
+.commander-level-action .rule-note { margin: 0; font-size: 12.5px; color: var(--dim); text-align: center; line-height: 1.3; }
+.commander-level-action .rule-note b { color: #b8860b; }
+.commander-level-action .rule-note svg.icon { width: 1em; height: 1em; vertical-align: -0.12em; color: #b8860b; }
+/* 총사령관 분해 버튼 (2026-12-10 사용자: 빨강, 상세창 맨 아래) */
+.disband-btn { width: 100%; margin-top: 12px; background: #e53935; color: #fff; border-color: #b71c1c; box-shadow: 0 3px 0 #b71c1c; font-weight: 700; }
+.disband-btn:hover:not(:disabled) { background: #ef5350; }

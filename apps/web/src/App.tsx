@@ -1218,6 +1218,7 @@ export function App() {
   const placedCount = Object.keys(placements).length
   /** 출전 인원 (깍두기 한 명은 안 셈, spec 24) · 깍두기가 덤으로 나가 있나 */
   const deployed = deployCount(roster, Object.keys(placements))
+  const hasLegend = roster.some((u) => u.rank === 'legend')
   const ghostOut = deployed < placedCount
 
   // 곡 (2026-11-28): 게임 진행 = 게임 곡(보스 나오면 보스 곡), 그 밖(메뉴·배치·결과) = 마을 곡
@@ -2175,6 +2176,8 @@ export function App() {
                     {/* 깍두기(spec 24): 인원 밖 한 명 */}
                     {ghostOut && <small className="dm-ghost"> +1</small>}
                   </span>
+                  {/* 총사령관 출전 규칙 (2026-12-10 사용자: 잘 보이는 곳에 명시) — 총사령관이 있는 막사에만 */}
+                  {hasLegend && <small className="dm-rule">총사령관은 1명만</small>}
                 </div>
                 {/* 자동 배치(기존 배치 지우고 새로, 능력치 점수 순 · 코너 먼저) · 모두 빼기 — 둘 다 확인 창 (2026-11-28) */}
                 <div className="place-tools">
@@ -2894,6 +2897,10 @@ function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
               <li>기본 능력치 = 모범병사 × 2 · 사거리 +2 · 공속 최대 10 · 사기 충전(본인 포함: 1~4렙 주변 5×5 / 5렙+ 판 전체, 복리 ×1.01·×1.02… 최대 ×1.30 후 +max(2, Lv))</li>
               <li>하얀 진주 헬멧 · 금테 선글라스 · 흰 망토 · 반짝반짝 · 판 위에서 1.2배</li>
               <li><b>특수능력은 종류 무작위, 수치는 최상급</b> (10렙 달성 시 중복 없는 최상급 2번째 특수능력 해금)</li>
+              {/* 출전 규칙 (2026-12-10 사용자: 설명 페이지에도) */}
+              <li><b>한 판에 1명만 출전</b>할 수 있어요 (안 넣어도 돼요 · 사령관은 제한 없음)</li>
+              {/* 분해 (2026-12-10 사용자) */}
+              <li>필요 없으면 총사령관 상세창 맨 아래 <b>[분해]</b>로 사령관 4명이 돼요 (특수능력은 각자 무작위 · 레벨·레벨업 티켓은 돌려받지 못해요 · 막사 자리 3칸 필요)</li>
             </ul>
           </li>
           <li>사령관 · 총사령관은 능력치 변경 티켓을 못 써요 (특수능력 변경은 돼요)</li>

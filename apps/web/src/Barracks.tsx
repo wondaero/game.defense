@@ -22,6 +22,7 @@ import {
   commanderBaseLevelCost,
   commanderFailsOf,
   commanderLevelChanceBp,
+  DISBAND_COUNT,
   commanderLevelCost,
   commanderLevelOf,
   applyMorale,
@@ -131,7 +132,7 @@ export function Barracks(props: {
     setBusy(true)
     try {
       const { account: next, outcome } = await props.api.barracks(action)
-      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : undefined)
+      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : action.type === 'disband' ? [action.unitId] : undefined)
       return outcome
     } catch (e) {
       void showAlert(e instanceof Error ? e.message : String(e))
@@ -154,6 +155,36 @@ export function Barracks(props: {
               ? `레벨업에 실패했어요. Lv.${o.level} 유지\n다음 도전 비용이 ${o.nextCost}장으로 할인됐어요!`
               : `레벨업에 실패했어요. Lv.${o.level} 유지`
       void showAlert(msg, '총사령관 레벨업')
+    }
+  }
+
+  /** 총사령관 분해 (2026-12-10 사용자): 반드시 확인 창(설명까지) → 사령관 4명 */
+  const disband = async (u: UnitInstance) => {
+    const lv = commanderLevelOf(u)
+    const room = rosterCap(cfg, account) - (units.length - 1 + DISBAND_COUNT)
+    if (room < 0) {
+      void showAlert(`막사 자리가 ${-room}칸 모자라요.\n병사를 비우고 다시 분해해 주세요.`, '총사령관 분해')
+      return
+    }
+    const abilities = u.ability2 ? '특수능력 2개' : '특수능력'
+    const ok = await showConfirm({
+      title: '총사령관 분해',
+      message:
+        `총사령관${lv > 1 ? ` Lv.${lv}` : ''}을 분해해서 사령관 ${DISBAND_COUNT}명으로 만들까요?\n\n` +
+        `· 총사령관의 ${lv > 1 ? `레벨(Lv.${lv})과 ` : ''}${abilities}은 사라져요\n` +
+        (lv > 1 ? '· 레벨업에 쓴 티켓은 돌려받지 못해요\n' : '') +
+        `· 사령관 ${DISBAND_COUNT}명은 능력치가 모두 최고이고, 특수능력은 각자 새로 무작위로 붙어요\n` +
+        `· 총사령관은 사령관 5명으로 만들어요 (분해하면 ${DISBAND_COUNT}명)\n\n` +
+        '되돌릴 수 없어요.',
+      ok: '분해하기',
+      danger: true,
+    })
+    if (!ok) return
+    const o = await send({ type: 'disband', unitId: u.id })
+    if (o?.type === 'disbanded') {
+      setPopup(null)
+      setLastId(o.units[0]?.id ?? null)
+      void showAlert(`사령관 ${o.units.length}명이 생겼어요!\n\n${o.units.map((x, i) => `${i + 1}. ${x.ability ? ABILITY_NAMES[x.ability.kind] : '특수능력 없음'}`).join('\n')}`, '총사령관 분해')
     }
   }
 
@@ -275,7 +306,10 @@ export function Barracks(props: {
     const p = PROMOTE[to]
     // 2026-12-04: 총사령관(예전 전설) 이름 짓기 없앰 → 다른 계급과 같은 확인 창, 특수능력만 최상급이라고 알림
     const ab = to === 'legend' ? '특수능력은 새로 최상급으로 붙어요.' : '특수능력은 새로 무작위로 붙어요.'
-    const ok = await showConfirm({ title: `${p.name} 만들기`, message: `${p.from} ${p.count}명을 합쳐 ${p.name} 1명을 만들까요?\n넣은 병사와 그 특수능력은 사라지고, ${ab}`, ok: '만들기', danger: true })
+    // 총사령관이 이미 있으면 먼저 알림 (2026-12-10 사용자: 한 판에 1명만 출전)
+    const legends = to === 'legend' ? units.filter((u) => u.rank === 'legend').length : 0
+    const warn = legends > 0 ? `총사령관이 이미 ${legends}명 있어요. 한 판에 1명만 출전할 수 있어요.\n(필요 없으면 분해해서 사령관 ${DISBAND_COUNT}명으로 돌릴 수 있어요)\n\n그래도 ` : ''
+    const ok = await showConfirm({ title: legends > 0 ? '총사령관이 이미 있어요' : `${p.name} 만들기`, message: `${warn}${p.from} ${p.count}명을 합쳐 ${p.name} 1명을 만들까요?\n넣은 병사와 그 특수능력은 사라지고, ${ab}`, ok: '만들기', danger: true })
     if (!ok) return
     const o = await send({ type: 'promote', unitIds: ids, to })
     if (o?.type === 'promoted') {
@@ -402,7 +436,7 @@ export function Barracks(props: {
         ))}
       </ul>
 
-      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
+      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
           }} onPromoteTarget={(to) => {
@@ -709,6 +743,7 @@ function BarracksPopup(props: {
   onDrawAll: () => Promise<void>
   onDrawRainbow: () => Promise<void>
   onLevelCommander: (u: UnitInstance) => Promise<void>
+  onDisband: (u: UnitInstance) => Promise<void>
   onMerge: (target: ShopTicketKind, ids: string[]) => Promise<void>
   onMergeTarget: (target: ShopTicketKind) => void
   onPromoteTarget: (to: PromoteTo) => void
@@ -767,6 +802,8 @@ function BarracksPopup(props: {
                   <span className="a-main"><Icon name="crown" /> 레벨업 Lv.{lv} → Lv.{lv + 1}</span>
                   <span className="a-sub">{sub}</span>
                 </button>
+                {/* 출전 규칙 안내 (2026-12-10 사용자: 잘 보이는 곳에 명시) */}
+                <p className="rule-note"><Icon name="crown" /> 총사령관은 한 판에 <b>1명</b>만 출전할 수 있어요</p>
               </div>
             )
           })()}
@@ -847,6 +884,12 @@ function BarracksPopup(props: {
               자세한 설명 ›
             </button>
           </p>
+          {/* 총사령관 분해 (2026-12-10 사용자): 상세창 맨 아래 빨간 버튼 · 누르면 반드시 확인 창 */}
+          {u.rank === 'legend' && (
+            <button className="disband-btn" onClick={() => void props.onDisband(u)}>
+              총사령관 분해 → 사령관 {DISBAND_COUNT}명
+            </button>
+          )}
           {/* 개발자 모드: 티켓 없이 능력치·특수능력을 직접 (2026-11-29) */}
           {props.dev && (
             <button className="dev-edit-btn" onClick={() => props.setPopup({ kind: 'devEdit', unit: u })}>
