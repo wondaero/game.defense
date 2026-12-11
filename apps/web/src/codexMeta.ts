@@ -69,3 +69,8 @@ export function hasNewCodexEntry(now: Date = new Date()): boolean {
   }
   return false
 }
+
+/** 병사 특수능력 도감에 NEW 가 있나 (설정 › 특수능력 도감 메뉴 배지) */
+export const hasNewUnitCodex = (now: Date = new Date()) => Object.values(ABILITY_ADDED_AT).some((d) => isCodexNew(d, now))
+/** 슬라임 기술 도감에 NEW 가 있나 (설정 › 슬라임 안내 메뉴 배지) */
+export const hasNewMonsterCodex = (now: Date = new Date()) => Object.values(MONSTER_ABILITY_ADDED_AT).some((d) => isCodexNew(d, now))

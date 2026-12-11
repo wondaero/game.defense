@@ -2383,3 +2383,73 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .word-guide .wg-done { margin-left: auto; font-size: 12px; font-weight: 800; color: #00838f; }
 .word-guide .wg-desc { margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
 .word-guide .wg-note { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--dim); }
+
+/* ── 설정 › 정보 안내 페이지 (2026-12-11 개편: 초보자용 — 요약 상자 · 표 · 접는 상자, 글자 조금 크게) ── */
+.guide-page { display: flex; flex-direction: column; gap: 12px; font-size: 14.5px; line-height: 1.55; }
+.guide-page section { scroll-margin-top: 12px; }
+.guide-page section h3 { font-size: 16.5px; margin-bottom: 10px; }
+.guide-tip { background: #fff4c7; border: 1.5px solid #f0d27a; border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.6; box-shadow: 0 3px 0 #f0d27a; }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.guide-toc button { font-size: 13px; padding: 5px 10px; border-radius: 999px; }
+.guide-p { margin: 0 0 10px; }
+.guide-p:last-child { margin-bottom: 0; }
+.guide-bullets { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.guide-bullets ul { margin: 4px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; }
+.guide-page .guide-steps { font-size: 14px; margin-top: 10px; }
+/* 번호 붙은 흐름 (한 판 하는 법 · 병사 키우기) */
+.guide-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; counter-reset: gflow; }
+.guide-flow li { counter-increment: gflow; position: relative; padding: 8px 10px 8px 44px; background: var(--bg2); border-radius: 12px; display: flex; flex-direction: column; gap: 2px; }
+.guide-flow li::before { content: counter(gflow); position: absolute; left: 10px; top: 9px; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 0 var(--primary-dark); }
+.guide-flow li > b { font-size: 15px; }
+/* 표: 넓은 줄 간격 · 줄바꿈 허용 */
+.guide-table { font-size: 14px; margin-bottom: 10px; }
+.guide-table td, .guide-table th { vertical-align: top; padding: 7px 5px; }
+.guide-table td.nowrap { white-space: nowrap; }
+.guide-table td.stars { color: var(--gold-text); letter-spacing: 1px; }
+.guide-table td.bad { color: #c62828; }
+.guide-table:last-child { margin-bottom: 0; }
+/* 접는 상자 */
+.guide-fold { margin-top: 10px; border: 1.5px solid var(--line); border-radius: 12px; background: #fffaf0; }
+.guide-fold > summary { cursor: pointer; padding: 10px 12px; font-weight: 700; color: var(--primary-dark); list-style: none; display: flex; align-items: center; gap: 6px; }
+.guide-fold > summary::-webkit-details-marker { display: none; }
+.guide-fold > summary::before { content: '▸'; transition: transform 0.15s; }
+.guide-fold[open] > summary::before { transform: rotate(90deg); }
+.guide-fold-body { padding: 0 12px 12px; font-size: 14px; }
+.guide-fold-body .guide-list > li > b { font-size: 14.5px; }
+/* 다른 안내로 가는 버튼 */
+.guide-more { margin-top: 12px; width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; font-weight: 700; }
+.guide-more i { font-style: normal; font-size: 18px; color: var(--dim); }
+.guide-page button.link, .setting-note button.link { font-weight: 700; text-decoration: underline; font-size: inherit; }
+/* 용어 */
+.guide-terms { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; }
+.guide-terms dt { font-weight: 800; white-space: nowrap; }
+.guide-terms dd { margin: 0; }
+@media (max-width: 340px) {
+  .guide-terms { grid-template-columns: 1fr; gap: 2px; }
+  .guide-terms dd { margin-bottom: 6px; }
+  .guide-page { font-size: 14px; }
+  .guide-table { font-size: 13px; }
+  .guide-table td, .guide-table th { padding: 6px 3px; }
+}
+/* 단어 목록 */
+.guide-words { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.guide-words li { display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; background: var(--bg2); border-radius: 10px; }
+.guide-words .gw-word { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; letter-spacing: 2px; color: #00838f; font-size: 15px; }
+/* 슬라임 목록 */
+.guide-mons { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.guide-mons > li { display: flex; align-items: center; gap: 10px; }
+.guide-mons.boss { display: flex; flex-direction: column; gap: 8px; }
+.guide-mons > li > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.guide-mons small { font-size: 12.5px; }
+.guide-mon-face.face.sprite { width: 44px; height: 44px; }
+.gm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gm-head b { margin-right: 2px; }
+.gm-tag { font-style: normal; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #eee; }
+.gm-tag.hp { background: #ffcdd2; color: #b71c1c; }
+.gm-tag.armor { background: #cfd8dc; color: #37474f; }
+.gm-tag.agi { background: #c8e6c9; color: #1b5e20; }
+.gm-tag.spd { background: #fff59d; color: #7a5d00; }
+.gm-tag.plain { background: #ede7d9; color: var(--dim); }
+.prob-guide > .guide-tip { margin-bottom: 12px; }
+.guide-table td.num { white-space: normal; }
+.guide-table td.num.nowrap { white-space: nowrap; }

@@ -556,7 +556,7 @@ function Modal({ title, children, onClose, sheet }: { title: string; children: R
 
 /** 캐릭 자세히 (창 위쪽): 큰 얼굴 · 이름 · 등급·점수 · 능력치 5개(뜻 포함) · 특수능력 전체 설명 */
 /** keep: 능력치 변경(상급·최상급)에서 유지할 능력치를 능력치 줄 체크로 고를 때 (2026-11-28) */
-export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string }) {
+export function UnitDetail({ u, cfg, keep, stages, ownedLetters }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string; /** 막사에 있는 사령관 글자 전부 (단어 목록 창에 불 켜기, 2026-12-11 사용자). 없으면 이 병사 글자만 */ ownedLetters?: readonly string[] }) {
   const look = unitLook(cfg, u)
   const b = baseStats(cfg, u)
   const ab = abilityText(u)
@@ -692,7 +692,7 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
           </b>
           <p className="ab2-box">
             <span className="ab-desc">출전한 사령관 글자로 단어 철자가 모두 있으면 단어 버프가 켜져요</span>
-            <button className="link" onClick={() => showWordGuide()}>단어 목록 보기 ›</button>
+            <button className="link" onClick={() => showWordGuide(ownedLetters ?? [unitLetter(u)!], 'owned')}>단어 목록 보기 ›</button>
           </p>
         </div>
       )}
@@ -883,7 +883,7 @@ function BarracksPopup(props: {
           <button className="sheet-close" aria-label="닫기" onClick={onClose}>
             <Icon name="close" />
           </button>
-          <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} />
+          <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} ownedLetters={props.units.map(unitLetter).filter((l): l is string => !!l)} />
           {u.rank === 'legend' && (() => {
             const lv = commanderLevelOf(u)
             const fails = commanderFailsOf(u)

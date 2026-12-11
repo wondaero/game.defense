@@ -20,7 +20,7 @@ const MONSTER_NAMES = Object.fromEntries(
  * 값은 엔진 표에서 바로 → 수치가 바뀌면 도감도 같이 바뀜.
  * 2026-12-08: 기본 최신순(내림차순) · 정렬 전환(최신순/등록순/가나다순) · 추가 후 7일 동안 NEW 표시
  */
-export function Codex() {
+export function Codex({ part = 'all' }: { part?: 'all' | 'unit' | 'monster' } = {}) {
   const [sort, setSort] = useState<CodexSort>('newest')
   const now = useMemo(() => new Date(), [])
   // 몬스터 능력 설명은 탄마다 수치가 조금 다른 것(단단해지기 방어량)이 있어 대표로 50탄 기준
@@ -37,10 +37,11 @@ export function Codex() {
           </button>
         ))}
       </div>
+      {part !== 'monster' && (
       <section>
         <h3>병사 특수능력 도감 ({ABILITY_KINDS.length}종)</h3>
         <p className="dim" style={{ margin: '0 0 8px' }}>
-          특수능력은 모두 같은 확률로 붙고, 굵은 숫자 중 하나가 뽑혀요
+          병사를 뽑을 때 붙는 기술이에요. 종류는 모두 같은 확률이고, 굵은 숫자 중 하나가 뽑혀요 (어떤 숫자가 나올지는 운)
         </p>
         <ul className="codex">
           {abilityKinds.map((k) => {
@@ -60,10 +61,12 @@ export function Codex() {
           })}
         </ul>
       </section>
+      )}
+      {part !== 'unit' && (
       <section>
-        <h3>슬라임 능력 도감 ({MONSTER_ABILITY_KINDS.length}종)</h3>
+        <h3>슬라임 기술 도감 ({MONSTER_ABILITY_KINDS.length}종)</h3>
         <p className="dim" style={{ margin: '0 0 8px' }}>
-          병사에게 맞을 때마다 확률로 터져요. 10탄부터 붙기 시작. 아래 확률은 기본값이고 탄이 오를수록 더 자주 터져요 (기본 × (1 + 탄/{SKILL_STAGE_DIV}) — 100탄이면 1.5배). 때린 병사의 저항 ÷ (저항 + 슬라임 위력) 확률로 발동을 막아요 (1~160탄 위력 20, 무한 161탄~ 위력도 탄마다 ×1.025 복리)
+          아래 확률은 기본값이에요. 탄이 오를수록 더 자주 터져요 (100탄이면 기본 × {(SKILL_STAGE_DIV + 100) / SKILL_STAGE_DIV}배)
         </p>
         <ul className="codex">
           {monsterKinds.map((k) => {
@@ -88,6 +91,7 @@ export function Codex() {
           })}
         </ul>
       </section>
+      )}
     </>
   )
 }

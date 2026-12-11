@@ -9,7 +9,7 @@ import { showRichAlert } from './dialog.tsx'
 
 /** 단어 설명 창 (막사 · 배치 화면 공용) */
 /** 단어 이름순 (2026-12-11 사용자) */
-const WORDS_BY_NAME = [...WORDS].sort()
+export const WORDS_BY_NAME = [...WORDS].sort()
 
 /** 단어 철자 칸: 모인 글자만 채움 — S·W 만 있으면 [S]LO[W] (같은 글자가 두 번이면 모인 수만큼만) */
 function WordSpell({ word, letters }: { word: string; letters: readonly string[] }) {
@@ -30,9 +30,12 @@ function WordSpell({ word, letters }: { word: string; letters: readonly string[]
   )
 }
 
-/** 단어 설명 창: 단어 이름순 · 모인 글자 표시 · 버프 설명. 닫히면 끝나는 약속을 돌려줌 (진행 중이면 그동안 일시정지, 2026-12-11 사용자) */
-export function showWordGuide(letters: readonly string[] = []): Promise<unknown> {
-  const on = new Set(activeWords(letters))
+/**
+ * 단어 설명 창: 단어 이름순 · 모인 글자 표시 · 버프 설명. 닫히면 끝나는 약속을 돌려줌 (진행 중이면 그동안 일시정지, 2026-12-11 사용자).
+ * mode 'owned' = 막사 사령관 상세에서 엶: 보유 사령관 글자 칸에 불만 켜고 ✓ 완성 표시는 안 함 (2026-12-11 사용자)
+ */
+export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' | 'owned' = 'deployed'): Promise<unknown> {
+  const on = new Set(mode === 'owned' ? [] : activeWords(letters))
   const ranges = ([1, 2, 3, 4, 5] as const).map((t) => `${['', '흰', '노랑', '초록', '파랑', '보라'][t]} ${LETTER_RANGES[t][0]}~${LETTER_RANGES[t].at(-1)}`).join(' · ')
   return showRichAlert(
     <div className="word-guide">
@@ -49,6 +52,12 @@ export function showWordGuide(letters: readonly string[] = []): Promise<unknown>
         ))}
       </ul>
       <p className="wg-note">
+        {mode === 'owned' && (
+          <>
+            불이 켜진 칸 = 막사에 있는 사령관 글자예요.
+            <br />
+          </>
+        )}
         출전한 사령관 글자로 단어 철자가 모두 있으면(순서·자리 상관없음) 완성. 완성 단어는 출전 병사 모두의 공격이 맞을 때마다 단어별로 10% 확률로 터져요. 단어끼리는 같은 글자를 같이 써요.
         <br />
         글자 바꾸기: 같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 구간 안 무작위 글자 ({ranges})

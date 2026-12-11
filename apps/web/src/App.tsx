@@ -10,10 +10,6 @@ import {
   smartPlace,
   deployCount,
   commanderDeployCount,
-  RESIST_POWER,
-  BASE_SKILL_POWER,
-  SKILL_STAGE_DIV,
-  STAT_TIERS,
   pierceLine,
   ABILITY_NAMES,
   createRngState,
@@ -37,7 +33,6 @@ import {
   GIFT_STAGE,
   gift100Pending,
   GIFT100_STAGE,
-  type TicketKind,
   baseStats,
   starsFor,
   REFERENCE_MAX_STAGE,
@@ -81,13 +76,18 @@ import { Barracks, UnitDetail } from './Barracks.tsx'
 import { showWordGuide, WordBar } from './Words.tsx'
 import { RealStatBox, RealStatLine } from './RealStats.tsx'
 import { UpdateHistory } from './UpdateBanner.tsx'
-import { hasNewCodexEntry } from './codexMeta.ts'
+import { hasNewMonsterCodex, hasNewUnitCodex } from './codexMeta.ts'
+import { SHOP_ITEMS } from './ticketGuide.ts'
 import type { DevSnapshot, GameApi } from './api/api.ts'
 import { createLocalApi } from './api/localApi.ts'
 
 // 자주 안 쓰는 화면은 따로 받음 (2026-11-28 최적화): 성능 시험 · 스프라이트 모아 보기 · 도감 → 첫 화면이 가벼워짐
 const Bench = lazy(() => import('./Bench.tsx').then((m) => ({ default: m.Bench })))
 const Codex = lazy(() => import('./Codex.tsx').then((m) => ({ default: m.Codex })))
+const GameGuide = lazy(() => import('./Guides.tsx').then((m) => ({ default: m.GameGuide })))
+const SoldierGuide = lazy(() => import('./Guides.tsx').then((m) => ({ default: m.SoldierGuide })))
+const SlimeGuide = lazy(() => import('./Guides.tsx').then((m) => ({ default: m.SlimeGuide })))
+const LiteGuide = lazy(() => import('./Guides.tsx').then((m) => ({ default: m.LiteGuide })))
 const ProbabilityGuide = lazy(() => import('./ProbabilityGuide.tsx').then((m) => ({ default: m.ProbabilityGuide })))
 const SpriteGallery = lazy(() => import('./SpriteGallery.tsx').then((m) => ({ default: m.SpriteGallery })))
 
@@ -334,6 +334,11 @@ export function App() {
   useBackClose(!!monsterInfo, closeInfo)
   useBackClose(!!unitInfo, closeInfo)
   useBackClose(!!shopInfo, () => setShopInfo(null))
+  // 상점 상세 창 10장 사기 확인을 이미 받은 티켓 (창을 닫거나 다른 티켓을 열면 다시 물음, 2026-12-11 사용자)
+  const shopTenOk = useRef<ShopTicketKind | null>(null)
+  useEffect(() => {
+    shopTenOk.current = null
+  }, [shopInfo])
   useBackClose(askAuto, () => setAskAuto(false))
   useBackClose(askAutoMode, () => setAskAutoMode(false))
   useBackClose(askClear, () => setAskClear(false))
@@ -1577,6 +1582,33 @@ export function App() {
                         >
                           <Icon name="coin" /> {price} 골드로 구매하기
                         </button>
+                        {/* 10장 사기 (2026-12-11 사용자): 골드 부족이면 흐림. 확인은 상세 창을 연 동안 처음 한 번만 — 창을 닫았다 열면 다시 물음 */}
+                        <button
+                          className="si-max"
+                          disabled={gold < price * 10}
+                          onClick={() => {
+                            const buy10 = () =>
+                              void api
+                                .barracks({ type: 'buy', kind: it.kind, count: 10 })
+                                .then(({ account: a }) => setAccount(a))
+                                .catch((err: unknown) => void showAlert(err instanceof Error ? err.message : String(err)))
+                            if (shopTenOk.current === it.kind) return buy10()
+                            void showConfirm({
+                              title: '10장 사기',
+                              message: `${TICKET_NAMES[it.kind].replace(/\u00a0/g, ' ')} 10장을 살까요?\n${price * 10} 골드를 써요 (남는 골드 ${gold - price * 10}).\n이 창을 닫기 전까지는 다시 묻지 않아요.`,
+                              ok: '10장 사기',
+                            }).then((y) => {
+                              if (!y) return
+                              shopTenOk.current = it.kind
+                              buy10()
+                            })
+                          }}
+                        >
+                          10장 사기
+                          <small>
+                            <Icon name="coin" /> {price * 10}
+                          </small>
+                        </button>
                         {/* 최대로 사기 (2026-12-01 사용자): 가진 골드로 살 수 있는 만큼 한 번에 — 확인 창을 한 번 거침 */}
                         {Math.floor(gold / price) >= 2 && (
                           <button
@@ -2461,31 +2493,6 @@ const BARRACKS_ACTIONS = [
   { icon: '✨', label: '특수능력 변경' },
   { icon: '🧪', label: '합성' },
 ]
-/** 상점 물건 (값은 엔진 SHOP_PRICES, 2026-11-28 *임시*) */
-const SHOP_ITEMS: { kind: ShopTicketKind; icon: IconName; desc: string; detail: string[] }[] = [
-  { kind: 'statNormal', icon: 'rerollBronze', desc: '능력치 5개 모두 다시', detail: ['병사 한 명의 공격력·사거리·공속·명중률·저항 5개를 모두 다시 뽑아요.', '전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.', '막사에서 병사를 눌러 쓸 수 있어요.'] },
-  { kind: 'draw', icon: 'ticket', desc: '병사 1명 뽑기', detail: ['새 병사를 한 명 뽑아요.', '능력치는 무작위이고, 30% 확률로 특수능력이 붙어요.', '뽑을 때마다 1% 확률로 능력치 변경 티켓(보통)을 덤으로 받아요.', '막사가 꽉 차면(100명) 뽑을 수 없어요.'] },
-  { kind: 'statHigh', icon: 'rerollSilver', desc: '1개 골라 유지, 나머지 다시', detail: ['능력치 5개 중 1개를 골라 그대로 두고, 나머지 4개를 다시 뽑아요.', '다시 뽑는 4개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '좋은 능력치 하나는 지키면서 나머지를 노릴 때 써요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
-  { kind: 'ability', icon: 'sparkle', desc: '특수능력만 다시', detail: ['특수능력의 종류와 수치를 모두 다시 뽑아요.', '종류와 수치가 전과 똑같이 나오는 일은 없어요. (같은 종류에 수치만 다를 수는 있어요)', '능력치는 그대로예요.', '특수능력이 있는 병사에게만 쓸 수 있어요.'] },
-  { kind: 'statTop', icon: 'rerollGold', desc: '2개 골라 유지, 나머지 다시', detail: ['능력치 5개 중 2개를 골라 그대로 두고, 나머지 3개를 다시 뽑아요.', '다시 뽑는 3개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '거의 완성된 병사를 마무리할 때 써요.', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
-  { kind: 'abilityGrant', icon: 'gift', desc: '특수능력 없는 병사에 하나 붙임', detail: ['특수능력이 없는 병사에게 특수능력을 하나 붙여요.', '종류와 수치는 무작위이고, 능력치는 그대로예요.', '이미 특수능력이 있는 병사에게는 쓸 수 없어요.'] },
-]
-/** 탄 보상으로만 받는 능력치 변경 티켓 설명 (2026-12-07 사용자, 상점엔 없음) */
-const RARE_STAT_GUIDE: { kind: TicketKind; icon: IconName; detail: string[] }[] = [
-  { kind: 'statRare', icon: 'rerollRare', detail: ['능력치 5개 중 3개를 골라 그대로 두고, 나머지 2개를 다시 뽑아요.', '다시 뽑는 2개가 전과 똑같이 나오는 일은 없어요. 최소 하나는 바뀌어요.', '탄 보상으로만 나와요 (상점·합성엔 없음).', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
-  { kind: 'statLegend', icon: 'rerollLegend', detail: ['능력치 5개 중 4개를 골라 그대로 두고, 나머지 1개만 다시 뽑아요.', '다시 뽑는 1개는 꼭 전과 다른 값이 나와요.', '모범병사까지 한 칸 남은 무지개 병사를 마무리할 때 써요.', '탄 보상으로만 나와요 (상점·합성엔 없음).', '특수능력은 그대로예요. 없던 병사는 5% 확률로 새로 생겨요.'] },
-]
-const COMMANDER_LEVEL_GUIDE: { kind: TicketKind; icon: IconName; detail: string[] } = {
-  kind: 'commanderLevel',
-  icon: 'crown',
-  detail: [
-    '총사령관의 레벨을 올려 사기 충전 배율과 범위를 키워요 (5렙 판 전체 개방 · 10렙 2번째 최상급 특수능력 해금).',
-    'Lv.2~10은 100% 확정(목표 레벨만큼 소모), Lv.11부터는 (100 − 목표 레벨)% 확률(최소 1%)로 성공하며 실패해도 레벨은 유지돼요.',
-    '실패할 때마다 다음 도전 비용이 반값(반올림)으로 줄고, 1장에서 실패하면 다음은 무료(100% 확정)예요.',
-    '160탄 돌파 선물 2장과 무한(161탄~) 클리어 보상으로 얻어요 (자세한 확률은 설정 › 확률 안내).',
-  ],
-}
-
 /**
  * 개발자: 지금 상태 저장 · 불러오기 (2026-11-28) — 시험(티켓 잔뜩 등) 전에 진짜 진행을 저장해 두고 나중에 되돌림.
  * 캐릭·티켓·스테이지 기록·별·골드·맵별 배치를 통째로. 불러오면 새로 고침
@@ -2690,22 +2697,46 @@ function DevCodeModal({ onClose, onOk }: { onClose: () => void; onOk: () => void
 }
 
 /**
- * 설정 탭 (2026-11-28): 소리(배경음·효과음 켜기/끄기 + 크기) · 도감 메뉴.
- * 도감은 메뉴를 누르면 들어가는 아래 화면 (← 설정 으로 돌아옴)
+ * 설정 탭 (2026-11-28): 소리 · 화면 · 설치 · 정보 메뉴.
+ * 2026-12-11 사용자 개편: 정보 = 게임 안내 · 병사 안내 · 슬라임 안내 · 특수능력 도감 · 확률 안내 · 업데이트 내역
+ * (초보자가 읽기 쉽게: 한 줄 요약 · 표 · 예시, 계산식은 접어 둠 — Guides.tsx). 최적화 모드 설명은 화면 › 최적화 모드 "자세히"
  */
+type SettingsView = 'main' | 'start' | 'guide' | 'slime' | 'codex' | 'prob' | 'lite' | 'updates'
+const SETTINGS_TITLES: Record<Exclude<SettingsView, 'main'>, string> = {
+  start: '게임 안내',
+  guide: '병사 안내',
+  slime: '슬라임 안내',
+  codex: '특수능력 도감',
+  prob: '확률 안내',
+  lite: '최적화 모드',
+  updates: '업데이트 내역',
+}
 function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; onSecret: () => void; open?: { view: 'guide'; anchor?: string } | null; onOpened?: () => void }) {
-  const [view, setView] = useState<'main' | 'codex' | 'guide' | 'prob' | 'lite' | 'updates'>(open?.view ?? 'main')
-  // 도감·능력 설명·최적화·업데이트·확률 안내에서 뒤로가기 → 설정 메뉴로 (설정에서 한 번 더 뒤로가기 → 스테이지)
+  const [view, setView] = useState<SettingsView>(open?.view ?? 'main')
+  // 안내 페이지에서 뒤로가기 → 설정 메뉴로 (설정에서 한 번 더 뒤로가기 → 스테이지)
   useBackClose(view !== 'main' ? view : false, () => setView('main'))
-  // 다른 화면에서 "자세히" 로 들어왔으면 그 페이지 · 그 자리로 (2026-11-30)
+  // 다른 화면에서 "자세히" 로 들어왔으면 그 페이지 · 그 자리로 (2026-11-30). 안내는 따로 받아 오므로 그 자리가 생길 때까지 잠깐 기다림
   useEffect(() => {
     if (!open) return
     setView(open.view)
     const id = open.anchor
-    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+    if (id) {
+      let tries = 0
+      const find = () => {
+        const el = document.getElementById(id)
+        if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        else if (++tries < 60) requestAnimationFrame(find)
+      }
+      requestAnimationFrame(find)
+    }
     onOpened?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+  // 다른 안내로 넘어가면 맨 위부터
+  const go = (v: SettingsView) => {
+    setView(v)
+    window.scrollTo({ top: 0 })
+  }
   // "정보" 제목을 1.5초 간격 안으로 이어서 DEV_TAPS 번 누르면 개발자 코드 창 (이스터에그, 겉으론 아무 반응 없음)
   const taps = useRef<number[]>([])
   const tapInfo = () => {
@@ -2717,135 +2748,53 @@ function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; o
       onSecret()
     }
   }
-  if (view === 'guide')
+  if (view !== 'main') {
+    const body =
+      view === 'start' ? <GameGuide cfg={cfg} onGo={go} />
+      : view === 'guide' ? <SoldierGuide cfg={cfg} onCodex={() => go('codex')} onProb={() => go('prob')} />
+      : view === 'slime' ? <SlimeGuide />
+      : view === 'codex' ? <Codex part="unit" />
+      : view === 'prob' ? <ProbabilityGuide cfg={cfg} />
+      : view === 'lite' ? <LiteGuide />
+      : <UpdateHistory />
     return (
       <>
         <div className="settings-sub-head">
           <BackButton label="설정" onClick={() => setView('main')} />
-          <b>능력 설명</b>
+          <b>{SETTINGS_TITLES[view]}</b>
         </div>
-        <AbilityGuide cfg={cfg} />
+        <Suspense fallback={<p className="dim">불러오는 중…</p>}>{body}</Suspense>
       </>
     )
-  if (view === 'prob')
-    return (
-      <>
-        <div className="settings-sub-head">
-          <BackButton label="설정" onClick={() => setView('main')} />
-          <b>확률 안내</b>
-        </div>
-        <Suspense fallback={<p className="dim">불러오는 중…</p>}>
-          <ProbabilityGuide cfg={cfg} />
-        </Suspense>
-      </>
-    )
-  if (view === 'updates')
-    return (
-      <>
-        <div className="settings-sub-head">
-          <BackButton label="설정" onClick={() => setView('main')} />
-          <b>업데이트 내역</b>
-        </div>
-        <UpdateHistory />
-      </>
-    )
-  if (view === 'lite')
-    return (
-      <>
-        <div className="settings-sub-head">
-          <BackButton label="설정" onClick={() => setView('main')} />
-          <b>최적화 모드</b>
-        </div>
-        <LiteGuide />
-      </>
-    )
-  if (view === 'codex')
-    return (
-      <>
-        <div className="settings-sub-head">
-          <BackButton label="설정" onClick={() => setView('main')} />
-          <b>도감</b>
-        </div>
-        <Suspense fallback={<p className="dim">불러오는 중…</p>}>
-          <Codex />
-        </Suspense>
-      </>
-    )
+  }
+  const menu: { v: SettingsView; icon: IconName; label: string; sub: string; isNew?: boolean }[] = [
+    { v: 'start', icon: 'guide', label: '게임 안내', sub: '처음이라면 여기부터' },
+    { v: 'guide', icon: 'swords', label: '병사 안내', sub: '능력치 · 등급 · 계급 · 티켓' },
+    { v: 'slime', icon: 'warn', label: '슬라임 안내', sub: '종류 · 보스 · 슬라임 기술', isNew: hasNewMonsterCodex() },
+    { v: 'codex', icon: 'book', label: '특수능력 도감', sub: '병사 특수능력 전부', isNew: hasNewUnitCodex() },
+    { v: 'prob', icon: 'dice', label: '확률 안내', sub: '뽑기 · 합성 · 보상' },
+    { v: 'updates', icon: 'sparkle', label: '업데이트 내역', sub: '그동안 바뀐 점' },
+  ]
   return (
     <>
       <SoundSettings />
-      <ReplaySetting />
+      <ReplaySetting onLiteMore={() => go('lite')} />
       <InstallSection />
       <section className="settings-menu">
         <h3 className="secret-tap" onClick={tapInfo}>
           정보
         </h3>
-        <button onClick={() => setView('codex')}>
-          <span>
-            <Icon name="book" /> 도감 {hasNewCodexEntry() && <b className="new-badge">NEW</b>}
-          </span>
-          <small className="dim">병사 특수능력 · 슬라임 능력</small>
-          <i>›</i>
-        </button>
-        <button onClick={() => setView('guide')}>
-          <span>
-            <Icon name="guide" /> 능력 설명
-          </span>
-          <small className="dim">능력치 계산 · 등급 · 특수조합</small>
-          <i>›</i>
-        </button>
-        {/* 최적화 모드 설명 (2026-11-30) */}
-        <button onClick={() => setView('lite')}>
-          <span>
-            <Icon name="gear" /> 최적화 모드
-          </span>
-          <small className="dim">무엇이 줄어드나</small>
-          <i>›</i>
-        </button>
-        {/* 업데이트 내역 (2026-12-03 사용자) */}
-        <button onClick={() => setView('updates')}>
-          <span>
-            <Icon name="sparkle" /> 업데이트 내역
-          </span>
-          <small className="dim">그동안 바뀐 점</small>
-          <i>›</i>
-        </button>
-        {/* 확률 안내 (2026-11-29): 뽑기·합성·보상 확률 공지 */}
-        <button onClick={() => setView('prob')}>
-          <span>
-            <Icon name="dice" /> 확률 안내
-          </span>
-          <small className="dim">뽑기 · 합성 · 보상</small>
-          <i>›</i>
-        </button>
+        {menu.map((m) => (
+          <button key={m.v} onClick={() => go(m.v)}>
+            <span>
+              <Icon name={m.icon} /> {m.label} {m.isNew && <b className="new-badge">NEW</b>}
+            </span>
+            <small className="dim">{m.sub}</small>
+            <i>›</i>
+          </button>
+        ))}
       </section>
     </>
-  )
-}
-
-/** 최적화 모드 설명 페이지 (2026-11-30 사용자: 설정엔 짧게, 여기에 자세히) */
-function LiteGuide() {
-  return (
-    <section className="guide-page lite-guide">
-      <p>폰이 뜨거워지거나 화면이 버벅일 때 켜 보세요. 게임 규칙과 결과는 똑같고, 보이는 꾸밈만 줄어요. 끄면 원래대로예요.</p>
-      <h3>켜면 줄어드는 것</h3>
-      <ul className="guide-list">
-        <li><b>명장면 다시 보기</b> — 마지막 순간 확대·슬로우 연출을 하지 않고 바로 결과</li>
-        <li><b>화면 흔들림</b> — 2배 데미지 때 판이 흔들리지 않음</li>
-        <li><b>맞을 때 꾸밈 효과</b> — 팡 터지는 불똥 · 특수능력 발동 고리 · 자장가 음표를 그리지 않음</li>
-        <li><b>맹독 방울</b> — 위로 올라가는 보라 방울을 빼고 몸 색으로만 표시</li>
-        <li><b>결과 색종이</b> — 클리어 때 색종이가 떨어지지 않음</li>
-        <li><b>흐르는 무지개</b> — 막사의 무지개 병사 틀이 흐르지 않고 멈춘 무지개</li>
-        <li><b>그리는 횟수</b> — 게임 중 판을 1초에 60번 → 30번</li>
-      </ul>
-      <h3>최적화 모드에서도 그대로인 것</h3>
-      <ul className="guide-list">
-        <li>체력 막대 · 슬라임 기술 표시 · 피해 숫자 · 빗나감 · 기술 이름</li>
-        <li>사거리 표시 · 얼음 · 스턴 · 최면 · 잠 같은 상태 표시</li>
-        <li>경광등 · 기술 소품 · 바나나 · 장애물 같은 판 위 물건</li>
-        <li>소리 (소리는 위의 소리 설정에서 따로)</li>
-      </ul>
-    </section>
   )
 }
 
@@ -2874,117 +2823,8 @@ function InstallSection() {
   )
 }
 
-/** 능력 설명 (2026-11-28): 캐릭 자세히에 있던 계산식 안내를 여기로 모음 */
-function AbilityGuide({ cfg }: { cfg: DefenseConfig }) {
-  const items = [
-    { k: '공격력', r: `${cfg.atk.min} ~ ${cfg.atk.max}`, d: ['피해 = 공격력 − 슬라임 방어력 (최소 1)', '2배 데미지는 공격력 × 2 − 방어력'] },
-    { k: '사거리', r: `${cfg.range.min} ~ ${cfg.range.max}칸`, d: [`이 칸 수 안의 슬라임을 공격 (${cfg.rangeShape === 'diamond' ? '마름모: 가로 + 세로 칸 수' : '네모: 대각선도 1칸'})`, '여러 마리면 도착에 가장 가까운 슬라임부터', '호크아이로 더 늘어날 수 있어요'] },
-    { k: '공속', r: `${cfg.attackSpeed.min} ~ ${cfg.attackSpeed.max}`, d: ['1초에 공격하는 횟수'] },
-    { k: '명중률', r: `${cfg.agility.min} ~ ${cfg.agility.max}`, d: ['예전 "민첩"이 이름이 바뀌었어요 (슬라임 쪽은 "회피")', '맞힐 확률 = 내 명중률 ÷ (내 명중률 + 슬라임 회피)', '예) 명중률 10 · 슬라임 회피 8 → 10/18 ≈ 56%', `슬라임에게 거는 특수능력(스턴 등)은 슬라임이 ${RESIST_POWER} ÷ (${RESIST_POWER} + 슬라임 회피) 확률로만 걸려요 (못 걸리면 "버팀!")`] },
-    { k: '저항', r: `${cfg.resist.min} ~ ${cfg.resist.max}`, d: [`슬라임 기술(회복·질주·순간이동·얼리기·봉인 등) 발동을 내 저항 ÷ (내 저항 + 슬라임 위력) 확률로 막아요 (1~160탄 위력 ${BASE_SKILL_POWER} 고정 · 무한 161탄~ 위력도 탄마다 ×1.025 복리)`, '예) 1~160탄: 저항 10 → 33.3% · 저항 15 → 42.9% · 저항 20 → 50.0% 차단 (절대 100% 면역 안 됨)', '그 슬라임을 때린 병사의 저항으로 한 번만 따져요. 터지면 걸리는 병사는 모두 걸려요 (얼리기는 슬라임 주변 3×3 함께)', `슬라임 기술은 탄이 오를수록 자주 터져요: 기본 × (1 + 탄/${SKILL_STAGE_DIV}) — 30% 기술이 100탄이면 45%, 200탄이면 60%`, '막으면 병사 위에 "저항!"', '저항이 생기기 전에 뽑은 병사는 모두 저항 10이에요'] },
-  ]
-  return (
-    <>
-      <section>
-        <h3>능력치</h3>
-        <ul className="guide-list">
-          {items.map((it) => (
-            <li key={it.k}>
-              <b>{it.k}</b> <span className="dim">({it.r})</span>
-              <ul>
-                {it.d.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section>
-        <h3>등급</h3>
-        <p className="dim" style={{ margin: '0 0 8px' }}>
-          능력치 점수(0~100)로 정해져요. 점수는 실제 전투에서 강한 만큼이에요 — <b>공격력 × 공속</b>이 가장 크고, 사거리 · 명중률이 그다음, 저항은 조금. 특수능력으로 오른 값은 점수에 안 들어가요
-        </p>
-        <p className="dim" style={{ margin: '0 0 8px' }}>
-          점수 100점(능력치 모두 최고)은 <b>모범병사</b> — 선글라스를 쓰고, 고유 능력 <b>사기 충전</b>(자신과 주변 8칸 아군의 공격력 · 사거리 · 공속 · 명중률 · 저항 모두 +1)이 있어요
-        </p>
-        <ul className="guide-tiers">
-          {STAT_TIERS.map((t) => (
-            <li key={t.tier}>
-              <b className={`tl-dot t${t.tier}`} /> {t.name} <span className="dim">{t.min}점 ~</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {/* 계급 (2026-12-01 사용자): 합성으로 올라감 */}
-      <section>
-        <h3>계급 (특수조합)</h3>
-        <p className="dim" style={{ margin: '0 0 8px' }}>
-          넣은 병사와 그 특수능력은 사라지고, 새 병사는 능력치가 모두 최고예요
-        </p>
-        <ol className="guide-steps">
-          <li>막사에서 <b>[합성]</b>을 눌러요</li>
-          <li>창 아래 <b>특수조합</b>에서 모범병사 · 사령관 · 총사령관 중 하나를 골라요 (지금 몇 명 있는지 보여요)</li>
-          <li>재료 병사를 정해진 수만큼 눌러요 (재료가 아닌 병사는 흐리게 보여요)</li>
-          <li><b>[합성하기]</b> → 확인하면 새 병사가 나와요</li>
-        </ol>
-        <ul className="guide-list">
-          <li>
-            <b>모범병사</b> = 무지개 10명 (또는 100점으로 뽑힘)
-            <ul>
-              <li>빨간 테 선글라스 · 사기 충전 +1 · 특수능력 무작위</li>
-            </ul>
-          </li>
-          <li>
-            <b>사령관</b> = 모범병사 3명
-            <ul>
-              <li>능력치 × 1.5 (반올림) · 사거리 +1 · 공속 최대 10 · 사기 충전 +1</li>
-              <li>금테 선글라스 · 빨간 망토 · 금색 견장 · 특수능력 무작위</li>
-            </ul>
-          </li>
-          <li>
-            <b>총사령관</b> = 사령관 5명
-            <ul>
-              <li>기본 능력치 = 모범병사 × 2 · 사거리 +2 · 공속 최대 10 · 사기 충전(본인 포함: 1~4렙 주변 5×5 / 5렙+ 판 전체, 복리 ×1.01·×1.02… 최대 ×1.30 후 +max(2, Lv))</li>
-              <li>하얀 진주 헬멧 · 금테 선글라스 · 흰 망토 · 반짝반짝 · 판 위에서 1.2배</li>
-              <li><b>특수능력은 종류 무작위, 수치는 최상급</b> (10렙 달성 시 중복 없는 최상급 2번째 특수능력 해금)</li>
-              {/* 출전 규칙 (2026-12-10 사용자: 설명 페이지에도) */}
-              <li><b>한 판에 1명만 출전</b>할 수 있어요 (안 넣어도 돼요 · 사령관은 제한 없음)</li>
-              {/* 분해 (2026-12-10 사용자) */}
-              <li>필요 없으면 총사령관 상세창 맨 아래 <b>[분해]</b>로 사령관 4명이 돼요 (특수능력은 각자 무작위 · 레벨·레벨업 티켓은 돌려받지 못해요 · 막사 자리 3칸 필요)</li>
-            </ul>
-          </li>
-          <li>사령관 · 총사령관은 능력치 변경 티켓을 못 써요 (특수능력 변경은 돼요)</li>
-          <li>사기 충전이 여럿 겹치면 가장 센 것 하나만 받아요</li>
-        </ul>
-      </section>
-      {/* 티켓 설명 (2026-11-30): 병사 창 변경 버튼 아래 "자세히" 링크가 여기로 옴 */}
-      <section id="guide-tickets">
-        <h3>티켓으로 병사 바꾸기</h3>
-        <p className="dim" style={{ margin: '0 0 8px' }}>
-          막사에서 병사를 누르고 버튼을 누르면 바로 적용돼요 (B급·A급·S급·SS급은 남길 능력치를 고른 뒤). 되돌릴 수 없어요
-        </p>
-        <ul className="guide-list">
-          {[...(['statNormal', 'statHigh', 'statTop'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!), ...RARE_STAT_GUIDE, ...(['ability', 'abilityGrant'] as const).map((k) => SHOP_ITEMS.find((it) => it.kind === k)!), COMMANDER_LEVEL_GUIDE].map((it) => (
-            <li key={it.kind}>
-              <b>
-                <Icon name={it.icon} /> {TICKET_NAMES[it.kind]}
-              </b>
-              <ul>
-                {it.detail.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
-  )
-}
-
-/** 최적화 모드 켜기/끄기 (2026-11-30): 설정엔 짧게, 자세한 건 정보 > 최적화 모드 */
-function LiteSetting({ compact }: { compact?: boolean } = {}) {
+/** 최적화 모드 켜기/끄기 (2026-11-30): 설정엔 짧게, 자세한 건 "자세히" (2026-12-11 정보 메뉴에서 옮김) */
+function LiteSetting({ compact, onMore }: { compact?: boolean; onMore?: () => void } = {}) {
   const [on, setOn] = useState(() => getSoundPrefs().lite)
   return (
     <div className="sound-row">
@@ -3003,7 +2843,16 @@ function LiteSetting({ compact }: { compact?: boolean } = {}) {
           <span className="sr">{on ? '켜짐' : '꺼짐'}</span>
         </button>
       </div>
-      {!compact && <p className="dim setting-note">폰이 뜨겁거나 느릴 때 켜세요. 꾸밈 효과를 줄여 가벼워져요 (정보 › 최적화 모드)</p>}
+      {!compact && (
+        <p className="dim setting-note">
+          폰이 뜨겁거나 느릴 때 켜세요. 꾸밈 효과를 줄여 가벼워져요{' '}
+          {onMore && (
+            <button type="button" className="link" onClick={onMore}>
+              자세히 ›
+            </button>
+          )}
+        </p>
+      )}
     </div>
   )
 }
@@ -3038,7 +2887,7 @@ function VibrateSetting({ compact }: { compact?: boolean } = {}) {
 
 /** 화면 설정: 결정적 순간 다시 보기 켜기/끄기 (기본 켜짐) */
 /** compact = 일시정지 창 안 (2026-11-29): 제목·설명 없이 한 줄 */
-function ReplaySetting({ compact }: { compact?: boolean } = {}) {
+function ReplaySetting({ compact, onLiteMore }: { compact?: boolean; onLiteMore?: () => void } = {}) {
   const [on, setOn] = useState(() => getSoundPrefs().replay)
   return (
     <section className={`sound-settings ${compact ? 'compact' : ''}`}>
@@ -3063,7 +2912,7 @@ function ReplaySetting({ compact }: { compact?: boolean } = {}) {
       </div>
       {!compact && <VibrateSetting />}
       {/* 일시정지 창에서도 최적화 모드 (2026-11-30 사용자) — 판 도중에 켜도 바로 적용 */}
-      <LiteSetting compact={compact} />
+      <LiteSetting compact={compact} onMore={onLiteMore} />
     </section>
   )
 }

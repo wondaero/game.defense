@@ -63,11 +63,37 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
 
   return (
     <div className="prob-guide">
-      <p className="dim prob-intro">
-        뽑기·합성·보상에 쓰이는 확률이에요.
-        <br />
-        따로 적지 않은 것은 모두 같은 확률(균등)로 뽑아요.
-      </p>
+      <div className="guide-tip">
+        뽑기·합성·보상에 쓰이는 확률이에요. 따로 적지 않은 것은 모두 <b>같은 확률</b>로 뽑아요.
+      </div>
+      {/* 한눈에 보기 (2026-12-11 개편): 가장 많이 궁금한 숫자만 먼저 */}
+      <section>
+        <h3>한눈에 보기</h3>
+        <table className="prob-table guide-table">
+          <tbody>
+            <tr>
+              <td>뽑을 때 특수능력이 붙을 확률</td>
+              <td className="num">{pct(cfg.abilityChanceBp)}</td>
+            </tr>
+            <tr>
+              <td>무지개(가장 좋은 등급)가 나올 확률</td>
+              <td className="num">{pct(Math.round(tierOdds[tierOdds.length - 1]!.bp))}</td>
+            </tr>
+            <tr>
+              <td>모범병사(능력치 모두 최고)가 나올 확률</td>
+              <td className="num">약 {Math.round(1 / commanderOdds).toLocaleString()}명 중 1명</td>
+            </tr>
+            <tr>
+              <td>무지개 티켓에서 사령관이 바로 나올 확률</td>
+              <td className="num">{pct(RAINBOW_SUPREME_BP)}</td>
+            </tr>
+            <tr>
+              <td>보스 탄을 처음 깨면 티켓</td>
+              <td className="num">확정</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
 
       <section>
         <h3>병사 뽑기</h3>
@@ -192,16 +218,16 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         <h4 className="prob-sub">레벨업 티켓 얻는 확률 (일반 티켓과 별도 · 동시 획득)</h4>
         <ul className="guide-list">
           <li>{LAST_NORMAL_STAGE}탄 첫 돌파 선물 {COMMANDER_UNLOCK_TICKETS}장</li>
-          <li>무한({LAST_NORMAL_STAGE + 1}탄~) 뉴클리어: ★★★ 탄÷10% · ★★ 절반 · ★ 그 절반 (반올림)</li>
-          <li>무한 보스 탄(170·180…) 뉴클리어는 ×2 · 상한 없음 (100%마다 1장 확정 + 나머지 % 추가 획득)</li>
-          <li>리클리어(이미 깬 탄, 별 갱신 포함): 기본 확률의 1/{REPLAY_TICKET_DIV} (보스 ×2 미적용)</li>
+          <li>무한({LAST_NORMAL_STAGE + 1}탄~)을 처음 깰 때: ★★★ 탄÷10% · ★★ 절반 · ★ 그 절반 (반올림)</li>
+          <li>무한 보스 탄(170·180…)을 처음 깨면 ×2 · 상한 없음 (100%마다 1장 확정 + 나머지 % 추가 획득)</li>
+          <li>다시 깰 때(이미 깬 탄, 별 갱신 포함): 기본 확률의 1/{REPLAY_TICKET_DIV} (보스 ×2 미적용)</li>
         </ul>
         <table className="prob-table prob-table-compact">
           <thead>
             <tr>
               <th>탄</th>
-              <th className="num">뉴클(★★★/★★/★)</th>
-              <th className="num">리클(★★★)</th>
+              <th className="num">처음(★★★/★★/★)</th>
+              <th className="num">다시(★★★)</th>
             </tr>
           </thead>
           <tbody>
@@ -231,7 +257,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
             <ul>
               <li>기본 골드 = 6 × (10 + 탄 번호), {GIFT100_STAGE + 1}~{LAST_NORMAL_STAGE}탄은 1.5배 · 무한({LAST_NORMAL_STAGE + 1}탄~)은 2배</li>
               <li>{stars.map((s, i) => `${s} ${pct(STAR_GOLD_BP[i]!)}`).reverse().join(' · ')}</li>
-              <li>리클리어(이미 깬 탄)는 1/{REPLAY_GOLD_DIV}</li>
+              <li>다시 깰 때(이미 깬 탄)는 1/{REPLAY_GOLD_DIV}</li>
               <li>보스 탄을 처음 깨면 +{BOSS_FIRST_CLEAR_GOLD}</li>
               <li>깨면 {pct(LUCKY_GOLD_BP)} 확률로 골드 2배 (보스 +{BOSS_FIRST_CLEAR_GOLD} 은 그대로)</li>
             </ul>
@@ -240,10 +266,10 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
             깨면 가끔 티켓 1장
             <ul>
               <li>
-                뉴클리어(처음 깸) 기본: {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]!)}`).join(' · ')}
+                처음 깰 때 기본: {[1, 2, 3].map((k) => `${stars[k]} ${pct(STAR_TICKET_BP[k]!)}`).join(' · ')}
               </li>
               <li>탄마다 +{pct(TICKET_BP_PER_STAGE)}씩 올라요 (상한 없음, 최대 100%)</li>
-              <li>리클리어(이미 깬 탄)는 그 값의 1/{REPLAY_TICKET_DIV}</li>
+              <li>다시 깰 때(이미 깬 탄)는 그 값의 1/{REPLAY_TICKET_DIV}</li>
               <li>보스 탄(10·20·30…)은 처음 깨면 티켓 확정</li>
               <li>실패하면 티켓 없음</li>
             </ul>
