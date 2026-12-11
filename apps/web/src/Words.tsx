@@ -25,19 +25,40 @@ export function showWordGuide(letters: readonly string[] = []) {
   )
 }
 
-/** 출전 사령관 글자 → 켜진 단어 한 줄 (배치 · 진행 화면). 사령관 글자가 하나도 없으면 안 그림 */
+/** 출전 사령관 글자 → 모인 글자 · 완성 단어 (배치 · 진행 화면, 2026-12-11 사용자). 사령관 글자가 하나도 없으면 안 그림 */
 export const WordBar = memo(function WordBar({ units }: { units: readonly UnitInstance[] }) {
   const letters = units.map(unitLetter).filter((l): l is string => !!l).sort()
   if (!letters.length) return null
   const on = activeWords(letters)
+  // 완성 단어가 없으면 가장 적게 모자란 단어 하나 안내
+  const near = on.length ? null : WORDS.map((w) => ({ w, miss: missingLetters(w, letters) })).sort((a, b) => a.miss.length - b.miss.length)[0]!
   return (
     <button className="word-bar" onClick={() => showWordGuide(letters)} aria-label="사령관 단어 설명">
-      <span className="wb-letters">
-        {letters.map((l, i) => (
-          <b key={i}>{l}</b>
-        ))}
+      <span className="wb-row">
+        <span className="wb-k">모인 글자</span>
+        <span className="wb-letters">
+          {letters.map((l, i) => (
+            <b key={i}>{l}</b>
+          ))}
+        </span>
       </span>
-      <span className={`wb-words ${on.length ? '' : 'none'}`}>{on.length ? on.join(' · ') : '단어 없음'}</span>
+      <span className="wb-row">
+        <span className="wb-k">완성 단어</span>
+        {on.length ? (
+          <span className="wb-words">
+            {on.map((w) => (
+              <span key={w} className="wb-word">
+                {w}
+                <small>{WORD_INFO[w].name}</small>
+              </span>
+            ))}
+          </span>
+        ) : near && (
+          <span className="wb-words none">
+            없음 · {near.w} 까지 {near.miss.join('')} 필요
+          </span>
+        )}
+      </span>
       <span className="wb-q">?</span>
     </button>
   )

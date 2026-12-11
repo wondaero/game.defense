@@ -402,6 +402,33 @@ export function applyMorale(
   return { atk, range, attackSpeed, agility, resist }
 }
 
+/**
+ * 배치 화면 실전 능력치 (2026-12-11 사용자): 전투 시작 때 그 자리에서 받는 값 그대로 — 계급 · 전체 강화 · 호크아이 · 사기 충전(배율 → +수치).
+ * 확률로 켜지는 것(아군 레벨업 · 광폭화 · 단어 버프 · 특수능력 발동)은 빼고. 전투의 unitStats 와 같은 계산
+ */
+export function placedMorale(cfg: DefenseConfig, roster: readonly UnitInstance[], placements: Placements, unit: UnitInstance, at: Cell) {
+  let plus = isCommander(cfg, unit) ? moraleOf(unit) : 0
+  let mulBp = isCommander(cfg, unit) ? moraleMulBpOf(unit) : 10_000
+  for (const u of roster) {
+    if (u.id === unit.id) continue
+    const c = placements[u.id]
+    if (!c || !isCommander(cfg, u) || !inRange(c, at, moraleRadiusOf(u), 'square')) continue
+    plus = Math.max(plus, moraleOf(u))
+    mulBp = Math.max(mulBp, moraleMulBpOf(u))
+  }
+  return { plus, mulBp }
+}
+export function placedStats(cfg: DefenseConfig, roster: readonly UnitInstance[], placements: Placements, unit: UnitInstance, at: Cell = placements[unit.id]!) {
+  const { plus, mulBp } = placedMorale(cfg, roster, placements, unit, at)
+  return statsWithMorale(cfg, unit, plus, mulBp)
+}
+/** 사기 충전 +plus · 배율 mulBp 를 받은 실전 능력치 (전투 unitStats 와 같은 계산, 레벨업 버프 없음) */
+export function statsWithMorale(cfg: DefenseConfig, unit: UnitInstance, plus: number, mulBp: number) {
+  const s = applyMorale(baseStats(cfg, unit), plus, mulBp)
+  const windowTicks = msToTicks(cfg, ATTACK_WINDOW_MS)
+  return { ...s, attackSpeed: Math.max(1, Math.min(unit.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, windowTicks, s.attackSpeed)), plus, mulBp }
+}
+
 /** 레벨업 버프를 반영한 능력치. 아군 전체 레벨업은 중첩 금지(활성 중 가장 높은 단계만 적용) · 선계산 후 사기 충전(배수 먼저 → +수치 나중) 적용 */
 export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0, mulBp = 10_000) {
   // 강화 특수능력이면 올라간 능력치에서 시작 (봉인 중엔 원래 값)

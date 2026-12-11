@@ -229,6 +229,8 @@ export const UnitRow = memo(function UnitRow(props: {
   plus?: number
   /** 배치 자리에서 받는 사기 충전 10렙 단위 파티 배율 (basis point) */
   mulBp?: number
+  /** 능력치 줄 아래 덧붙임 (배치 화면 실전 값 등, 2026-12-11) */
+  footer?: ReactNode
 }) {
   const { u } = props
   const look = unitLook(props.cfg, u)
@@ -306,6 +308,7 @@ export const UnitRow = memo(function UnitRow(props: {
           {props.children && <span className="row-actions">{props.children}</span>}
         </div>
         {stats}
+        {props.footer}
         {abBox}
       </li>
     )
