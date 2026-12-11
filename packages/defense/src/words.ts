@@ -12,9 +12,9 @@ import { statTier, type UnitInstance } from './roster.ts'
  */
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
-export type WordKind = 'CRITICAL' | 'SPLASH' | 'CLEAN' | 'SLOW' | 'SEAL'
-/** 판정 순서도 이 순서 (같은 평타에서 여러 단어가 같이 터질 수 있음) */
-export const WORDS: readonly WordKind[] = ['CRITICAL', 'SPLASH', 'CLEAN', 'SLOW', 'SEAL']
+export type WordKind = 'CRITICAL' | 'SPLASH' | 'CLEAN' | 'SLOW' | 'SEAL' | 'COPY'
+/** 판정 순서도 이 순서 (같은 평타에서 여러 단어가 같이 터질 수 있음). 새 단어는 맨 뒤에 (2026-12-11 COPY) */
+export const WORDS: readonly WordKind[] = ['CRITICAL', 'SPLASH', 'CLEAN', 'SLOW', 'SEAL', 'COPY']
 
 /** 평타 명중마다 단어별 발동 확률 (10%) */
 export const WORD_CHANCE_BP = 1000
@@ -28,6 +28,8 @@ export const WORD_CLEAN_RADIUS = 1
 /** SLOW: 맞힌 슬라임 이동 속도 −20%, 1초 (쿨 없음, 맞을 때마다 시간 새로) */
 export const WORD_SLOW_BP = 2000
 export const WORD_SLOW_MS = 1000
+/** COPY (2026-12-11 사용자): 특수능력 회피 복사와 같은 효과 — 맞힌 슬라임 회피를 이 시간 동안 그 병사 명중률에 더함 */
+export const WORD_COPY_MS = 3000
 
 /** 단어 설명 (화면용) */
 export const WORD_INFO: Readonly<Record<WordKind, { name: string; desc: string }>> = {
@@ -36,6 +38,7 @@ export const WORD_INFO: Readonly<Record<WordKind, { name: string; desc: string }
   CLEAN: { name: '정화', desc: '때린 병사 둘레 3×3 아군의 빙결·봉인·약화·민첩 뺏김 해제' },
   SLOW: { name: '느리게', desc: '맞은 슬라임 이동 속도 −20%, 1초 (맞을 때마다 새로 · 슬라임이 버틸 수 있음)' },
   SEAL: { name: '봉인', desc: '그 공격에는 슬라임 기술이 발동하지 않음' },
+  COPY: { name: '회피 복사', desc: '맞힌 슬라임의 회피를 3초 동안 그 병사 명중률에 더함' },
 }
 
 /** 발동 표시 색 (기존 특수능력 노랑과 다르게 — 청록) */

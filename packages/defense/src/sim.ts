@@ -55,7 +55,7 @@ import {
   type MonsterSpec,
   type StageDef,
 } from './stages.ts'
-import { deployedWords, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, type WordKind } from './words.ts'
+import { deployedWords, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, type WordKind } from './words.ts'
 
 /**
  * 탄 하나의 진행. 고정 틱 + 정수 계산 + 탄 번호 시드 난수 → 같은 배치면 항상 같은 결과
@@ -1039,6 +1039,15 @@ function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly W
     // 풀린 병사가 있을 때만 표시 (허탕은 조용히)
     if (cleaned.length) sim.events.push({ type: 'word', word: 'CLEAN', unitId: u.inst.id, monsterId: target.id, dist: target.dist, unitIds: cleaned })
   }
+  if (words.includes('COPY')) {
+    // 회피 복사와 같은 칸: 맞힌 슬라임 회피를 3초 동안 명중률에 + (2026-12-11 사용자: 복사 중이면 수치가 같거나 높을 때만 덮어씀 — 값·3초 새로, 낮으면 그대로)
+    const agi = Math.floor(monsterAgility(sim, target))
+    if (sim.tick >= u.agiCopyUntil || agi >= u.agiCopy) {
+      u.agiCopy = agi
+      u.agiCopyUntil = sim.tick + msToTicks(sim.cfg, WORD_COPY_MS)
+    }
+  }
+  // SLOW 는 버티면 여기서 끝나므로 맨 뒤에
   if (words.includes('SLOW') && target.hp > 0 && !isInvincible(sim, target)) {
     // 저항(2026-12-11 사용자): 특수능력과 같은 식 — 탄 기술위력 ÷ (기술위력 + 슬라임 민첩) 로 걸림, 버티면 "버팀!"
     if (sim.rng.int(BP) >= agilityChanceBp(stageSkillPower(sim.stage.stage), monsterAgility(sim, target))) {

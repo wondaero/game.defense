@@ -2352,7 +2352,14 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .word-bar .wb-words.none { font-weight: 600; color: #5f8f95; }
 .word-bar .wb-q { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #4dd0e1; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; }
 .play-roster .word-bar { margin: 2px 0 10px; }
-.letter-tile { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 3px; border-radius: 5px; background: #00838f; color: #fff; font-weight: 900; font-size: 14px; vertical-align: middle; }
+.letter-tile { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 3px; border-radius: 5px; background: linear-gradient(#4dd0e1, #0097a7); border: 1.5px solid #006064; box-shadow: 0 2px 0 #006064; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.35); font-weight: 900; font-size: 14px; line-height: 1; vertical-align: middle; }
+/* 상세 창 "알파벳: D" — 제목 span 의 갈색 글씨가 칸에 묻어 나와 흰 글씨로 (2026-12-11 사용자: 색이 후짐) */
+.ab2-title .letter-tile { color: #fff; min-width: 26px; height: 26px; font-size: 16px; border-radius: 6px; margin-left: 2px; }
+/* 글자 바꾸기 버튼: 위 줄 제목 · 아래 줄 설명 (붙어서 "글자 바꾸기같은 색" 으로 보이던 것) */
+.letter-action .a-main, .letter-action .a-sub { display: block; }
+.letter-action .a-sub { font-size: 12px; font-weight: 600; opacity: 0.92; margin-top: 3px; }
+/* 글자 바꾸기 막대 버튼 3개 같은 너비 (2026-12-11 사용자: 취소가 좁음) */
+.mode-bar.letter-bar > button { flex: 1 1 0; min-width: 0; margin-top: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 .letter-tile.sm { min-width: 17px; height: 17px; font-size: 11px; border-radius: 4px; }
 .letter-ab .ab2-box { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .letter-ab .link { padding: 0; font-size: 12.5px; color: #00838f; background: none; border: none; box-shadow: none; text-decoration: underline; }

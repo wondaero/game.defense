@@ -108,6 +108,7 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
       [60, 'CRITICALSE'],
       [90, 'SSPLAHOWE'],
       [120, 'CLEANSOW'],
+      [140, 'COPYSEAL'],
     ] as const) {
       const st = stageDef(stageNo)
       const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
@@ -129,9 +130,15 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
             if (m && !cleared && sim.tick >= m.invincibleUntil) expect(m.chillUntil).toBeGreaterThan(sim.tick - 1)
           }
           if (e.word === 'CLEAN') expect(e.unitIds?.length).toBeGreaterThan(0)
+          if (e.word === 'COPY') {
+            // 회피 복사: 그 병사 명중률에 슬라임 회피가 3초 동안 더해짐
+            const u = sim.units.find((x) => x.inst.id === e.unitId)!
+            expect(u.agiCopyUntil).toBeGreaterThan(sim.tick)
+            expect(u.agiCopy).toBeGreaterThan(0)
+          }
         }
       }
     }
-    for (const w of ['CRITICAL', 'SEAL', 'SPLASH', 'SLOW']) expect(counts[w] ?? 0).toBeGreaterThan(0)
+    for (const w of ['CRITICAL', 'SEAL', 'SPLASH', 'SLOW', 'COPY']) expect(counts[w] ?? 0).toBeGreaterThan(0)
   })
 })

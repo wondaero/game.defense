@@ -450,7 +450,7 @@ export function Barracks(props: {
           const target = units.find((x) => x.id === mode.unitId)
           const ok = mode.ids.length === LETTER_SWAP_COST
           return (
-            <div className="mode-bar">
+            <div className="mode-bar letter-bar">
               <div className="merge-calc">
                 <div className="mc-what">
                   <b>사령관 {target ? unitLetter(target) ?? '' : ''}</b> 글자 바꾸기 · 같은 색 {LETTER_SWAP_COST}명
