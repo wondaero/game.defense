@@ -3,6 +3,7 @@ import type { DefenseConfig } from './config.ts'
 import type { Rng } from './rng.ts'
 import { IMAGES, rollUnit, statScore, unitResist, type UnitInstance } from './roster.ts'
 import { topAbilityOf } from './reference.ts'
+import { rollLetter } from './words.ts'
 
 /**
  * 막사 (2026-11-27): 캐릭 뽑기 · 능력치 변경 · 특수능력 변경 · 합성. 규칙은 docs/design.md 6장.
@@ -147,7 +148,8 @@ export function promoteUnit(cfg: DefenseConfig, rng: Rng, to: PromoteTo, id: str
   const image = IMAGES[rng.int(IMAGES.length)]!
   const ability = to === 'legend' ? rollTopAbilityExcluding(rng) : rollAbility(rng)
   const top = { atk: cfg.atk.max, range: cfg.range.max, attackSpeed: cfg.attackSpeed.max, agility: cfg.agility.max, resist: cfg.resist.max }
-  return { id, image, ...top, ability, ...(to === 'commander' ? {} : { rank: to }) }
+  // 사령관은 알파벳 1자 (A~Z 무작위, 2026-12-11 — 다른 난수 다음에 굴려 예전 흐름은 그대로)
+  return { id, image, ...top, ability, ...(to === 'commander' ? {} : { rank: to }), ...(to === 'supreme' ? { letter: rollLetter(rng) } : {}) }
 }
 
 /** 합성: 넣는 캐릭 수 → 받는 권 (확정). 이 수 말고는 합성 안 됨 */

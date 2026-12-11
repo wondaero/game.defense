@@ -28,6 +28,7 @@ import type { Rng } from './rng.ts'
 import { commanderDeployCount, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
+import { LETTER_SWAP_COST, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
 
 /**
  * 계정 = 서버가 지키는 것 (2026-11-27, design.md 7장).
@@ -147,7 +148,10 @@ export function migrateAccount(acc: Account): Account {
     return cur
   }
   let changed = acc.migrateV !== CURRENT_MIGRATE_V
-  const units = (acc.units ?? []).map((u) => {
+  const units = (acc.units ?? []).map((u0) => {
+    // 사령관 알파벳 (2026-12-11): 글자 없는 사령관에 한 번 정해 줌 (병사 id 로 정해서 몇 번 불러도 같음)
+    const u = u0.rank === 'supreme' && !unitLetter(u0) ? { ...u0, letter: legacyLetter(u0.id) } : u0
+    if (u !== u0) changed = true
     const ab1 = transform(u.ability)
     const ab2 = u.ability2 === undefined ? undefined : transform(u.ability2)
     if (ab1 !== u.ability || ab2 !== u.ability2) {
@@ -195,6 +199,8 @@ export type BarracksAction =
   | { type: 'levelCommander'; unitId: string }
   /** 총사령관 분해 (2026-12-10 사용자): 총사령관 1명 → 사령관 DISBAND_COUNT명(능력치 최고 · 특수능력 각자 무작위). 레벨 상관없음 · 티켓 환급 없음 · 막사 자리 모자라면 거절 */
   | { type: 'disband'; unitId: string }
+  /** 사령관 글자 바꾸기 (2026-12-11 사용자): 같은 색 병사 LETTER_SWAP_COST 명 → 그 색 구간 안 무작위 글자 */
+  | { type: 'swapLetter'; unitId: string; materialIds: string[] }
 
 /**
  * 상점 값 (골드, 2026-11-28 *임시*). 합성 비율(능력치 보통 3명 · 뽑기 5명 · 상급 8명 · 특수능력 10명 · 최상급 12명)에 맞춰
@@ -222,6 +228,7 @@ export type BarracksOutcome =
   | { type: 'merged'; count: number; target: ShopTicketKind; rewards: TicketKind[] }
   | { type: 'giftClaimed'; ticket: TicketKind }
   | { type: 'disbanded'; from: UnitInstance; units: UnitInstance[] }
+  | { type: 'letterSwapped'; unit: UnitInstance; from: string | null; to: string }
   | { type: 'commanderLeveled'; level: number; success: boolean; unlockedAbility2?: Ability; nextCost?: number }
   /** expandedTo = 이번 전설로 막사 확장 공사가 끝났으면 새 최대 인원 */
   | { type: 'promoted'; to: PromoteTo; unit: UnitInstance; count: number; expandedTo?: number }
@@ -261,6 +268,27 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
   }
   const spend = (k: TicketKind): Tickets => ({ ...acc.tickets, [k]: (acc.tickets[k] ?? 0) - 1 })
   switch (action.type) {
+    case 'swapLetter': {
+      const u = unit(action.unitId)
+      if (u?.rank !== 'supreme') return fail('사령관만 글자를 바꿀 수 있어요.')
+      const ids = [...new Set(action.materialIds)]
+      if (ids.includes(u.id)) return fail('바꿀 사령관은 재료로 못 넣어요.')
+      if (ids.length !== LETTER_SWAP_COST) return fail(`같은 색 병사 ${LETTER_SWAP_COST}명을 넣어 주세요.`)
+      const mats = ids.map(unit)
+      if (mats.some((m) => !m)) return fail('없는 병사가 섞여 있어요.')
+      const tiers = new Set(mats.map((m) => letterMaterialTier(cfg, m!)))
+      if (tiers.has(null)) return fail('무지개·계급 병사는 재료로 못 넣어요.')
+      if (tiers.size !== 1) return fail('같은 색 병사만 넣을 수 있어요.')
+      const tier = [...tiers][0]!
+      const from = unitLetter(u)
+      const to = rollSwapLetter(rng, tier, from)
+      const after: UnitInstance = { ...u, letter: to }
+      return {
+        ok: true,
+        account: { ...acc, units: acc.units.filter((x) => !ids.includes(x.id)).map((x) => (x.id === u.id ? after : x)) },
+        value: { type: 'letterSwapped', unit: after, from, to },
+      }
+    }
     case 'disband': {
       const u = unit(action.unitId)
       if (u?.rank !== 'legend') return fail('총사령관만 분해할 수 있어요.')

@@ -40,7 +40,13 @@ import {
   type UnitInstance,
   SHOP_PRICES,
   rosterCap,
+  RANK_NAMES,
+  LETTER_RANGES,
+  LETTER_SWAP_COST,
+  letterMaterialTier,
+  unitLetter,
 } from '@def/defense'
+import { showWordGuide } from './Words.tsx'
 import { AbBox, AbilityDesc, CommanderLevelBadge, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { abilityText, fmtCompact, fmtMul, unitLook } from './format.ts'
 import type { GameApi } from './api/api.ts'
@@ -52,7 +58,13 @@ import { DevUnitEditor } from './DevUnitEditor.tsx'
  * 화면은 계정을 직접 고치지 않고 api.barracks(요청)만 보냄 → 검사·난수·저장은 api 쪽(지금 localApi, 나중에 서버)
  */
 /** 합성 모드: 만들 권(target)을 고른 뒤 캐릭 고르기 (2026-11-28) */
-type Mode = null | { kind: 'merge'; target: ShopTicketKind; ids: string[] } | { kind: 'promote'; to: PromoteTo; ids: string[] }
+type Mode =
+  | null
+  | { kind: 'merge'; target: ShopTicketKind; ids: string[] }
+  | { kind: 'promote'; to: PromoteTo; ids: string[] }
+  /** 사령관 글자 바꾸기 (2026-12-11): 같은 색 병사 LETTER_SWAP_COST 명 고르기. 색은 처음 고른 병사로 정해짐 */
+  | { kind: 'letter'; unitId: string; ids: string[] }
+const TIER_SHORT = ['', '흰색', '노랑', '초록', '파랑', '보라'] as const
 const PROMOTE_ORDER: PromoteTo[] = ['commander', 'supreme', 'legend']
 type Popup =
   | null
@@ -132,7 +144,7 @@ export function Barracks(props: {
     setBusy(true)
     try {
       const { account: next, outcome } = await props.api.barracks(action)
-      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : action.type === 'disband' ? [action.unitId] : undefined)
+      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : action.type === 'swapLetter' ? action.materialIds : action.type === 'disband' ? [action.unitId] : undefined)
       return outcome
     } catch (e) {
       void showAlert(e instanceof Error ? e.message : String(e))
@@ -224,6 +236,11 @@ export function Barracks(props: {
   const onUnitClick = (u: UnitInstance) => {
     // 빠르게 연달아 눌러도 빠짐없이 (이전 상태 기준으로 갱신)
     if (mode?.kind === 'merge') setMode((m) => (m?.kind === 'merge' ? { ...m, ids: m.ids.includes(u.id) ? m.ids.filter((x) => x !== u.id) : [...m.ids, u.id] } : m))
+    // 글자 바꾸기: 재료가 되는 같은 색 병사만, 20명까지
+    else if (mode?.kind === 'letter') {
+      if (!letterPickable(u)) return
+      setMode((m) => (m?.kind === 'letter' ? { ...m, ids: m.ids.includes(u.id) ? m.ids.filter((x) => x !== u.id) : m.ids.length >= LETTER_SWAP_COST ? m.ids : [...m.ids, u.id] } : m))
+    }
     // 승급: 재료가 될 수 있는 병사만, 정해진 수까지 (2026-12-01)
     else if (mode?.kind === 'promote') {
       if (!promoteInput(cfg, mode.to, u)) return
@@ -235,6 +252,50 @@ export function Barracks(props: {
   }
 
   clickRef.current = onUnitClick
+
+  /** 글자 바꾸기 재료 색 (처음 고른 병사 색) */
+  const letterFirst = mode?.kind === 'letter' && mode.ids.length ? units.find((x) => x.id === mode.ids[0]) : undefined
+  // 바꾸기 직후엔 재료가 막사에서 먼저 빠짐 → 못 찾으면 색 없음
+  const letterTier = letterFirst ? letterMaterialTier(cfg, letterFirst) : null
+  const letterPickable = (u: UnitInstance) => {
+    const t = letterMaterialTier(cfg, u)
+    return t !== null && (letterTier === null || t === letterTier || (mode?.kind === 'letter' && mode.ids.includes(u.id)))
+  }
+  /** 자동으로 채우기: 그 색에서 특수능력 없는 · 점수 낮은 병사부터 */
+  const letterAutoFill = () => {
+    if (mode?.kind !== 'letter' || letterTier === null) return
+    const picked = new Set(mode.ids)
+    const rest = units
+      .filter((u) => !picked.has(u.id) && letterMaterialTier(cfg, u) === letterTier)
+      .map((u) => ({ u, s: statScore(cfg, u), a: u.ability ? 1 : 0 }))
+      .sort((a, b) => a.a - b.a || a.s - b.s)
+      .slice(0, LETTER_SWAP_COST - mode.ids.length)
+      .map((x) => x.u.id)
+    setMode({ ...mode, ids: [...mode.ids, ...rest] })
+  }
+  const doLetter = async (unitId: string, ids: string[]) => {
+    const u = units.find((x) => x.id === unitId)
+    if (!u || letterTier === null) return
+    const range = LETTER_RANGES[letterTier]
+    const withAb = ids.filter((id) => units.find((x) => x.id === id)?.ability).length
+    const ok = await showConfirm({
+      title: '글자 바꾸기',
+      message:
+        `${TIER_SHORT[letterTier]} 병사 ${ids.length}명을 넣어 사령관 ${unitLetter(u) ?? ''}의 글자를 바꿀까요?\n\n` +
+        `· ${range[0]}~${range.at(-1)} 중 하나가 무작위로 나와요${unitLetter(u) && range.includes(unitLetter(u)!) ? ` (지금 글자 ${unitLetter(u)} 는 빼고)` : ''}\n` +
+        (withAb ? `· 넣는 병사 중 ${withAb}명은 특수능력이 있어요\n` : '') +
+        '· 넣은 병사는 사라져요',
+      ok: '바꾸기',
+      danger: true,
+    })
+    if (!ok) return
+    const o = await send({ type: 'swapLetter', unitId, materialIds: ids })
+    if (o?.type === 'letterSwapped') {
+      setMode(null)
+      setLastId(o.unit.id)
+      void showAlert(`${o.from ?? '?'} → ${o.to}`, '글자가 바뀌었어요')
+    }
+  }
 
   const doStat = async (grade: StatGrade, unit: UnitInstance, keep: StatKey[]) => {
     if (unit.rank) return void showAlert('사령관·총사령관은 능력치를 바꿀 수 없어요.')
@@ -320,7 +381,7 @@ export function Barracks(props: {
     }
   }
 
-  const mergeIds = mode?.kind === 'merge' || mode?.kind === 'promote' ? mode.ids : []
+  const mergeIds = mode?.kind === 'merge' || mode?.kind === 'promote' || mode?.kind === 'letter' ? mode.ids : []
   const mergeCost = mode?.kind === 'merge' ? MERGE_COST[mode.target] : 0
   const promoteOk = mode?.kind === 'promote' && mode.ids.length === PROMOTE[mode.to].count
   const mergeOk = mergeCost > 0 && mergeIds.length >= mergeCost && mergeIds.length % mergeCost === 0
@@ -385,6 +446,31 @@ export function Barracks(props: {
             <button onClick={() => setMode(null)}>취소</button>
           </div>
         )}
+        {mode?.kind === 'letter' && (() => {
+          const target = units.find((x) => x.id === mode.unitId)
+          const ok = mode.ids.length === LETTER_SWAP_COST
+          return (
+            <div className="mode-bar">
+              <div className="merge-calc">
+                <div className="mc-what">
+                  <b>사령관 {target ? unitLetter(target) ?? '' : ''}</b> 글자 바꾸기 · 같은 색 {LETTER_SWAP_COST}명
+                </div>
+                <div className="mc-count">
+                  {mode.ids.length} / {LETTER_SWAP_COST}명{letterTier !== null && <> · {TIER_SHORT[letterTier]} → {LETTER_RANGES[letterTier][0]}~{LETTER_RANGES[letterTier].at(-1)}</>}
+                  {ok && <span className="mc-ok"> ✓</span>}
+                </div>
+                <div className="mc-hint">{letterTier === null ? '첫 병사를 누르면 그 색으로 정해져요 (무지개·계급은 안 돼요)' : ok ? '바꾸기를 누르세요' : '같은 색만 고를 수 있어요'}</div>
+              </div>
+              <button disabled={letterTier === null || ok} onClick={letterAutoFill}>
+                자동 채우기
+              </button>
+              <button className="primary inline" disabled={!ok} onClick={() => void doLetter(mode.unitId, mode.ids)}>
+                바꾸기
+              </button>
+              <button onClick={() => setMode(null)}>취소</button>
+            </div>
+          )
+        })()}
         {mode?.kind === 'merge' && (
           <div className="mode-bar">
             {/* 계산: n명 → 몇 장 + (남는 사람 / 단위) — 2026-11-28 */}
@@ -433,11 +519,14 @@ export function Barracks(props: {
         </p>}
       <ul className="roster picking">
         {shown.map((u) => (
-          <UnitRow key={u.id} u={u} cfg={cfg} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)} onPick={onPick} />
+          <UnitRow key={u.id} u={u} cfg={cfg} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={(mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)) || (mode?.kind === 'letter' && !letterPickable(u))} onPick={onPick} />
         ))}
       </ul>
 
-      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
+      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
+            setMode({ kind: 'letter', unitId: u.id, ids: [] })
+            setPopup(null)
+          }} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
             setMode({ kind: 'merge', target, ids: mode?.kind === 'merge' ? mode.ids : [] })
             setPopup(null)
           }} onPromoteTarget={(to) => {
@@ -581,7 +670,7 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
             {u.rank && (
               <p className="ab2-box rank-note">
                 <span className="ab-desc">
-                  {look.title}: 기본 능력치 × {RANK_STATS[u.rank].mulBp / 10000} (반올림) · 사거리 +{RANK_STATS[u.rank].rangePlus} · 공속 최대 10
+                  {RANK_NAMES[u.rank]}: 기본 능력치 × {RANK_STATS[u.rank].mulBp / 10000} (반올림) · 사거리 +{RANK_STATS[u.rank].rangePlus} · 공속 최대 10
                 </span>
                 {u.rank === 'legend' && (
                   <>
@@ -595,6 +684,18 @@ export function UnitDetail({ u, cfg, keep, stages }: { u: UnitInstance; cfg: Def
           </div>
         )
       })()}
+      {/* 사령관 알파벳 (2026-12-11): 출전한 사령관 글자로 단어를 만들면 버프 */}
+      {unitLetter(u) && (
+        <div className="ab2 big letter-ab">
+          <b className="ab2-title">
+            알파벳: <span className="letter-tile">{unitLetter(u)}</span>
+          </b>
+          <p className="ab2-box">
+            <span className="ab-desc">출전한 사령관 글자로 단어 철자가 모두 있으면 단어 버프가 켜져요</span>
+            <button className="link" onClick={() => showWordGuide()}>단어 목록 보기 ›</button>
+          </p>
+        </div>
+      )}
       {ab && u.ability ? (
         <div className="ab2 big">
           <b className="ab2-title">
@@ -745,6 +846,7 @@ function BarracksPopup(props: {
   onDrawRainbow: () => Promise<void>
   onLevelCommander: (u: UnitInstance) => Promise<void>
   onDisband: (u: UnitInstance) => Promise<void>
+  onLetterStart: (u: UnitInstance) => void
   onMerge: (target: ShopTicketKind, ids: string[]) => Promise<void>
   onMergeTarget: (target: ShopTicketKind) => void
   onPromoteTarget: (to: PromoteTo) => void
@@ -808,6 +910,16 @@ function BarracksPopup(props: {
               </div>
             )
           })()}
+          {u.rank === 'supreme' && (
+            <div className="ud-actions letter-action">
+              <button className="act stat" onClick={() => props.onLetterStart(u)}>
+                <span className="a-main">
+                  <span className="letter-tile sm">{unitLetter(u) ?? '?'}</span> 글자 바꾸기
+                </span>
+                <span className="a-sub">같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 구간 글자</span>
+              </button>
+            </div>
+          )}
           {/* 특별 티켓 보기 (2026-12-07 사용자): 4개 대신 희귀급·전설급 2개 */}
           {rareMode ? (
             <div className="ud-actions four">

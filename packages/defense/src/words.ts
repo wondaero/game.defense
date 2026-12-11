@@ -1,0 +1,105 @@
+import type { DefenseConfig } from './config.ts'
+import { Rng, seedFromString } from './rng.ts'
+import { statTier, type UnitInstance } from './roster.ts'
+
+/**
+ * 사령관 알파벳 · 단어 버프 (2026-12-10~11 사용자 확정, docs/design.md "사령관 알파벳 · 단어 버프").
+ * - 사령관(rank 'supreme')마다 영어 대문자 1개. 총사령관·다른 병사는 글자 없음
+ * - 출전한 사령관 글자로 단어 철자가 모두 있으면 그 단어가 켜짐 (순서·자리 상관없음, 단어 안에서 같은 글자가 두 번이면 사령관 2명)
+ *   단어끼리는 같은 사령관 글자를 같이 씀
+ * - 켜진 단어마다: 출전 병사 전원의 평타가 명중할 때 WORD_CHANCE_BP 로 따로 발동 (빗나가면 없음)
+ * - 소소한 덤 (메인이 되면 안 됨)
+ */
+export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+export type WordKind = 'CRITICAL' | 'SPLASH' | 'CLEAN' | 'SLOW' | 'SEAL'
+/** 판정 순서도 이 순서 (같은 평타에서 여러 단어가 같이 터질 수 있음) */
+export const WORDS: readonly WordKind[] = ['CRITICAL', 'SPLASH', 'CLEAN', 'SLOW', 'SEAL']
+
+/** 평타 명중마다 단어별 발동 확률 (10%) */
+export const WORD_CHANCE_BP = 1000
+/** CRITICAL: 그 평타 ×1.5 (특수능력 2배 데미지와 같이 터지면 ×3) */
+export const WORD_CRIT_BP = 15_000
+/** SPLASH: 맞힌 슬라임 둘레 3×3(반지름 1)의 다른 슬라임에 공격력 × 50% − 방어력 */
+export const WORD_SPLASH_BP = 5000
+export const WORD_SPLASH_RADIUS = 1
+/** CLEAN: 때린 병사 둘레 3×3(반지름 1, 자기 포함) 아군의 해로운 효과 해제 */
+export const WORD_CLEAN_RADIUS = 1
+/** SLOW: 맞힌 슬라임 이동 속도 −20%, 1초 (쿨 없음, 맞을 때마다 시간 새로) */
+export const WORD_SLOW_BP = 2000
+export const WORD_SLOW_MS = 1000
+
+/** 단어 설명 (화면용) */
+export const WORD_INFO: Readonly<Record<WordKind, { name: string; desc: string }>> = {
+  CRITICAL: { name: '치명타', desc: '그 공격 피해 ×1.5 (2배 데미지와 같이 터지면 ×3)' },
+  SPLASH: { name: '튀기기', desc: '맞은 슬라임 둘레 3×3 의 다른 슬라임에 공격력 50% 피해' },
+  CLEAN: { name: '정화', desc: '때린 병사 둘레 3×3 아군의 빙결·봉인·약화·민첩 뺏김 해제' },
+  SLOW: { name: '느리게', desc: '맞은 슬라임 이동 속도 −20%, 1초 (맞을 때마다 새로 · 슬라임이 버틸 수 있음)' },
+  SEAL: { name: '봉인', desc: '그 공격에는 슬라임 기술이 발동하지 않음' },
+}
+
+/** 발동 표시 색 (기존 특수능력 노랑과 다르게 — 청록) */
+export const WORD_COLOR = '#4dd0e1'
+
+/** 사령관 글자 (없으면 null). 사령관(supreme)만 */
+export const unitLetter = (u: Pick<UnitInstance, 'rank' | 'letter'>): string | null =>
+  u.rank === 'supreme' && typeof u.letter === 'string' && u.letter.length === 1 && LETTERS.includes(u.letter) ? u.letter : null
+
+/** 새 사령관 글자: A~Z 무작위 */
+export const rollLetter = (rng: Rng) => LETTERS[rng.int(LETTERS.length)]!
+
+/** 예전 사령관 글자 정하기 (1회성 옮기기 — 계정 난수 없이 병사 id 로 정함. 같은 계정이면 늘 같은 글자) */
+export const legacyLetter = (id: string) => rollLetter(new Rng({ s: seedFromString(`letter:${id}`) }))
+
+/** 글자 묶음(중복 포함) → 켜지는 단어 */
+export function activeWords(letters: readonly string[]): WordKind[] {
+  const have = new Map<string, number>()
+  for (const l of letters) have.set(l, (have.get(l) ?? 0) + 1)
+  return WORDS.filter((w) => {
+    const need = new Map<string, number>()
+    for (const c of w) need.set(c, (need.get(c) ?? 0) + 1)
+    for (const [c, n] of need) if ((have.get(c) ?? 0) < n) return false
+    return true
+  })
+}
+
+/** 출전 병사들 → 켜지는 단어 */
+export const deployedWords = (units: readonly Pick<UnitInstance, 'rank' | 'letter'>[]) =>
+  activeWords(units.map(unitLetter).filter((l): l is string => !!l))
+
+/** 단어에 글자 몇 개가 모자란지 (0 = 켜짐). 화면 안내용 */
+export function missingLetters(word: WordKind, letters: readonly string[]): string[] {
+  const have = new Map<string, number>()
+  for (const l of letters) have.set(l, (have.get(l) ?? 0) + 1)
+  const out: string[] = []
+  for (const c of word) {
+    const n = have.get(c) ?? 0
+    if (n > 0) have.set(c, n - 1)
+    else out.push(c)
+  }
+  return out
+}
+
+/** 글자 바꾸기 (2026-12-11 사용자): 같은 색 병사 LETTER_SWAP_COST 명 → 그 색 구간 안 무작위 글자. 무지개·계급 병사는 재료 아님 */
+export const LETTER_SWAP_COST = 20
+/** 헬멧 색(tier 1~5) → 글자 구간 */
+export const LETTER_RANGES: Readonly<Record<1 | 2 | 3 | 4 | 5, string>> = {
+  1: 'ABCDE',
+  2: 'FGHIJ',
+  3: 'KLMNO',
+  4: 'PQRST',
+  5: 'UVWXYZ',
+}
+
+/** 이 병사가 글자 바꾸기 재료가 되면 그 색(1~5), 아니면 null */
+export function letterMaterialTier(cfg: DefenseConfig, u: UnitInstance): 1 | 2 | 3 | 4 | 5 | null {
+  if (u.rank) return null
+  const t = statTier(cfg, { ...u, ability: null }).tier
+  return t >= 1 && t <= 5 ? (t as 1 | 2 | 3 | 4 | 5) : null
+}
+
+/** 그 색 구간에서 새 글자 (지금 글자가 그 구간에 있으면 그 글자는 빼고 — 바꾸면 늘 바뀜, *임시*) */
+export function rollSwapLetter(rng: Rng, tier: 1 | 2 | 3 | 4 | 5, current: string | null): string {
+  const pool = [...LETTER_RANGES[tier]].filter((c) => c !== current)
+  return pool[rng.int(pool.length)]!
+}

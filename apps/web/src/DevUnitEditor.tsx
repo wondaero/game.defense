@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ABILITY_KINDS, ABILITY_NAMES, ROLL_TABLE, type Ability, type AbilityKind, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { ABILITY_KINDS, ABILITY_NAMES, LETTERS, ROLL_TABLE, type Ability, type AbilityKind, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { sampleAbility } from './abilityRolls.tsx'
 import { UnitRow } from './UnitList.tsx'
 
@@ -121,6 +121,20 @@ export function DevUnitEditor({ cfg, unit, onSave, onCancel }: { cfg: DefenseCon
           <button onClick={() => all('min')}>모두 최저</button>
         </div>
       </div>
+      {/* 사령관 알파벳 (2026-12-11): 단어 버프 시험용 */}
+      {u.rank === 'supreme' && (
+        <label className="dev-field">
+          <span>알파벳</span>
+          <select value={u.letter ?? ''} onChange={(e) => setU((x) => ({ ...x, letter: e.target.value || undefined }))}>
+            <option value="">없음</option>
+            {[...LETTERS].map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="dev-edit-ability">
         <label className="dev-field">
           <span>특수능력</span>

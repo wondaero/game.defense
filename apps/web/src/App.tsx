@@ -59,6 +59,7 @@ import {
   type Placements,
   type UnitInstance,
   type WaveSim,
+  WORD_COLOR,
 } from '@def/defense'
 import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterScreenPos, monsterSprite, facesRightAtAttack, unitStrikeOrigin, newAnimState, PAD, prepMorale, prepMoraleMulBp, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
@@ -72,6 +73,7 @@ import { Title } from './Title.tsx'
 import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
+import { WordBar } from './Words.tsx'
 import { UpdateHistory } from './UpdateBanner.tsx'
 import { hasNewCodexEntry } from './codexMeta.ts'
 import type { DevSnapshot, GameApi } from './api/api.ts'
@@ -765,6 +767,7 @@ export function App() {
     }
     /** 소품 던지기: 손을 떠나는 시각 · 날아가는 시간 (평타 효과와 관통 레이저가 같이 씀) */
     const throwTravel = (hand: { x: number; y: number }, to: { x: number; y: number }) => Math.min(270, Math.max(155, (Math.hypot(to.x - hand.x, to.y - hand.y) || 1) * 1.4))
+    const wordStack = new Map<number, number>()
     for (const ev of sim.events) {
       // 효과음 (2026-11-28): 맞을 때만(때리는 순간·빗나감은 소리 없음) + 처치·특수능력·통과
       if (ev.type === 'hit') ev.crit ? sfx.crit() : sfx.hit()
@@ -832,6 +835,22 @@ export function App() {
           const c = map.path[pathIndexAt(map, ev.dist)]!
           fxRef.current.push({ kind: 'area', born: now, life: 550, to: { x: (c.x + 0.5) * CELL_PX, y: (c.y + 0.5) * CELL_PX }, radius: SPLASH_RADIUS })
           anim.shakeUntil = now + 180
+        }
+        continue
+      }
+      // 사령관 단어 (2026-12-11): 노랑(특수능력)과 다른 청록 글자, 특수능력 글자보다 한 줄 위
+      if (ev.type === 'word') {
+        const mp = monsterScreenPos(map, ev.dist, ev.monsterId)
+        // 같은 평타에 단어가 여럿이면 한 줄씩 위로
+        const nth = wordStack.get(ev.monsterId) ?? 0
+        wordStack.set(ev.monsterId, nth + 1)
+        fxRef.current.push({ kind: 'text', born: now, life: 900, to: { x: mp.x, y: mp.y - 30 - nth * 14 }, text: `${ev.word}!`, color: WORD_COLOR })
+        if (ev.word === 'SPLASH') fxRef.current.push({ kind: 'skill', born: now, life: 450, to: mp, color: WORD_COLOR })
+        if (ev.word === 'CLEAN') {
+          for (const id of ev.unitIds ?? []) {
+            const p = unitPos(id)
+            if (p) fxRef.current.push({ kind: 'skill', born: now, life: 600, to: p, color: WORD_COLOR }, { kind: 'text', born: now, life: 800, to: { x: p.x, y: p.y - 18 }, text: '정화', color: WORD_COLOR })
+          }
         }
         continue
       }
@@ -1220,6 +1239,8 @@ export function App() {
   const deployed = deployCount(roster, Object.keys(placements))
   const hasLegend = roster.some((u) => u.rank === 'legend')
   const ghostOut = deployed < placedCount
+  /** 출전한 병사 (사령관 단어 줄용, 배치가 바뀔 때만 새로) */
+  const placedUnits = useMemo(() => roster.filter((u) => placements[u.id]), [roster, placements])
 
   // 곡 (2026-11-28): 게임 진행 = 게임 곡(보스 나오면 보스 곡), 그 밖(메뉴·배치·결과) = 마을 곡
   useEffect(() => {
@@ -2142,6 +2163,7 @@ export function App() {
               </section>
               <section className="play-roster soldier-roster">
                 <h3>출전 병사 {placedCount}명 <span className="dim">맵을 누르면 사거리</span></h3>
+                <WordBar units={placedUnits} />
                 <ul className="unit-chips">
                   {roster
                     .filter((u) => placements[u.id])
@@ -2189,6 +2211,8 @@ export function App() {
                   </button>
                 </div>
               </div>
+              {/* 사령관 단어 (2026-12-11): 출전한 사령관에 글자가 있을 때만 */}
+              <WordBar units={placedUnits} />
               <RosterTools cfg={cfg} view={view} onChange={setView} roster={roster} />
             </div>
             {roster.length === 0 && (

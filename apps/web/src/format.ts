@@ -78,7 +78,8 @@ export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
      * 캐릭 이름 (2026-11-27): 색 + (100 − 점수) + "호" — 번호가 작을수록 좋음. 99점 = 무지개 1호(총사령관 바로 아래), 1점 = 하양 99호.
      * 100점은 "사령관"(2026-12-01, 예전 총사령관), 0점은 "훈련병", 계급은 그 이름
      */
-    title: u.rank ? RANK_NAMES[u.rank] : t.score >= 100 ? '모범병사' : t.score <= 0 ? '훈련병' : `${t.name} ${100 - t.score}호`,
+    // 사령관은 알파벳을 이름 뒤에 (2026-12-11: "사령관 S")
+    title: u.rank ? RANK_NAMES[u.rank] + (u.rank === 'supreme' && u.letter ? ` ${u.letter}` : '') : t.score >= 100 ? '모범병사' : t.score <= 0 ? '훈련병' : `${t.name} ${100 - t.score}호`,
     /** 특별한 칭호 캐릭 (목록 배경 · 이름표가 다름) */
     special,
   }

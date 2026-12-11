@@ -27,6 +27,8 @@ export interface UnitInstance {
   /** 계급 (2026-12-01 사용자): 사령관 3명 합성 = 총사령관(supreme), 총사령관 5명 합성 = 전설(legend). 사령관은 점수 100 (따로 표시 안 함) */
   rank?: UnitRank
   commanderLevel?: number
+  /** 사령관(supreme) 알파벳 1자 (2026-12-11 사용자, words.ts) — 출전한 사령관 글자로 단어를 만들면 버프 */
+  letter?: string
   /** 총사령관 현재 레벨에서 연속 실패 횟수 (반값 할인 누적, 성공 시 초기화 — 2026-12-08 사용자) */
   commanderFails?: number
   /** 예전 전설 이름 (2026-12-01~12-04): 이름 짓기는 없앰 — 지은 이름은 저장만 남겨 두고 화면엔 안 씀 (되살릴 수 있게 저장값은 둠) */

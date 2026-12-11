@@ -55,6 +55,7 @@ import {
   type MonsterSpec,
   type StageDef,
 } from './stages.ts'
+import { deployedWords, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, type WordKind } from './words.ts'
 
 /**
  * 탄 하나의 진행. 고정 틱 + 정수 계산 + 탄 번호 시드 난수 → 같은 배치면 항상 같은 결과
@@ -202,6 +203,8 @@ export type SimEvent =
   | { type: 'mskill'; kind: MonsterAbilityKind; monsterId: number; dist: number; unitIds: string[]; dodgedIds: string[] }
   /** 슬라임 기술이 터지려다 때린 병사의 저항에 막힘 (2026-12-01) */
   | { type: 'mresist'; kind: MonsterAbilityKind; monsterId: number; dist: number; unitId: string }
+  /** 사령관 단어 버프 발동 (2026-12-11, words.ts). CLEAN 은 실제로 풀린 병사가 있을 때만 · unitIds = 풀린 병사 */
+  | { type: 'word'; word: WordKind; unitId: string; monsterId: number; dist: number; unitIds?: string[] }
 
 export interface WaveSim {
   cfg: DefenseConfig
@@ -226,6 +229,8 @@ export interface WaveSim {
   bananas: number[]
   /** 안전공간 칸 (길 칸 번호, 판 끝까지) */
   safeZones: number[]
+  /** 켜진 사령관 단어 (출전한 사령관 글자로 정해짐, 판 내내 그대로) */
+  words: WordKind[]
   /** 아군 전체 레벨업 */
   levelBuffs: { stat: BuffStat; level: number; until: number }[]
   lives: number
@@ -305,6 +310,7 @@ export function createWave(
     portals: [],
     bananas: [],
     safeZones: [],
+    words: deployedWords(units.map((u) => u.inst)),
     levelBuffs: [],
     lives,
     killed: 0,
@@ -471,16 +477,18 @@ function hurt(sim: WaveSim, m: Monster, dmg: number): boolean {
 }
 
 /** 피해 주기. crit = 공격력×2 − 방어력, pctBp = 공격력×% − 방어력(조삼모사). 무적이면 안 들어감. 잠든 몬스터는 LULLABY_WAKE_HITS 대 맞으면 깸 */
-function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean, splash: boolean, lightning?: true, pctBp?: number) {
+function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean, splash: boolean, lightning?: true, pctBp?: number, wordCrit = false) {
   if (inSafeZone(sim, m)) return
   if (isInvincible(sim, m)) {
     sim.events.push({ type: 'block', unitId: u.inst.id, monsterId: m.id, dist: m.dist })
     return
   }
   const armor = monsterArmor(sim, m)
-  const raw = crit ? atk * 2 : atk
+  // 단어 CRITICAL ×1.5 (2배 데미지와 같이면 ×3)
+  const raw0 = crit ? atk * 2 : atk
+  const raw = wordCrit ? applyBp(raw0, WORD_CRIT_BP) : raw0
   const dmg = Math.max(1, (pctBp === undefined ? raw : applyBp(raw, pctBp)) - armor)
-  if (hurt(sim, m, dmg)) sim.events.push({ type: 'hit', unitId: u.inst.id, monsterId: m.id, dist: m.dist, amount: dmg, crit, splash, ...(lightning ? { lightning } : {}) })
+  if (hurt(sim, m, dmg)) sim.events.push({ type: 'hit', unitId: u.inst.id, monsterId: m.id, dist: m.dist, amount: dmg, crit: crit || wordCrit, splash, ...(lightning ? { lightning } : {}) })
   if (sim.tick < m.sleepUntil && ++m.sleepHits >= LULLABY_WAKE_HITS) m.sleepUntil = 0
 }
 
@@ -967,6 +975,56 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
   }
 }
 
+/** 단어 버프 효과 (CRITICAL 은 피해 계산에서, SEAL 은 슬라임 기술 판정에서 처리) */
+function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly WordKind[], atk: number) {
+  if (words.includes('SPLASH')) {
+    // 맞힌 슬라임 둘레 3×3 의 다른 슬라임: 공격력 × 50% − 방어력 (조삼모사와 같은 방식, 명중 판정 없음)
+    const tc = cellOfMonster(sim, target)
+    for (const m of sim.monsters) {
+      if (m === target || m.hp <= 0 || m.spec.immunities.includes('splash')) continue
+      if (inRange(tc, cellOfMonster(sim, m), WORD_SPLASH_RADIUS, 'square')) damage(sim, u, m, atk, false, true, undefined, WORD_SPLASH_BP)
+    }
+  }
+  if (words.includes('CLEAN')) {
+    // 때린 병사 둘레 3×3 아군(자기 포함)의 빙결 · 봉인 · 약화 · 민첩 뺏김 해제. 빙결은 지금부터 면역 시간이 흐름
+    const cleaned: string[] = []
+    for (const x of sim.units) {
+      if (!inRange(u.cell, x.cell, WORD_CLEAN_RADIUS, 'square')) continue
+      let any = false
+      if (sim.tick < x.frozenUntil) {
+        x.frozenUntil = sim.tick
+        any = true
+      }
+      if (sim.tick < x.sealedUntil) {
+        x.sealedUntil = sim.tick
+        any = true
+      }
+      if (sim.tick < x.weakenedUntil) {
+        x.weakenedUntil = sim.tick
+        any = true
+      }
+      if (sim.tick < x.agiStolenUntil) {
+        x.agiStolenUntil = sim.tick
+        any = true
+      }
+      if (any) cleaned.push(x.inst.id)
+    }
+    // 풀린 병사가 있을 때만 표시 (허탕은 조용히)
+    if (cleaned.length) sim.events.push({ type: 'word', word: 'CLEAN', unitId: u.inst.id, monsterId: target.id, dist: target.dist, unitIds: cleaned })
+  }
+  if (words.includes('SLOW') && target.hp > 0 && !isInvincible(sim, target)) {
+    // 저항(2026-12-11 사용자): 특수능력과 같은 식 — 탄 기술위력 ÷ (기술위력 + 슬라임 민첩) 로 걸림, 버티면 "버팀!"
+    if (sim.rng.int(BP) >= agilityChanceBp(stageSkillPower(sim.stage.stage), monsterAgility(sim, target))) {
+      sim.events.push({ type: 'resist', unitId: u.inst.id, monsterId: target.id, dist: target.dist, kind: 'chill' })
+      return
+    }
+    sim.events.push({ type: 'word', word: 'SLOW', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
+    // 스노우맨 감속과 같은 칸을 씀: 센 쪽 하나, 시간은 늘리기만
+    if (sim.tick >= target.chillUntil || WORD_SLOW_BP >= target.chillBp) target.chillBp = WORD_SLOW_BP
+    target.chillUntil = Math.max(target.chillUntil, sim.tick + msToTicks(sim.cfg, WORD_SLOW_MS))
+  }
+}
+
 /** 한 틱 진행 */
 export function stepWave(sim: WaveSim) {
   sim.events = []
@@ -1143,7 +1201,11 @@ export function stepWave(sim: WaveSim) {
     )
     const targetAtk = isMarkedHit ? Number((BigInt(st.atk) * BigInt(markAb!.mulBp!) + 5000n) / 10_000n) : st.atk
     const isCrit = procs.some((p) => p.kind === 'crit')
-    if (hit) damage(sim, u, target, targetAtk, isCrit, false, undefined, scatter?.mainBp)
+    // 사령관 단어 (2026-12-11): 명중한 평타마다 켜진 단어별로 따로 10% (단어가 없으면 난수를 안 써서 예전 판과 같음)
+    const wordsHit = hit && sim.words.length ? sim.words.filter(() => sim.rng.int(BP) < WORD_CHANCE_BP) : []
+    // CLEAN(풀린 병사가 있을 때만) · SLOW(저항을 넘었을 때만)는 applyWords 에서 표시
+    for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
+    if (hit) damage(sim, u, target, targetAtk, isCrit, false, undefined, scatter?.mainBp, wordsHit.includes('CRITICAL'))
     else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     if (scatter && hit) {
       const tc = cellOfMonster(sim, target)
@@ -1153,9 +1215,11 @@ export function stepWave(sim: WaveSim) {
       }
     }
 
+    if (wordsHit.length) applyWords(sim, u, target, wordsHit, st.atk)
+
     for (const proc of procs) applyUnitAbility(sim, u, target, proc, st.atk)
-    // 맞은 몬스터의 능력 (빗나가도)
-    monsterReact(sim, u, target)
+    // 맞은 몬스터의 능력 (빗나가도). 단어 SEAL 이 터진 평타는 건너뜀
+    if (!wordsHit.includes('SEAL')) monsterReact(sim, u, target)
   }
 
   // 사망 정리
