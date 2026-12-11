@@ -449,10 +449,13 @@ const TOOLS = {
   instakill: { name: '낫 — 즉사', draw: (T) => handle(T('#986338'), 'M0,8 L8,-31') + path('M8,-31 Q23,-31 31,-13 Q20,-22 6,-24 Z', T('#cbd2d8')) + path('M9,-26 Q20,-24 26,-19', 'none', { stroke: '#f7f8fa', 'stroke-width': 1.8 }) },
   iceTile: { name: '눈꽃 지팡이 — 빙결', draw: (T) => handle(T('#4bc5eb'), 'M0,8 L8,-22') + path('M8,-40 V-20 M-1,-35 L17,-25 M17,-35 L-1,-25', 'none', { stroke: OUT, 'stroke-width': 6 }) + path('M8,-40 V-20 M-1,-35 L17,-25 M17,-35 L-1,-25', 'none', { stroke: T('#6dddff'), 'stroke-width': 3.1 }) },
   lullaby: { name: '마이크 — 자장가', draw: (T) => handle(T('#4a434b'), 'M0,6 L5,-18') + ell(7,-22,8,7,T('#a1a1a8')) + path('M0,-23 L14,-20 M3,-27 L11,-25 M5,-28 L3,-17 M10,-27 L8,-16', 'none', { stroke: T('#575968'), 'stroke-width': 1.4 }) },
-  agiCopy: { name: '거울 — 회피 복사', draw: (T) =>
-    handle(T('#f8bd2b'), 'M0,7 L6,-20') + circ(8,-24,10,T('#ffcc38')) +
-    circ(8,-24,7.1,T('#7fdcf2'), { 'stroke-width': 1.4 }) +
-    path('M4,-23 L10,-28 M7,-20 L12,-24', 'none', { stroke: '#ffffff', 'stroke-width': 1.5 }) },
+  agiCopy: { name: '민트 카메라 — 회피 복사', draw: (T) =>
+    path('M-2,-21 Q-2,-28 3,-28 Q8,-28 9,-21 Z', T('#80dcc1')) +
+    toolRect(-5,-22,25,20,4,T('#80dcc1')) +
+    circ(7,-12,6.6,T('#394355'), { 'stroke-width': 1.8 }) +
+    circ(7,-12,3.6,T('#87c9f5'), { 'stroke-width': 1.1 }) +
+    circ(6,-13.5,1.4,T('#ffffff'), { 'stroke-width': 0 }) +
+    path('M14,-20 H17 V-17 H14 Z', T('#fff5ab'), { 'stroke-width': 1 }) },
   // 2026-11-28 spec 17: 레이저 총 (사용자: 창보다 레이저) — 총구에서 앞으로 쭉 꿰뚫는 빔
   // 2026-11-29 spec 18·19
   multishot: { name: '석궁 — 멀티샷', draw: (T) => handle(T('#a26b40'), 'M0,8 L8,-23') + path('M-8,-13 Q6,-28 23,-14', 'none', { stroke: OUT, 'stroke-width': 5 }) + path('M-8,-13 Q6,-28 23,-14', 'none', { stroke: T('#b67a43'), 'stroke-width': 2.6 }) + path('M-8,-13 L6,-16 L23,-14', 'none', { 'stroke-width': 1.5 }) + path('M5,-24 L9,-31 L13,-24 Z', T('#ffd140')) },
