@@ -119,24 +119,33 @@ function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: strin
 
 /** 미끼 화살표: (x, tipY) 가 화살 끝, s = 화살 높이 */
 function drawDecoyArrow(ctx: CanvasRenderingContext2D, x: number, tipY: number, s: number) {
-  const w = s * 0.5
-  const shaft = s * 0.22
+  const wingY = tipY - s * 0.52
+  const top = tipY - s
+  ctx.save()
   ctx.beginPath()
-  ctx.moveTo(x, tipY)
-  ctx.lineTo(x - w, tipY - s * 0.5)
-  ctx.lineTo(x - shaft, tipY - s * 0.5)
-  ctx.lineTo(x - shaft, tipY - s)
-  ctx.lineTo(x + shaft, tipY - s)
-  ctx.lineTo(x + shaft, tipY - s * 0.5)
-  ctx.lineTo(x + w, tipY - s * 0.5)
+  ctx.moveTo(x - s * 0.2, wingY)
+  ctx.lineTo(x - s * 0.2, top + s * 0.13)
+  ctx.quadraticCurveTo(x - s * 0.2, top, x - s * 0.08, top)
+  ctx.lineTo(x + s * 0.08, top)
+  ctx.quadraticCurveTo(x + s * 0.2, top, x + s * 0.2, top + s * 0.13)
+  ctx.lineTo(x + s * 0.2, wingY)
+  ctx.lineTo(x + s * 0.4, wingY)
+  ctx.quadraticCurveTo(x + s * 0.55, wingY, x + s * 0.41, wingY + s * 0.16)
+  ctx.lineTo(x + s * 0.1, tipY - s * 0.05)
+  ctx.quadraticCurveTo(x, tipY + s * 0.05, x - s * 0.1, tipY - s * 0.05)
+  ctx.lineTo(x - s * 0.41, wingY + s * 0.16)
+  ctx.quadraticCurveTo(x - s * 0.55, wingY, x - s * 0.4, wingY)
   ctx.closePath()
   ctx.lineJoin = 'round'
-  ctx.lineWidth = 2.5
-  ctx.strokeStyle = '#fff'
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#fff7e6'
   ctx.stroke()
-  ctx.fillStyle = '#ef6c00'
+  ctx.fillStyle = '#ff9f44'
   ctx.fill()
   ctx.lineWidth = 1
+  ctx.strokeStyle = '#743b34'
+  ctx.stroke()
+  ctx.restore()
 }
 
 /** 화면 효과 (시간은 performance.now 밀리초) */
@@ -1396,7 +1405,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         }
       }
       // 미끼 (2026-12-11 사용자): 체력 막대 위에 자기를 가리키는 아래 화살표 (위아래로 살짝 흔들림). 그림 파일 없이 선으로 — 매 프레임 글자 안 씀
-      if (m.id === d.sim.decoyId) drawDecoyArrow(ctx, p.x, top - 3 - Math.abs(Math.sin(d.now / 180)) * 4, Math.max(9, size * 0.28))
+      if (m.id === d.sim.decoyId) drawDecoyArrow(ctx, p.x, top - 5 - Math.abs(Math.sin(d.now / 180)) * 4, Math.max(9, size * 0.28))
     }
   }
 

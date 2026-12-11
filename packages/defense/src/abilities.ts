@@ -134,7 +134,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   chill: '스노우맨',
   scatter: '조삼모사',
   construction: '공사중',
-  shock: '감전',
+  shock: '벼락',
 }
 
 /** 쿨타임 (0 = 없음 또는 개체별 cooldownMs). 장애물·공사중은 판당 1회라 따로 */
@@ -573,7 +573,7 @@ export function abilityDesc(a: Ability): string {
     case 'scatter':
       return `평타 공격력 ${pct(a.mainBp)} · 맞힌 슬라임 둘레 ${SCATTER_RADIUS * 2 + 1}×${SCATTER_RADIUS * 2 + 1} 슬라임 모두 공격력 ${pct(a.splashBp)} 피해 (피해 = 공격력×% − 방어력, 명중할 때만 둘레 피해, 항상, 봉인되면 원래 평타)`
     case 'shock':
-      return `${pct(a.chanceBp)} 확률로 감전: 평타와 따로 때린 슬라임 지금 체력의 ${pct(a.pctBp)}를 더 깎음 (방어 무시, 왕도, 빗나가도 발동)`
+      return `${pct(a.chanceBp)} 확률로 벼락 발동: 평타와 따로 때린 슬라임 지금 체력의 ${pct(a.pctBp)}를 더 깎음 (방어 무시, 왕도, 빗나가도 발동)`
     case 'ghost':
       return `출전 인원에 세지 않아요 (한 명 더 출전, 깍두기가 여럿이면 한 명만). 다른 효과 없음`
   }
