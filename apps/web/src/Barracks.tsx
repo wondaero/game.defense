@@ -560,6 +560,15 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters }: { u: UnitInst
   const look = unitLook(cfg, u)
   const b = baseStats(cfg, u)
   const ab = abilityText(u)
+  // 버프 · 알파벳 설명은 접어 두고 오른쪽 [상세]로 펼침 (2026-12-11 사용자 시안)
+  const [openBuff, setOpenBuff] = useState(false)
+  const [openLetter, setOpenLetter] = useState(false)
+  // 정보 펼치기라 텍스트 버튼 (게임 기준: 보기 = 텍스트 버튼, 하기 = 입체 버튼 — 2026-12-11 사용자)
+  const foldBtn = (open: boolean, toggle: () => void, label: string) => (
+    <button type="button" className={`ab2-fold ${open ? 'open' : ''}`} aria-expanded={open} aria-label={`${label} ${open ? '접기' : '펼치기'}`} onClick={toggle}>
+      {open ? '접기' : '상세'} <i>▾</i>
+    </button>
+  )
   /** 능력치 한 줄 = 이름 · 값 · 최소 ━━●━━ 최대 막대 (2026-11-28). 유지 선택(keep)에서는 특수능력 보정을 뺀 순수 능력치와 만땅(MAX)을 표시 */
   const row = (key: StatKey, label: string, now: number, orig: number, unit: string, min: number, max: number) => {
     const shown = keep ? orig : now
@@ -651,7 +660,13 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters }: { u: UnitInst
         const selfBuffed = u.rank === 'legend' ? applyMorale(baseStats(cfg, u), m, mul) : null
         return (
           <div className="ab2 big unique-ab">
-            <b className="ab2-title">
+            <div className="ab2-head">
+              <b className="ab2-title">버프</b>
+              {foldBtn(openBuff, () => setOpenBuff((v) => !v), '버프 상세')}
+            </div>
+            {openBuff && (
+            <>
+            <b className="ab2-sub">
               고유 능력: <span>사기 충전{mulText ? ` ${mulText}` : ''}{m > 1 ? ` +${m}` : ''}</span>
             </b>
             <p className="ab2-box">
@@ -681,19 +696,26 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters }: { u: UnitInst
                 <span className="ab-note">능력치 변경 티켓은 못 써요 · 특수능력 변경은 돼요</span>
               </p>
             )}
+            </>
+            )}
           </div>
         )
       })()}
       {/* 사령관 알파벳 (2026-12-11): 출전한 사령관 글자로 단어를 만들면 버프 */}
       {unitLetter(u) && (
         <div className="ab2 big letter-ab">
-          <b className="ab2-title">
-            알파벳: <span className="letter-tile">{unitLetter(u)}</span>
-          </b>
-          <p className="ab2-box">
-            <span className="ab-desc">출전한 사령관 글자로 단어 철자가 모두 있으면 단어 버프가 켜져요</span>
-            <button className="link" onClick={() => showWordGuide(ownedLetters ?? [unitLetter(u)!], 'owned')}>단어 목록 보기 ›</button>
-          </p>
+          <div className="ab2-head">
+            <b className="ab2-title">
+              알파벳: <span className="letter-tile">{unitLetter(u)}</span>
+            </b>
+            {foldBtn(openLetter, () => setOpenLetter((v) => !v), '알파벳 상세')}
+          </div>
+          {openLetter && (
+            <p className="ab2-box">
+              <span className="ab-desc">출전한 사령관 글자로 단어 철자가 모두 있으면 단어 버프가 켜져요</span>
+              <button className="link" onClick={() => showWordGuide(ownedLetters ?? [unitLetter(u)!], 'owned')}>단어 목록 보기 ›</button>
+            </p>
+          )}
         </div>
       )}
       {ab && u.ability ? (
@@ -911,7 +933,7 @@ function BarracksPopup(props: {
             )
           })()}
           {u.rank === 'supreme' && (
-            <div className="ud-actions letter-action">
+            <div className="ud-actions four letter-action">
               <button className="act stat" onClick={() => props.onLetterStart(u)}>
                 <span className="a-main">
                   <span className="letter-tile sm">{unitLetter(u) ?? '?'}</span> 글자 바꾸기

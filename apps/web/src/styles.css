@@ -2359,7 +2359,8 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .letter-ab .ab2-title { margin-bottom: 6px; }
 /* 글자 바꾸기 버튼: 위 줄 제목 · 아래 줄 설명 (붙어서 "글자 바꾸기같은 색" 으로 보이던 것) */
 .letter-action .a-main, .letter-action .a-sub { display: block; }
-.letter-action .a-sub { font-size: 12px; font-weight: 600; opacity: 0.92; margin-top: 3px; }
+/* 아래 버튼들과 높이 맞춤 (2026-12-11 사용자): 같은 2줄 버튼 틀(.four) + 글자 칸이 줄 높이를 늘리지 않게 */
+.letter-action .a-main .letter-tile.sm { height: 16px; min-width: 16px; font-size: 10.5px; box-shadow: 0 1px 0 #006064; margin: -2px 1px -2px 0; }
 /* 글자 바꾸기 막대 버튼 3개 같은 너비 (2026-12-11 사용자: 취소가 좁음) */
 .mode-bar.letter-bar > button { flex: 1 1 0; min-width: 0; margin-top: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 .letter-tile.sm { min-width: 17px; height: 17px; font-size: 11px; border-radius: 4px; }
@@ -2488,3 +2489,15 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
   .lr-name small { font-size: 10px; }
   .letter-ranges .letter-tile.sm { min-width: 17px; height: 18px; font-size: 11px; padding: 0 2px; }
 }
+
+/* 버프 · 알파벳 접기 (2026-12-11 사용자 시안): 제목 줄 오른쪽 [상세 ▾] */
+.ab2-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.ab2-sub { font-size: 13px; font-weight: 700; color: var(--dim); margin-top: 2px; }
+.ab2-sub span { color: #8a4f00; font-weight: 800; }
+.ab2-fold { flex: none; min-height: 32px; font-size: 13px; font-weight: 700; padding: 0 2px 0 10px; color: var(--primary-dark); background: none; border: none; box-shadow: none; display: inline-flex; align-items: center; gap: 3px; }
+.ab2-fold:hover:not(:disabled) { background: none; text-decoration: underline; }
+.ab2-fold:active:not(:disabled) { transform: none; box-shadow: none; opacity: 0.7; }
+.ab2-fold i { font-style: normal; transition: transform 0.15s; }
+.ab2-fold.open i { transform: rotate(180deg); }
+.letter-ab .ab2-head .ab2-title { margin-bottom: 0; }
+.letter-ab .ab2-head { padding-bottom: 4px; }
