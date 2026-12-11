@@ -22,6 +22,26 @@ const WORD_LETTERS = new Set(WORDS.join(''))
  *  - 안 쓰이는 글자 = 흐린 칸 (나오기는 함)
  * have 를 안 주면(설정 안내) 가진 글자 구분 없이 필요/안 쓰임만
  */
+/** 한 색 구간 글자 칸 (글자 바꾸기 막대, 2026-12-11 사용자: "K~O" 대신 나열). 칸 모양은 LetterRanges 와 같음 */
+export function LetterTierTiles({ tier, have }: { tier: 1 | 2 | 3 | 4 | 5; have: readonly string[] }) {
+  const n = new Map<string, number>()
+  for (const l of have) n.set(l, (n.get(l) ?? 0) + 1)
+  return (
+    <span className="lr-tiles inline">
+      {[...LETTER_RANGES[tier]].map((c) => {
+        const need = WORD_LETTERS.has(c)
+        const cls = (n.get(c) ?? 0) > 0 ? (need ? 'own' : 'own off') : need ? 'need' : 'off'
+        return (
+          <span key={c} className={`letter-tile sm ${cls}`}>
+            {c}
+            {(n.get(c) ?? 0) > 1 && <i className="lr-count">×{n.get(c)}</i>}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
 export function LetterRanges({ count, have, haveLabel = '가진 글자' }: { /** 이름 옆에 재료 인원 (예: 20명) */ count?: number; /** 가진(출전한) 사령관 글자, 중복 포함 */ have?: readonly string[]; haveLabel?: string }) {
   const n = new Map<string, number>()
   for (const l of have ?? []) n.set(l, (n.get(l) ?? 0) + 1)

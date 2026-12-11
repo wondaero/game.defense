@@ -2476,7 +2476,7 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .letter-tile.need { background: #fff; border-color: #0097a7; box-shadow: 0 2px 0 #4dd0e1; color: #00838f; text-shadow: none; }
 .letter-tile.own.off { background: linear-gradient(#90a4ae, #607d8b); border-color: #455a64; box-shadow: 0 2px 0 #455a64; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.3); }
 .letter-tile { position: relative; }
-.lr-count { position: absolute; right: -7px; top: -7px; font-style: normal; font-size: 9px; font-weight: 900; line-height: 1; padding: 2px 3px; border-radius: 6px; background: #e53935; color: #fff; text-shadow: none; box-shadow: 0 1px 0 rgba(0,0,0,0.25); }
+.lr-count { position: absolute; right: -7px; top: -7px; font-style: normal; font-size: 9px; font-weight: 900; line-height: 1; padding: 2px 3px; border-radius: 6px; background: #e53935; color: #fff; text-shadow: none; box-shadow: 0 1px 0 rgba(0,0,0,0.25); z-index: 2; }
 .lr-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; color: var(--dim); margin-bottom: 2px; }
 .lr-legend > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .lr-note { margin: 2px 0 0; font-size: 11.5px; color: var(--dim); }
@@ -2495,9 +2495,14 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .ab2-sub { font-size: 13px; font-weight: 700; color: var(--dim); margin-top: 2px; }
 .ab2-sub span { color: #8a4f00; font-weight: 800; }
 .ab2-fold { flex: none; min-height: 32px; font-size: 13px; font-weight: 700; padding: 0 2px 0 10px; color: var(--primary-dark); background: none; border: none; box-shadow: none; display: inline-flex; align-items: center; gap: 3px; }
-.ab2-fold:hover:not(:disabled) { background: none; text-decoration: underline; }
+/* 밑줄 없음 (2026-12-11 사용자: 휴대폰에서 누른 뒤 밑줄이 화살표까지 남아 이상함) */
+.ab2-fold:hover:not(:disabled) { background: none; text-decoration: none; }
 .ab2-fold:active:not(:disabled) { transform: none; box-shadow: none; opacity: 0.7; }
-.ab2-fold i { font-style: normal; transition: transform 0.15s; }
-.ab2-fold.open i { transform: rotate(180deg); }
+/* 화살표 (2026-12-11 사용자: 더 크게) — 글자 ▾ 는 작아서 선으로 그린 꺾쇠 */
+.ab2-fold i { font-size: 0; width: 9px; height: 9px; margin: 0 2px 0 4px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; border-radius: 1px; transform: translateY(-3px) rotate(45deg); transition: transform 0.15s; }
+.ab2-fold.open i { transform: translateY(2px) rotate(-135deg); }
 .letter-ab .ab2-head .ab2-title { margin-bottom: 0; }
 .letter-ab .ab2-head { padding-bottom: 4px; }
+/* 글자 바꾸기 막대 "초록 → [K][L][M][N][O]" (2026-12-11 사용자: K~O 대신 나열) */
+.lr-tiles.inline { display: inline-flex; flex-wrap: nowrap; gap: 3px; vertical-align: middle; padding-bottom: 0; margin-left: 2px; position: relative; top: -2px; }
+.lr-tiles.inline .letter-tile.sm { min-width: 20px; height: 20px; font-size: 12px; }

@@ -46,7 +46,7 @@ import {
   letterMaterialTier,
   unitLetter,
 } from '@def/defense'
-import { showWordGuide } from './Words.tsx'
+import { LetterTierTiles, showWordGuide } from './Words.tsx'
 import { AbBox, AbilityDesc, CommanderLevelBadge, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { abilityText, fmtCompact, fmtMul, unitLook } from './format.ts'
 import type { GameApi } from './api/api.ts'
@@ -456,7 +456,7 @@ export function Barracks(props: {
                   <b>사령관 {target ? unitLetter(target) ?? '' : ''}</b> 글자 바꾸기 · 같은 색 {LETTER_SWAP_COST}명
                 </div>
                 <div className="mc-count">
-                  {mode.ids.length} / {LETTER_SWAP_COST}명{letterTier !== null && <> · {TIER_SHORT[letterTier]} → {LETTER_RANGES[letterTier][0]}~{LETTER_RANGES[letterTier].at(-1)}</>}
+                  {mode.ids.length} / {LETTER_SWAP_COST}명{letterTier !== null && <> · {TIER_SHORT[letterTier]} → <LetterTierTiles tier={letterTier as 1 | 2 | 3 | 4 | 5} have={units.map(unitLetter).filter((l): l is string => !!l)} /></>}
                   {ok && <span className="mc-ok"> ✓</span>}
                 </div>
                 <div className="mc-hint">{letterTier === null ? '첫 병사를 누르면 그 색으로 정해져요 (무지개·계급은 안 돼요)' : ok ? '바꾸기를 누르세요' : '같은 색만 고를 수 있어요'}</div>
