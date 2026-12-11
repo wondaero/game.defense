@@ -270,7 +270,8 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const made = Array.from({ length: DISBAND_COUNT }, (_, i) => promoteUnit(cfg, rng, 'supreme', `u${acc.nextUnitId + i}`))
       return {
         ok: true,
-        account: { ...acc, units: [...acc.units.filter((x) => x.id !== u.id), ...made], nextUnitId: acc.nextUnitId + DISBAND_COUNT },
+        // barracksExpanded: 표시 없는 옛 계정이 마지막 총사령관을 분해해도 막사 200칸 유지 (2026-12-10 버그 수정)
+        account: { ...acc, units: [...acc.units.filter((x) => x.id !== u.id), ...made], nextUnitId: acc.nextUnitId + DISBAND_COUNT, barracksExpanded: true },
         value: { type: 'disbanded', from: u, units: made },
       }
     }

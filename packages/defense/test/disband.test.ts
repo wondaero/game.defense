@@ -35,4 +35,14 @@ describe('총사령관 분해 (2026-12-10)', () => {
     const fits = { ...base, units: [leg, ...many.slice(0, cap - 4)] } // cap-3명 → 분해 후 딱 cap
     expect(applyBarracks(cfg, fits, { type: 'disband', unitId: leg.id }, rng()).ok).toBe(true)
   })
+  it('표시 없는 옛 계정이 마지막 총사령관을 분해해도 막사 상한이 줄지 않음', () => {
+    const leg = promoteUnit(cfg, rng(), 'legend', 'L')
+    const filler = rollRoster(cfg, createRngState('old')).units
+    const acc = newAccount([leg, ...Array.from({ length: 150 }, (_, i) => ({ ...filler[i % filler.length]!, id: `o${i}` }))])
+    const before = rosterCap(cfg, acc)
+    const r = applyBarracks(cfg, acc, { type: 'disband', unitId: leg.id }, rng())
+    if (!r.ok) throw new Error(r.error)
+    expect(rosterCap(cfg, r.account)).toBe(before)
+    expect(r.account.units).toHaveLength(154)
+  })
 })
