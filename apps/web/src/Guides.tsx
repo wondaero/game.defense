@@ -6,7 +6,6 @@ import {
   GIFT100_STAGE,
   GIFT_STAGE,
   LAST_NORMAL_STAGE,
-  LETTER_RANGES,
   LETTER_SWAP_COST,
   MONSTER_BASES,
   MONSTER_UNLOCK,
@@ -23,7 +22,7 @@ import {
 import { Icon } from './Icon.tsx'
 import { faceUrl } from './sprites.ts'
 import { COMMANDER_LEVEL_GUIDE, RARE_STAT_GUIDE, SHOP_ITEMS } from './ticketGuide.ts'
-import { WORDS_BY_NAME } from './Words.tsx'
+import { LetterRanges, WORDS_BY_NAME } from './Words.tsx'
 
 /**
  * 설정 › 정보 안내 페이지들 (2026-12-11 사용자: "초보자가 보기엔 헷갈리고 잘 안 보이고 어려워" → 다시 씀).
@@ -453,18 +452,7 @@ export function SoldierGuide({ cfg, onCodex, onProb }: { cfg: DefenseConfig; onC
               막사에서 사령관을 누르고 <b>[글자 바꾸기]</b>: 같은 색 병사 {LETTER_SWAP_COST}명을 넣으면 그 색 구간에서 다른 글자가 나와요.
             </li>
           </ul>
-          <table className="prob-table guide-table">
-            <tbody>
-              {([1, 2, 3, 4, 5] as const).map((t) => (
-                <tr key={t}>
-                  <td>
-                    <b className={`tl-dot t${t}`} /> {STAT_TIERS[t - 1]!.name} {LETTER_SWAP_COST}명
-                  </td>
-                  <td className="num nowrap">{[...LETTER_RANGES[t]].join(' ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <LetterRanges count={LETTER_SWAP_COST} />
           <p className="guide-p dim">총사령관은 글자가 없어서 단어에 들어가지 않아요.</p>
         </Fold>
       </section>

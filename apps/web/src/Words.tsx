@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { LETTER_RANGES, LETTER_SWAP_COST, unitLetter, WORD_INFO, WORDS, activeWords, type UnitInstance } from '@def/defense'
+import { LETTER_RANGES, LETTER_SWAP_COST, STAT_TIERS, unitLetter, WORD_INFO, WORDS, activeWords, type UnitInstance } from '@def/defense'
 import { showRichAlert } from './dialog.tsx'
 
 /**
@@ -10,6 +10,61 @@ import { showRichAlert } from './dialog.tsx'
 /** 단어 설명 창 (막사 · 배치 화면 공용) */
 /** 단어 이름순 (2026-12-11 사용자) */
 export const WORDS_BY_NAME = [...WORDS].sort()
+
+/** 단어에 쓰이는 글자 (단어가 늘면 저절로 바뀜) */
+const WORD_LETTERS = new Set(WORDS.join(''))
+
+/**
+ * 글자 바꾸기 색 구간을 글자 칸으로 나열 (2026-12-11 사용자): 색 점 · 이름 · [A][B]…
+ * 칸 모양 3가지 (2026-12-11 사용자: 가진 것과 필요한 것을 나눠서 둘 다 보여 줘):
+ *  - 가진 글자 = 꽉 찬 칸 (여러 개면 ×2) — 단어에 안 쓰이는 글자면 회색으로 꽉 참
+ *  - 필요한 글자(단어에 쓰이는데 아직 없음) = 청록 테두리 빈칸
+ *  - 안 쓰이는 글자 = 흐린 칸 (나오기는 함)
+ * have 를 안 주면(설정 안내) 가진 글자 구분 없이 필요/안 쓰임만
+ */
+export function LetterRanges({ count, have, haveLabel = '가진 글자' }: { /** 이름 옆에 재료 인원 (예: 20명) */ count?: number; /** 가진(출전한) 사령관 글자, 중복 포함 */ have?: readonly string[]; haveLabel?: string }) {
+  const n = new Map<string, number>()
+  for (const l of have ?? []) n.set(l, (n.get(l) ?? 0) + 1)
+  const cls = (c: string) => {
+    const need = WORD_LETTERS.has(c)
+    if ((n.get(c) ?? 0) > 0) return need ? 'own' : 'own off'
+    return need ? 'need' : 'off'
+  }
+  return (
+    <div className="letter-ranges">
+      <div className="lr-legend">
+        {have && (
+          <span>
+            <span className="letter-tile sm own">A</span> {haveLabel}
+          </span>
+        )}
+        <span>
+          <span className="letter-tile sm need">A</span> {have ? '필요한데 없는 글자' : '단어에 쓰이는 글자'}
+        </span>
+        <span>
+          <span className="letter-tile sm off">B</span> 안 쓰이는 글자
+        </span>
+      </div>
+      {([1, 2, 3, 4, 5] as const).map((t) => (
+        <div key={t} className="lr-row">
+          <span className="lr-name">
+            <b className={`tl-dot t${t}`} /> {STAT_TIERS[t - 1]!.name}
+            {count ? <small> {count}명</small> : null}
+          </span>
+          <span className="lr-tiles">
+            {[...LETTER_RANGES[t]].map((c) => (
+              <span key={c} className={`letter-tile sm ${cls(c)}`}>
+                {c}
+                {(n.get(c) ?? 0) > 1 && <i className="lr-count">×{n.get(c)}</i>}
+              </span>
+            ))}
+          </span>
+        </div>
+      ))}
+      <p className="lr-note">안 쓰이는 글자도 바꾸기로 나오지만 지금 단어에는 안 쓰여요</p>
+    </div>
+  )
+}
 
 /** 단어 철자 칸: 모인 글자만 채움 — S·W 만 있으면 [S]LO[W] (같은 글자가 두 번이면 모인 수만큼만) */
 function WordSpell({ word, letters }: { word: string; letters: readonly string[] }) {
@@ -36,7 +91,6 @@ function WordSpell({ word, letters }: { word: string; letters: readonly string[]
  */
 export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' | 'owned' = 'deployed'): Promise<unknown> {
   const on = new Set(mode === 'owned' ? [] : activeWords(letters))
-  const ranges = ([1, 2, 3, 4, 5] as const).map((t) => `${['', '흰', '노랑', '초록', '파랑', '보라'][t]} ${LETTER_RANGES[t][0]}~${LETTER_RANGES[t].at(-1)}`).join(' · ')
   return showRichAlert(
     <div className="word-guide">
       <ul>
@@ -59,9 +113,9 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
           </>
         )}
         출전한 사령관 글자로 단어 철자가 모두 있으면(순서·자리 상관없음) 완성. 완성 단어는 출전 병사 모두의 공격이 맞을 때마다 단어별로 10% 확률로 터져요. 단어끼리는 같은 글자를 같이 써요.
-        <br />
-        글자 바꾸기: 같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 구간 안 무작위 글자 ({ranges})
       </p>
+      <p className="wg-note wg-swap">글자 바꾸기: 같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 글자 중 하나 (무작위)</p>
+      <LetterRanges have={letters} haveLabel={mode === 'owned' ? '가진 글자' : '출전한 글자'} />
     </div>,
     '사령관 알파벳 · 단어',
   )
