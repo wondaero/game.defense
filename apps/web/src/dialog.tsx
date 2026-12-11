@@ -2,12 +2,13 @@
  * 디자인된 알림 · 확인 창 (2026-11-29): 브라우저 alert/confirm 대신.
  * 어디서든 `await showAlert('…')`, `if (await showConfirm({ … })) …` 로 부름. 창은 main.tsx 의 <DialogHost /> 가 그림
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
 
 interface Req {
   title?: string
-  message: string
+  /** 글 또는 그림 섞인 내용 (단어 설명 창 등, 2026-12-11) */
+  message: string | ReactNode
   ok: string
   cancel?: string
   danger?: boolean
@@ -26,6 +27,9 @@ function open(r: Omit<Req, 'resolve'>): Promise<boolean> {
 
 /** 알림 (확인 버튼 하나) */
 export const showAlert = (message: string, title?: string) => open({ message, title, ok: '확인' }).then(() => undefined)
+
+/** 글자 칸 등 화면 조각이 든 알림 (확인 버튼 하나) */
+export const showRichAlert = (message: ReactNode, title?: string) => open({ message, title, ok: '확인' }).then(() => undefined)
 
 /** 확인 (취소 / 동작). danger 면 동작 버튼이 빨강 */
 export const showConfirm = (o: { title?: string; message: string; ok?: string; cancel?: string; danger?: boolean }) =>
@@ -52,7 +56,7 @@ export function DialogHost() {
     <div className="modal-backdrop dialog-back" onClick={() => cur.cancel && close(false)}>
       <div className="modal dialog" role="alertdialog" onClick={(e) => e.stopPropagation()}>
         {cur.title && <div className="modal-title">{cur.title}</div>}
-        <p className="dialog-msg">{cur.message}</p>
+        {typeof cur.message === 'string' ? <p className="dialog-msg">{cur.message}</p> : <div className="dialog-msg rich">{cur.message}</div>}
         <div className="row pause-row">
           {cur.cancel && <button onClick={() => close(false)}>{cur.cancel}</button>}
           <button className={cur.danger ? 'danger' : 'primary inline'} autoFocus onClick={() => close(true)}>

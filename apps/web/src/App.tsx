@@ -78,7 +78,7 @@ import { Title } from './Title.tsx'
 import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
-import { WordBar } from './Words.tsx'
+import { showWordGuide, WordBar } from './Words.tsx'
 import { RealStatBox, RealStatLine } from './RealStats.tsx'
 import { UpdateHistory } from './UpdateBanner.tsx'
 import { hasNewCodexEntry } from './codexMeta.ts'
@@ -2169,7 +2169,8 @@ export function App() {
               </section>
               <section className="play-roster soldier-roster">
                 <h3>출전 병사 {placedCount}명 <span className="dim">맵을 누르면 사거리</span></h3>
-                <WordBar units={placedUnits} />
+                {/* ? 설명 창 = 병사 상세처럼 그동안 일시정지 (2026-12-11 사용자) */}
+                <WordBar units={placedUnits} onOpen={(letters) => openInfo(() => void showWordGuide(letters).then(closeInfo))} />
                 <ul className="unit-chips">
                   {roster
                     .filter((u) => placements[u.id])

@@ -2351,7 +2351,7 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .word-bar .wb-word small { margin-left: 2px; font-size: 10.5px; font-weight: 600; color: #3c8a93; }
 .word-bar .wb-words.none { font-weight: 600; color: #5f8f95; }
 .word-bar .wb-q { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #4dd0e1; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; }
-.play-roster .word-bar { margin: 0 0 4px; }
+.play-roster .word-bar { margin: 2px 0 10px; }
 .letter-tile { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 3px; border-radius: 5px; background: #00838f; color: #fff; font-weight: 900; font-size: 14px; vertical-align: middle; }
 .letter-tile.sm { min-width: 17px; height: 17px; font-size: 11px; border-radius: 4px; }
 .letter-ab .ab2-box { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -2369,3 +2369,17 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .real-box ul b { color: #bf360c; font-size: 14px; }
 .real-box ul small { color: #8d6e63; }
 .real-box .rb-note { margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: #8d6e63; }
+
+/* 단어 설명 창 (2026-12-11 사용자): 이름순 · 모인 글자 칸만 채움 [S]LO[W] */
+.dialog-msg.rich { text-align: left; color: var(--dim); }
+.word-guide ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.word-guide li { padding: 6px 8px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; }
+.word-guide li.done { border-color: #4dd0e1; background: #e9fbfd; }
+.word-guide .wg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.word-guide .wg-spell { display: inline-flex; gap: 2px; }
+.word-guide .wg-spell b { display: inline-grid; place-items: center; width: 18px; height: 20px; border-radius: 4px; border: 1.5px solid #cfd8dc; background: #fff; color: #90a4ae; font-size: 12px; font-weight: 800; }
+.word-guide .wg-spell b.on { border-color: #00838f; background: #00838f; color: #fff; }
+.word-guide .wg-name { font-size: 12.5px; font-weight: 700; color: #3c6e74; }
+.word-guide .wg-done { margin-left: auto; font-size: 12px; font-weight: 800; color: #00838f; }
+.word-guide .wg-desc { margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+.word-guide .wg-note { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--dim); }
