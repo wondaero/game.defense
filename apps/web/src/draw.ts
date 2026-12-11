@@ -117,10 +117,32 @@ function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: strin
   if (at) drawToolAt(ctx, tool, footX, footY, size, at.x, at.y, at.angle)
 }
 
+/** 미끼 화살표: (x, tipY) 가 화살 끝, s = 화살 높이 */
+function drawDecoyArrow(ctx: CanvasRenderingContext2D, x: number, tipY: number, s: number) {
+  const w = s * 0.5
+  const shaft = s * 0.22
+  ctx.beginPath()
+  ctx.moveTo(x, tipY)
+  ctx.lineTo(x - w, tipY - s * 0.5)
+  ctx.lineTo(x - shaft, tipY - s * 0.5)
+  ctx.lineTo(x - shaft, tipY - s)
+  ctx.lineTo(x + shaft, tipY - s)
+  ctx.lineTo(x + shaft, tipY - s * 0.5)
+  ctx.lineTo(x + w, tipY - s * 0.5)
+  ctx.closePath()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 2.5
+  ctx.strokeStyle = '#fff'
+  ctx.stroke()
+  ctx.fillStyle = '#ef6c00'
+  ctx.fill()
+  ctx.lineWidth = 1
+}
+
 /** 화면 효과 (시간은 performance.now 밀리초) */
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle'
+  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
   /** 크기 배율 (2배 데미지는 크게) */
@@ -1373,6 +1395,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
           drawGlyph(ctx, badgeGlyph(monsterAbilityIcon(a), MON_AB_COLOR[a], r, BADGE_FONT, gres), p.x + bw / 2 + 3 + r + i * (r * 2 + 1), top + 2)
         }
       }
+      // 미끼 (2026-12-11 사용자): 체력 막대 위에 자기를 가리키는 아래 화살표 (위아래로 살짝 흔들림). 그림 파일 없이 선으로 — 매 프레임 글자 안 씀
+      if (m.id === d.sim.decoyId) drawDecoyArrow(ctx, p.x, top - 3 - Math.abs(Math.sin(d.now / 180)) * 4, Math.max(9, size * 0.28))
     }
   }
 
@@ -1686,6 +1710,28 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.lineTo(x + 14 + k * 5, y + 1)
         ctx.stroke()
       }
+      ctx.restore()
+    } else if (f.kind === 'zap') {
+      // 감전 (2026-12-11): 슬라임 둘레에 노란 지지직 (전체 공격의 하늘색 번개와 다른 색·모양)
+      const r = 9 + k * 6
+      ctx.save()
+      ctx.lineJoin = 'round'
+      ctx.strokeStyle = '#fff59d'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      for (let i = 0; i < (lite ? 3 : 5); i++) {
+        const a = (i / (lite ? 3 : 5)) * Math.PI * 2 + (f.born % 7)
+        const cx = Math.cos(a)
+        const cy = Math.sin(a)
+        ctx.moveTo(to.x + cx * r * 0.55, to.y + cy * r * 0.55)
+        ctx.lineTo(to.x + cx * r * 0.85 - cy * 3, to.y + cy * r * 0.85 + cx * 3)
+        ctx.lineTo(to.x + cx * r * 1.05 + cy * 2, to.y + cy * r * 1.05 - cx * 2)
+        ctx.lineTo(to.x + cx * r * 1.35, to.y + cy * r * 1.35)
+      }
+      ctx.stroke()
+      ctx.strokeStyle = '#fbc02d'
+      ctx.lineWidth = 1
+      ctx.stroke()
       ctx.restore()
     } else if (f.kind === 'leak' || f.kind === 'skill') {
       ctx.strokeStyle = f.color ?? '#f44336'

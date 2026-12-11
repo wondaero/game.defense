@@ -36,7 +36,7 @@ export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
 export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '회피', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
-export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant'
+export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant' | 'decoy'
 
 /** 몬스터 종류의 기본값 (1탄 기준) */
 export interface MonsterBase {
@@ -154,8 +154,13 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   // 19. 자가정화 (spec, 2026-11-30 이름 확정): 맞으면 10% 확률로 자기에게 걸린 스턴·빙결·잠·맹독·최면·표적을 풂 / 쿨타임 5초 (2026-11-30 시뮬레이션 보고 결정)
   selfCleanse: { name: '자가정화', icon: '↯', chanceBp: 1000, cooldownMs: 5000, durationMs: 0, uses: 0 },
   // 21. 거대화 (2026-12-04 사용자): 맞으면 10% 확률로 2초 동안 체력(지금·최대)·방어·민첩·속도 × GIANT_MUL_BP, 끝나면 체력 ÷ 같은 배율 / 쿨 20초 · 보스는 안 가짐
+  // 22. 미끼 (2026-12-11 사용자): 맞으면 10% 확률로 미끼 — 죽거나 빠져나갈 때까지 방어 × DECOY_ARMOR_BP, 미끼가 사거리에 닿는 병사는 미끼만 공격.
+  //     판 위에 미끼는 하나만 (지금 미끼가 없어져야 다음). 왕도 가짐 (시뮬레이션: 보스 탄 50→43%)
+  decoy: { name: '미끼', icon: '⇩', chanceBp: 1000, cooldownMs: 0, durationMs: 0, uses: 0 },
   giant: { name: '거대화', icon: '⬤', chanceBp: 1000, cooldownMs: 20_000, durationMs: 2000, uses: 0 },
 }
+/** 미끼 방어력 배율 (2026-12-11 사용자: 시뮬레이션 ×1.2 = 거의 효과 없음, ×1.5 = 안전공간·거대화쯤 → ×1.5) */
+export const DECOY_ARMOR_BP = 15_000
 /** 거대화 배율 (2026-12-04 사용자: 1.5배 — 시뮬레이션: 무적의 절반쯤, 2배면 무적과 같음). 그림도 이 배율로 커짐 */
 export const GIANT_MUL_BP = 15_000
 
@@ -182,6 +187,7 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
   'selfCleanse',
   'banana',
   'giant',
+  'decoy',
 ]
 /** 맞을 때 굴리지 않는 능력 (항상 켜져 있음) */
 export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset']
@@ -355,6 +361,8 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
       return `맞으면 ${pct} 확률로 자가정화: 자기에게 걸린 스턴·빙결·잠·맹독·최면·표적이 풀림 (걸린 게 없으면 안 씀)${tail}`
     case 'banana':
       return `맞으면 ${pct} 확률로 길의 빈 칸 중 무작위에 바나나 껍질 — 판 끝까지 남음. 밟은 슬라임은 ${BANANA_CELLS}칸 동안 이동속도 ${BANANA_SPEED_BP / 10000}배 (다시 밟으면 새로 ${BANANA_CELLS}칸, 질주·사이렌과 곱함)${tail}`
+    case 'decoy':
+      return `맞으면 ${pct} 확률로 미끼가 됨: 죽거나 빠져나갈 때까지 방어력 ${DECOY_ARMOR_BP / 10000}배, 미끼가 사거리에 닿는 병사는 미끼만 공격 (판 위에 미끼는 하나만, 표적이 걸린 병사는 표적을 계속 공격)`
     case 'giant':
       return `맞으면 ${pct} 확률로 ${sec(d.durationMs)} 동안 ${GIANT_MUL_BP / 10000}배로 커짐: 체력·방어·회피·이동속도 모두 ${GIANT_MUL_BP / 10000}배, 끝나면 남은 체력도 ÷${GIANT_MUL_BP / 10000}${tail}`
     case 'portal':

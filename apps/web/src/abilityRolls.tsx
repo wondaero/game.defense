@@ -122,6 +122,8 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       const w = SCATTER_RADIUS * 2 + 1
       return { main: ['평타 공격력 ', o(t.scatter.mainBp, a.mainBp, pct, '%'), ` · 맞힌 슬라임 둘레 ${w}×${w} 슬라임 모두 공격력 `, o(t.scatter.splashBp, a.splashBp, pct, '%'), ' 피해'], notes: [['피해 = 공격력×% − 방어력'], ['명중할 때만 둘레 피해'], ['항상'], ['봉인되면 원래 평타']] }
     }
+    case 'shock':
+      return { main: [chance(t.shock.chanceBp), ' 확률로 감전: 평타와 따로 때린 슬라임 지금 체력의 ', o(t.shock.pctBp, a.pctBp, pct, '%'), '를 더 깎음'], notes: [['방어 무시'], ['왕도 깎임'], ['빗나가도 발동']] }
     case 'random':
       return { main: [chance(t.random.chanceBp), ' 확률로 흉내내기: 광역·2배 데미지·맹독·최면·즉사·관통·멀티샷 중 하나'], notes: [['나온 능력은 가장 낮은 수치'], ['쿨타임 없는 능력만']] }
   }
@@ -216,6 +218,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: t.chill.chanceBp[0], slowBp: t.chill.slowBp[0] }
     case 'scatter':
       return { kind, chanceBp: 0, mainBp: t.scatter.mainBp[0], splashBp: t.scatter.splashBp[0] }
+    case 'shock':
+      return { kind, chanceBp: t.shock.chanceBp[0], pctBp: t.shock.pctBp[0] }
     default:
       return { kind, chanceBp: (t[kind] as { chanceBp: readonly number[] }).chanceBp[0]! } as Ability
   }

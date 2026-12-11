@@ -496,6 +496,11 @@ const TOOLS = {
     toolRect(-1,-23,7,4,1.5,T('#ad815b')) +
     path('M3,-23 Q4,-30 10,-28', 'none', { stroke: T('#b48052'), 'stroke-width': 2.3 }) +
     star(12,-28,3.6,T('#ffd26a')) },
+  // 2026-12-11 감전: 손에 든 번개 (임시 그림 — GPT 그림으로 바꿀 예정, docs/art-prompts.md)
+  shock: { name: '번개 — 감전', draw: (T) =>
+    handle(T('#8d6e63'), 'M0,7 L3,-6') +
+    path('M8,-36 L-2,-16 L5,-16 L-1,-2 L14,-22 L6,-22 L13,-36 Z', T('#ffd740'), { 'stroke-linejoin': 'round' }) +
+    path('M8,-32 L2,-19', 'none', { stroke: T('#fff9c4'), 'stroke-width': 1.6, 'stroke-linecap': 'round' }) },
   pierce: { name: '레이저 총 — 관통', draw: (T) => toolRect(0,-11,7,15,2,T('#54616e')) + toolRect(-2,-20,22,12,4,T('#f1f5f8')) + toolRect(4,-16,10,4,2,T('#63d8f5')) + toolRect(20,-18,6,8,2,T('#75808b')) + circ(28,-14,3,T('#43dcf5')) },
 }
 

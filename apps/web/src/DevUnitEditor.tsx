@@ -68,6 +68,8 @@ function fieldsOf(kind: AbilityKind): Field[] {
       return [...chance('checkpoint'), { label: '차단기', key: 'count', opts: t.checkpoint!.count!, fmt: (v) => `${v}개` }]
     case 'chill':
       return [...chance('chill'), { label: '감속', key: 'slowBp', opts: t.chill!.slowBp!, fmt: pct }]
+    case 'shock':
+      return [...chance('shock'), { label: '지금 체력', key: 'pctBp', opts: t.shock!.pctBp!, fmt: pct }]
     case 'scatter':
       return [{ label: '평타', key: 'mainBp', opts: t.scatter!.mainBp!, fmt: pct }, { label: '스플래시', key: 'splashBp', opts: t.scatter!.splashBp!, fmt: pct }]
     default:

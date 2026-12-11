@@ -16,7 +16,8 @@ describe('spec 병사 25 검문 (2026-12-02)', () => {
         if (e.type !== 'checkpoint') continue
         caught++
         const m = sim.monsters.find((x) => x.id === e.monsterId)
-        if (m && m.spec.armor >= 2) {
+        // 단단해지기·거대화·미끼로 방어가 바뀐 슬라임은 빼고 본다 (탄 기술 배정이 바뀌어도 시험이 안 깨지게)
+        if (m && m.spec.armor >= 2 && sim.tick >= m.armorUpUntil && sim.tick >= m.giantUntil && m.id !== sim.decoyId) {
           expect(sim.tick < m.stunnedUntil).toBe(true)
           expect(monsterArmor(sim, m)).toBe(Math.floor(m.spec.armor / 2))
           expect(monsterAgility(sim, m)).toBeLessThanOrEqual(Math.ceil(m.spec.agility / 2))

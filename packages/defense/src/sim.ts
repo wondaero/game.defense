@@ -46,6 +46,7 @@ import {
   BANANA_SPEED_BP,
   BANANA_MAX,
   GIANT_MUL_BP,
+  DECOY_ARMOR_BP,
   SAFE_ZONE_MAX,
   MAX_COMBAT_STAT,
   stageSkillPower,
@@ -188,6 +189,8 @@ export type SimEvent =
   /** 검문에 걸림 (spec 25) */
   | { type: 'checkpoint'; monsterId: number; dist: number }
   | { type: 'chill'; monsterId: number; dist: number }
+  /** 감전 피해 (2026-12-11) */
+  | { type: 'shock'; unitId: string; monsterId: number; dist: number; amount: number }
   | { type: 'poison'; monsterId: number; dist: number; amount: number }
   | { type: 'kill'; monsterId: number; monsterType: MonsterId; dist: number }
   | { type: 'leak'; monsterId: number; lives: number }
@@ -229,6 +232,8 @@ export interface WaveSim {
   bananas: number[]
   /** 안전공간 칸 (길 칸 번호, 판 끝까지) */
   safeZones: number[]
+  /** 미끼 슬라임 id (0 = 없음, 2026-12-11). 그 슬라임이 죽거나 빠져나가면 currentDecoy 가 null */
+  decoyId: number
   /** 켜진 사령관 단어 (출전한 사령관 글자로 정해짐, 판 내내 그대로) */
   words: WordKind[]
   /** 아군 전체 레벨업 */
@@ -310,6 +315,7 @@ export function createWave(
     portals: [],
     bananas: [],
     safeZones: [],
+    decoyId: 0,
     words: deployedWords(units.map((u) => u.inst)),
     levelBuffs: [],
     lives,
@@ -461,7 +467,9 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
 /** 지금 방어력 (단단해지기 반영) */
 export const monsterArmor = (sim: WaveSim, m: Monster) => {
   const a0 = m.spec.armor + (sim.tick < m.armorUpUntil ? m.spec.armorUpAmount : 0)
-  const a = sim.tick < m.giantUntil ? Math.floor((a0 * GIANT_MUL_BP) / 10_000) : a0
+  const a1 = sim.tick < m.giantUntil ? Math.floor((a0 * GIANT_MUL_BP) / 10_000) : a0
+  // 미끼 (2026-12-11): 미끼인 동안 방어 × 1.5
+  const a = m.id === sim.decoyId ? Math.floor((a1 * DECOY_ARMOR_BP) / 10_000) : a1
   // 검문에 걸린 동안 절반 (spec 25)
   return sim.tick < m.checkedUntil ? Math.floor(a / 2) : a
 }
@@ -476,6 +484,9 @@ export const agilityChanceBp = (mine: number, theirs: number) => (mine + theirs 
 
 export const isInvincible = (sim: WaveSim, m: Monster) => sim.tick < m.invincibleUntil
 /** 안전공간 칸에 있나 — 병사 사거리에서 빠지고 피해·새 특수능력 안 받음 (2026-11-30) */
+/** 지금 미끼 (살아 있을 때만). 판 위에 하나만 */
+export const currentDecoy = (sim: WaveSim): Monster | null => (sim.decoyId ? (sim.monsters.find((m) => m.id === sim.decoyId && m.hp > 0) ?? null) : null)
+
 export const inSafeZone = (sim: WaveSim, m: Monster) => sim.safeZones.length > 0 && sim.safeZones.includes(pathIndexAt(sim.map, m.dist))
 
 /** 위험지역 칸에 있나 — 모든 병사 공격이 무조건 명중 (spec 23). 명중 난수는 그대로 한 번 씀 (결과 흐름 유지) */
@@ -620,6 +631,11 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
     const dodgedIds: string[] = []
     let fired = true
     switch (kind) {
+      case 'decoy':
+        // 판 위에 미끼는 하나만: 지금 미끼가 살아 있으면 안 됨 (횟수도 안 씀)
+        if (currentDecoy(sim)) fired = false
+        else sim.decoyId = m.id
+        break
       case 'invincible':
         m.invincibleUntil = sim.tick + msToTicks(cfg, d.durationMs)
         break
@@ -923,6 +939,13 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
     case 'frenzy':
       u.frenzyUntil = sim.tick + msToTicks(cfg, FRENZY_MS)
       break
+    case 'shock':
+      // 감전 (2026-12-11 사용자): 평타와 따로 지금 체력의 % (방어 무시 · 저항 굴림 없음 · 왕도). 무적·안전공간이면 안 들어감
+      if (target.hp > 0 && !blocked('shock') && !inSafeZone(sim, target)) {
+        const amount = Math.max(1, Math.floor((target.hp * proc.pctBp) / 10_000))
+        if (hurt(sim, target, amount)) sim.events.push({ type: 'shock', unitId: u.inst.id, monsterId: target.id, dist: target.dist, amount })
+      }
+      break
     case 'poison':
       // 빗나가도 걸림 (다른 특수능력과 같음). 이미 걸렸으면 그대로 (중첩 없음)
       if (!blocked('poison') && target.poisonDmg === 0 && target.hp > 0 && lands()) target.poisonDmg = Math.max(1, applyBp(atk, proc.pctBp))
@@ -1181,6 +1204,8 @@ export function stepWave(sim: WaveSim) {
 
   // 공격: 사거리 안에서 가장 앞선(출구에 가까운) 몬스터
   //   게이지는 매 틱 공속만큼 참 (얼어 있어도 참, 약화 중엔 절반). 칠 대상이 없으면 한 대 분량에서 멈춤
+  const decoyNow = currentDecoy(sim)
+  const tickDecoy = decoyNow && !inSafeZone(sim, decoyNow) ? decoyNow : null
   for (const u of sim.units) {
     const st = unitStatsNow(sim, u)
     const weak = sim.tick < u.weakenedUntil
@@ -1196,7 +1221,10 @@ export function stepWave(sim: WaveSim) {
       // 표적이 안전공간에 들어가 있으면 이번엔 못 침 (표적은 그대로)
       else if (ready && !inSafeZone(sim, marked)) target = marked
     }
-    if (ready && !u.markId) {
+    // 미끼 (2026-12-11): 미끼가 사거리에 닿으면 미끼만 (표적이 걸린 병사는 표적 그대로, 안전공간 안이면 무시)
+    const decoy = ready && !u.markId ? tickDecoy : null
+    if (decoy && reaches(sim, u, cellOf(decoy), st.range)) target = decoy
+    else if (ready && !u.markId) {
       for (const m of sim.monsters) {
         if (m.hp <= 0 || inSafeZone(sim, m)) continue
         if (!reaches(sim, u, cellOf(m), st.range)) continue

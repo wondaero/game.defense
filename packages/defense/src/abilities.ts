@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -96,8 +96,14 @@ export type Ability =
    * 두 수치는 따로 뽑음. 광역 면역 슬라임은 스플래시 안 맞음, 왕도 맞음, 저항 굴림 없음. 봉인되면 원래 평타(100%, 스플래시 없음)
    */
   | { kind: 'scatter'; chanceBp: 0; mainBp: number; splashBp: number }
+  /**
+   * 감전 (2026-12-11 사용자 결정): 공격할 때(빗나가도) 확률로 평타와 따로 때린 슬라임 **지금 체력**의 pctBp 만큼 더 깎음.
+   * 방어 무시 · 저항(회피) 굴림 없음 · 왕도 · 쿨타임 없음. 무적·안전공간이면 안 들어감.
+   * 최대 체력 기준은 체력이 커질수록 같이 세져서(사용자 "사기") 지금 체력 기준 — 원안 3/4/5% 는 능력 없음과 거의 같아 10/12/15%
+   */
+  | { kind: 'shock'; chanceBp: number; pctBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -128,6 +134,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   chill: '스노우맨',
   scatter: '조삼모사',
   construction: '공사중',
+  shock: '감전',
 }
 
 /** 쿨타임 (0 = 없음 또는 개체별 cooldownMs). 장애물·공사중은 판당 1회라 따로 */
@@ -160,6 +167,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   chill: 2000,
   scatter: 0,
   construction: 0,
+  shock: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -213,6 +221,8 @@ export const ROLL_TABLE = {
   chill: { chanceBp: [800, 900, 1000, 1100, 1200], slowBp: [3000, 4000, 5000, 6000] },
   /** 조삼모사 (2026-12-07 사용자): 평타 70/80/90% · 스플래시 50/60/70% 따로 뽑음 (원안 60/70/80 · 30/40/50 은 능력 없음보다 약해 올림) */
   scatter: { mainBp: [7000, 8000, 9000], splashBp: [5000, 6000, 7000] },
+  /** 감전 (2026-12-11 사용자): 확률 3~10% · 지금 체력의 10/12/15% (시뮬레이션: 평균은 다른 공격 기술보다 살짝 아래, 15% 면 맞먹음) */
+  shock: { chanceBp: [300, 400, 500, 600, 700, 800, 900, 1000], pctBp: [1000, 1200, 1500] },
 } as const
 /** 검문 (2026-12-02 spec 25): 판 전체 최대 차단기 수 · 지나갈 때 걸릴 확률 · 멈춤(과 능력치 절반) 시간 */
 export const CHECKPOINT_MAX = 2
@@ -355,6 +365,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: pick(rng, t.chill.chanceBp), slowBp: pick(rng, t.chill.slowBp) }
     case 'scatter':
       return { kind, chanceBp: 0, mainBp: pick(rng, t.scatter.mainBp), splashBp: pick(rng, t.scatter.splashBp) }
+    case 'shock':
+      return { kind, chanceBp: pick(rng, t.shock.chanceBp), pctBp: pick(rng, t.shock.pctBp) }
   }
 }
 
@@ -560,6 +572,8 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 때린 슬라임 이동 속도 −${pct(a.slowBp)}, ${sec(CHILL_MS)} 동안 (여러 번이면 센 쪽 하나, 공사중과도 센 쪽 하나). 슬라임의 얼림에 안 걸림${tail}`
     case 'scatter':
       return `평타 공격력 ${pct(a.mainBp)} · 맞힌 슬라임 둘레 ${SCATTER_RADIUS * 2 + 1}×${SCATTER_RADIUS * 2 + 1} 슬라임 모두 공격력 ${pct(a.splashBp)} 피해 (피해 = 공격력×% − 방어력, 명중할 때만 둘레 피해, 항상, 봉인되면 원래 평타)`
+    case 'shock':
+      return `${pct(a.chanceBp)} 확률로 감전: 평타와 따로 때린 슬라임 지금 체력의 ${pct(a.pctBp)}를 더 깎음 (방어 무시, 왕도, 빗나가도 발동)`
     case 'ghost':
       return `출전 인원에 세지 않아요 (한 명 더 출전, 깍두기가 여럿이면 한 명만). 다른 효과 없음`
   }

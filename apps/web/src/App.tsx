@@ -147,6 +147,7 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   selfCleanse: '#b2ebf2',
   banana: '#fff176',
   giant: '#ff8a80',
+  decoy: '#ffcc80',
 }
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
@@ -863,6 +864,12 @@ export function App() {
             if (p) fxRef.current.push({ kind: 'skill', born: now, life: 600, to: p, color: WORD_COLOR }, { kind: 'text', born: now, life: 800, to: { x: p.x, y: p.y - 18 }, text: '정화', color: WORD_COLOR })
           }
         }
+        continue
+      }
+      // 감전 (2026-12-11): 노란 지지직 + 노란 숫자
+      if (ev.type === 'shock') {
+        const to = monsterScreenPos(map, ev.dist, ev.monsterId)
+        fxRef.current.push({ kind: 'zap', born: now, life: 320, to }, { kind: 'text', born: now, life: 650, to: { x: to.x, y: to.y - 8 }, text: fmtCompact(ev.amount), color: '#fff176' })
         continue
       }
       if (ev.type === 'poison') {

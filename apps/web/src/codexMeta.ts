@@ -19,6 +19,7 @@ export const ABILITY_ADDED_AT: Readonly<Partial<Record<AbilityKind, string>>> = 
   chill: '2026-12-05',
   scatter: '2026-12-07',
   construction: '2026-12-08',
+  shock: '2026-12-11',
 }
 
 /** 슬라임 능력 추가일 (YYYY-MM-DD, 새 능력 추가 시 여기에 한 줄 추가) */
@@ -31,6 +32,7 @@ export const MONSTER_ABILITY_ADDED_AT: Readonly<Partial<Record<MonsterAbilityKin
   selfCleanse: '2026-11-30',
   banana: '2026-11-30',
   giant: '2026-12-04',
+  decoy: '2026-12-11',
 }
 
 export type CodexSort = 'newest' | 'oldest' | 'name'
