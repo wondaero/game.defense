@@ -1025,6 +1025,34 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
   }
 }
 
+/** 거대화 끝: 남은 체력 ÷ 배율, 최대 체력은 원래대로 */
+function endGiant(m: Monster) {
+  m.giantUntil = 0
+  m.hp = Math.max(1, Math.floor((m.hp * 10_000) / GIANT_MUL_BP))
+  m.maxHp = m.giantBaseMax
+}
+
+/** CANCEL: 슬라임 자기 몸의 기술 버프를 모두 끝냄. 지운 게 있으면 true */
+function cancelBuffs(sim: WaveSim, m: Monster): boolean {
+  const t = sim.tick
+  const any =
+    t < m.invincibleUntil || t < m.absorbUntil || t < m.hasteUntil || t < m.sirenUntil || t < m.armorUpUntil || t < m.stolenUntil || m.bananaLeft > 0 || t < m.giantUntil || sim.decoyId === m.id
+  if (!any) return false
+  m.invincibleUntil = Math.min(m.invincibleUntil, t)
+  m.absorbUntil = Math.min(m.absorbUntil, t)
+  m.hasteUntil = Math.min(m.hasteUntil, t)
+  m.sirenUntil = Math.min(m.sirenUntil, t)
+  m.armorUpUntil = Math.min(m.armorUpUntil, t)
+  if (t < m.stolenUntil) {
+    m.stolenUntil = t
+    m.stolenAgi = 0
+  }
+  m.bananaLeft = 0
+  if (t < m.giantUntil) endGiant(m)
+  if (sim.decoyId === m.id) sim.decoyId = 0
+  return true
+}
+
 /** 단어 버프 효과 (CRITICAL 은 피해 계산에서, SEAL 은 슬라임 기술 판정에서 처리) */
 function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly WordKind[], atk: number) {
   if (words.includes('SPLASH')) {
@@ -1034,6 +1062,10 @@ function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly W
       if (m === target || m.hp <= 0 || m.spec.immunities.includes('splash')) continue
       if (inRange(tc, cellOfMonster(sim, m), WORD_SPLASH_RADIUS, 'square')) damage(sim, u, m, atk, false, true, undefined, WORD_SPLASH_BP)
     }
+  }
+  if (words.includes('CANCEL') && target.hp > 0 && cancelBuffs(sim, target)) {
+    // 지운 게 있을 때만 표시 (허탕은 조용히). 왕도 통함 (2026-12-11 사용자)
+    sim.events.push({ type: 'word', word: 'CANCEL', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
   }
   if (words.includes('CLEAN')) {
     // 때린 병사 둘레 3×3 아군(자기 포함)의 빙결 · 봉인 · 약화 · 민첩 뺏김 해제. 빙결은 지금부터 면역 시간이 흐름
@@ -1108,11 +1140,7 @@ export function stepWave(sim: WaveSim) {
   for (const m of sim.monsters) {
     m.prevDist = m.dist
     // 거대화 끝: 남은 체력 ÷ 배율, 최대 체력은 원래대로 (멈춰 있어도 시간은 감)
-    if (m.giantUntil && sim.tick >= m.giantUntil) {
-      m.giantUntil = 0
-      m.hp = Math.max(1, Math.floor((m.hp * 10_000) / GIANT_MUL_BP))
-      m.maxHp = m.giantBaseMax
-    }
+    if (m.giantUntil && sim.tick >= m.giantUntil) endGiant(m)
     if (sim.tick < m.stunnedUntil || sim.tick < m.sleepUntil) continue
     const o = obstacleAt(m)
     // 늪: 그 늪 칸에 처음 들어갈 때 SWAMP_HIT_BP 확률로 굴려, 걸리면 그 칸에 있는 동안 느림 (2026-12-02 사용자 — 예전엔 무조건)
@@ -1267,8 +1295,8 @@ export function stepWave(sim: WaveSim) {
     const isCrit = procs.some((p) => p.kind === 'crit')
     // 사령관 단어 (2026-12-11): 명중한 평타마다 켜진 단어별로 따로 10% (단어가 없으면 난수를 안 써서 예전 판과 같음)
     const wordsHit = hit && sim.words.length ? sim.words.filter(() => sim.rng.int(BP) < WORD_CHANCE_BP) : []
-    // CLEAN(풀린 병사가 있을 때만) · SLOW(저항을 넘었을 때만)는 applyWords 에서 표시
-    for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
+    // CLEAN(풀린 병사가 있을 때만) · CANCEL(지운 버프가 있을 때만) · SLOW(저항을 넘었을 때만)는 applyWords 에서 표시
+    for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW' && w !== 'CANCEL') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     if (hit) damage(sim, u, target, targetAtk, isCrit, false, undefined, scatter?.mainBp, wordsHit.includes('CRITICAL'))
     else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     if (scatter && hit) {

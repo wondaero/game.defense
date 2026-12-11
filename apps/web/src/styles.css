@@ -2338,7 +2338,7 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .commander-level-action .rule-note b { color: #b8860b; }
 .commander-level-action .rule-note svg.icon { width: 1em; height: 1em; vertical-align: -0.12em; color: #b8860b; }
 /* 총사령관 분해 버튼 (2026-12-10 사용자: 빨강, 상세창 맨 아래) */
-.disband-btn { width: 100%; margin-top: 12px; background: #e53935; color: #fff; border-color: #b71c1c; box-shadow: 0 3px 0 #b71c1c; font-weight: 700; }
+.disband-btn { width: 100%; margin-top: 12px; background: #e53935; color: #fff; border-color: #b71c1c; box-shadow: 0 3px 0 #b71c1c; font-weight: 700; min-height: 50px; padding: 12px 8px; font-size: 16px; margin-bottom: 4px; text-shadow: 0 1px 0 rgba(0,0,0,0.28); }
 .disband-btn:hover:not(:disabled) { background: #ef5350; }
 
 /* 사령관 알파벳 · 단어 (2026-12-11): 청록 #4dd0e1 계열 — 특수능력 노랑과 구분 */
@@ -2362,7 +2362,7 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 /* 아래 버튼들과 높이 맞춤 (2026-12-11 사용자): 같은 2줄 버튼 틀(.four) + 글자 칸이 줄 높이를 늘리지 않게 */
 .letter-action .a-main .letter-tile.sm { height: 16px; min-width: 16px; font-size: 10.5px; box-shadow: 0 1px 0 #006064; margin: -2px 1px -2px 0; }
 /* 글자 바꾸기 막대 버튼 3개 같은 너비 (2026-12-11 사용자: 취소가 좁음) */
-.mode-bar.letter-bar > button { flex: 1 1 0; min-width: 0; margin-top: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.mode-bar.letter-bar > button, .mode-bar.merge-bar > button { flex: 1 1 0; min-width: 0; margin-top: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 .letter-tile.sm { min-width: 17px; height: 17px; font-size: 11px; border-radius: 4px; }
 .letter-ab .ab2-box { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .letter-ab .link { padding: 0; font-size: 12.5px; color: #00838f; background: none; border: none; box-shadow: none; text-decoration: underline; }
@@ -2506,3 +2506,5 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 /* 글자 바꾸기 막대 "초록 → [K][L][M][N][O]" (2026-12-11 사용자: K~O 대신 나열) */
 .lr-tiles.inline { display: inline-flex; flex-wrap: nowrap; gap: 3px; vertical-align: middle; padding-bottom: 0; margin-left: 2px; position: relative; top: -2px; }
 .lr-tiles.inline .letter-tile.sm { min-width: 20px; height: 20px; font-size: 12px; }
+/* 합성 막대 버튼 4개 (2026-12-11 전체 선택 추가): 좁은 화면에선 글자 작게 */
+@media (max-width: 340px) { .mode-bar.merge-bar > button { font-size: 13px; padding-left: 3px; padding-right: 3px; } }

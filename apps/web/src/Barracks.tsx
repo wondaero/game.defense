@@ -273,6 +273,43 @@ export function Barracks(props: {
       .map((x) => x.u.id)
     setMode({ ...mode, ids: [...mode.ids, ...rest] })
   }
+  /**
+   * 합성 [전체 선택] (2026-12-11 사용자): 지금 목록(필터·정렬)에 보이는 병사를 모두 고름 — 누구든 허용, 장수 배수도 안 맞춤.
+   * 누르면 확인 창 하나: 특수능력·무지개·계급·출전 중 몇 명이 들어가는지. 이미 다 골랐으면 해제 (확인 없음)
+   */
+  const mergeShownAll = mode?.kind === 'merge' && shown.length > 0 && shown.every((u) => mode.ids.includes(u.id))
+  const mergeSelectAll = async () => {
+    if (mode?.kind !== 'merge') return
+    const shownIds = new Set(shown.map((u) => u.id))
+    if (mergeShownAll) {
+      setMode((m) => (m?.kind === 'merge' ? { ...m, ids: m.ids.filter((id) => !shownIds.has(id)) } : m))
+      return
+    }
+    const add = shown.filter((u) => !mode.ids.includes(u.id))
+    const count = (f: (u: UnitInstance) => boolean) => add.filter(f).length
+    const special = (k: string) => count((u) => unitLook(cfg, u).special === k)
+    const parts: [string, number][] = [
+      ['특수능력 있는 병사', count((u) => !!u.ability)],
+      ['무지개', count((u) => !unitLook(cfg, u).special && unitLook(cfg, u).tier === 6)],
+      ['모범병사', special('commander')],
+      ['사령관', special('supreme')],
+      ['총사령관', special('legend')],
+      ['출전 중인 병사', count((u) => !!props.usedStages?.(u.id))],
+    ]
+    const warn = parts.filter(([, n]) => n > 0)
+    const ok = await showConfirm({
+      title: '전체 선택',
+      message:
+        `지금 목록의 ${add.length}명을 모두 고를까요?\n\n` +
+        (warn.length ? warn.map(([k, n]) => `· ${k} ${n}명이 들어가요`).join('\n') : '· 특수능력·무지개·계급 병사는 없어요') +
+        '\n\n합성하기를 눌러야 실제로 합성돼요',
+      ok: '모두 고르기',
+      danger: warn.length > 0,
+    })
+    if (!ok) return
+    setMode((m) => (m?.kind === 'merge' ? { ...m, ids: [...m.ids, ...add.map((u) => u.id).filter((id) => !m.ids.includes(id))] } : m))
+  }
+
   const doLetter = async (unitId: string, ids: string[]) => {
     const u = units.find((x) => x.id === unitId)
     if (!u || letterTier === null) return
@@ -472,7 +509,7 @@ export function Barracks(props: {
           )
         })()}
         {mode?.kind === 'merge' && (
-          <div className="mode-bar">
+          <div className="mode-bar merge-bar">
             {/* 계산: n명 → 몇 장 + (남는 사람 / 단위) — 2026-11-28 */}
             {(() => {
               const n = mergeIds.length
@@ -502,6 +539,7 @@ export function Barracks(props: {
                 </div>
               )
             })()}
+            <button disabled={!shown.length} onClick={() => void mergeSelectAll()}>{mergeShownAll ? '선택 해제' : '전체 선택'}</button>
             <button onClick={() => setPopup({ kind: 'mergePick' })}>티켓 변경</button>
             <button className="primary inline" disabled={!mergeOk} onClick={() => setPopup({ kind: 'mergeConfirm', target: mode.target, ids: mergeIds })}>
               합성하기

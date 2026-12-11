@@ -141,4 +141,31 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
     }
     for (const w of ['CRITICAL', 'SEAL', 'SPLASH', 'SLOW', 'COPY']) expect(counts[w] ?? 0).toBeGreaterThan(0)
   })
+  it('CANCEL: 맞은 슬라임 버프(무적·흡수·거대화·질주·사이렌·단단해지기·민첩 빼앗기·바나나·미끼)를 모두 끝냄 · 지운 게 있을 때만 표시', () => {
+    let n = 0
+    for (let stageNo = 100; stageNo <= 200 && n < 5; stageNo += 4) {
+      const st = stageDef(stageNo)
+      const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
+      const units = [...'CANCELQXZJ'].map((l, i) => sup(`c${i}`, l))
+      const sim = createWave(cfg, map, st, units, smartPlace(cfg, map, units), cfg.startLives, 2)
+      expect(sim.words).toContain('CANCEL')
+      while (!sim.done && sim.tick < cfg.tickRate * 200) {
+        stepWave(sim)
+        for (const e of sim.events) {
+          if (e.type !== 'word' || e.word !== 'CANCEL') continue
+          // 같은 틱에 그 슬라임이 다시 기술을 쓰면 새로 걸릴 수 있음
+          if (sim.events.some((x) => x.type === 'mskill' && x.monsterId === e.monsterId)) continue
+          const m = sim.monsters.find((x) => x.id === e.monsterId)
+          if (!m) continue
+          n++
+          const t = sim.tick
+          expect(t < m.invincibleUntil || t < m.absorbUntil || t < m.hasteUntil || t < m.sirenUntil || t < m.armorUpUntil || t < m.stolenUntil || t < m.giantUntil).toBe(false)
+          expect(m.bananaLeft).toBe(0)
+          expect(sim.decoyId).not.toBe(m.id)
+          if (m.giantBaseMax) expect(m.maxHp).toBeLessThanOrEqual(m.giantBaseMax)
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(0)
+  })
 })

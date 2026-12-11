@@ -857,7 +857,7 @@ export function App() {
         const nth = wordStack.get(ev.monsterId) ?? 0
         wordStack.set(ev.monsterId, nth + 1)
         fxRef.current.push({ kind: 'text', born: now, life: 900, to: { x: mp.x, y: mp.y - 30 - nth * 14 }, text: `${ev.word}!`, color: WORD_COLOR })
-        if (ev.word === 'SPLASH') fxRef.current.push({ kind: 'skill', born: now, life: 450, to: mp, color: WORD_COLOR })
+        if (ev.word === 'SPLASH' || ev.word === 'CANCEL') fxRef.current.push({ kind: 'skill', born: now, life: 450, to: mp, color: WORD_COLOR })
         if (ev.word === 'CLEAN') {
           for (const id of ev.unitIds ?? []) {
             const p = unitPos(id)
