@@ -51,6 +51,20 @@ import { AbBox, AbilityDesc, CommanderLevelBadge, RosterTools, UnitFace, UnitRow
 import { abilityText, fmtCompact, fmtMul, unitLook } from './format.ts'
 import type { GameApi } from './api/api.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
+
+/** 총사령관 레벨업 때 사기 충전이 어떻게 바뀌나 (2026-12-12 사용자: 배율은 소수 둘째 자리) */
+const mul2 = (bp: number) => {
+  const m = bp / 10_000
+  return m < 100 ? `×${m.toFixed(2)}` : `×${fmtCompact(Math.round(m))}`
+}
+function commanderLevelDiff(from: number): string[] {
+  const a = { rank: 'legend' as const, commanderLevel: from }
+  const b = { rank: 'legend' as const, commanderLevel: from + 1 }
+  const out = [`배율 ${mul2(moraleMulBpOf(a))} → ${mul2(moraleMulBpOf(b))}`]
+  if (moraleOf(b) !== moraleOf(a)) out.push(`+${moraleOf(a)} → +${moraleOf(b)}`)
+  if (moraleRadiusOf(b) !== moraleRadiusOf(a)) out.push('범위 주변 5×5 → 판 전체')
+  return out
+}
 import { DevUnitEditor } from './DevUnitEditor.tsx'
 
 /**
@@ -158,9 +172,9 @@ export function Barracks(props: {
     const o = await send({ type: 'levelCommander', unitId: u.id })
     if (o?.type === 'commanderLeveled') {
       const msg = o.unlockedAbility2
-        ? `Lv.${o.level} 달성!\n두 번째 특수능력(최상급) 해금: ${ABILITY_NAMES[o.unlockedAbility2.kind]}`
+        ? `Lv.${o.level} 달성!\n\n사기 충전\n${commanderLevelDiff(o.level - 1).map((x) => `· ${x}`).join('\n')}\n\n두 번째 특수능력(최상급) 해금: ${ABILITY_NAMES[o.unlockedAbility2.kind]}`
         : o.success
-          ? `Lv.${o.level} 달성!`
+          ? `Lv.${o.level} 달성!\n\n사기 충전\n${commanderLevelDiff(o.level - 1).map((x) => `· ${x}`).join('\n')}`
           : o.nextCost === 0
             ? `레벨업에 실패했어요. Lv.${o.level} 유지\n다음 도전은 무료(100% 확정)예요!`
             : typeof o.nextCost === 'number'
@@ -965,6 +979,11 @@ function BarracksPopup(props: {
                   <span className="a-main"><Icon name="crown" /> 레벨업 Lv.{lv} → Lv.{lv + 1}</span>
                   <span className="a-sub">{sub}</span>
                 </button>
+                {/* 레벨업하면 바뀌는 사기 충전 (2026-12-12 사용자) */}
+                <p className="lv-diff">
+                  사기 충전 {commanderLevelDiff(lv).join(' · ')}
+                  {lv + 1 === COMMANDER_ABILITY2_LEVEL && !u.ability2 ? ' · 특수능력 2 열림' : ''}
+                </p>
                 {/* 출전 규칙 안내 (2026-12-10 사용자: 잘 보이는 곳에 명시) */}
                 <p className="rule-note"><Icon name="crown" /> 총사령관은 한 판에 <b>1명</b>만 출전할 수 있어요</p>
               </div>
