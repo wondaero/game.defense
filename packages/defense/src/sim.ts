@@ -185,6 +185,8 @@ export type SimEvent =
   | { type: 'hit'; unitId: string; monsterId: number; dist: number; amount: number; crit: boolean; splash: boolean; lightning?: true }
   | { type: 'miss'; unitId: string; monsterId: number; dist: number }
   | { type: 'proc'; unitId: string; kind: AbilityKind; monsterId: number; dist: number; via?: AbilityKind }
+  /** 특수능력이 실제로 걸림 (2026-12-12 — 화면 표시용: 병사 위 노란 원 · 슬라임 위 이름) */
+  | { type: 'procLand'; unitId: string; kind: AbilityKind; monsterId: number; dist: number }
   | { type: 'thorn'; monsterId: number; dist: number; amount: number }
   /** 검문에 걸림 (spec 25) */
   | { type: 'checkpoint'; monsterId: number; dist: number }
@@ -836,8 +838,12 @@ function rollProc(sim: WaveSim, u: SimUnit, target: Monster, slot: 1 | 2 = 1): A
 const cellOfMonster = (sim: WaveSim, m: Monster) => sim.map.path[pathIndexAt(sim.map, m.dist)]!
 
 /** 캐릭 특수능력 효과 (명중 판정 뒤). crit 은 피해 계산에서 이미 반영 */
-function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Ability, atk: number) {
+function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Ability, atk: number): boolean {
   const { cfg, map } = sim
+  // 실제로 걸렸나 (2026-12-12 사용자: 병사 위 노란 원은 걸렸을 때만 — 화면용, 판 결과와 무관)
+  let ok = false
+  const ev0 = sim.events.length
+  const hitSince = () => sim.events.slice(ev0).some((e) => e.type === 'hit' && e.unitId === u.inst.id)
   const blocked = (k: AbilityKind) => target.spec.immunities.includes(k) || isInvincible(sim, target)
   // 저항: 걸릴 수 있는 상태일 때만 굴림 (마지막에 호출). 1~160탄 = 20 / (20 + 몬스터 민첩), 161탄~ 무한은 분자도 같은 탄 배수(stageSkillPower)
   const lands = (m: Monster = target) => {
@@ -850,6 +856,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       if (!blocked('stun') && target.hp > 0 && sim.tick >= target.stunImmuneUntil && sim.tick >= target.stunnedUntil && lands()) {
         target.stunnedUntil = sim.tick + msToTicks(cfg, proc.durationMs)
         target.stunImmuneUntil = target.stunnedUntil + msToTicks(cfg, STUN_IMMUNE_MS)
+        ok = true
       }
       break
     case 'chill':
@@ -858,6 +865,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (sim.tick >= target.chillUntil || proc.slowBp >= target.chillBp) target.chillBp = proc.slowBp
         target.chillUntil = sim.tick + msToTicks(cfg, CHILL_MS)
         sim.events.push({ type: 'chill', monsterId: target.id, dist: target.dist })
+        ok = true
       }
       break
     case 'splash': {
@@ -867,12 +875,14 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (m === target || m.hp <= 0 || m.spec.immunities.includes('splash')) continue
         if (inRange(tc, cellOfMonster(sim, m), SPLASH_RADIUS, 'square')) damage(sim, u, m, atk, false, true)
       }
+      ok = hitSince()
       break
     }
     case 'recall':
       if (!blocked('recall') && target.hp > 0 && lands()) {
         target.dist = 0
         target.prevDist = 0
+        ok = true
       }
       break
     case 'obstacle': {
@@ -887,6 +897,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (proc.obstacle === 'slow' && sim.obstacles.filter((o) => o.kind === 'slow').length >= SWAMP_MAX) break
         const index = free[sim.rng.int(free.length)]!
         sim.obstacles.push({ index, kind: proc.obstacle, amountBp: proc.amountBp, ownerId: u.inst.id })
+        ok = true
       }
       u.obstacleUsed = true
       break
@@ -899,6 +910,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (!free.length || sim.obstacles.filter((o) => o.kind === 'slow').length >= SWAMP_MAX) break
         const index = free[sim.rng.int(free.length)]!
         sim.obstacles.push({ index, kind: 'slow', amountBp: proc.slowBp, ownerId: u.inst.id })
+        ok = true
       }
       u.constructionUsed = true
       break
@@ -907,7 +919,10 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       // 길 무작위 빈칸 1칸 (출발·도착 칸 제외, 위험지역끼리만 안 겹침 — 가시·늪·바나나와는 겹쳐도 됨)
       const free: number[] = []
       for (let i = 1; i < map.path.length - 1; i++) if (!sim.dangers.includes(i)) free.push(i)
-      if (free.length && sim.dangers.length < DANGER_MAX) sim.dangers.push(free[sim.rng.int(free.length)]!)
+      if (free.length && sim.dangers.length < DANGER_MAX) {
+        sim.dangers.push(free[sim.rng.int(free.length)]!)
+        ok = true
+      }
       u.dangerUsed = true
       break
     }
@@ -918,6 +933,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         for (let i = 1; i < map.path.length - 1; i++) if (!sim.checkpoints.includes(i)) free.push(i)
         if (!free.length) break
         sim.checkpoints.push(free[sim.rng.int(free.length)]!)
+        ok = true
       }
       u.checkpointUsed = true
       break
@@ -928,27 +944,34 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (m === target || m.hp <= 0 || m.spec.immunities.includes('allAttack')) continue
         damage(sim, u, m, atk, false, true, true)
       }
+      ok = hitSince()
       break
     case 'hypnosis':
       // 몬스터당 한 번. 출발지보다 뒤로는 안 감
       if (!blocked('hypnosis') && !target.hypnotized && target.hp > 0 && lands()) {
         target.hypnotized = true
         target.hypnoLeft = Math.min(HYPNOSIS_CELLS * CELL, target.dist)
+        ok = true
       }
       break
     case 'frenzy':
       u.frenzyUntil = sim.tick + msToTicks(cfg, FRENZY_MS)
+      ok = true
       break
     case 'shock':
       // 감전 (2026-12-11 사용자): 평타와 따로 지금 체력의 % (방어 무시 · 저항 굴림 없음 · 왕도). 무적·안전공간이면 안 들어감
       if (target.hp > 0 && !blocked('shock') && !inSafeZone(sim, target)) {
         const amount = Math.max(1, Math.floor((target.hp * proc.pctBp) / 10_000))
         if (hurt(sim, target, amount)) sim.events.push({ type: 'shock', unitId: u.inst.id, monsterId: target.id, dist: target.dist, amount })
+        ok = true
       }
       break
     case 'poison':
       // 빗나가도 걸림 (다른 특수능력과 같음). 이미 걸렸으면 그대로 (중첩 없음)
-      if (!blocked('poison') && target.poisonDmg === 0 && target.hp > 0 && lands()) target.poisonDmg = Math.max(1, applyBp(atk, proc.pctBp))
+      if (!blocked('poison') && target.poisonDmg === 0 && target.hp > 0 && lands()) {
+        target.poisonDmg = Math.max(1, applyBp(atk, proc.pctBp))
+        ok = true
+      }
       break
     case 'instakill':
       // 왕에겐 안 통함 (2026-11-28)
@@ -957,6 +980,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       else if (!blocked('instakill') && lands()) {
         target.hp = 0
         sim.events.push({ type: 'instakill', monsterId: target.id, dist: target.dist })
+        ok = true
       }
       break
     case 'iceTile': {
@@ -967,6 +991,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (sim.tick < m.stunImmuneUntil || sim.tick < m.stunnedUntil || !lands(m)) continue
         m.stunnedUntil = m.iceUntil = sim.tick + msToTicks(cfg, ICE_TILE_MS)
         m.stunImmuneUntil = m.stunnedUntil + msToTicks(cfg, STUN_IMMUNE_MS)
+        ok = true
       }
       break
     }
@@ -977,6 +1002,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (m.hp <= 0 || m.spec.immunities.includes('lullaby') || m.spec.abilities.includes('headset') || isInvincible(sim, m) || inSafeZone(sim, m)) continue // 저항 없음 (2026-11-29: 거의 안 자서 뺌)
         m.sleepUntil = sim.tick + msToTicks(cfg, LULLABY_MS)
         m.sleepHits = 0
+        ok = true
       }
       break
     case 'pierce': {
@@ -992,6 +1018,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         const hitBp = agilityChanceBp(st.agility, monsterAgility(sim, m))
         if (sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp) || inDanger(sim, m)) damage(sim, u, m, atk, false, true)
       }
+      ok = hitSince()
       break
     }
     case 'multishot': {
@@ -1007,22 +1034,32 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         if (sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp) || inDanger(sim, m)) damage(sim, u, m, atk, false, true)
         else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: m.id, dist: m.dist })
       }
+      ok = hitSince()
       break
     }
     case 'mark':
-      if (!target.spec.immunities.includes('mark') && target.hp > 0) u.markId = target.id
+      if (!target.spec.immunities.includes('mark') && target.hp > 0) {
+        u.markId = target.id
+        ok = true
+      }
       break
     case 'agiCopy':
       u.agiCopy = Math.floor(monsterAgility(sim, target))
       u.agiCopyUntil = sim.tick + msToTicks(cfg, AGI_COPY_MS)
+      ok = true
       break
     case 'teamLevel':
       sim.levelBuffs.push({ stat: 'all', level: proc.level, until: sim.tick + msToTicks(cfg, TEAM_LEVEL_MS) })
+      ok = true
       break
     case 'crit':
+      // 2배 데미지: 평타가 실제로 들어갔을 때 (빗나감 · 무적 · 안전공간이면 아님)
+      ok = sim.events.some((e) => e.type === 'hit' && e.unitId === u.inst.id && e.monsterId === target.id && e.crit && !e.splash)
+      break
     case 'random':
       break
   }
+  return ok
 }
 
 /** 거대화 끝: 남은 체력 ÷ 배율, 최대 체력은 원래대로 */
@@ -1309,7 +1346,9 @@ export function stepWave(sim: WaveSim) {
 
     if (wordsHit.length) applyWords(sim, u, target, wordsHit, st.atk)
 
-    for (const proc of procs) applyUnitAbility(sim, u, target, proc, st.atk)
+    for (const proc of procs) {
+      if (applyUnitAbility(sim, u, target, proc, st.atk)) sim.events.push({ type: 'procLand', unitId: u.inst.id, kind: proc.kind, monsterId: target.id, dist: target.dist })
+    }
     // 맞은 몬스터의 능력 (빗나가도). 단어 SEAL 이 터진 평타는 건너뜀
     if (!wordsHit.includes('SEAL')) monsterReact(sim, u, target)
   }

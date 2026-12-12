@@ -49,6 +49,7 @@ import {
   type GameMap,
   type DefenseConfig,
   type StageDef,
+  type AbilityKind,
   type MonsterAbilityKind,
   type MonsterSpec,
   type Placements,
@@ -780,6 +781,7 @@ export function App() {
     /** 소품 던지기: 손을 떠나는 시각 · 날아가는 시간 (평타 효과와 관통 레이저가 같이 씀) */
     const throwTravel = (hand: { x: number; y: number }, to: { x: number; y: number }) => Math.min(270, Math.max(155, (Math.hypot(to.x - hand.x, to.y - hand.y) || 1) * 1.4))
     const wordStack = new Map<number, number>()
+    const procVia = new Map<string, AbilityKind>()
     for (const ev of sim.events) {
       // 효과음 (2026-11-28): 맞을 때만(때리는 순간·빗나감은 소리 없음) + 처치·특수능력·통과
       if (ev.type === 'hit') ev.crit ? sfx.crit() : sfx.hit()
@@ -792,15 +794,26 @@ export function App() {
         } else sfx.proc()
       }
       else if (ev.type === 'leak') sfx.leak()
-      if (ev.type === 'proc') {
-        if (ev.kind !== 'instakill') fxRef.current.push({ kind: 'text', born: now, life: 900, to: { ...monsterScreenPos(map, ev.dist, ev.monsterId), y: monsterScreenPos(map, ev.dist, ev.monsterId).y - 14 }, text: (ev.via ? `${ABILITY_NAMES[ev.via]} → ` : '') + ABILITY_NAMES[ev.kind] + '!', color: '#ffeb3b' })
+      // 특수능력 (2026-12-12 사용자): 터지면 병사 위 흰 "발동" · 실제로 걸리면 병사에 노란 원 + 슬라임 위 이름 (procLand)
+      // 병사는 제자리라 잘 보임 · 원은 맵 색(모래·얼음·벚꽃)에서도 보이게 어두운 테두리
+      if (ev.type === 'procLand') {
         const p = unitPos(ev.unitId)
+        if (p) fxRef.current.push({ kind: 'skillLand', born: now, life: 550, to: p, color: '#ffeb3b' })
+        if (ev.kind !== 'instakill') {
+          const mp = monsterScreenPos(map, ev.dist, ev.monsterId)
+          const via = procVia.get(`${ev.unitId}|${ev.kind}`)
+          fxRef.current.push({ kind: 'text', born: now, life: 900, to: { x: mp.x, y: mp.y - 14 }, text: (via ? `${ABILITY_NAMES[via]} → ` : '') + ABILITY_NAMES[ev.kind] + '!', color: '#ffeb3b' })
+        }
+        continue
+      }
+      if (ev.type === 'proc') {
+        if (ev.via) procVia.set(`${ev.unitId}|${ev.kind}`, ev.via)
+        const p = unitPos(ev.unitId)
+        if (p) fxRef.current.push({ kind: 'text', born: now, life: 700, to: { x: p.x, y: p.y - 14 }, text: '발동', color: '#ffffff' })
         if (p && ev.kind === 'allAttack') {
           const u = sim.units.find((unit) => unit.inst.id === ev.unitId)
           const to = (u?.inst.ability?.kind === 'allAttack' || u?.inst.ability2?.kind === 'allAttack') ? allAttackOrbPos(p, u.inst, sim) : p
           fxRef.current.push({ kind: 'orbFlash', born: now, life: 260, to })
-        } else if (p) {
-          fxRef.current.push({ kind: 'skill', born: now, life: 500, to: p, color: '#ffeb3b' })
         }
         if (ev.kind === 'lullaby' && p) fxRef.current.push({ kind: 'notes', born: now, life: 2400, to: p })
         if (ev.kind === 'pierce') {
