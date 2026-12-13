@@ -2377,12 +2377,15 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .real-line b { color: #bf360c; }
 .real-line .rl-tag { display: inline-block; margin-right: 3px; padding: 0 5px; border-radius: 6px; background: #ef6c00; color: #fff; font-size: 11px; }
 .real-line .rl-src { display: block; font-size: 11px; color: #8d6e63; }
-.real-box { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: #fff3e0; border: 1.5px solid #ffb74d; text-align: left; }
-.real-box .rb-title { display: block; margin-bottom: 4px; font-size: 13.5px; color: #e65100; }
-.real-box ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 2px 8px; font-size: 12.5px; color: #6d4c1f; }
-.real-box ul b { color: #bf360c; font-size: 14px; }
-.real-box ul small { color: #8d6e63; }
-.real-box .rb-note { margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: #8d6e63; }
+.ud-live-head, .ud-live .ud-stats li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 64px; align-items: center; gap: 4px; }
+.ud-live-head { margin: 4px 0; padding: 0 10px; font-size: 12px; }
+.ud-live-head b { grid-column: 2; text-align: center; }
+.ud-live-head span, .ud-live .ud-stats small { text-align: right; color: var(--dim); font-size: 12px; }
+.ud-live .ud-stats b { text-align: center; font-size: 16px; }
+.ud-live .up { color: #b63225; }
+.ud-live .down { color: #245ea3; }
+.ud-live-note { display: grid; gap: 2px; padding: 0 4px; color: var(--dim); font-size: 11px; line-height: 1.4; margin: 6px 0; }
+.ud-live-note b { color: var(--text); }
 
 /* 단어 설명 창 (2026-12-11 사용자): 이름순 · 모인 글자 칸만 채움 [S]LO[W] */
 .dialog-msg.rich { text-align: left; color: var(--dim); }

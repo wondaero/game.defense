@@ -75,7 +75,7 @@ import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, st
 import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
 import { showWordGuide, WordBar } from './Words.tsx'
-import { RealStatBox, RealStatLine } from './RealStats.tsx'
+import { RealStatLine } from './RealStats.tsx'
 import { UpdateHistory } from './UpdateBanner.tsx'
 import { hasNewMonsterCodex, hasNewUnitCodex } from './codexMeta.ts'
 import { SHOP_ITEMS } from './ticketGuide.ts'
@@ -2366,28 +2366,27 @@ export function App() {
       {unitInfo && (
         <div className="modal-back" onClick={closeInfo}>
           <div className="modal unit-info" onClick={(e) => e.stopPropagation()}>
-            {/* 지금 실제 능력치 (2026-12-11 사용자): 막사 상세(혼자 값) 위에, 이 판에서 받는 버프까지 */}
-            {(() => {
-              const sim = simRef.current
-              const su = sim?.units.find((x) => x.inst.id === unitInfo.id)
-              if (sim && su) {
-                const st = unitStatsNow(sim, su)
-                const now = sim.tick
-                const notes = [
-                  now < su.frenzyUntil && '광폭화 중',
-                  sim.levelBuffs.some((b) => now < b.until) && '아군 레벨업 중',
-                  now < su.sealedUntil && '봉인 중(강화 꺼짐)',
-                  now < su.weakenedUntil && '약화 중(공속·명중 절반)',
-                  now < su.frozenUntil && '얼어서 못 때림',
-                  now < su.agiStolenUntil && '민첩 뺏김',
-                ].filter(Boolean) as string[]
-                return <RealStatBox u={unitInfo} s={{ ...st, plus: moraleBonusAt(sim, su.cell), mulBp: moraleMulBpAt(sim, su.cell) }} title="지금 실제 능력치" note={notes.join(' · ') || undefined} />
-              }
-              const at = placements[unitInfo.id]
-              return at ? <RealStatBox u={unitInfo} s={placedStats(cfg, roster, placements, unitInfo, at)} title="실전 능력치 (이 자리)" /> : null
-            })()}
             <div className="drawn-detail">
-              <UnitDetail u={unitInfo} cfg={cfg} />
+              {(() => {
+                const sim = simRef.current
+                const su = sim?.units.find((x) => x.inst.id === unitInfo.id)
+                if (sim && su) {
+                  const st = unitStatsNow(sim, su)
+                  const now = sim.tick
+                  const notes = [
+                    now < su.frenzyUntil && '광폭화 중',
+                    sim.levelBuffs.some((b) => now < b.until) && '아군 레벨업 중',
+                    now < su.sealedUntil && '봉인 중(강화 꺼짐)',
+                    now < su.weakenedUntil && '약화 중(공속·명중 절반)',
+                    now < su.frozenUntil && '얼어서 못 때림',
+                    now < su.agiStolenUntil && '민첩 뺏김',
+                  ].filter(Boolean) as string[]
+                  return <UnitDetail u={unitInfo} cfg={cfg} liveStats={{ stats: { ...st, plus: moraleBonusAt(sim, su.cell), mulBp: moraleMulBpAt(sim, su.cell) }, title: '현재 능력치', note: notes.join(' · ') || undefined }} />
+                }
+                const at = placements[unitInfo.id]
+                const liveStats = at ? { stats: placedStats(cfg, roster, placements, unitInfo, at), title: '이 자리 능력치' } : undefined
+                return <UnitDetail u={unitInfo} cfg={cfg} liveStats={liveStats} />
+              })()}
             </div>
             <div className="row end">
               <button className="primary inline" onClick={closeInfo}>
@@ -3100,7 +3099,7 @@ const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, moraleMulBp,
       cfg={cfg}
       stacked
       // 배치한 캐릭: 사거리 안에 들어오는 길 칸 수 (자리 고를 때 참고, 2026-11-28)
-      note={place ? `공격 칸 ${attackCellCount(cfg, map, place, u, morale)}` : undefined}
+      note={place ? `닿는 길 ${attackCellCount(cfg, map, place, u, morale)}칸` : undefined}
       // 사기 충전을 받는 자리면 능력치 숫자도 버프 값으로 (2026-12-02 사용자)
       plus={place ? morale : 0}
       mulBp={place ? moraleMulBp : 10_000}

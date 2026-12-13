@@ -186,3 +186,5 @@
 - **테마 6종 구현 위치 참고**: 경계 `format.ts`(`StageTheme`/`stageTheme`/`chapterTheme`), 바닥 `ground.ts`, 지도 `StageMap.tsx` + `styles.css`, 소품 `Scenery.tsx`, 경계 SVG `apps/web/src/assets/`.
 
 - 병사 상세 UI (2026-12-13, v170): 버프·알파벳 한 줄 및 별도 팝업, 출전 중 표시는 특수능력 아래. 단어 목록 제목·현재 글자·확인 버튼은 고정, 본문만 스크롤.
+
+- v171 전투 병사 상세: 병사 초상화부터 나오고 크림색 행에서 현재 능력치와 막사 기준을 비교. 배치 목록의 공격 칸 문구는 닿는 길로 변경.
