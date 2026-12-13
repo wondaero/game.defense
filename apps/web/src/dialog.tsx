@@ -12,6 +12,7 @@ interface Req {
   ok: string
   cancel?: string
   danger?: boolean
+  scrollBody?: { header?: ReactNode }
   resolve: (v: boolean) => void
 }
 let push: ((r: Req) => void) | null = null
@@ -29,7 +30,7 @@ function open(r: Omit<Req, 'resolve'>): Promise<boolean> {
 export const showAlert = (message: string, title?: string) => open({ message, title, ok: '확인' }).then(() => undefined)
 
 /** 글자 칸 등 화면 조각이 든 알림 (확인 버튼 하나) */
-export const showRichAlert = (message: ReactNode, title?: string) => open({ message, title, ok: '확인' }).then(() => undefined)
+export const showRichAlert = (message: ReactNode, title?: string, scrollBody?: Req['scrollBody']) => open({ message, title, scrollBody, ok: '확인' }).then(() => undefined)
 
 /** 확인 (취소 / 동작). danger 면 동작 버튼이 빨강 */
 export const showConfirm = (o: { title?: string; message: string; ok?: string; cancel?: string; danger?: boolean }) =>
@@ -54,9 +55,10 @@ export function DialogHost() {
   if (!cur) return null
   return (
     <div className="modal-backdrop dialog-back" onClick={() => cur.cancel && close(false)}>
-      <div className="modal dialog" role="alertdialog" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal dialog${cur.scrollBody ? ' scroll-body' : ''}`} role="alertdialog" aria-label={cur.title} onClick={(e) => e.stopPropagation()}>
         {cur.title && <div className="modal-title">{cur.title}</div>}
-        {typeof cur.message === 'string' ? <p className="dialog-msg">{cur.message}</p> : <div className="dialog-msg rich">{cur.message}</div>}
+        {cur.scrollBody?.header}
+        {typeof cur.message === 'string' ? <p className="dialog-msg">{cur.message}</p> : <div className="dialog-msg rich" tabIndex={cur.scrollBody ? 0 : undefined}>{cur.message}</div>}
         <div className="row pause-row">
           {cur.cancel && <button onClick={() => close(false)}>{cur.cancel}</button>}
           <button className={cur.danger ? 'danger' : 'primary inline'} autoFocus onClick={() => close(true)}>

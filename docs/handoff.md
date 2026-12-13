@@ -184,3 +184,5 @@
 - **자동 모드 시간 체감**: 1배속 기준 클리어 31~43초 · 실패 20~24초(시간당 약 70판).
 - **도감 NEW 테스트 주의**: `apps/web/src/codexMeta.ts`에 새 항목을 추가하면 `apps/web/test/codexMeta.test.ts`의 만료 날짜 검증도 같이 맞춰야 `vitest`가 통과함.
 - **테마 6종 구현 위치 참고**: 경계 `format.ts`(`StageTheme`/`stageTheme`/`chapterTheme`), 바닥 `ground.ts`, 지도 `StageMap.tsx` + `styles.css`, 소품 `Scenery.tsx`, 경계 SVG `apps/web/src/assets/`.
+
+- 병사 상세 UI (2026-12-13, v170): 버프·알파벳 한 줄 및 별도 팝업, 출전 중 표시는 특수능력 아래. 단어 목록 제목·현재 글자·확인 버튼은 고정, 본문만 스크롤.
