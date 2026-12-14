@@ -28,7 +28,7 @@ import type { Rng } from './rng.ts'
 import { commanderDeployCount, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
-import { LETTER_SWAP_COST, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
+import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
 
 /**
  * 계정 = 서버가 지키는 것 (2026-11-27, design.md 7장).
@@ -543,6 +543,8 @@ export interface StageReward {
   firstClear: boolean
   /** 골드 2배 행운 (2026-11-30) */
   luckyGold?: boolean
+  /** 단어 MONEY 로 골드 2배 (2026-12-14) */
+  moneyGold?: boolean
   /** 금수저 배율 (0 = 없음) — 결과 창 뱃지 */
   spoonBp?: number
   /** 40탄·100탄 돌파 선물로 받은 티켓 */
@@ -571,9 +573,13 @@ function rollTicketKind(rng: Rng): TicketKind {
 export const PERFECT_BLOCK = 10
 
 /** spoonBp = 출전한 금수저 중 가장 높은 골드 배율 (10000 = 없음) */
-function rollStageReward(acc: Account, n: number, cleared: boolean, stars: number, rng: Rng, spoonBp = 10_000): StageReward {
+function rollStageReward(acc: Account, n: number, cleared: boolean, stars: number, rng: Rng, spoonBp = 10_000, money = false): StageReward {
   const replay = acc.stars[n]! > 0
-  if (!cleared) return { gold: stageGold(n, 0, replay), bossBonus: 0, ticket: null, ticketReason: null, firstClear: false }
+  // 단어 MONEY (2026-12-14 사용자): 10% 로 탄 골드 2배. 실패 · 다시 깸도. MONEY 가 켜졌을 때만 난수를 써서 다른 판의 보상 흐름은 그대로
+  if (!cleared) {
+    const moneyGold = money && rng.int(10_000) < WORD_MONEY_BP
+    return { gold: stageGold(n, 0, replay) * (moneyGold ? 2 : 1), bossBonus: 0, ticket: null, ticketReason: null, firstClear: false, ...(moneyGold ? { moneyGold } : {}) }
+  }
   const firstClear = !replay
   // 권: 별에 따라 처음 ★ 5% · ★★ 10% · ★★★ 15%, 다시 깬 탄은 1/10 — 어떤 권인지 비율은 같음 (2026-11-28)
   let ticket: TicketKind | null = null
@@ -594,8 +600,10 @@ function rollStageReward(acc: Account, n: number, cleared: boolean, stars: numbe
   // 골드 2배 행운 (5%, 2026-11-30 사용자) — 탄 골드만 2배, 보스 +100 은 고정
   const luckyGold = rng.int(10_000) < LUCKY_GOLD_BP
   // 금수저: 탄 골드만 × 배율 (보스 +100 은 그대로, 티켓 확률엔 영향 없음)
-  const gold = Math.floor((stageGold(n, stars, replay) * (luckyGold ? 2 : 1) * spoonBp) / 10_000)
-  return { gold: gold + bossBonus, bossBonus, ticket, ticketReason, firstClear, luckyGold, spoonBp: spoonBp > 10_000 ? spoonBp : 0 }
+  const moneyGold = money && rng.int(10_000) < WORD_MONEY_BP
+  // 행운 2배 × MONEY 2배 × 금수저(최대 1.5) — 모두 겹치면 6배
+  const gold = Math.floor((stageGold(n, stars, replay) * (luckyGold ? 2 : 1) * (moneyGold ? 2 : 1) * spoonBp) / 10_000)
+  return { gold: gold + bossBonus, bossBonus, ticket, ticketReason, firstClear, luckyGold, ...(moneyGold ? { moneyGold } : {}), spoonBp: spoonBp > 10_000 ? spoonBp : 0 }
 }
 
 export type StageJudgement = WaveResult & { bossLeaked: boolean; newBest: boolean; reward: StageReward }
@@ -633,7 +641,8 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
     if (!u) continue
     for (const a of unitAbilities(u)) if (a.kind === 'goldSpoon' && a.mulBp > spoonBp) spoonBp = a.mulBp
   }
-  const rolled = rollStageReward(acc, n, r.cleared, r.stars, rng, spoonBp)
+  const money = deployedWords(acc.units.filter((u) => ids.includes(u.id))).includes('MONEY')
+  const rolled = rollStageReward(acc, n, r.cleared, r.stars, rng, spoonBp, money)
   // 40탄·100탄 돌파 선물: 처음 해당 탄 이상을 깨면 무지개 티켓 1장 확정 (난수 안 씀)
   const gift40Now = r.cleared && !acc.gift40 && acc.best < GIFT_STAGE && n >= GIFT_STAGE
   const gift100Now = r.cleared && !acc.gift100 && acc.best < GIFT100_STAGE && n >= GIFT100_STAGE

@@ -14,7 +14,7 @@ export function ResultOverlay(props: {
   detail: string
   failureReason?: string
   /** 받은 보상 (2026-11-27): 화폐 + 처음 깬 탄이면 가끔 권 */
-  reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; spoonBp?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean; gift?: string; giftStage?: number; commanderLevelTicket?: 'unlock' | 'clear'; commanderLevelCount?: number } | null
+  reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; moneyGold?: boolean; spoonBp?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean; gift?: string; giftStage?: number; commanderLevelTicket?: 'unlock' | 'clear'; commanderLevelCount?: number } | null
   onNext: () => void
   onRetry: () => void
   /** 전설 혜택 (2026-12-03 사용자): 배치 화면을 건너뛰고 같은 배치로 바로 다시. 없으면 버튼 안 보임 */
@@ -57,6 +57,8 @@ export function ResultOverlay(props: {
               <span className="rg-badges">
                 <i className={props.reward.firstClear ? 'first' : cleared ? 'replay' : 'try'}>{props.reward.firstClear ? '뉴클리어' : cleared ? '리클리어' : '도전 보상'}</i>
                 {props.reward.luckyGold ? <i className="lucky-gold">골드 2배!</i> : null}
+                {/* 단어 MONEY (2026-12-14) */}
+                {props.reward.moneyGold ? <i className="money-gold">MONEY 2배!</i> : null}
                 {/* 금수저 출전 (2026-11-30) */}
                 {props.reward.spoonBp ? <i className="spoon">금수저 ×{props.reward.spoonBp / 10000}</i> : null}
                 {props.reward.bossBonus ? <i className="boss">보스 +{props.reward.bossBonus}</i> : null}

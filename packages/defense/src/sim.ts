@@ -56,7 +56,7 @@ import {
   type MonsterSpec,
   type StageDef,
 } from './stages.ts'
-import { deployedWords, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, type WordKind } from './words.ts'
+import { deployedWords, REWARD_WORDS, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, type WordKind } from './words.ts'
 
 /**
  * 탄 하나의 진행. 고정 틱 + 정수 계산 + 탄 번호 시드 난수 → 같은 배치면 항상 같은 결과
@@ -318,7 +318,8 @@ export function createWave(
     bananas: [],
     safeZones: [],
     decoyId: 0,
-    words: deployedWords(units.map((u) => u.inst)),
+    // 보상 단어(MONEY)는 전투 중 안 굴림 → 난수 순서도 예전 그대로
+    words: deployedWords(units.map((u) => u.inst)).filter((w) => !REWARD_WORDS.includes(w)),
     levelBuffs: [],
     lives,
     killed: 0,

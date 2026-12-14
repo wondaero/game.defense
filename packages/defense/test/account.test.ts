@@ -7,6 +7,7 @@ import {
   autoPlace,
   judgeStage,
   makeConfig,
+  promoteUnit,
   MAP_DEFS,
   newAccount,
   parseMap,
@@ -311,5 +312,28 @@ describe('무지개 티켓 · 40탄 선물 (2026-12-04)', () => {
     expect(applyBarracks(cfg, got.account, { type: 'claimGift40' }, new Rng(createRngState(1))).ok).toBe(false)
     // 아직 40탄 전이면 못 받음
     expect(applyBarracks(cfg, { ...old, best: 39 }, { type: 'claimGift40' }, new Rng(createRngState(1))).ok).toBe(false)
+  })
+  it('단어 MONEY: 10% 로 탄 골드 2배 (MONEY 없으면 예전 보상과 똑같음)', () => {
+    const st = stageDef(1)
+    const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
+    const plain = units.map((u) => (u.ability?.kind === 'goldSpoon' ? { ...u, ability: null } : u)).slice(0, 5)
+    const sups = [...'MONEY'].map((l, i) => ({ ...promoteUnit(cfg, new Rng(createRngState(`m${i}`)), 'supreme', `m${i}`), ability: null, letter: l }))
+    const withMoney = [...plain, ...sups]
+    const noMoney = [...plain, ...sups.map((u, i) => ({ ...u, letter: 'QXZJK'[i]! }))]
+    const pm = autoPlace(cfg, map, withMoney)
+    const pn = autoPlace(cfg, map, noMoney)
+    let money = 0
+    for (let i = 0; i < 2000; i++) {
+      const a = judgeStage(cfg, newAccount(withMoney), { stageNo: 1, placements: pm, seed: 7 }, new Rng(createRngState(i)))
+      const b = judgeStage(cfg, newAccount(noMoney), { stageNo: 1, placements: pn, seed: 7 }, new Rng(createRngState(i)))
+      if (!a.ok || !b.ok || !a.value.cleared) throw new Error()
+      expect(b.value.reward.moneyGold).toBeUndefined()
+      const r = a.value.reward
+      if (r.moneyGold) money++
+      expect(r.gold).toBe(stageGold(1, a.value.stars) * (r.luckyGold ? 2 : 1) * (r.moneyGold ? 2 : 1))
+    }
+    // 10% (2000번 중 약 200)
+    expect(money).toBeGreaterThan(150)
+    expect(money).toBeLessThan(250)
   })
 })

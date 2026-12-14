@@ -12,9 +12,13 @@ import { statTier, type UnitInstance } from './roster.ts'
  */
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
-export type WordKind = 'CRITICAL' | 'SPLASH' | 'CLEAN' | 'SLOW' | 'SEAL' | 'COPY' | 'CANCEL'
-/** 판정 순서도 이 순서 (같은 평타에서 여러 단어가 같이 터질 수 있음). 새 단어는 맨 뒤에 (2026-12-11 COPY · CANCEL) */
-export const WORDS: readonly WordKind[] = ['CRITICAL', 'SPLASH', 'CLEAN', 'SLOW', 'SEAL', 'COPY', 'CANCEL']
+export type WordKind = 'CRITICAL' | 'SPLASH' | 'CLEAN' | 'SLOW' | 'SEAL' | 'COPY' | 'CANCEL' | 'MONEY'
+/** 판정 순서도 이 순서 (같은 평타에서 여러 단어가 같이 터질 수 있음). 새 단어는 맨 뒤에 (2026-12-11 COPY · CANCEL, 2026-12-14 MONEY) */
+export const WORDS: readonly WordKind[] = ['CRITICAL', 'SPLASH', 'CLEAN', 'SLOW', 'SEAL', 'COPY', 'CANCEL', 'MONEY']
+/** 보상 단어 (2026-12-14 MONEY): 전투 중엔 안 굴리고 탄 보상 때 한 번 */
+export const REWARD_WORDS: readonly WordKind[] = ['MONEY']
+/** MONEY: 탄 보상 때 이 확률로 탄 골드 2배 (행운 2배 · 금수저와 곱함, 보스 +100 제외) */
+export const WORD_MONEY_BP = 1000
 
 /** 평타 명중마다 단어별 발동 확률 (10%) */
 export const WORD_CHANCE_BP = 1000
@@ -40,6 +44,7 @@ export const WORD_INFO: Readonly<Record<WordKind, { name: string; desc: string }
   SLOW: { name: '느리게', desc: '맞은 슬라임 이동 속도 −20%, 1초 (맞을 때마다 새로 · 슬라임이 버틸 수 있음)' },
   SEAL: { name: '봉인', desc: '그 공격에는 슬라임 기술이 발동하지 않음' },
   COPY: { name: '회피 복사', desc: '맞힌 슬라임의 회피를 3초 동안 그 병사 명중률에 더함' },
+  MONEY: { name: '돈 2배', desc: '탄이 끝나면 10% 확률로 탄 골드 2배 (보상 단어 · 골드 2배 행운 · 금수저와 곱해짐 · 보스 +100 제외)' },
   CANCEL: { name: '버프 지우기', desc: '맞은 슬라임의 버프(무적·흡수·거대화·질주·사이렌·단단해지기·민첩 빼앗기·바나나·미끼)를 모두 지움 · 왕도' },
 }
 
