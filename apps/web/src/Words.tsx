@@ -109,7 +109,7 @@ function WordSpell({ word, letters }: { word: string; letters: readonly string[]
  * 단어 설명 창: 단어 이름순 · 모인 글자 표시 · 버프 설명. 닫히면 끝나는 약속을 돌려줌 (진행 중이면 그동안 일시정지, 2026-12-11 사용자).
  * mode 'owned' = 막사 사령관 상세에서 엶: 보유 사령관 글자 칸에 불만 켜고 ✓ 완성 표시는 안 함 (2026-12-11 사용자)
  */
-export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' | 'owned' = 'deployed'): Promise<unknown> {
+export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' | 'owned' = 'deployed', selectedLetter?: string): Promise<unknown> {
   const on = new Set(mode === 'owned' ? [] : activeWords(letters))
   return showRichAlert(
     <div className="word-guide">
@@ -138,6 +138,7 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
       <LetterRanges have={letters} haveLabel={mode === 'owned' ? '가진 글자' : '출전한 글자'} />
     </div>,
     '사령관 알파벳 · 단어',
+    { header: selectedLetter && <p className="wg-selected-letter">이 병사의 글자 <span className="letter-tile">{selectedLetter}</span></p> },
   )
 }
 

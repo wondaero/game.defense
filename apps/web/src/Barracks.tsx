@@ -1,4 +1,5 @@
-import { showAlert, showConfirm } from './dialog.tsx'
+import { buffSources, type RealStatValues } from './RealStats.tsx'
+import { showAlert, showConfirm, showRichAlert } from './dialog.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
@@ -608,19 +609,11 @@ function Modal({ title, children, onClose, sheet }: { title: string; children: R
 
 /** 캐릭 자세히 (창 위쪽): 큰 얼굴 · 이름 · 등급·점수 · 능력치 5개(뜻 포함) · 특수능력 전체 설명 */
 /** keep: 능력치 변경(상급·최상급)에서 유지할 능력치를 능력치 줄 체크로 고를 때 (2026-11-28) */
-export function UnitDetail({ u, cfg, keep, stages, ownedLetters }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string; /** 막사에 있는 사령관 글자 전부 (단어 목록 창에 불 켜기, 2026-12-11 사용자). 없으면 이 병사 글자만 */ ownedLetters?: readonly string[] }) {
+export function UnitDetail({ u, cfg, keep, stages, ownedLetters, liveStats }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string; /** 막사에 있는 사령관 글자 전부 (단어 목록 창에 불 켜기, 2026-12-11 사용자). 없으면 이 병사 글자만 */ ownedLetters?: readonly string[]; liveStats?: { stats: RealStatValues; title: string; note?: string } }) {
   const look = unitLook(cfg, u)
   const b = baseStats(cfg, u)
   const ab = abilityText(u)
-  // 버프 · 알파벳 설명은 접어 두고 오른쪽 [상세]로 펼침 (2026-12-11 사용자 시안)
-  const [openBuff, setOpenBuff] = useState(false)
-  const [openLetter, setOpenLetter] = useState(false)
-  // 정보 펼치기라 텍스트 버튼 (게임 기준: 보기 = 텍스트 버튼, 하기 = 입체 버튼 — 2026-12-11 사용자)
-  const foldBtn = (open: boolean, toggle: () => void, label: string) => (
-    <button type="button" className={`ab2-fold ${open ? 'open' : ''}`} aria-expanded={open} aria-label={`${label} ${open ? '접기' : '펼치기'}`} onClick={toggle}>
-      {open ? '접기' : '상세'} <i>▾</i>
-    </button>
-  )
+  const letter = unitLetter(u)
   /** 능력치 한 줄 = 이름 · 값 · 최소 ━━●━━ 최대 막대 (2026-11-28). 유지 선택(keep)에서는 특수능력 보정을 뺀 순수 능력치와 만땅(MAX)을 표시 */
   const row = (key: StatKey, label: string, now: number, orig: number, unit: string, min: number, max: number) => {
     const shown = keep ? orig : now
@@ -677,30 +670,42 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters }: { u: UnitInst
           <div className="dim ud-score">{score}점</div>
         </div>
       </div>
-      <ul className={`ud-stats tier-t${look.tier} ${keep ? 'picking' : ''}`}>
-        {row('atk', '공격력', b.atk, u.atk, '', cfg.atk.min, cfg.atk.max)}
-        {row('range', '사거리', b.range, u.range, '칸', cfg.range.min, cfg.range.max)}
-        {row('attackSpeed', '공속', b.attackSpeed, u.attackSpeed, '', cfg.attackSpeed.min, cfg.attackSpeed.max)}
-        {row('agility', '명중률', b.agility, u.agility, '', cfg.agility.min, cfg.agility.max)}
-        {row('resist', '저항', b.resist, unitResist(u), '', cfg.resist.min, cfg.resist.max)}
-      </ul>
-      {stages !== undefined && (
-        <p className={`ud-used ${stages ? '' : 'none'}`}>
-          <Icon name="swords" />
-          {stages ? (
-            <>
-              <span className="ud-used-k">출전 중</span>
-              {/* 묶음마다 줄바꿈 안 되게, 넘치면 묶음 사이에서만 줄바꿈 */}
-              <span className="ud-used-v">
-                {stages.split(' · ').map((s, i) => (
-                  <b key={i}>{s}</b>
-                ))}
-              </span>
-            </>
-          ) : (
-            '배치된 스테이지 없음'
-          )}
-        </p>
+      {liveStats ? (
+        <div className="ud-live">
+          <div className="ud-live-head"><b>{liveStats.title}</b><span>막사 기준</span></div>
+          <ul className="ud-stats">
+            {([
+              ['atk', '공격력', ''],
+              ['range', '사거리', '칸'],
+              ['attackSpeed', '공속', ''],
+              ['agility', '명중률', ''],
+              ['resist', '저항', ''],
+            ] as const).map(([stat, label, suffix]) => {
+              const current = liveStats.stats[stat]
+              return (
+                <li key={stat}>
+                  <span className="k">{label}</span>
+                  <b className={current > b[stat] ? 'up' : current < b[stat] ? 'down' : undefined}>{fmtCompact(current)}{suffix}</b>
+                  <small>{fmtCompact(b[stat])}{suffix}</small>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="ud-live-note">
+            <b>초당 공격력 {fmtCompact(liveStats.stats.atk * liveStats.stats.attackSpeed)}</b>
+            {liveStats.note && <span>{liveStats.note}</span>}
+            <span>{buffSources(u, liveStats.stats).join(' · ') || '받는 버프 없음'}</span>
+            <span>피해 = 공격력 − 슬라임 방어력 (최소 1)</span>
+          </p>
+        </div>
+      ) : (
+        <ul className={`ud-stats tier-t${look.tier} ${keep ? 'picking' : ''}`}>
+          {row('atk', '공격력', b.atk, u.atk, '', cfg.atk.min, cfg.atk.max)}
+          {row('range', '사거리', b.range, u.range, '칸', cfg.range.min, cfg.range.max)}
+          {row('attackSpeed', '공속', b.attackSpeed, u.attackSpeed, '', cfg.attackSpeed.min, cfg.attackSpeed.max)}
+          {row('agility', '명중률', b.agility, u.agility, '', cfg.agility.min, cfg.agility.max)}
+          {row('resist', '저항', b.resist, unitResist(u), '', cfg.resist.min, cfg.resist.max)}
+        </ul>
       )}
       {/* 사령관·총사령관·전설 고유 능력 (2026-11-29, 12-01 계급, 12-08 5렙+/10렙+ 개편): 뽑는 특수능력과 별개 */}
       {(look.special === 'commander' || look.special === 'supreme' || look.special === 'legend') && (() => {
@@ -710,21 +715,13 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters }: { u: UnitInst
         const radius = moraleRadiusOf(u)
         const area = radius === Infinity ? '판 전체' : radius === 2 ? '주변 5×5(24칸)' : '주변 8칸'
         const selfBuffed = u.rank === 'legend' ? applyMorale(baseStats(cfg, u), m, mul) : null
-        return (
+        const buffDetails = (
           <div className="ab2 big unique-ab">
-            <div className="ab2-head">
-              <b className="ab2-title">버프</b>
-              {foldBtn(openBuff, () => setOpenBuff((v) => !v), '버프 상세')}
-            </div>
-            {openBuff && (
-            <>
-            <b className="ab2-sub">
-              고유 능력: <span>사기 충전{mulText ? ` ${mulText}` : ''}{m > 1 ? ` +${m}` : ''}</span>
-            </b>
             <p className="ab2-box">
-              <span className="ab-desc">
-                {area} 아군(본인 포함) 능력치 {mulText ? `${mulText} 후 ` : ''}+{m} (판 내내)
-              </span>
+              <strong className="ab-desc morale-summary">
+                {area} · {mulText ? `${mulText} 후 ` : ''}+{m}
+              </strong>
+              <span className="ab-note">본인을 포함한 범위 안 아군에게 판 내내 적용</span>
               <span className="ab-note">
                 공격력 · 공속 · 명중률 · 저항{mulText ? ` ${mulText} 후` : ''} +{m} · 공속 최대 10 · 사거리 +{Math.min(2, m)}칸(최대 +2) · 여럿이 겹치면 가장 센 것 하나 · 봉인되면 꺼짐
               </span>
@@ -748,28 +745,21 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters }: { u: UnitInst
                 <span className="ab-note">능력치 변경 티켓은 못 써요 · 특수능력 변경은 돼요</span>
               </p>
             )}
-            </>
+          </div>
+        )
+        return (
+          <div className="unit-detail-links">
+            <button type="button" aria-haspopup="dialog" onClick={() => void showRichAlert(buffDetails, '사기 충전 버프')}>
+              사기 충전{m > 1 ? ` +${m}` : ''} <span className="buff-label">(버프)</span> <span aria-hidden="true">›</span>
+            </button>
+            {letter && (
+              <button type="button" aria-haspopup="dialog" onClick={() => void showWordGuide(ownedLetters ?? [letter], 'owned', letter)}>
+                알파벳 <span className="letter-tile">{letter}</span> <span aria-hidden="true">›</span>
+              </button>
             )}
           </div>
         )
       })()}
-      {/* 사령관 알파벳 (2026-12-11): 출전한 사령관 글자로 단어를 만들면 버프 */}
-      {unitLetter(u) && (
-        <div className="ab2 big letter-ab">
-          <div className="ab2-head">
-            <b className="ab2-title">
-              알파벳: <span className="letter-tile">{unitLetter(u)}</span>
-            </b>
-            {foldBtn(openLetter, () => setOpenLetter((v) => !v), '알파벳 상세')}
-          </div>
-          {openLetter && (
-            <p className="ab2-box">
-              <span className="ab-desc">출전한 사령관 글자로 단어 철자가 모두 있으면 단어 버프가 켜져요</span>
-              <button className="link" onClick={() => showWordGuide(ownedLetters ?? [unitLetter(u)!], 'owned')}>단어 목록 보기 ›</button>
-            </p>
-          )}
-        </div>
-      )}
       {ab && u.ability ? (
         <div className="ab2 big">
           <b className="ab2-title">
@@ -797,6 +787,24 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters }: { u: UnitInst
           특수능력 2: Lv.{COMMANDER_ABILITY2_LEVEL} 달성 시 최상급 특수능력 1개 추가 해금 (중복 불가)
         </p>
       ) : null}
+      {stages !== undefined && (
+        <p className={`ud-used ${stages ? '' : 'none'}`}>
+          <Icon name="swords" />
+          {stages ? (
+            <>
+              <span className="ud-used-k">출전 중</span>
+              {/* 묶음마다 줄바꿈 안 되게, 넘치면 묶음 사이에서만 줄바꿈 */}
+              <span className="ud-used-v">
+                {stages.split(' · ').map((s, i) => (
+                  <b key={i}>{s}</b>
+                ))}
+              </span>
+            </>
+          ) : (
+            '배치된 스테이지 없음'
+          )}
+        </p>
+      )}
     </div>
   )
 }
