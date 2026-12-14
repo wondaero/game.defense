@@ -824,7 +824,6 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   const mode: GroundMode = d.sim ? 'play' : 'prepare'
   // 바닥 + 판 둘레 덤불 숲(여백 PAD 까지, 2026-11-30)
   ctx.drawImage(groundImage(map, mode, CELL_PX, d.res, d.theme, PAD), -PAD, -PAD, map.width * CELL_PX + PAD * 2, map.height * CELL_PX + PAD * 2)
-  drawFinishFlag(ctx, map, CELL_PX, d.now)
   drawBlackHole(ctx, map, CELL_PX, d.now)
 
   // 총사령관 사기 충전 범위 (2026-11-30 사용자): 배치 화면에서만 주변 3×3 에 황금 테두리 + 안쪽 금빛 + 모서리 반짝이.
@@ -1408,6 +1407,9 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       if (m.id === d.sim.decoyId) drawDecoyArrow(ctx, p.x, top - 5 - Math.abs(Math.sin(d.now / 180)) * 4, Math.max(9, size * 0.28))
     }
   }
+
+  // 도착 깃발 (2026-12-14 사용자): 병사·슬라임보다 위에 (도착 칸 옆 병사 머리가 깃발을 덮지 않게). 효과는 그 위
+  drawFinishFlag(ctx, map, CELL_PX, d.now)
 
   // 효과
   const lite = isLite()
