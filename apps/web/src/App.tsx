@@ -77,7 +77,7 @@ import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type So
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
 import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
-import { RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
+import { idNumber, RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
 import { showWordGuide, WordBar } from './Words.tsx'
 import { RealStatLine } from './RealStats.tsx'
@@ -1594,7 +1594,7 @@ export function App() {
                   placementsByMap: Object.fromEntries(Object.entries(s.placementsByMap).map(([m, p]) => [m, Object.fromEntries(Object.entries(p).filter(([id]) => !removed.includes(id)))])),
                 }))
             }}
-            view={view.filter === 'alpha' ? { ...view, filter: 'all' } : view}
+            view={view.filter === 'alpha' ? { filter: 'all', sort: 'score' } : view}
             onView={setView}
           />
         )}
@@ -2389,7 +2389,8 @@ export function App() {
               <ul className="alpha-list">
                 {structures.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 황금 상자에서 나와요</li>}
                 {[...structures]
-                  .sort((a, b) => a.letter.localeCompare(b.letter) || a.id.localeCompare(b.id, undefined, { numeric: true }))
+                  // 알파벳순 · 획득순(최근 먼저) — 보기 옆 정렬 (2026-12-15 사용자)
+                  .sort((a, b) => (view.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
                   .map((st) => (
                     <li key={st.id} className={`alpha-row${selectedId === st.id ? ' on' : ''}${placements[st.id] ? ' placed' : ''}`} onClick={() => toggleSel(st.id)}>
                       <span className="letter-tile stone">{st.letter}</span>

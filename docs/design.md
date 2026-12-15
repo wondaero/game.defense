@@ -461,6 +461,12 @@
 - 엔진 `structures.ts`(표·굴리기) · `account.ts`(`goldBox`, judgeStage 구조물 검사) · `sim.ts`(createWave 마지막 인자 structures, validatePlacements) · `abilities.ts` deployCount 는 병사만 셈. 화면 `App.tsx`(상점 줄 · 구조물 줄 · 칸 누르기) · `draw.ts`(drawStructure) · `Words.tsx`(WordBar extraLetters)
 - 설정 › 확률 안내에 "황금 상자" 칸 (2026-12-15, 엔진 표에서 바로 — 값 · 알파벳 설명 · 티켓 세트 · 확률표)
 
+## 사령관 · 알파벳 정렬 (2026-12-15 사용자)
+- 보기가 **사령관**(막사 · 배치 화면) 또는 **알파벳**(배치 화면)이면 오른쪽 정렬 선택에 **알파벳순 · 획득순(최근 먼저)** 이 생김. 새 선택 상자는 안 만듦(280px 한 줄)
+- 사령관 보기: 알파벳순 + 능력치 정렬 모두 · 알파벳 보기: 알파벳순 · 획득순만(처음 고르면 알파벳순)
+- 다른 보기로 가면 알파벳순 · 획득순은 점수순으로 돌아감. 획득순 = 병사 id 번호(u12) · 알파벳 id 번호(st3)가 클수록 먼저
+- 코드 `UnitList.tsx` (RosterView sort 'letter' · 'acquired', letterSortable, idNumber) · `App.tsx` 알파벳 목록 정렬
+
 ## 소품 던지기 간격 (2026-12-15 사용자)
 - 공속이 빠르면(특히 ×4 배속 · 사령관 공속 8~10) 소품이 줄줄이 이어져 보여서 바꿈. **그림만** 바뀜 — 공격 횟수 · 피해 · 판 결과 그대로
 - 날아가는 시간(실제 시간) = 예전 값(거리 × 1.4, 155~270ms) 과 **공격 간격의 70%**(THROW_FIT) 중 짧은 것, 단 **최소 80ms**(THROW_MIN_MS) → 다음 소품을 던지기 전에 닿음

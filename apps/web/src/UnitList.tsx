@@ -1,7 +1,7 @@
 import { referenceUnitTool, unitThrowTool, usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
 import { Icon } from './Icon.tsx'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ABILITY_NAMES, applyMorale, baseStats, commanderLevelOf, MAX_ATTACK_SPEED, RANK_MAX_ATTACK_SPEED, statScore, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { ABILITY_NAMES, applyMorale, baseStats, commanderLevelOf, MAX_ATTACK_SPEED, RANK_MAX_ATTACK_SPEED, statScore, unitLetter, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { abilityText, fmtCompact, unitLook } from './format.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
 import { faceUrl } from './sprites.ts'
@@ -29,7 +29,12 @@ export function rosterGrade(cfg: DefenseConfig, u: UnitInstance): RosterGrade {
 }
 /** 캐릭 목록 보기: 필터(특수능력 있음/없음 · 등급, 2026-12-02) + 정렬(높은 순) — 2026-11-27 */
 /** 'alpha' = 배치 화면에서만: 병사 대신 황금 상자 알파벳 목록 (2026-12-15 사용자) */
-export type RosterView = { filter: 'all' | 'ability' | 'none' | 'alpha' | RosterGrade; sort: 'score' | 'atk' | 'attackSpeed' | 'agility' | 'resist' | 'range' }
+/** 정렬 letter(알파벳순) · acquired(획득순, 최근 먼저)는 보기가 사령관 · 알파벳일 때만 (2026-12-15 사용자) */
+export type RosterView = { filter: 'all' | 'ability' | 'none' | 'alpha' | RosterGrade; sort: 'score' | 'atk' | 'attackSpeed' | 'agility' | 'resist' | 'range' | 'letter' | 'acquired' }
+/** 이 보기에서 알파벳순 · 획득순을 쓰나 */
+export const letterSortable = (f: RosterView['filter']) => f === 'supreme' || f === 'alpha'
+/** id 의 번호 (u12 → 12, st3 → 3) — 클수록 나중에 얻음 */
+export const idNumber = (id: string) => Number(id.replace(/^\D+/, '')) || 0
 const matchFilter = (cfg: DefenseConfig, u: UnitInstance, f: RosterView['filter']) =>
   f === 'alpha' ? false : f === 'all' ? true : f === 'ability' ? !!u.ability : f === 'none' ? !u.ability : rosterGrade(cfg, u) === f
 const SORT_LABELS: [RosterView['sort'], string][] = [
@@ -49,8 +54,15 @@ const FILTER_LABELS: [RosterView['filter'], string][] = [
 export function viewRoster(cfg: DefenseConfig, roster: UnitInstance[], view: RosterView): UnitInstance[] {
   const list = roster.filter((u) => matchFilter(cfg, u, view.filter))
   // 실제로 쓰는 값(전체 강화·호크아이 반영)으로 높은 순, 같으면 점수 → 계급(총사령관 > 사령관 > 나머지) → 총사령관 레벨 높은 순 → 원래 순서(얻은 순)
-  const key = (u: UnitInstance) => (view.sort === 'score' ? statScore(cfg, u) : baseStats(cfg, u)[view.sort])
   const rankW = (u: UnitInstance) => (u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0)
+  // 알파벳순 (글자 없는 병사는 뒤) · 획득순 (최근 먼저)
+  if (view.sort === 'letter') {
+    const l = (u: UnitInstance) => unitLetter(u) ?? '~'
+    return list.map((u, i) => ({ u, i, l: l(u), s: statScore(cfg, u) })).sort((a, b) => a.l.localeCompare(b.l) || b.s - a.s || a.i - b.i).map((x) => x.u)
+  }
+  if (view.sort === 'acquired') return [...list].sort((a, b) => idNumber(b.id) - idNumber(a.id))
+  const sort = view.sort
+  const key = (u: UnitInstance) => (sort === 'score' ? statScore(cfg, u) : baseStats(cfg, u)[sort])
   return list
     .map((u, i) => ({ u, i, k: key(u), s: statScore(cfg, u), r: rankW(u), lv: commanderLevelOf(u) }))
     .sort((a, b) => b.k - a.k || b.s - a.s || b.r - a.r || b.lv - a.lv || a.i - b.i)
@@ -112,7 +124,16 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
       {props.lead && <span className="rt-lead">{props.lead}</span>}
       {/* 보기 · 정렬은 한 묶음으로 오른쪽 (2026-11-28) */}
       <div className="rt-picks">
-        <select aria-label="보기" value={view.filter} onChange={(e) => change({ ...view, filter: e.target.value as RosterView['filter'] })}>
+        <select
+          aria-label="보기"
+          value={view.filter}
+          onChange={(e) => {
+            const filter = e.target.value as RosterView['filter']
+            // 알파벳순 · 획득순은 사령관 · 알파벳 보기에서만 — 다른 보기로 가면 점수순, 알파벳 보기는 능력치 정렬이 없어 알파벳순
+            const sort = filter === 'alpha' && !letterSortable(view.filter) ? 'letter' : !letterSortable(filter) && (view.sort === 'letter' || view.sort === 'acquired') ? 'score' : view.sort
+            change({ filter, sort })
+          }}
+        >
           {FILTER_LABELS.map(([k, label]) => (
             <option key={k} value={k}>
               {label} {count(k)}
@@ -130,11 +151,18 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
           </optgroup>
         </select>
         <select aria-label="정렬" value={view.sort} onChange={(e) => change({ ...view, sort: e.target.value as RosterView['sort'] })}>
-          {SORT_LABELS.map(([k, label]) => (
-            <option key={k} value={k}>
-              {label} 높은 순
-            </option>
-          ))}
+          {letterSortable(view.filter) && (
+            <>
+              <option value="letter">알파벳순</option>
+              <option value="acquired">획득순 (최근 먼저)</option>
+            </>
+          )}
+          {view.filter !== 'alpha' &&
+            SORT_LABELS.map(([k, label]) => (
+              <option key={k} value={k}>
+                {label} 높은 순
+              </option>
+            ))}
         </select>
       </div>
     </div>
