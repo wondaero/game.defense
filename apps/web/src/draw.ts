@@ -261,6 +261,8 @@ export interface DrawInput {
 export interface AnimState {
   clock: number
   unitAttackAt: Map<string, { at: number; motion: 'attack' | 'throw' | 'balloonThrow'; facesRight: boolean; verticalThrow?: VerticalThrow }>
+  /** 병사별 마지막으로 그린 소품이 닿는 시각(게임 시간) — 겹치면 새 소품은 건너뜀 (2026-12-15 사용자) */
+  throwEndAt: Map<string, number>
   monsterHitAt: Map<number, number>
   /** 몬스터가 마지막으로 왼쪽을 보고 있었나 (위아래로 갈 땐 그대로) */
   monsterFlip: Map<number, boolean>
@@ -269,7 +271,7 @@ export interface AnimState {
   shakeUntil?: number
 }
 
-export const newAnimState = (): AnimState => ({ clock: 0, unitAttackAt: new Map(), monsterHitAt: new Map(), monsterFlip: new Map(), corpses: [] })
+export const newAnimState = (): AnimState => ({ clock: 0, unitAttackAt: new Map(), throwEndAt: new Map(), monsterHitAt: new Map(), monsterFlip: new Map(), corpses: [] })
 
 /** 몬스터 그림 크기 (px) */
 /** 몬스터 그림 이름. 보스는 섞인 특성 조합마다 그림이 다름 (mon_boss_hp_armor_agi 등) */

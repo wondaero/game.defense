@@ -98,6 +98,9 @@ const ProbabilityGuide = lazy(() => import('./ProbabilityGuide.tsx').then((m) =>
 const SpriteGallery = lazy(() => import('./SpriteGallery.tsx').then((m) => ({ default: m.SpriteGallery })))
 
 const MAPS = MAP_DEFS.map(parseMap)
+/** 소품이 다음 공격 전에 닿도록: 공격 간격(실제 시간)의 이 비율 안에 날아감 · 최소 시간(ms, 실제 시간) — 2026-12-15 사용자 */
+const THROW_FIT = 0.7
+const THROW_MIN_MS = 80
 const mapById = (id: string) => MAPS.find((m) => m.id === id)!
 
 /** 타이틀에 온 뒤 이 시간 동안은 뒤로 가기를 받아 둠 (마구 눌러도 타이틀에서 멈춤, 2026-11-30) */
@@ -821,6 +824,15 @@ export function App() {
     }
     /** 소품 던지기: 손을 떠나는 시각 · 날아가는 시간 (평타 효과와 관통 레이저가 같이 씀) */
     const throwTravel = (hand: { x: number; y: number }, to: { x: number; y: number }) => Math.min(270, Math.max(155, (Math.hypot(to.x - hand.x, to.y - hand.y) || 1) * 1.4))
+    /**
+     * 공속에 맞춘 날아가는 시간 (게임 시간 ms, 2026-12-15 사용자): 실제 시간으로 다음 공격 간격의 THROW_FIT 안에 닿게 빨라짐 —
+     * 소품이 줄줄이 이어져 보이지 않게. 그래도 THROW_MIN_MS 보다 짧아지진 않음 (그때는 겹치는 소품을 건너뜀)
+     */
+    const speedMul = finaleRef.current ? 1 : Math.max(1, live.current.speed)
+    const propTravel = (u: (typeof sim.units)[number], hand: { x: number; y: number }, to: { x: number; y: number }) => {
+      const intervalReal = 1000 / Math.max(1, unitStatsNow(sim, u).attackSpeed) / speedMul
+      return Math.max(THROW_MIN_MS, Math.min(throwTravel(hand, to), intervalReal * THROW_FIT)) * speedMul
+    }
     const wordStack = new Map<number, number>()
     const procVia = new Map<string, AbilityKind>()
     for (const ev of sim.events) {
@@ -871,7 +883,7 @@ export function App() {
             // 레이저는 던진 소품이 표적에 닿는 순간 표적 양쪽으로 퍼진다.
             const facesRight = facesRightAtAttack(p.x, impact.x, anim.unitAttackAt.get(ev.unitId)?.facesRight)
             const hand = unitStrikeOrigin(p, su.inst, sim, true, facesRight)
-            fxRef.current.push({ kind: 'beam', gameTime: true, born: at + unitThrow.atMs + throwTravel(hand, impact) * (finaleRef.current ? 1 : Math.max(1, live.current.speed)), life: 460, from, to, center, lockMonsterId: ev.monsterId })
+            fxRef.current.push({ kind: 'beam', gameTime: true, born: at + unitThrow.atMs + propTravel(su, hand, impact), life: 460, from, to, center, lockMonsterId: ev.monsterId })
           }
         }
         if (ev.kind === 'splash') {
@@ -989,11 +1001,14 @@ export function App() {
         const releaseMs = bakedBalloon ? rainbowBalloonThrow.releaseFrame * 1000 / rainbowBalloonThrow.fps : unitThrow.atMs
         const fireAt = at + releaseMs
         const hand = unitStrikeOrigin(from, u.inst, sim, true, facesRight, verticalThrow)
-        const travel = throwTravel(hand, to) * (finaleRef.current ? 1 : Math.max(1, live.current.speed))
+        const travel = propTravel(u, hand, to)
+        // 앞 소품이 아직 날아가는 중이면 이번 소품은 그리지 않음 (맞는 효과 · 숫자 · 팔 동작은 그대로, 2026-12-15 사용자)
+        const skipProp = (anim.throwEndAt.get(ev.unitId) ?? -Infinity) > fireAt
+        if (!skipProp) anim.throwEndAt.set(ev.unitId, fireAt + travel)
         const d = Math.hypot(to.x - hand.x, to.y - hand.y) || 1
         // 빗나가면 슬라임을 지나 바닥에 떨어진다.
         const end = ev.type === 'miss' ? { x: to.x + ((to.x - hand.x) / d) * 26, y: to.y + ((to.y - hand.y) / d) * 26 } : to
-        fxRef.current.push({ kind: 'throw', gameTime: true, born: fireAt, life: travel, from: hand, to: end, targetMonsterId, tool: look.tool, size: hand.size })
+        if (!skipProp) fxRef.current.push({ kind: 'throw', gameTime: true, born: fireAt, life: travel, from: hand, to: end, targetMonsterId, tool: look.tool, size: hand.size })
         if (water) {
           const rainbow = ['unit_t6', 'unit_cmd', 'unit_sup'].includes(look.body)
           const color = look.body === 'unit_leg' ? '#eef6ff' : look.color
