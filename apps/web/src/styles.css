@@ -2511,11 +2511,21 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 /* 합성 막대 버튼 4개 (2026-12-11 전체 선택 추가): 좁은 화면에선 글자 작게 */
 @media (max-width: 340px) { .mode-bar.merge-bar > button { font-size: 13px; padding-left: 3px; padding-right: 3px; } }
 
-/* 구조물 줄 (2026-12-15): 배치 화면 단어 줄 아래 — 글자 칩을 눌러 고르고 판 빈칸에 놓기 */
-.struct-bar { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; margin: 2px 0 4px; padding: 4px 8px; border: 1.5px dashed #90a4ae; border-radius: 10px; background: #f4f7f8; font-size: 12px; }
-.struct-bar .sb-k { flex: none; font-weight: 700; color: #546e7a; font-size: 11.5px; }
-.struct-bar .sb-list { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
-.struct-bar .sb-chip { width: 26px; height: 28px; min-width: 0; padding: 0; border: 2px solid #78909c; border-radius: 13px 13px 4px 4px; background: #cfd8dc; color: #00838f; font-weight: 800; font-size: 14px; line-height: 1; box-shadow: none; opacity: 0.6; }
-.struct-bar .sb-chip.placed { opacity: 1; background: #b0bec5; border-color: #4e342e; }
-.struct-bar .sb-chip.on { outline: 3px solid #2e7d32; outline-offset: 1px; opacity: 1; }
-.struct-bar .sb-remove { flex: none; padding: 3px 8px; font-size: 12px; }
+/* 알파벳 보기 (2026-12-15 사용자): 배치 화면 보기 "알파벳" — 고정 줄 대신 목록 */
+.alpha-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.alpha-list .alpha-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; }
+.alpha-list .alpha-row.on { border-color: #2e7d32; box-shadow: 0 0 0 2px #a5d6a7 inset; }
+.alpha-list .alpha-row:not(.placed) .letter-tile { opacity: 0.6; }
+.alpha-list .alpha-row .letter-tile.stone { height: 30px; font-size: 17px; }
+.alpha-list .ar-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
+.alpha-list .ar-name small { color: var(--dim); font-size: 11.5px; }
+.alpha-list .ar-remove { flex: none; padding: 4px 10px; font-size: 12px; }
+/* 황금 상자 알파벳 (2026-12-15 사용자: 병사 알파벳과 구분) — 회색 동그라미 + 청록 글자 (판 위 알파벳과 같은 모양) */
+.letter-tile.stone { padding: 0; min-width: 0; aspect-ratio: 1 / 1; background: linear-gradient(#cfd8dc, #90a4ae); border-color: #4e342e; box-shadow: 0 2px 0 #4e342e; color: #006064; text-shadow: none; border-radius: 50%; }
+.word-bar .wb-letters b.item { width: 17px; height: 17px; background: #cfd8dc; color: #006064; border: 1px solid #4e342e; border-radius: 50%; }
+.word-guide .wg-spell b.on.item { width: 20px; height: 20px; border-color: #4e342e; background: #cfd8dc; color: #006064; border-radius: 50%; }
+.word-guide .wg-items { margin: 0 0 8px; padding: 6px 8px; border: 1.5px dashed #90a4ae; border-radius: 10px; background: #f4f7f8; font-size: 12.5px; }
+.word-guide .wg-items-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 700; color: #455a64; }
+.word-guide .wg-items-head small { font-weight: 500; color: #78909c; }
+.word-guide .wg-items-list { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.word-guide .wg-items-none { display: block; margin-top: 3px; color: #78909c; }

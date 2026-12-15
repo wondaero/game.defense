@@ -853,32 +853,31 @@ export function monsterImpactPos(map: GameMap, dist: number, id: number, baseSiz
   return { x: p.x, y: monsterBodyY(p.y, monsterDrawSize(baseSize, dist, isClone)) }
 }
 
-/** 구조물 (2026-12-15): 둥근 돌 팻말 + 청록 글자. 고르면 초록 테. 단순 path 몇 개 + 글자는 textGlyph(캐시) */
+/** 알파벳(구조물, 2026-12-15): 회색 동그란 판 + 청록 글자 (사용자: 비석 느낌 말고 그냥 동그란 원). 고르면 초록 테. 단순 path + 글자는 textGlyph(캐시) */
 function drawStructure(ctx: CanvasRenderingContext2D, c: Cell, letter: string, gres: number, picked: boolean) {
   const cx = (c.x + 0.5) * CELL_PX
-  const base = (c.y + 0.86) * CELL_PX
-  const w = CELL_PX * 0.56
-  const h = CELL_PX * 0.62
+  const cy = (c.y + 0.5) * CELL_PX
+  const r = CELL_PX * 0.3
   // 그림자
   ctx.fillStyle = 'rgba(0,0,0,0.22)'
   ctx.beginPath()
-  ctx.ellipse(cx, base, w * 0.62, CELL_PX * 0.08, 0, 0, Math.PI * 2)
+  ctx.ellipse(cx, cy + r * 0.9, r * 0.9, CELL_PX * 0.07, 0, 0, Math.PI * 2)
   ctx.fill()
-  // 돌 받침 + 둥근 머리 비석
   ctx.beginPath()
-  ctx.roundRect(cx - w / 2, base - h, w, h, [w / 2, w / 2, 4, 4])
-  ctx.fillStyle = '#b0bec5'
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.fillStyle = '#cfd8dc'
   ctx.fill()
   ctx.lineWidth = picked ? 3.5 : 2.5
   ctx.strokeStyle = picked ? '#2e7d32' : '#4e342e'
   ctx.stroke()
-  // 밝은 쪽 면
+  // 위쪽 반짝
   ctx.beginPath()
-  ctx.roundRect(cx - w / 2 + 4, base - h + 6, w * 0.22, h - 12, 4)
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'
-  ctx.fill()
+  ctx.arc(cx, cy, r - 4, Math.PI * 1.1, Math.PI * 1.6)
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'
+  ctx.lineWidth = 2
+  ctx.stroke()
   ctx.lineWidth = 1
-  drawGlyph(ctx, textGlyph(letter, 'bold 20px ' + FONT, 20, '#4dd0e1', '#263238', 4, gres), cx, base - h * 0.48)
+  drawGlyph(ctx, textGlyph(letter, 'bold 20px ' + FONT, 20, '#4dd0e1', '#263238', 4, gres), cx, cy + 1)
 }
 
 export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {

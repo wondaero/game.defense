@@ -28,9 +28,10 @@ export function rosterGrade(cfg: DefenseConfig, u: UnitInstance): RosterGrade {
   return `t${look.tier}` as RosterGrade
 }
 /** 캐릭 목록 보기: 필터(특수능력 있음/없음 · 등급, 2026-12-02) + 정렬(높은 순) — 2026-11-27 */
-export type RosterView = { filter: 'all' | 'ability' | 'none' | RosterGrade; sort: 'score' | 'atk' | 'attackSpeed' | 'agility' | 'resist' | 'range' }
+/** 'alpha' = 배치 화면에서만: 병사 대신 황금 상자 알파벳 목록 (2026-12-15 사용자) */
+export type RosterView = { filter: 'all' | 'ability' | 'none' | 'alpha' | RosterGrade; sort: 'score' | 'atk' | 'attackSpeed' | 'agility' | 'resist' | 'range' }
 const matchFilter = (cfg: DefenseConfig, u: UnitInstance, f: RosterView['filter']) =>
-  f === 'all' ? true : f === 'ability' ? !!u.ability : f === 'none' ? !u.ability : rosterGrade(cfg, u) === f
+  f === 'alpha' ? false : f === 'all' ? true : f === 'ability' ? !!u.ability : f === 'none' ? !u.ability : rosterGrade(cfg, u) === f
 const SORT_LABELS: [RosterView['sort'], string][] = [
   ['score', '점수'],
   ['atk', '공격력'],
@@ -80,7 +81,7 @@ export function AbilityDesc({ name, desc }: { name: string; desc: string }) {
   )
 }
 
-export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onChange: (v: RosterView) => void; roster: readonly UnitInstance[]; /** 줄 맨 왼쪽 (예: 100/100) */ lead?: ReactNode }) {
+export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onChange: (v: RosterView) => void; roster: readonly UnitInstance[]; /** 줄 맨 왼쪽 (예: 100/100) */ lead?: ReactNode; /** 배치 화면: 가진 알파벳 수 — 있으면 보기에 "알파벳" (2026-12-15) */ alphaCount?: number }) {
   const { view, roster } = props
   const box = useRef<HTMLDivElement>(null)
   // 보기·정렬을 바꾸면 목록 맨 위로 (2026-12-01 사용자): 목록을 담은 스크롤 상자(없으면 페이지)를 맨 위로
@@ -117,6 +118,8 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
               {label} {count(k)}
             </option>
           ))}
+          {/* 황금 상자 알파벳 (2026-12-15 사용자: 고정 줄 말고 보기에서) — 배치 화면에서만 */}
+          {props.alphaCount !== undefined && (props.alphaCount > 0 || view.filter === 'alpha') && <option value="alpha">알파벳 {props.alphaCount}</option>}
           {/* 등급 (2026-12-02 사용자): 없는 등급은 숨김 — 지금 고른 것은 0명이어도 남김 */}
           <optgroup label="등급">
             {GRADE_LABELS.filter(([k]) => view.filter === k || count(k) > 0).map(([k, label]) => (

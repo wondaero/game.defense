@@ -1441,7 +1441,7 @@ export function App() {
     const gold = account?.gold ?? 0
     const odds = GOLD_BOX_TABLE.map(([k, w]) => `· ${GOLD_BOX_PRIZE_NAMES[k]} ${w / 100}%`).join('\n')
     if (gold < GOLD_BOX_PRICE) return void showAlert(`황금 상자는 ${GOLD_BOX_PRICE.toLocaleString()} 골드예요 (${(GOLD_BOX_PRICE - gold).toLocaleString()} 모자라요).\n\n${odds}`, '황금 상자')
-    const y = await showConfirm({ title: '황금 상자', message: `${GOLD_BOX_PRICE.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - GOLD_BOX_PRICE).toLocaleString()})\n\n${odds}\n\n구조물 = 알파벳 1자 팻말. 배치 칸에 놓으면 단어 글자로 쓰여요 (출전 인원 밖 · 글자는 못 바꿔요)`, ok: '열기' })
+    const y = await showConfirm({ title: '황금 상자', message: `${GOLD_BOX_PRICE.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - GOLD_BOX_PRICE).toLocaleString()})\n\n${odds}\n\n알파벳 = 글자 1개 팻말. 배치 칸에 놓으면 단어 글자로 쓰여요 (병사 글자와 따로 · 출전 인원 밖 · 글자는 못 바꿔요)`, ok: '열기' })
     if (!y) return
     try {
       const { account: a, outcome } = await api.barracks({ type: 'goldBox' })
@@ -1449,7 +1449,7 @@ export function App() {
       if (outcome.type !== 'goldBox') return
       const msg =
         outcome.structure
-          ? `구조물 「${outcome.structure.letter}」 을 얻었어요!\n배치 화면의 구조물 줄에서 골라 판의 빈 배치 칸에 놓아 주세요`
+          ? `알파벳 「${outcome.structure.letter}」 를 얻었어요!\n배치 화면의 알파벳 줄에서 골라 판의 빈 배치 칸에 놓아 주세요`
           : outcome.unit
             ? `${GOLD_BOX_PRIZE_NAMES[outcome.prize]} 1명이 막사에 왔어요!${outcome.unit.letter ? `\n알파벳 「${outcome.unit.letter}」` : ''}`
             : outcome.tickets.map((k) => `${TICKET_NAMES[k].replace(/\u00a0/g, ' ')} +1`).join('\n')
@@ -1579,7 +1579,7 @@ export function App() {
                   placementsByMap: Object.fromEntries(Object.entries(s.placementsByMap).map(([m, p]) => [m, Object.fromEntries(Object.entries(p).filter(([id]) => !removed.includes(id)))])),
                 }))
             }}
-            view={view}
+            view={view.filter === 'alpha' ? { ...view, filter: 'all' } : view}
             onView={setView}
           />
         )}
@@ -1610,7 +1610,7 @@ export function App() {
                     </span>
                     <div className="shop-name">
                       <b>황금 상자</b>
-                      <span className="have">구조물 · 총사령관 등</span>
+                      <span className="have">알파벳 · 총사령관 등</span>
                     </div>
                     <button
                       className="buy"
@@ -2310,7 +2310,7 @@ export function App() {
               <section className="play-roster soldier-roster">
                 <h3>출전 병사 {placedCount}명 <span className="dim">맵을 누르면 사거리</span></h3>
                 {/* ? 설명 창 = 병사 상세처럼 그동안 일시정지 (2026-12-11 사용자) */}
-                <WordBar units={placedUnits} extraLetters={placedLetters} onOpen={(letters) => openInfo(() => void showWordGuide(letters).then(closeInfo))} />
+                <WordBar units={placedUnits} extraLetters={placedLetters} onOpen={(letters, items) => openInfo(() => void showWordGuide(letters, 'deployed', undefined, items).then(closeInfo))} />
                 <ul className="unit-chips">
                   {roster
                     .filter((u) => placements[u.id])
@@ -2360,32 +2360,44 @@ export function App() {
               </div>
               {/* 사령관 단어 (2026-12-11): 출전한 사령관에 글자가 있을 때만 */}
               <WordBar units={placedUnits} extraLetters={placedLetters} />
-              {/* 구조물 (2026-12-15): 글자 팻말 — 눌러 고르고 판의 빈 배치 칸을 누르면 놓기 (출전 인원 밖 · 개수 제한 없음) */}
-              {structures.length > 0 && (
-                <div className="struct-bar">
-                  <span className="sb-k">구조물</span>
-                  <span className="sb-list">
-                    {structures.map((st) => (
-                      <button key={st.id} className={`sb-chip${placements[st.id] ? ' placed' : ''}${selectedId === st.id ? ' on' : ''}`} aria-pressed={selectedId === st.id} title={placements[st.id] ? '판에 놓임' : '안 놓임'} onClick={() => toggleSel(st.id)}>
-                        {st.letter}
-                      </button>
-                    ))}
-                  </span>
-                  {selectedId && isStructureId(selectedId) && placements[selectedId] && (
-                    <button className="sb-remove" onClick={() => removeUnit(selectedId)}>
-                      빼기
-                    </button>
-                  )}
-                </div>
-              )}
-              <RosterTools cfg={cfg} view={view} onChange={setView} roster={roster} />
+              <RosterTools cfg={cfg} view={view} onChange={setView} roster={roster} alphaCount={structures.length} />
             </div>
-            {roster.length === 0 && (
+            {roster.length === 0 && view.filter !== 'alpha' && (
               <p className="empty-note">
                 병사가 없어요.
                 <br />
                 <button className="link" onClick={() => { setTab('barracks'); goSelect() }}>막사</button>에서 뽑기 티켓으로 병사를 뽑아 오세요.
               </p>
+            )}
+            {/* 알파벳 보기 (2026-12-15 사용자): 줄을 눌러 고르고 판의 빈 배치 칸을 누르면 놓기 · 출전 인원 밖 · 개수 제한 없음 */}
+            {view.filter === 'alpha' && (
+              <ul className="alpha-list">
+                {structures.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 황금 상자에서 나와요</li>}
+                {[...structures]
+                  .sort((a, b) => a.letter.localeCompare(b.letter) || a.id.localeCompare(b.id, undefined, { numeric: true }))
+                  .map((st) => (
+                    <li key={st.id} className={`alpha-row${selectedId === st.id ? ' on' : ''}${placements[st.id] ? ' placed' : ''}`} onClick={() => toggleSel(st.id)}>
+                      <span className="letter-tile stone">{st.letter}</span>
+                      <span className="ar-name">
+                        <span>
+                          알파벳 <b>{st.letter}</b>
+                        </span>
+                        <small>{placements[st.id] ? '판에 놓임' : '안 놓임'}</small>
+                      </span>
+                      {placements[st.id] && (
+                        <button
+                          className="ar-remove"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            removeUnit(st.id)
+                          }}
+                        >
+                          빼기
+                        </button>
+                      )}
+                    </li>
+                  ))}
+              </ul>
             )}
             <ul className="roster">
               {prepList.map((u) => (

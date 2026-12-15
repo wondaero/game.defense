@@ -576,7 +576,7 @@ export function Barracks(props: {
         ))}
       </ul>
 
-      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
+      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} itemLetters={(account.structures ?? []).map((st) => st.letter)} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
             setMode({ kind: 'letter', unitId: u.id, ids: [] })
             setPopup(null)
           }} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
@@ -609,7 +609,7 @@ function Modal({ title, children, onClose, sheet }: { title: string; children: R
 
 /** 캐릭 자세히 (창 위쪽): 큰 얼굴 · 이름 · 등급·점수 · 능력치 5개(뜻 포함) · 특수능력 전체 설명 */
 /** keep: 능력치 변경(상급·최상급)에서 유지할 능력치를 능력치 줄 체크로 고를 때 (2026-11-28) */
-export function UnitDetail({ u, cfg, keep, stages, ownedLetters, liveStats }: { u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string; /** 막사에 있는 사령관 글자 전부 (단어 목록 창에 불 켜기, 2026-12-11 사용자). 없으면 이 병사 글자만 */ ownedLetters?: readonly string[]; liveStats?: { stats: RealStatValues; title: string; note?: string } }) {
+export function UnitDetail({ u, cfg, keep, stages, ownedLetters, itemLetters, liveStats }: { /** 황금 상자 알파벳 글자 (2026-12-15, 알파벳 상세 창에서 따로) */ itemLetters?: readonly string[]; u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string; /** 막사에 있는 사령관 글자 전부 (단어 목록 창에 불 켜기, 2026-12-11 사용자). 없으면 이 병사 글자만 */ ownedLetters?: readonly string[]; liveStats?: { stats: RealStatValues; title: string; note?: string } }) {
   const look = unitLook(cfg, u)
   const b = baseStats(cfg, u)
   const ab = abilityText(u)
@@ -753,7 +753,7 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters, liveStats }: { 
               사기 충전{m > 1 ? ` +${m}` : ''} <span className="buff-label">(버프)</span> <span aria-hidden="true">›</span>
             </button>
             {letter && (
-              <button type="button" aria-haspopup="dialog" onClick={() => void showWordGuide(ownedLetters ?? [letter], 'owned', letter)}>
+              <button type="button" aria-haspopup="dialog" onClick={() => void showWordGuide(ownedLetters ?? [letter], 'owned', letter, itemLetters)}>
                 알파벳 <span className="letter-tile">{letter}</span> <span aria-hidden="true">›</span>
               </button>
             )}
@@ -915,6 +915,8 @@ function BarracksPopup(props: {
   onOpenGuide?: () => void
   cfg: DefenseConfig
   units: UnitInstance[]
+  /** 황금 상자 알파벳 글자 (2026-12-15) — 알파벳 상세 창에서 사령관 글자와 따로 보여 줌 */
+  itemLetters: readonly string[]
   tickets: Account['tickets']
   /** 막사 최대 인원 (전설이 있으면 확장, rosterCap) */
   rosterMax: number
@@ -965,7 +967,7 @@ function BarracksPopup(props: {
           <button className="sheet-close" aria-label="닫기" onClick={onClose}>
             <Icon name="close" />
           </button>
-          <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} ownedLetters={props.units.map(unitLetter).filter((l): l is string => !!l)} />
+          <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} ownedLetters={props.units.map(unitLetter).filter((l): l is string => !!l)} itemLetters={props.itemLetters} />
           {u.rank === 'legend' && (() => {
             const lv = commanderLevelOf(u)
             const fails = commanderFailsOf(u)

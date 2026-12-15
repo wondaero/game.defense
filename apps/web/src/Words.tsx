@@ -87,16 +87,20 @@ export function LetterRanges({ count, have, haveLabel = '가진 글자' }: { /**
 }
 
 /** 단어 철자 칸: 모인 글자만 채움 — S·W 만 있으면 [S]LO[W] (같은 글자가 두 번이면 모인 수만큼만) */
-function WordSpell({ word, letters }: { word: string; letters: readonly string[] }) {
+function WordSpell({ word, letters, items = [] }: { word: string; letters: readonly string[]; /** 황금 상자 알파벳 (2026-12-15) — 사령관 글자를 먼저 쓰고 모자란 칸을 회색 돌 칸으로 */ items?: readonly string[] }) {
   const have = new Map<string, number>()
   for (const l of letters) have.set(l, (have.get(l) ?? 0) + 1)
+  const item = new Map<string, number>()
+  for (const l of items) item.set(l, (item.get(l) ?? 0) + 1)
   return (
     <span className="wg-spell" aria-label={word}>
       {[...word].map((c, i) => {
         const n = have.get(c) ?? 0
         if (n > 0) have.set(c, n - 1)
+        const k = n > 0 ? 0 : (item.get(c) ?? 0)
+        if (k > 0) item.set(c, k - 1)
         return (
-          <b key={i} className={n > 0 ? 'on' : ''}>
+          <b key={i} className={n > 0 ? 'on' : k > 0 ? 'on item' : ''}>
             {c}
           </b>
         )
@@ -109,15 +113,32 @@ function WordSpell({ word, letters }: { word: string; letters: readonly string[]
  * 단어 설명 창: 단어 이름순 · 모인 글자 표시 · 버프 설명. 닫히면 끝나는 약속을 돌려줌 (진행 중이면 그동안 일시정지, 2026-12-11 사용자).
  * mode 'owned' = 막사 사령관 상세에서 엶: 보유 사령관 글자 칸에 불만 켜고 ✓ 완성 표시는 안 함 (2026-12-11 사용자)
  */
-export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' | 'owned' = 'deployed', selectedLetter?: string): Promise<unknown> {
-  const on = new Set(mode === 'owned' ? [] : activeWords(letters))
+export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' | 'owned' = 'deployed', selectedLetter?: string, /** 황금 상자 알파벳 (2026-12-15 사용자: 병사 알파벳과 구분) — owned 면 가진 것, deployed 면 판에 놓인 것 */ items: readonly string[] = []): Promise<unknown> {
+  const on = new Set(mode === 'owned' ? [] : activeWords([...letters, ...items]))
+  const sortedItems = [...items].sort()
   return showRichAlert(
     <div className="word-guide">
+      <div className="wg-items">
+        <div className="wg-items-head">
+          <span className="letter-tile sm stone">A</span> {mode === 'owned' ? '가진 알파벳' : '놓은 알파벳'} <small>(황금 상자 · 병사 글자와 따로)</small>
+        </div>
+        {sortedItems.length ? (
+          <span className="wg-items-list">
+            {sortedItems.map((l, i) => (
+              <span key={i} className="letter-tile sm stone">
+                {l}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="wg-items-none">{mode === 'owned' ? '없음 · 상점 황금 상자에서 나와요' : '없음'}</span>
+        )}
+      </div>
       <ul>
         {WORDS_BY_NAME.map((w) => (
           <li key={w} className={on.has(w) ? 'done' : ''}>
             <div className="wg-head">
-              <WordSpell word={w} letters={letters} />
+              <WordSpell word={w} letters={letters} items={items} />
               <span className="wg-name">{WORD_INFO[w].name}</span>
               {on.has(w) && <span className="wg-done">✓ 완성</span>}
             </div>
@@ -128,11 +149,11 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
       <p className="wg-note">
         {mode === 'owned' && (
           <>
-            불이 켜진 칸 = 막사에 있는 사령관 글자예요.
+            청록 네모 = 막사에 있는 사령관 글자 · 회색 동그라미 = 가진 알파벳이에요.
             <br />
           </>
         )}
-        출전한 사령관 글자로 단어 철자가 모두 있으면(순서·자리 상관없음) 완성. 완성 단어는 출전 병사 모두의 공격이 맞을 때마다 단어별로 10% 확률로 터져요. 단어끼리는 같은 글자를 같이 써요.
+        출전한 사령관 글자 + 판에 놓은 알파벳으로 단어 철자가 모두 있으면(순서·자리 상관없음) 완성. 알파벳은 배치 칸을 차지하지만 출전 인원에는 안 세요. 완성 단어는 출전 병사 모두의 공격이 맞을 때마다 단어별로 10% 확률로 터져요. 단어끼리는 같은 글자를 같이 써요.
       </p>
       <p className="wg-note wg-swap">글자 바꾸기: 같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 글자 중 하나 (무작위)</p>
       <LetterRanges have={letters} haveLabel={mode === 'owned' ? '가진 글자' : '출전한 글자'} />
@@ -143,17 +164,24 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
 }
 
 /** 출전 사령관 글자 → 모인 글자 · 완성 단어 (배치 · 진행 화면, 2026-12-11 사용자). 사령관 글자가 하나도 없으면 안 그림 */
-export const WordBar = memo(function WordBar({ units, extraLetters, onOpen }: { units: readonly UnitInstance[]; /** 판에 놓인 구조물 글자 (2026-12-15) */ extraLetters?: readonly string[]; /** 설명 창 열기 (진행 화면은 일시정지를 감싸서 줌) */ onOpen?: (letters: string[]) => void }) {
-  const letters = [...units.map(unitLetter).filter((l): l is string => !!l), ...(extraLetters ?? [])].sort()
-  if (!letters.length) return null
+export const WordBar = memo(function WordBar({ units, extraLetters, onOpen }: { units: readonly UnitInstance[]; /** 판에 놓인 황금 상자 알파벳 (2026-12-15) */ extraLetters?: readonly string[]; /** 설명 창 열기 (진행 화면은 일시정지를 감싸서 줌) */ onOpen?: (letters: string[], items: string[]) => void }) {
+  const unitLetters = units.map(unitLetter).filter((l): l is string => !!l).sort()
+  const items = [...(extraLetters ?? [])].sort()
+  if (!unitLetters.length && !items.length) return null
+  const letters = [...unitLetters, ...items]
   const on = activeWords(letters)
   return (
-    <button className="word-bar" onClick={() => (onOpen ? onOpen(letters) : void showWordGuide(letters))} aria-label="사령관 단어 설명">
+    <button className="word-bar" onClick={() => (onOpen ? onOpen(unitLetters, items) : void showWordGuide(unitLetters, 'deployed', undefined, items))} aria-label="사령관 단어 설명">
       <span className="wb-row">
         <span className="wb-k">모인 글자</span>
         <span className="wb-letters">
-          {letters.map((l, i) => (
+          {unitLetters.map((l, i) => (
             <b key={i}>{l}</b>
+          ))}
+          {items.map((l, i) => (
+            <b key={`i${i}`} className="item">
+              {l}
+            </b>
           ))}
         </span>
       </span>

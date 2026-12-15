@@ -41,7 +41,7 @@ export const GOLD_BOX_TICKET_SET: readonly TicketKind[] = ['draw', 'statNormal',
 export const GOLD_BOX_PRIZE_NAMES: Readonly<Record<GoldBoxPrize, string>> = {
   legend: '총사령관',
   levelTicket: '총사령관 레벨업 티켓 1장',
-  structure: '구조물 (알파벳 1자)',
+  structure: '알파벳 (글자 1개 팻말)',
   supreme: '사령관',
   commander: '모범병사',
   rainbow: '무지개 병사',
