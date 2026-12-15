@@ -27,7 +27,7 @@ describe('spec 병사 26 스노우맨 (2026-12-05, 처음 이름 감속)', () =>
   })
   it('얼림 슬라임에 스노우맨만 안 얼음', () => {
     const cfg = makeConfig()
-    for (const stage of [28, 31, 62, 66]) {
+    for (const stage of [45, 70, 71, 72, 73, 76]) { // 얼림이 붙은 탄 (2026-12-15 기술 배정 바뀜)
       const st = stageDef(stage)
       const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
       const units: UnitInstance[] = Array.from({ length: 10 }, (_, i) => ({ id: `f${i}`, image: 'img1', atk: 20, range: 2, attackSpeed: 3, agility: 8, resist: 5, ability: i % 2 ? { kind: 'chill', chanceBp: 500, slowBp: 4000 } : null }))

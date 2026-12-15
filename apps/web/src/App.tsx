@@ -149,6 +149,9 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   banana: '#fff176',
   giant: '#ff8a80',
   decoy: '#ffcc80',
+  revive: '#fff59d',
+  bigRevive: '#fff59d',
+  reflect: '#e0f7fa',
 }
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
@@ -883,6 +886,22 @@ export function App() {
       if (ev.type === 'shock') {
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
         fxRef.current.push({ kind: 'zap', born: now, life: 320, to }, { kind: 'text', born: now, life: 650, to: { x: to.x, y: to.y - 8 }, text: fmtCompact(ev.amount), color: '#fff176' })
+        continue
+      }
+      // 부활 · 강한 부활 (2026-12-15): 노란 고리 + 이름
+      if (ev.type === 'revive') {
+        const to = monsterScreenPos(map, ev.dist, ev.monsterId)
+        const color = MSKILL_COLOR[ev.kind]
+        fxRef.current.push({ kind: 'skill', born: now, life: 700, to, color }, { kind: 'text', born: now, life: 1000, to: { x: to.x, y: to.y - 14 }, text: `${monsterAbilityIcon(ev.kind)} ${MONSTER_ABILITIES[ev.kind].name}!`, color })
+        continue
+      }
+      // 반사 (2026-12-15): 슬라임에 거울 번쩍 + 이름, 슬라임 → 병사 빛줄기, 병사 위 "멈춤" (저항이면 "저항!")
+      if (ev.type === 'reflect') {
+        const to = monsterScreenPos(map, ev.dist, ev.monsterId)
+        const color = MSKILL_COLOR.reflect
+        fxRef.current.push({ kind: 'mirror', born: now, life: 420, to }, { kind: 'text', born: now, life: 900, to: { x: to.x, y: to.y - 14 }, text: `${monsterAbilityIcon('reflect')} 반사!`, color })
+        const p = unitPos(ev.unitId)
+        if (p) fxRef.current.push({ kind: 'shot', born: now, life: 300, from: to, to: p, color }, { kind: 'text', born: now, life: 800, to: { x: p.x, y: p.y - 18 }, text: ev.resisted ? '저항!' : '멈춤', color: ev.resisted ? '#81d4fa' : '#e0f7fa' })
         continue
       }
       if (ev.type === 'poison') {

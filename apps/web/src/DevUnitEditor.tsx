@@ -70,6 +70,10 @@ function fieldsOf(kind: AbilityKind): Field[] {
       return [...chance('chill'), { label: '감속', key: 'slowBp', opts: t.chill!.slowBp!, fmt: pct }]
     case 'shock':
       return [...chance('shock'), { label: '지금 체력', key: 'pctBp', opts: t.shock!.pctBp!, fmt: pct }]
+    case 'armorBreak':
+      return [...chance('armorBreak'), { label: '방어 깎기', key: 'amountBp', opts: t.armorBreak!.amountBp!, fmt: pct }]
+    case 'curse':
+      return [...chance('curse'), { label: '받는 피해', key: 'mulBp', opts: t.curse!.mulBp!, fmt: (v) => `×${Number(v) / 10000}` }]
     case 'scatter':
       return [{ label: '평타', key: 'mainBp', opts: t.scatter!.mainBp!, fmt: pct }, { label: '스플래시', key: 'splashBp', opts: t.scatter!.splashBp!, fmt: pct }]
     default:

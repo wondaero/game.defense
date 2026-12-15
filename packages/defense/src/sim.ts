@@ -4,6 +4,8 @@ import {
   AGI_COPY_MS,
   FRENZY_MS,
   ICE_TILE_MS,
+  ARMOR_BREAK_MS,
+  CURSE_MS,
   LULLABY_MS,
   lowestAbility,
   RANDOM_POOL,
@@ -47,6 +49,8 @@ import {
   BANANA_MAX,
   GIANT_MUL_BP,
   DECOY_ARMOR_BP,
+  REVIVE_HP_BP,
+  BIG_REVIVE_HP_BP,
   SAFE_ZONE_MAX,
   MAX_COMBAT_STAT,
   stageSkillPower,
@@ -126,6 +130,14 @@ export interface Monster {
   /** 바나나: 1.5배로 더 갈 수 있는 거리 (0 = 없음) · 마지막으로 밟은 바나나 칸 (그 칸에 있는 동안 다시 안 걸림) */
   bananaLeft: number
   bananaCell: number
+  /** 갑옷 부수기 (2026-12-15): 이 틱까지 방어력 −brokenBp */
+  brokenUntil: number
+  brokenBp: number
+  /** 약점 노출 (2026-12-15): 이 틱까지 받는 병사 피해 × curseBp */
+  cursedUntil: number
+  curseBp: number
+  /** 부활 · 강한 부활을 이미 굴렸나 (마리당 1회) */
+  reviveRolled: boolean
   /** 능력별 다음 발동 가능 틱 (쿨타임) */
   abilityReadyAt: Partial<Record<MonsterAbilityKind, number>>
   /** 능력별 쓴 횟수 (마리당 횟수 제한) */
@@ -194,6 +206,10 @@ export type SimEvent =
   /** 감전 피해 (2026-12-11) */
   | { type: 'shock'; unitId: string; monsterId: number; dist: number; amount: number }
   | { type: 'poison'; monsterId: number; dist: number; amount: number }
+  /** 부활 · 강한 부활 (2026-12-15) */
+  | { type: 'revive'; kind: 'revive' | 'bigRevive'; monsterId: number; dist: number }
+  /** 반사 (2026-12-15): 병사의 스턴·빙결이 튕겨 나옴. resisted = 병사 저항으로 막음 */
+  | { type: 'reflect'; kind: 'stun' | 'iceTile'; unitId: string; monsterId: number; dist: number; resisted: boolean }
   | { type: 'kill'; monsterId: number; monsterType: MonsterId; dist: number }
   | { type: 'leak'; monsterId: number; lives: number }
   /** 무적이라 피해가 안 들어감 */
@@ -474,7 +490,9 @@ export const monsterArmor = (sim: WaveSim, m: Monster) => {
   // 미끼 (2026-12-11): 미끼인 동안 방어 × 1.5
   const a = m.id === sim.decoyId ? Math.floor((a1 * DECOY_ARMOR_BP) / 10_000) : a1
   // 검문에 걸린 동안 절반 (spec 25)
-  return sim.tick < m.checkedUntil ? Math.floor(a / 2) : a
+  const a2 = sim.tick < m.checkedUntil ? Math.floor(a / 2) : a
+  // 갑옷 부수기 (2026-12-15): −brokenBp (가장 나중)
+  return sim.tick < m.brokenUntil ? a2 - Math.floor((a2 * m.brokenBp) / 10_000) : a2
 }
 
 /**
@@ -528,7 +546,9 @@ function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean
   // 단어 CRITICAL ×1.5 (2배 데미지와 같이면 ×3)
   const raw0 = crit ? atk * 2 : atk
   const raw = wordCrit ? applyBp(raw0, WORD_CRIT_BP) : raw0
-  const dmg = Math.max(1, (pctBp === undefined ? raw : applyBp(raw, pctBp)) - armor)
+  const dmg0 = Math.max(1, (pctBp === undefined ? raw : applyBp(raw, pctBp)) - armor)
+  // 약점 노출 (2026-12-15): 방어를 뺀 최종 피해 × curseBp
+  const dmg = sim.tick < m.cursedUntil ? Math.floor((dmg0 * m.curseBp) / 10_000) : dmg0
   if (hurt(sim, m, dmg)) sim.events.push({ type: 'hit', unitId: u.inst.id, monsterId: m.id, dist: m.dist, amount: dmg, crit: crit || wordCrit, splash, ...(lightning ? { lightning } : {}) })
   if (sim.tick < m.sleepUntil && ++m.sleepHits >= LULLABY_WAKE_HITS) m.sleepUntil = 0
 }
@@ -593,6 +613,11 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
     sirenUntil: 0,
     bananaLeft: 0,
     bananaCell: -1,
+    brokenUntil: 0,
+    brokenBp: 0,
+    cursedUntil: 0,
+    curseBp: 0,
+    reviveRolled: false,
     abilityReadyAt: {},
     abilityUsed: {},
   }
@@ -725,7 +750,7 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
       }
       case 'selfCleanse': {
         // 자기에게 걸린 것만: 스턴·빙결·잠·감속(스노우맨)·맹독·최면(뒤로 가기)·표적. 걸린 게 없으면 안 씀 (쿨타임도 안 씀)
-        const has = sim.tick < m.stunnedUntil || sim.tick < m.iceUntil || sim.tick < m.sleepUntil || sim.tick < m.chillUntil || m.poisonDmg > 0 || m.hypnoLeft > 0 || sim.units.some((x) => x.markId === m.id)
+        const has = sim.tick < m.stunnedUntil || sim.tick < m.iceUntil || sim.tick < m.sleepUntil || sim.tick < m.chillUntil || sim.tick < m.brokenUntil || sim.tick < m.cursedUntil || m.poisonDmg > 0 || m.hypnoLeft > 0 || sim.units.some((x) => x.markId === m.id)
         if (!has) {
           fired = false
           break
@@ -737,12 +762,14 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         m.chillBp = 0
         m.poisonDmg = 0
         m.hypnoLeft = 0
+        m.brokenUntil = 0
+        m.cursedUntil = 0
         for (const x of sim.units) if (x.markId === m.id) x.markId = 0
         break
       }
       case 'cleanse': {
         // 걸린 것이 하나도 없으면 안 씀
-        const has = sim.monsters.some((o) => o.hp > 0 && (sim.tick < o.stunnedUntil || sim.tick < o.iceUntil || sim.tick < o.sleepUntil || sim.tick < o.chillUntil || o.poisonDmg > 0 || o.hypnoLeft > 0)) || sim.units.some((x) => x.markId)
+        const has = sim.monsters.some((o) => o.hp > 0 && (sim.tick < o.stunnedUntil || sim.tick < o.iceUntil || sim.tick < o.sleepUntil || sim.tick < o.chillUntil || sim.tick < o.brokenUntil || sim.tick < o.cursedUntil || o.poisonDmg > 0 || o.hypnoLeft > 0)) || sim.units.some((x) => x.markId)
         if (!has) {
           fired = false
           break
@@ -755,6 +782,8 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
           o.chillBp = 0
           o.poisonDmg = 0
           o.hypnoLeft = 0
+          o.brokenUntil = 0
+          o.cursedUntil = 0
         }
         for (const x of sim.units) x.markId = 0
         break
@@ -855,6 +884,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
   switch (proc.kind) {
     case 'stun':
       if (!blocked('stun') && target.hp > 0 && sim.tick >= target.stunImmuneUntil && sim.tick >= target.stunnedUntil && lands()) {
+        if (reflects(sim, u, target, 'stun', proc.durationMs)) break
         target.stunnedUntil = sim.tick + msToTicks(cfg, proc.durationMs)
         target.stunImmuneUntil = target.stunnedUntil + msToTicks(cfg, STUN_IMMUNE_MS)
         ok = true
@@ -990,6 +1020,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       for (const m of sim.monsters) {
         if (m.hp <= 0 || pathIndexAt(map, m.dist) !== idx || m.spec.immunities.includes('iceTile') || isInvincible(sim, m) || inSafeZone(sim, m)) continue
         if (sim.tick < m.stunImmuneUntil || sim.tick < m.stunnedUntil || !lands(m)) continue
+        if (reflects(sim, u, m, 'iceTile', ICE_TILE_MS)) continue
         m.stunnedUntil = m.iceUntil = sim.tick + msToTicks(cfg, ICE_TILE_MS)
         m.stunImmuneUntil = m.stunnedUntil + msToTicks(cfg, STUN_IMMUNE_MS)
         ok = true
@@ -1059,8 +1090,53 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       break
     case 'random':
       break
+    case 'armorBreak':
+      // 갑옷 부수기 (2026-12-15): 센 쪽 하나 · 시간은 새로 (슬라임 민첩 저항, 무적이면 안 걸림)
+      if (!blocked('armorBreak') && target.hp > 0 && lands()) {
+        if (sim.tick >= target.brokenUntil || proc.amountBp >= target.brokenBp) target.brokenBp = proc.amountBp
+        target.brokenUntil = sim.tick + msToTicks(cfg, ARMOR_BREAK_MS)
+        ok = true
+      }
+      break
+    case 'curse':
+      // 약점 노출 (2026-12-15): 센 쪽 하나 · 시간은 새로 (슬라임 민첩 저항, 무적이면 안 걸림)
+      if (!blocked('curse') && target.hp > 0 && lands()) {
+        if (sim.tick >= target.cursedUntil || proc.mulBp >= target.curseBp) target.curseBp = proc.mulBp
+        target.cursedUntil = sim.tick + msToTicks(cfg, CURSE_MS)
+        ok = true
+      }
+      break
   }
   return ok
+}
+
+/**
+ * 반사 (2026-12-15): 병사의 스턴·빙결이 반사 슬라임 m 에 걸리려 할 때 판정. true = 슬라임에는 안 걸림.
+ * 확률은 다른 슬라임 기술처럼 탄 따라 오름 → 병사 저항으로 한 번 깎음(막으면 둘 다 안 걸림) → 병사가 같은 시간 멈춤
+ */
+function reflects(sim: WaveSim, u: SimUnit, m: Monster, kind: 'stun' | 'iceTile', ms: number): boolean {
+  if (!m.spec.abilities.includes('reflect')) return false
+  if (sim.rng.int(BP) >= monsterSkillChanceBp(MONSTER_ABILITIES.reflect.chanceBp, sim.stage.stage)) return false
+  const resisted = sim.rng.int(BP) < resistCutBp(unitStatsNow(sim, u).resist, sim.stage.stage)
+  if (!resisted) u.frozenUntil = Math.max(u.frozenUntil, sim.tick + msToTicks(sim.cfg, ms))
+  sim.events.push({ type: 'reflect', kind, unitId: u.inst.id, monsterId: m.id, dist: m.dist, resisted })
+  return true
+}
+
+/** 부활 · 강한 부활 (2026-12-15): 체력이 0 이하가 된 슬라임마다 한 번만 굴림 (강한 부활 먼저). 걸린 상태이상은 모두 풀림 */
+function tryRevive(sim: WaveSim, m: Monster) {
+  if (m.reviveRolled) return
+  const kinds = (['bigRevive', 'revive'] as const).filter((k) => m.spec.abilities.includes(k))
+  if (!kinds.length) return
+  m.reviveRolled = true
+  for (const kind of kinds) {
+    if (sim.rng.int(BP) >= MONSTER_ABILITIES[kind].chanceBp) continue
+    m.hp = Math.max(1, Math.floor((m.maxHp * (kind === 'bigRevive' ? BIG_REVIVE_HP_BP : REVIVE_HP_BP)) / 10_000))
+    m.stunnedUntil = m.iceUntil = m.sleepUntil = m.chillUntil = m.brokenUntil = m.cursedUntil = 0
+    m.chillBp = m.poisonDmg = m.hypnoLeft = 0
+    sim.events.push({ type: 'revive', kind, monsterId: m.id, dist: m.dist })
+    return
+  }
 }
 
 /** 거대화 끝: 남은 체력 ÷ 배율, 최대 체력은 원래대로 */
@@ -1354,6 +1430,8 @@ export function stepWave(sim: WaveSim) {
     if (!wordsHit.includes('SEAL')) monsterReact(sim, u, target)
   }
 
+  // 부활 (2026-12-15): 사망 정리 전에 한 번만 굴림
+  for (const m of sim.monsters) if (m.hp <= 0) tryRevive(sim, m)
   // 사망 정리
   for (const m of sim.monsters) {
     if (m.hp <= 0) {

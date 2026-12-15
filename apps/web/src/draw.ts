@@ -117,6 +117,51 @@ function drawHeldTool(ctx: CanvasRenderingContext2D, tool: string, motion: strin
   if (at) drawToolAt(ctx, tool, footX, footY, size, at.x, at.y, at.angle)
 }
 
+/** 갑옷 부수기 표시: (x, y) 가운데, r = 반폭. 선으로만 (글자 그림 없음) */
+function drawBrokenShield(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath()
+  ctx.moveTo(x - r, y - r)
+  ctx.lineTo(x + r, y - r)
+  ctx.lineTo(x + r, y + r * 0.1)
+  ctx.quadraticCurveTo(x + r * 0.8, y + r * 0.9, x, y + r * 1.3)
+  ctx.quadraticCurveTo(x - r * 0.8, y + r * 0.9, x - r, y + r * 0.1)
+  ctx.closePath()
+  ctx.fillStyle = '#90a4ae'
+  ctx.strokeStyle = '#263238'
+  ctx.lineWidth = 1.5
+  ctx.fill()
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(x - r * 0.2, y - r)
+  ctx.lineTo(x + r * 0.25, y - r * 0.3)
+  ctx.lineTo(x - r * 0.2, y + r * 0.2)
+  ctx.lineTo(x + r * 0.15, y + r * 1.1)
+  ctx.strokeStyle = '#fff'
+  ctx.lineWidth = 1.3
+  ctx.stroke()
+  ctx.lineWidth = 1
+}
+
+/** 저주(약점 노출) 표시: 보라 해골. (x, y) 머리 가운데, r = 머리 반지름 */
+function drawCurseSkull(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.fillStyle = '#ab47bc'
+  ctx.strokeStyle = '#2a0f33'
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.arc(x, y, r, Math.PI * 0.85, Math.PI * 2.15)
+  ctx.lineTo(x + r * 0.55, y + r * 1.15)
+  ctx.lineTo(x - r * 0.55, y + r * 1.15)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#2a0f33'
+  ctx.beginPath()
+  ctx.arc(x - r * 0.38, y + r * 0.05, r * 0.28, 0, Math.PI * 2)
+  ctx.arc(x + r * 0.38, y + r * 0.05, r * 0.28, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.lineWidth = 1
+}
+
 /** 미끼 화살표: (x, tipY) 가 화살 끝, s = 화살 높이 */
 function drawDecoyArrow(ctx: CanvasRenderingContext2D, x: number, tipY: number, s: number) {
   const wingY = tipY - s * 0.52
@@ -151,7 +196,7 @@ function drawDecoyArrow(ctx: CanvasRenderingContext2D, x: number, tipY: number, 
 /** 화면 효과 (시간은 performance.now 밀리초) */
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap' | 'skillLand'
+  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap' | 'skillLand' | 'mirror'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
   /** 크기 배율 (2배 데미지는 크게) */
@@ -1405,6 +1450,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       }
       // 미끼 (2026-12-11 사용자): 체력 막대 위에 자기를 가리키는 아래 화살표 (위아래로 살짝 흔들림). 그림 파일 없이 선으로 — 매 프레임 글자 안 씀
       if (m.id === d.sim.decoyId) drawDecoyArrow(ctx, p.x, top - 5 - Math.abs(Math.sin(d.now / 180)) * 4, Math.max(9, size * 0.28))
+      // 갑옷 부수기 (2026-12-15): 체력 막대 왼쪽에 금 간 회색 방패
+      if (d.sim.tick < m.brokenUntil) drawBrokenShield(ctx, p.x - bw / 2 - 6, top + 2, 5.5)
+      // 약점 노출 = 저주 (2026-12-15 사용자): 머리 위(체력 막대 위 왼쪽)에 보라 해골, 살짝 둥실
+      if (d.sim.tick < m.cursedUntil) drawCurseSkull(ctx, p.x - bw * 0.3, top - 7 - Math.sin(d.now / 260 + m.id) * 1.5, 5)
     }
   }
 
@@ -1722,6 +1771,31 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         ctx.stroke()
       }
       ctx.restore()
+    } else if (f.kind === 'mirror') {
+      // 반사 (2026-12-15 사용자: 슬라임 소품 거울): 은빛 마름모 거울이 번쩍 + 흰 빛줄기
+      const s0 = 8 + k * 5
+      ctx.save()
+      ctx.globalAlpha = 1 - k
+      ctx.translate(to.x, to.y - 4)
+      ctx.beginPath()
+      ctx.moveTo(0, -s0)
+      ctx.lineTo(s0 * 0.7, 0)
+      ctx.lineTo(0, s0)
+      ctx.lineTo(-s0 * 0.7, 0)
+      ctx.closePath()
+      ctx.fillStyle = 'rgba(224,247,250,0.75)'
+      ctx.strokeStyle = '#607d8b'
+      ctx.lineWidth = 2
+      ctx.fill()
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(-s0 * 0.3, -s0 * 0.35)
+      ctx.lineTo(s0 * 0.15, -s0 * 0.75)
+      ctx.strokeStyle = '#fff'
+      ctx.lineWidth = 1.6
+      ctx.stroke()
+      ctx.restore()
+      ctx.lineWidth = 1
     } else if (f.kind === 'zap') {
       // 감전 (2026-12-11): 슬라임 둘레에 노란 지지직 (전체 공격의 하늘색 번개와 다른 색·모양)
       const r = 9 + k * 6

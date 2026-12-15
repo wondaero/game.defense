@@ -36,7 +36,7 @@ export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
 export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '회피', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
-export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant' | 'decoy'
+export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant' | 'decoy' | 'revive' | 'bigRevive' | 'reflect'
 
 /** 몬스터 종류의 기본값 (1탄 기준) */
 export interface MonsterBase {
@@ -158,7 +158,19 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   //     판 위에 미끼는 하나만 (지금 미끼가 없어져야 다음). 왕도 가짐 (시뮬레이션: 보스 탄 50→43%)
   decoy: { name: '미끼', icon: '⇩', chanceBp: 1000, cooldownMs: 0, durationMs: 0, uses: 0 },
   giant: { name: '거대화', icon: '⬤', chanceBp: 1000, cooldownMs: 20_000, durationMs: 2000, uses: 0 },
+  // 23·24. 부활 · 강한 부활 (2026-12-15 사용자: 두 가지 다): 죽을 때 확률로 그 자리에서 최대 체력의 REVIVE_HP_BP / BIG_REVIVE_HP_BP 로 되살아남.
+  //     확률은 탄 따라 안 오름(FIXED_CHANCE_MONSTER_ABILITIES) · 마리당 1회 · 저항 없음 · 왕도. 둘 다 가지면 강한 부활 먼저 굴리고 부활은 한 번만
+  revive: { name: '부활', icon: '↺', chanceBp: 500, cooldownMs: 0, durationMs: 0, uses: 1 },
+  bigRevive: { name: '강한 부활', icon: '↺', chanceBp: 1000, cooldownMs: 0, durationMs: 0, uses: 1 },
+  // 25. 반사 (2026-12-15 사용자): 병사의 스턴·빙결이 이 슬라임에 걸릴 때 30%(탄 따라 오름) 확률로 튕겨 그 병사가 같은 시간 멈춤 (스턴 = 스턴 시간, 빙결 = 1초).
+  //     병사 저항으로 막을 수 있음 · 왕도. 시뮬레이션: 스턴 덱 37→27%(능력 없는 덱 29% 수준), 다른 덱엔 영향 없음
+  reflect: { name: '반사', icon: '◇', chanceBp: 3000, cooldownMs: 0, durationMs: 0, uses: 0 },
 }
+/** 부활 체력 (최대 체력의 basis point): 부활 30% · 강한 부활 50% */
+export const REVIVE_HP_BP = 3000
+export const BIG_REVIVE_HP_BP = 5000
+/** 탄 따라 확률이 오르지 않는 슬라임 기술 (2026-12-14 사용자: 부활 5% 고정) */
+export const FIXED_CHANCE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['revive', 'bigRevive']
 /** 미끼 방어력 배율 (2026-12-11 사용자: 시뮬레이션 ×1.2 = 거의 효과 없음, ×1.5 = 안전공간·거대화쯤 → ×1.5) */
 export const DECOY_ARMOR_BP = 15_000
 /** 거대화 배율 (2026-12-04 사용자: 1.5배 — 시뮬레이션: 무적의 절반쯤, 2배면 무적과 같음). 그림도 이 배율로 커짐 */
@@ -188,9 +200,12 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
   'banana',
   'giant',
   'decoy',
+  'revive',
+  'bigRevive',
+  'reflect',
 ]
-/** 맞을 때 굴리지 않는 능력 (항상 켜져 있음) */
-export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset']
+/** 맞을 때 굴리지 않는 능력 (항상 켜져 있거나 다른 때 굴림: 부활 = 죽을 때, 반사 = 스턴·빙결이 걸릴 때) */
+export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset', 'revive', 'bigRevive', 'reflect']
 /** 차원이동: 입구에서 출구까지 칸 수 (*임시* 3칸, 출구 칸 바로 앞까지만) */
 export const PORTAL_CELLS = 3
 /** 차원이동: 한 판에 생기는 통로 최대 개수 (2026-12-02 사용자: 예전엔 상한이 없어 한 판 2~5개 · 길 40~60% 를 건너뛰어 그 탄만 못 깸) */
@@ -319,7 +334,7 @@ export const monsterSkillChanceBp = (baseBp: number, stage: number) => Math.min(
 export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, stage?: number): string {
   const d = MONSTER_ABILITIES[kind]
   const sec = (ms: number) => `${ms / 1000}초`
-  const now = stage ? monsterSkillChanceBp(d.chanceBp, stage) : d.chanceBp
+  const now = stage && !FIXED_CHANCE_MONSTER_ABILITIES.includes(kind) ? monsterSkillChanceBp(d.chanceBp, stage) : d.chanceBp
   const pct = `${Math.round(now / 10) / 10}%${now !== d.chanceBp ? ` (기본 ${d.chanceBp / 100}%)` : ''}`
   const tail = d.uses ? ` · 마리당 ${d.uses}회` : d.cooldownMs ? ` (쿨타임 ${sec(d.cooldownMs)})` : ''
   switch (kind) {
@@ -365,6 +380,12 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
       return `맞으면 ${pct} 확률로 미끼가 됨: 죽거나 빠져나갈 때까지 방어력 ${DECOY_ARMOR_BP / 10000}배, 미끼가 사거리에 닿는 병사는 미끼만 공격 (판 위에 미끼는 하나만, 표적이 걸린 병사는 표적을 계속 공격)`
     case 'giant':
       return `맞으면 ${pct} 확률로 ${sec(d.durationMs)} 동안 ${GIANT_MUL_BP / 10000}배로 커짐: 체력·방어·회피·이동속도 모두 ${GIANT_MUL_BP / 10000}배, 끝나면 남은 체력도 ÷${GIANT_MUL_BP / 10000}${tail}`
+    case 'revive':
+      return `죽을 때 ${pct} 확률로 그 자리에서 부활: 최대 체력의 ${REVIVE_HP_BP / 100}% (확률은 탄 따라 안 오름, 왕도)${tail}`
+    case 'bigRevive':
+      return `죽을 때 ${pct} 확률로 그 자리에서 강한 부활: 최대 체력의 ${BIG_REVIVE_HP_BP / 100}% (확률은 탄 따라 안 오름, 왕도)${tail}`
+    case 'reflect':
+      return `병사의 스턴·빙결이 걸릴 때 ${pct} 확률로 거울처럼 튕겨 냄: 그 병사가 대신 같은 시간 멈춤 (병사 저항으로 막을 수 있음, 왕도)`
     case 'portal':
       return `맞으면 ${pct} 확률로 차원이동 통로: 지금 칸에 입구, ${PORTAL_CELLS}칸 앞에 출구 — 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로 (한 판 최대 ${PORTAL_MAX}개)${tail}`
   }

@@ -508,6 +508,20 @@ const TOOLS = {
       stroke(core, '#eafaff', 2.2) + stroke(forks, '#b9ecff', 1.45)
   } },
   pierce: { name: '레이저 총 — 관통', draw: (T) => toolRect(0,-11,7,15,2,T('#54616e')) + toolRect(-2,-20,22,12,4,T('#f1f5f8')) + toolRect(4,-16,10,4,2,T('#63d8f5')) + toolRect(20,-18,6,8,2,T('#75808b')) + circ(28,-14,3,T('#43dcf5')) },
+  // 2026-12-15 갑옷 부수기: 던질 둥근 방패 (나무 테 · 쇠판 · 금 징 · 금 간 자국) — Claude 임시 그림
+  armorBreak: { name: '둥근 방패 — 갑옷 부수기', draw: (T) =>
+    circ(8, -19, 13, T('#9a6a3f')) +
+    circ(8, -19, 9.5, T('#cfd8dc'), { 'stroke-width': 1.4 }) +
+    circ(8, -19, 3.2, T('#ffcf3a'), { 'stroke-width': 1.2 }) +
+    path('M0,-27 L4,-22 L1,-18 L5,-13', 'none', { stroke: '#37474f', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }) +
+    path('M3,-26 Q8,-29 13,-27', 'none', { stroke: '#ffffff', 'stroke-width': 1.4, 'stroke-linecap': 'round' }) },
+  // 2026-12-15 약점 노출(저주): 보라 글씨가 적힌 노란 부적 + 보라 기운 — Claude 임시 그림
+  curse: { name: '저주 부적 — 약점 노출', draw: (T) =>
+    g('rotate(12 6 -18)',
+      toolRect(-1, -38, 14, 30, 2, T('#fff2a8')) +
+      path('M2,-33 H10 M6,-33 V-14 M2,-27 Q6,-23 10,-27 M2,-20 L10,-16', 'none', { stroke: T('#8e24aa'), 'stroke-width': 1.8, 'stroke-linecap': 'round' })) +
+    circ(16, -38, 3.2, T('#ce93d8'), { 'stroke-width': 0, opacity: 0.85 }) +
+    circ(20, -31, 2.2, T('#ba68c8'), { 'stroke-width': 0, opacity: 0.75 }) },
 }
 
 // fixed 소품은 손을 따라 이동하면서 손목 회전과 상관없이 위를 향한다.

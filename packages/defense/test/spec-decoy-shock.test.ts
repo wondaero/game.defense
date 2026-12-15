@@ -20,8 +20,8 @@ describe('슬라임 기술 미끼 (2026-12-11)', () => {
       stepWave(sim)
       for (const e of sim.events) {
         if (e.type === 'mskill' && e.kind === 'decoy') {
-          // 이전 미끼가 살아 있는데 새 미끼가 생기면 안 됨
-          expect(before).toBeNull()
+          // 이전 미끼가 살아 있는데 새 미끼가 생기면 안 됨 (같은 틱에 앞의 공격으로 이전 미끼가 죽었으면 됨)
+          if (before) expect(before.hp).toBeLessThanOrEqual(0)
           fired++
         }
         if (e.type === 'hit' && !e.splash && before && e.monsterId === before.id) onDecoy++

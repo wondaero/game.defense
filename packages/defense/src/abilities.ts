@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock' | 'armorBreak' | 'curse'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -102,8 +102,18 @@ export type Ability =
    * 최대 체력 기준은 체력이 커질수록 같이 세져서(사용자 "사기") 지금 체력 기준 — 원안 3/4/5% 는 능력 없음과 거의 같아 10/12/15%
    */
   | { kind: 'shock'; chanceBp: number; pctBp: number }
+  /**
+   * 갑옷 부수기 (2026-12-15 사용자): 공격할 때(빗나가도) 확률로 때린 슬라임 방어력 −amountBp, ARMOR_BREAK_MS 동안.
+   * 슬라임 민첩 저항 굴림 · 왕도 · 무적이면 안 걸림 · 여러 번이면 센 쪽 하나 + 시간 새로
+   */
+  | { kind: 'armorBreak'; chanceBp: number; amountBp: number }
+  /**
+   * 약점 노출 = 저주 (2026-12-15 사용자): 공격할 때(빗나가도) 확률로 때린 슬라임이 받는 병사 피해 × mulBp, CURSE_MS 동안.
+   * 방어를 뺀 뒤 최종 피해에 곱함 · 슬라임 민첩 저항 굴림 · 왕도 · 무적이면 안 걸림 · 여러 번이면 센 쪽 하나 + 시간 새로
+   */
+  | { kind: 'curse'; chanceBp: number; mulBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock', 'armorBreak', 'curse']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -135,6 +145,8 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   scatter: '조삼모사',
   construction: '공사중',
   shock: '벼락',
+  armorBreak: '갑옷 부수기',
+  curse: '약점 노출',
 }
 
 /** 쿨타임 (0 = 없음 또는 개체별 cooldownMs). 장애물·공사중은 판당 1회라 따로 */
@@ -168,6 +180,8 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   scatter: 0,
   construction: 0,
   shock: 0,
+  armorBreak: 0,
+  curse: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -223,7 +237,14 @@ export const ROLL_TABLE = {
   scatter: { mainBp: [7000, 8000, 9000], splashBp: [5000, 6000, 7000] },
   /** 감전 (2026-12-11 사용자): 확률 3~10% · 지금 체력의 10/12/15% (시뮬레이션: 평균은 다른 공격 기술보다 살짝 아래, 15% 면 맞먹음) */
   shock: { chanceBp: [300, 400, 500, 600, 700, 800, 900, 1000], pctBp: [1000, 1200, 1500] },
+  /** 갑옷 부수기 (2026-12-15 사용자): 5/8/10/12/15% · 방어 −30/40/50/60% · 3초 (시뮬레이션 평균 48% = 다른 공격 기술 수준) */
+  armorBreak: { chanceBp: [500, 800, 1000, 1200, 1500], amountBp: [3000, 4000, 5000, 6000] },
+  /** 약점 노출 (2026-12-15 사용자): 5/8/10/12/15% · 받는 피해 ×1.1/1.2/1.3/1.4/1.5 · 3초 (원안 ×1.1~1.4 평균 39% 하위 → 사용자가 ×1.5 까지 넓힘) */
+  curse: { chanceBp: [500, 800, 1000, 1200, 1500], mulBp: [11_000, 12_000, 13_000, 14_000, 15_000] },
 } as const
+/** 갑옷 부수기 · 약점 노출 지속 시간 */
+export const ARMOR_BREAK_MS = 3000
+export const CURSE_MS = 3000
 /** 검문 (2026-12-02 spec 25): 판 전체 최대 차단기 수 · 지나갈 때 걸릴 확률 · 멈춤(과 능력치 절반) 시간 */
 export const CHECKPOINT_MAX = 2
 export const CHECKPOINT_HIT_BP = 8000
@@ -367,6 +388,10 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: 0, mainBp: pick(rng, t.scatter.mainBp), splashBp: pick(rng, t.scatter.splashBp) }
     case 'shock':
       return { kind, chanceBp: pick(rng, t.shock.chanceBp), pctBp: pick(rng, t.shock.pctBp) }
+    case 'armorBreak':
+      return { kind, chanceBp: pick(rng, t.armorBreak.chanceBp), amountBp: pick(rng, t.armorBreak.amountBp) }
+    case 'curse':
+      return { kind, chanceBp: pick(rng, t.curse.chanceBp), mulBp: pick(rng, t.curse.mulBp) }
   }
 }
 
@@ -399,6 +424,8 @@ export function normalizeAbility(a: Ability | null | undefined): Ability | null 
   if (a.kind === 'mark' && a.mulBp == null) {
     return a.chanceBp <= 500 ? { ...a, chanceBp: 1000, mulBp: 10_000 } : { ...a, chanceBp: 2000, mulBp: 12_000 }
   }
+  // 벼락 최상급(총사령관 2번 슬롯 · 전설 합성)이 피해 % 없이 만들어지던 버그 (2026-12-15 발견) → 최상급 15% 로 채움
+  if (a.kind === 'shock' && !Number.isSafeInteger(a.pctBp)) return { ...a, pctBp: Math.max(...ROLL_TABLE.shock.pctBp) }
   if (!ABILITY_KINDS.includes(a.kind)) return null
   return a
 }
@@ -574,6 +601,10 @@ export function abilityDesc(a: Ability): string {
       return `평타 공격력 ${pct(a.mainBp)} · 맞힌 슬라임 둘레 ${SCATTER_RADIUS * 2 + 1}×${SCATTER_RADIUS * 2 + 1} 슬라임 모두 공격력 ${pct(a.splashBp)} 피해 (피해 = 공격력×% − 방어력, 명중할 때만 둘레 피해, 항상, 봉인되면 원래 평타)`
     case 'shock':
       return `${pct(a.chanceBp)} 확률로 벼락 발동: 평타와 따로 때린 슬라임 지금 체력의 ${pct(a.pctBp)}를 더 깎음 (방어 무시, 왕도, 빗나가도 발동)`
+    case 'armorBreak':
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임 방어력 −${pct(a.amountBp)}, ${sec(ARMOR_BREAK_MS)} 동안 (여러 번이면 센 쪽 하나, 왕도, 빗나가도 발동, 슬라임 회피로 저항)`
+    case 'curse':
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임 약점 노출: ${sec(CURSE_MS)} 동안 병사에게 받는 피해 × ${a.mulBp / 10000} (여러 번이면 센 쪽 하나, 왕도, 빗나가도 발동, 슬라임 회피로 저항)`
     case 'ghost':
       return `출전 인원에 세지 않아요 (한 명 더 출전, 깍두기가 여럿이면 한 명만). 다른 효과 없음`
   }

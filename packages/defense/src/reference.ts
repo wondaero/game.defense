@@ -135,6 +135,12 @@ export function topAbilityOf(kind: Ability['kind']): Ability {
       return { kind, chanceBp: max(t.mark.chanceBp), mulBp: max(t.mark.mulBp) }
     case 'scatter':
       return { kind, chanceBp: 0, mainBp: max(t.scatter.mainBp), splashBp: max(t.scatter.splashBp) }
+    case 'shock':
+      return { kind, chanceBp: max(t.shock.chanceBp), pctBp: max(t.shock.pctBp) }
+    case 'armorBreak':
+      return { kind, chanceBp: max(t.armorBreak.chanceBp), amountBp: max(t.armorBreak.amountBp) }
+    case 'curse':
+      return { kind, chanceBp: max(t.curse.chanceBp), mulBp: max(t.curse.mulBp) }
     default:
       return { kind, chanceBp: max((t[kind] as { chanceBp: readonly number[] }).chanceBp) } as Ability
   }
