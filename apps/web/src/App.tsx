@@ -1451,7 +1451,7 @@ export function App() {
         outcome.structure
           ? `구조물 「${outcome.structure.letter}」 을 얻었어요!\n배치 화면의 구조물 줄에서 골라 판의 빈 배치 칸에 놓아 주세요`
           : outcome.unit
-            ? `${GOLD_BOX_PRIZE_NAMES[outcome.prize]} 1명이 막사에 왔어요!`
+            ? `${GOLD_BOX_PRIZE_NAMES[outcome.prize]} 1명이 막사에 왔어요!${outcome.unit.letter ? `\n알파벳 「${outcome.unit.letter}」` : ''}`
             : outcome.tickets.map((k) => `${TICKET_NAMES[k].replace(/\u00a0/g, ' ')} +1`).join('\n')
       void showAlert(msg, outcome.prize === 'legend' ? '🎉 대박! 총사령관' : '황금 상자')
     } catch (err) {

@@ -21,26 +21,31 @@ export const isStructureId = (id: string) => id.startsWith(STRUCTURE_ID_PREFIX)
 /** 황금 상자 값 (골드, 2026-12-15 사용자) */
 export const GOLD_BOX_PRICE = 100_000
 
-export type GoldBoxPrize = 'legend' | 'levelTicket' | 'structure' | 'commander' | 'rainbow' | 'ticketSet'
-/** 황금 상자 확률 (bp, 합 10000 — 2026-12-15 사용자): 총사령관 0.5% · 총사령관 레벨업 티켓 1장 5% · 구조물 25% · 모범병사 10% · 무지개 10% · 티켓 세트 49.5% */
+export type GoldBoxPrize = 'legend' | 'levelTicket' | 'structure' | 'supreme' | 'commander' | 'rainbow' | 'ticketSet'
+/**
+ * 황금 상자 확률 (bp, 합 10000 — 2026-12-15 사용자, v178): 총사령관 0.5% · 총사령관 레벨업 티켓 1장 5% · 구조물 5% · 사령관 1% ·
+ * 모범병사 10% · 무지개 30% · 티켓 세트 48.5% (v177: 구조물 25 · 모범 10 · 무지개 10 · 세트 49.5)
+ */
 export const GOLD_BOX_TABLE: readonly (readonly [GoldBoxPrize, number])[] = [
   ['legend', 50],
   ['levelTicket', 500],
-  ['structure', 2500],
+  ['structure', 500],
+  ['supreme', 100],
   ['commander', 1000],
-  ['rainbow', 1000],
-  ['ticketSet', 4950],
+  ['rainbow', 3000],
+  ['ticketSet', 4850],
 ]
-/** 티켓 세트: 뽑기 1 + 능력치 변경 보통 · B급 · A급 각 1 */
-export const GOLD_BOX_TICKET_SET: readonly TicketKind[] = ['draw', 'statNormal', 'statHigh', 'statTop']
+/** 티켓 세트 (2026-12-15 사용자, v178): 뽑기 · 능력치 변경 보통 · B급 · A급 · 특수능력 변경 · 특수능력 부여 각 1장 */
+export const GOLD_BOX_TICKET_SET: readonly TicketKind[] = ['draw', 'statNormal', 'statHigh', 'statTop', 'ability', 'abilityGrant']
 
 export const GOLD_BOX_PRIZE_NAMES: Readonly<Record<GoldBoxPrize, string>> = {
   legend: '총사령관',
   levelTicket: '총사령관 레벨업 티켓 1장',
   structure: '구조물 (알파벳 1자)',
+  supreme: '사령관',
   commander: '모범병사',
   rainbow: '무지개 병사',
-  ticketSet: '티켓 세트 (뽑기 · 능력치 변경 보통 · B급 · A급 각 1장)',
+  ticketSet: '티켓 세트 (뽑기 · 능력치 변경 보통·B급·A급 · 특수능력 변경 · 특수능력 부여 각 1장)',
 }
 
 export function rollGoldBoxPrize(rng: Rng): GoldBoxPrize {

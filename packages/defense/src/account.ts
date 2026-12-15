@@ -430,7 +430,7 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 한 칸 비우고 열어 주세요.`)
       const prize = rollGoldBoxPrize(rng)
       const paid: Account = { ...acc, gold: acc.gold - GOLD_BOX_PRICE }
-      if (prize === 'legend' || prize === 'commander' || prize === 'rainbow') {
+      if (prize === 'legend' || prize === 'supreme' || prize === 'commander' || prize === 'rainbow') {
         const id = `u${acc.nextUnitId}`
         const u = prize === 'rainbow' ? drawRainbowUnit(cfg, rng, id) : promoteUnit(cfg, rng, prize, id)
         // 첫 총사령관이면 막사 확장 (승급과 같음)

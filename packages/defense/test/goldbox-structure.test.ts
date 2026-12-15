@@ -48,7 +48,8 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
         expect(r.value.structure.id.startsWith('st')).toBe(true)
       }
     }
-    expect(seen.structure).toBeGreaterThan(60)
+    expect(seen.structure).toBeGreaterThan(5)
+    expect(seen.rainbow).toBeGreaterThan(80)
     expect(seen.ticketSet).toBeGreaterThan(150)
     expect(new Set(acc.structures!.map((s) => s.id)).size).toBe(acc.structures!.length)
   })
