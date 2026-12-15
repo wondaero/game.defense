@@ -53,6 +53,11 @@ import {
   type MonsterAbilityKind,
   type MonsterSpec,
   type Placements,
+  placedStructureLetters,
+  GOLD_BOX_PRICE,
+  GOLD_BOX_TABLE,
+  GOLD_BOX_PRIZE_NAMES,
+  isStructureId,
   type UnitInstance,
   type WaveSim,
   WORD_COLOR,
@@ -415,6 +420,8 @@ export function App() {
   const stage = useMemo(() => stageDef(stageNo), [stageNo])
   const map = mapById(stage.mapId)
   const roster = useMemo(() => account?.units ?? [], [account])
+  /** 구조물 (2026-12-15): 황금 상자에서만 · 글자만 · 판 칸 차지 · 출전 인원 밖 */
+  const structures = useMemo(() => account?.structures ?? [], [account])
   // 저장된 배치 중 지금 보관함·설정에 맞는 것만
   const placements = useMemo(() => {
     const p: Placements = {}
@@ -424,8 +431,13 @@ export function App() {
       // 깍두기(spec 24) 한 명은 인원에 안 셈
       if (c && map.tiles[c.y]?.[c.x] === 'slot' && commanderDeployCount(roster, [...Object.keys(p), u.id]) <= 1 && deployCount(roster, [...Object.keys(p), u.id]) <= cfg.maxDeploy) p[u.id] = c
     }
+    // 구조물: 빈 배치 칸이면 (병사와 같은 칸이면 병사 우선)
+    for (const st of structures) {
+      const c = saved[st.id]
+      if (c && map.tiles[c.y]?.[c.x] === 'slot' && !Object.values(p).some((q) => q.x === c.x && q.y === c.y)) p[st.id] = c
+    }
     return p
-  }, [save.placementsByMap, map, roster, cfg.maxDeploy])
+  }, [save.placementsByMap, map, roster, structures, cfg.maxDeploy])
   const setPlacements = (p: Placements) => setSave((s) => ({ ...s, placementsByMap: { ...s.placementsByMap, [map.id]: p } }))
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -449,8 +461,8 @@ export function App() {
   const vNowRef = useRef(performance.now())
   /** 연출 중 느리게 흐른 시간만큼 애니메이션 시계에 더함 */
   const clockOffRef = useRef(0)
-  const live = useRef({ cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo, auto: !!auto })
-  live.current = { cfg, map, roster, placements, selectedId, speed, paused, screen, stageNo, auto: !!auto }
+  const live = useRef({ cfg, map, roster, structures, placements, selectedId, speed, paused, screen, stageNo, auto: !!auto })
+  live.current = { cfg, map, roster, structures, placements, selectedId, speed, paused, screen, stageNo, auto: !!auto }
 
   /** 졸고 있는 그리기 루프를 바로 깨움 (배치·선택·화면이 바뀔 때) */
   const wakeRef = useRef<(() => void) | null>(null)
@@ -722,6 +734,7 @@ export function App() {
         cfg: L.cfg,
         map: L.map,
         roster: L.roster,
+        structures: L.structures,
         placements: L.placements,
         sim: s,
         alpha,
@@ -1257,7 +1270,7 @@ export function App() {
     // 배치 화면 로딩 때와 같은 목록(막사 병사 모두) — 줄이면 안 쓰는 병사 그림을 버렸다가 재도전 때 다시 불러오느라 로딩이 또 뜸 (2026-11-30)
     await Promise.race([stageSprites(spriteIdsFor(stage, roster)), new Promise((r) => setTimeout(r, SPRITE_WAIT_MS))])
     runRef.current = { runId, stageNo, placements: { ...placements } }
-    replayRef.current = [cfg, map, stage, roster, placements, cfg.startLives, seed]
+    replayRef.current = [cfg, map, stage, roster, placements, cfg.startLives, seed, structures]
     simRef.current = createWave(...replayRef.current)
     animRef.current = newAnimState()
     accRef.current = 0
@@ -1277,7 +1290,7 @@ export function App() {
 
   autoNextRef.current = () => void startStage()
   /** 자동 모드를 쓸 수 있나: 한 번 깬 탄 + 이 맵에 배치가 있고 모두 막사에 있는 병사 */
-  const autoReady = stageNo <= best && Object.keys(placements).length > 0 && Object.keys(placements).every((id) => roster.some((u) => u.id === id))
+  const autoReady = stageNo <= best && Object.keys(placements).length > 0 && Object.keys(placements).every((id) => roster.some((u) => u.id === id) || structures.some((st) => st.id === id))
   const startAuto = () => {
     setAskAutoMode(false)
     setAutoEnd(null)
@@ -1294,13 +1307,16 @@ export function App() {
     void startStage()
   }
 
-  const placedCount = Object.keys(placements).length
+  /** 출전한 병사 (사령관 단어 줄용, 배치가 바뀔 때만 새로) */
+  const placedUnits = useMemo(() => roster.filter((u) => placements[u.id]), [roster, placements])
+  /** 판에 놓인 병사 수 (구조물은 뺌, 2026-12-15) */
+  const placedCount = placedUnits.length
+  /** 판에 놓인 구조물 글자 (단어 줄용) */
+  const placedLetters = useMemo(() => placedStructureLetters(structures, placements), [structures, placements])
   /** 출전 인원 (깍두기 한 명은 안 셈, spec 24) · 깍두기가 덤으로 나가 있나 */
   const deployed = deployCount(roster, Object.keys(placements))
   const hasLegend = roster.some((u) => u.rank === 'legend')
   const ghostOut = deployed < placedCount
-  /** 출전한 병사 (사령관 단어 줄용, 배치가 바뀔 때만 새로) */
-  const placedUnits = useMemo(() => roster.filter((u) => placements[u.id]), [roster, placements])
 
   // 곡 (2026-11-28): 게임 진행 = 게임 곡(보스 나오면 보스 곡), 그 밖(메뉴·배치·결과) = 마을 곡
   useEffect(() => {
@@ -1389,12 +1405,11 @@ export function App() {
       scrollToUnit(su?.inst.id)
       return
     }
-    const occupant = roster.find((u) => {
-      const p = placements[u.id]
-      return p && p.x === c.x && p.y === c.y
-    })
+    // 병사·구조물(2026-12-15) 모두 같은 방식: 고르고 칸을 누르면 놓기 · 옮기기 · 자리 바꾸기
+    const occupantId = Object.keys(placements).find((id) => placements[id]!.x === c.x && placements[id]!.y === c.y)
+    const occupant = occupantId ? (roster.find((u) => u.id === occupantId) ?? structures.find((st) => st.id === occupantId)) : undefined
     if (map.tiles[c.y]?.[c.x] !== 'slot') return
-    const sel = roster.find((u) => u.id === selectedId)
+    const sel = roster.find((u) => u.id === selectedId) ?? structures.find((st) => st.id === selectedId)
     if (!sel) {
       setSelectedId(occupant?.id ?? null)
       scrollToUnit(occupant?.id)
@@ -1419,6 +1434,29 @@ export function App() {
     if (deployCount(roster, Object.keys(p)) > cfg.maxDeploy) return
     setPlacements(p)
     setSelectedId(null)
+  }
+
+  /** 황금 상자 열기 (2026-12-15): 확률 안내 + 확인 → 열기 → 결과 알림 */
+  const openGoldBox = async () => {
+    const gold = account?.gold ?? 0
+    const odds = GOLD_BOX_TABLE.map(([k, w]) => `· ${GOLD_BOX_PRIZE_NAMES[k]} ${w / 100}%`).join('\n')
+    if (gold < GOLD_BOX_PRICE) return void showAlert(`황금 상자는 ${GOLD_BOX_PRICE.toLocaleString()} 골드예요 (${(GOLD_BOX_PRICE - gold).toLocaleString()} 모자라요).\n\n${odds}`, '황금 상자')
+    const y = await showConfirm({ title: '황금 상자', message: `${GOLD_BOX_PRICE.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - GOLD_BOX_PRICE).toLocaleString()})\n\n${odds}\n\n구조물 = 알파벳 1자 팻말. 배치 칸에 놓으면 단어 글자로 쓰여요 (출전 인원 밖 · 글자는 못 바꿔요)`, ok: '열기' })
+    if (!y) return
+    try {
+      const { account: a, outcome } = await api.barracks({ type: 'goldBox' })
+      setAccount(a)
+      if (outcome.type !== 'goldBox') return
+      const msg =
+        outcome.structure
+          ? `구조물 「${outcome.structure.letter}」 을 얻었어요!\n배치 화면의 구조물 줄에서 골라 판의 빈 배치 칸에 놓아 주세요`
+          : outcome.unit
+            ? `${GOLD_BOX_PRIZE_NAMES[outcome.prize]} 1명이 막사에 왔어요!`
+            : outcome.tickets.map((k) => `${TICKET_NAMES[k].replace(/\u00a0/g, ' ')} +1`).join('\n')
+      void showAlert(msg, outcome.prize === 'legend' ? '🎉 대박! 총사령관' : '황금 상자')
+    } catch (err) {
+      void showAlert(err instanceof Error ? err.message : String(err), '열 수 없어요')
+    }
   }
 
   const removeUnit = (id: string) => {
@@ -1565,6 +1603,26 @@ export function App() {
               <>
                 <p className="dim">탄을 깨서 모은 골드로 티켓을 사요 · 남는 티켓은 70% 값에 팔 수 있어요</p>
                 <ul className="shop-list">
+                  {/* 황금 상자 (2026-12-15 사용자): 골드 소비처 — 바로 열림. 구조물은 여기서만 나옴 */}
+                  <li className="shop-row gold-box" onClick={() => void openGoldBox()}>
+                    <span className="big">
+                      <Icon name="gift" />
+                    </span>
+                    <div className="shop-name">
+                      <b>황금 상자</b>
+                      <span className="have">구조물 · 총사령관 등</span>
+                    </div>
+                    <button
+                      className="buy"
+                      disabled={(account?.gold ?? 0) < GOLD_BOX_PRICE}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void openGoldBox()
+                      }}
+                    >
+                      <Icon name="coin" /> {GOLD_BOX_PRICE.toLocaleString()}
+                    </button>
+                  </li>
                   {SHOP_ITEMS.map((it) => {
                     const price = SHOP_PRICES[it.kind]
                     const gold = account?.gold ?? 0
@@ -2125,7 +2183,8 @@ export function App() {
               <button
                 className="primary inline"
                 onClick={() => {
-                  setPlacements(smartPlace(cfg, map, roster, {}))
+                  // 놓아 둔 구조물은 그 자리 그대로 두고 병사만 새로 (2026-12-15)
+                  setPlacements(smartPlace(cfg, map, roster, Object.fromEntries(Object.entries(placements).filter(([id]) => isStructureId(id)))))
                   setSelectedId(null)
                   setAskAuto(false)
                 }}
@@ -2251,7 +2310,7 @@ export function App() {
               <section className="play-roster soldier-roster">
                 <h3>출전 병사 {placedCount}명 <span className="dim">맵을 누르면 사거리</span></h3>
                 {/* ? 설명 창 = 병사 상세처럼 그동안 일시정지 (2026-12-11 사용자) */}
-                <WordBar units={placedUnits} onOpen={(letters) => openInfo(() => void showWordGuide(letters).then(closeInfo))} />
+                <WordBar units={placedUnits} extraLetters={placedLetters} onOpen={(letters) => openInfo(() => void showWordGuide(letters).then(closeInfo))} />
                 <ul className="unit-chips">
                   {roster
                     .filter((u) => placements[u.id])
@@ -2300,7 +2359,25 @@ export function App() {
                 </div>
               </div>
               {/* 사령관 단어 (2026-12-11): 출전한 사령관에 글자가 있을 때만 */}
-              <WordBar units={placedUnits} />
+              <WordBar units={placedUnits} extraLetters={placedLetters} />
+              {/* 구조물 (2026-12-15): 글자 팻말 — 눌러 고르고 판의 빈 배치 칸을 누르면 놓기 (출전 인원 밖 · 개수 제한 없음) */}
+              {structures.length > 0 && (
+                <div className="struct-bar">
+                  <span className="sb-k">구조물</span>
+                  <span className="sb-list">
+                    {structures.map((st) => (
+                      <button key={st.id} className={`sb-chip${placements[st.id] ? ' placed' : ''}${selectedId === st.id ? ' on' : ''}`} aria-pressed={selectedId === st.id} title={placements[st.id] ? '판에 놓임' : '안 놓임'} onClick={() => toggleSel(st.id)}>
+                        {st.letter}
+                      </button>
+                    ))}
+                  </span>
+                  {selectedId && isStructureId(selectedId) && placements[selectedId] && (
+                    <button className="sb-remove" onClick={() => removeUnit(selectedId)}>
+                      빼기
+                    </button>
+                  )}
+                </div>
+              )}
               <RosterTools cfg={cfg} view={view} onChange={setView} roster={roster} />
             </div>
             {roster.length === 0 && (

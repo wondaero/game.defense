@@ -1,7 +1,7 @@
 import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, usesBalloonThrow, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
-import { baseStats, deployCount, inRange, unitReaches, isCommander, moraleMulBpOf, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, deployCount, inRange, unitReaches, isCommander, moraleMulBpOf, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type Structure, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -253,6 +253,8 @@ export interface DrawInput {
    * 미리 그려 두는 그림(바닥 · 글자)을 이 해상도로 준비 — 캔버스에서 매번 읽어 오지 않고 부르는 쪽이 알려 줌 (2026-11-29)
    */
   res: number
+  /** 계정 구조물 (2026-12-15) — 배치에 놓인 것만 판에 그림 (글자 팻말) */
+  structures?: readonly Structure[]
 }
 
 /** 화면용 애니메이션 상태 (게임 계산과 무관). clock = 게임 시간(밀리초) → 일시정지·배속 따라감 */
@@ -851,6 +853,34 @@ export function monsterImpactPos(map: GameMap, dist: number, id: number, baseSiz
   return { x: p.x, y: monsterBodyY(p.y, monsterDrawSize(baseSize, dist, isClone)) }
 }
 
+/** 구조물 (2026-12-15): 둥근 돌 팻말 + 청록 글자. 고르면 초록 테. 단순 path 몇 개 + 글자는 textGlyph(캐시) */
+function drawStructure(ctx: CanvasRenderingContext2D, c: Cell, letter: string, gres: number, picked: boolean) {
+  const cx = (c.x + 0.5) * CELL_PX
+  const base = (c.y + 0.86) * CELL_PX
+  const w = CELL_PX * 0.56
+  const h = CELL_PX * 0.62
+  // 그림자
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'
+  ctx.beginPath()
+  ctx.ellipse(cx, base, w * 0.62, CELL_PX * 0.08, 0, 0, Math.PI * 2)
+  ctx.fill()
+  // 돌 받침 + 둥근 머리 비석
+  ctx.beginPath()
+  ctx.roundRect(cx - w / 2, base - h, w, h, [w / 2, w / 2, 4, 4])
+  ctx.fillStyle = '#b0bec5'
+  ctx.fill()
+  ctx.lineWidth = picked ? 3.5 : 2.5
+  ctx.strokeStyle = picked ? '#2e7d32' : '#4e342e'
+  ctx.stroke()
+  // 밝은 쪽 면
+  ctx.beginPath()
+  ctx.roundRect(cx - w / 2 + 4, base - h + 6, w * 0.22, h - 12, 4)
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'
+  ctx.fill()
+  ctx.lineWidth = 1
+  drawGlyph(ctx, textGlyph(letter, 'bold 20px ' + FONT, 20, '#4dd0e1', '#263238', 4, gres), cx, base - h * 0.48)
+}
+
 export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   const { map, cfg } = d
   // (판 지우기는 부르는 쪽이 캔버스 전체를 한 번 지움)
@@ -911,10 +941,14 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     ctx.globalAlpha = 1
   }
 
-  if (!d.sim && selected) {
-    // 배치 안내는 캐시된 바닥 위에 현재 선택으로만 그린다.
-    const canUseEmpty = selectedCell || deployCount(d.roster, [...Object.keys(d.placements), selected.id]) <= cfg.maxDeploy
-    const occupied = new Set(onBoard.map(({ x, y }) => y * map.width + x))
+  // 판에 놓인 구조물 (2026-12-15): 배치 칸을 차지 · 글자만
+  const placedStructures = (d.structures ?? []).filter((st) => d.placements[st.id])
+  const selectedStructure = d.sim ? null : (d.structures?.find((st) => st.id === d.selectedId) ?? null)
+  if (!d.sim && (selected || selectedStructure)) {
+    // 배치 안내는 캐시된 바닥 위에 현재 선택으로만 그린다. (구조물은 인원 밖이라 늘 빈칸에 놓을 수 있음)
+    const selectedCell = selected ? (d.placements[selected.id] ?? null) : selectedStructure ? (d.placements[selectedStructure.id] ?? null) : null
+    const canUseEmpty = selectedCell || !selected || deployCount(d.roster, [...Object.keys(d.placements), selected.id]) <= cfg.maxDeploy
+    const occupied = new Set([...onBoard.map(({ x, y }) => y * map.width + x), ...placedStructures.map((st) => d.placements[st.id]!.y * map.width + d.placements[st.id]!.x)])
     const inset = 6
     const edge = CELL_PX - inset * 2
     if (canUseEmpty) {
@@ -941,6 +975,8 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     }
     ctx.lineWidth = 1
   }
+
+  for (const st of placedStructures) drawStructure(ctx, d.placements[st.id]!, st.letter, gres, !d.sim && st.id === d.selectedId)
 
   // 장애물: 윤형 철조망(피해) · 공사중(감속)
   for (const o of d.sim?.obstacles ?? []) {

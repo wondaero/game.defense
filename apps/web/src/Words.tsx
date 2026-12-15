@@ -143,8 +143,8 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
 }
 
 /** 출전 사령관 글자 → 모인 글자 · 완성 단어 (배치 · 진행 화면, 2026-12-11 사용자). 사령관 글자가 하나도 없으면 안 그림 */
-export const WordBar = memo(function WordBar({ units, onOpen }: { units: readonly UnitInstance[]; /** 설명 창 열기 (진행 화면은 일시정지를 감싸서 줌) */ onOpen?: (letters: string[]) => void }) {
-  const letters = units.map(unitLetter).filter((l): l is string => !!l).sort()
+export const WordBar = memo(function WordBar({ units, extraLetters, onOpen }: { units: readonly UnitInstance[]; /** 판에 놓인 구조물 글자 (2026-12-15) */ extraLetters?: readonly string[]; /** 설명 창 열기 (진행 화면은 일시정지를 감싸서 줌) */ onOpen?: (letters: string[]) => void }) {
+  const letters = [...units.map(unitLetter).filter((l): l is string => !!l), ...(extraLetters ?? [])].sort()
   if (!letters.length) return null
   const on = activeWords(letters)
   return (

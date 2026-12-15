@@ -617,5 +617,6 @@ export function abilityDesc(a: Ability): string {
 export function deployCount(units: readonly { id: string; ability: Ability | null; ability2?: Ability | null }[], ids: readonly string[]): number {
   const set = new Set(ids)
   const ghost = units.some((u) => set.has(u.id) && (u.ability?.kind === 'ghost' || u.ability2?.kind === 'ghost'))
-  return ids.length - (ghost ? 1 : 0)
+  // 병사만 셈 — 구조물(structures.ts) 등 병사가 아닌 id 는 인원 밖 (2026-12-15)
+  return units.filter((u) => set.has(u.id)).length - (ghost ? 1 : 0)
 }

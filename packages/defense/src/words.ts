@@ -77,8 +77,9 @@ export function activeWords(letters: readonly string[]): WordKind[] {
 }
 
 /** 출전 병사들 → 켜지는 단어 */
-export const deployedWords = (units: readonly Pick<UnitInstance, 'rank' | 'letter'>[]) =>
-  activeWords(units.map(unitLetter).filter((l): l is string => !!l))
+/** extraLetters = 판에 놓인 구조물 글자 (structures.ts, 2026-12-15) */
+export const deployedWords = (units: readonly Pick<UnitInstance, 'rank' | 'letter'>[], extraLetters: readonly string[] = []) =>
+  activeWords([...units.map(unitLetter).filter((l): l is string => !!l), ...extraLetters])
 
 /** 단어에 글자 몇 개가 모자란지 (0 = 켜짐). 화면 안내용 */
 export function missingLetters(word: WordKind, letters: readonly string[]): string[] {

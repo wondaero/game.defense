@@ -28,6 +28,7 @@ import type { Rng } from './rng.ts'
 import { commanderDeployCount, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
+import { GOLD_BOX_PRICE, GOLD_BOX_TICKET_SET, isStructureId, placedStructureLetters, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, type GoldBoxPrize, type Structure } from './structures.ts'
 import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
 
 /**
@@ -55,6 +56,10 @@ export interface Account {
   gift40?: boolean
   /** 100탄 돌파 선물(무지개 티켓 1장)을 이미 받음 (2026-12-07 사용자) */
   gift100?: boolean
+  /** 구조물 (2026-12-15, structures.ts): 황금 상자에서만 나옴 · 알파벳 1자 · 글자 못 바꿈 */
+  structures?: Structure[]
+  /** 다음 구조물 번호 (st1, st2, …) */
+  nextStructureId?: number
   /** 계정 데이터 1회성 마이그레이션 버전 (1 = 버팀 6종 개편, 2 = 나머지 12종 능력표 개편) */
   migrateV?: number
 }
@@ -201,6 +206,8 @@ export type BarracksAction =
   | { type: 'disband'; unitId: string }
   /** 사령관 글자 바꾸기 (2026-12-11 사용자): 같은 색 병사 LETTER_SWAP_COST 명 → 그 색 구간 안 무작위 글자 */
   | { type: 'swapLetter'; unitId: string; materialIds: string[] }
+  /** 황금 상자 (2026-12-15 사용자): GOLD_BOX_PRICE 골드로 바로 열기 — 총사령관 · 레벨업 티켓 · 구조물 · 모범병사 · 무지개 · 티켓 세트 */
+  | { type: 'goldBox' }
 
 /**
  * 상점 값 (골드, 2026-11-28 *임시*). 합성 비율(능력치 보통 3명 · 뽑기 5명 · 상급 8명 · 특수능력 10명 · 최상급 12명)에 맞춰
@@ -235,6 +242,8 @@ export type BarracksOutcome =
   | { type: 'bought'; kind: ShopTicketKind; price: number; count: number }
   | { type: 'sold'; kind: ShopTicketKind; gold: number; count: number }
   | { type: 'perfectClaimed'; ticket: TicketKind; from: number; to: number }
+  /** 황금 상자 결과: unit = 병사 상품 · structure = 구조물 · tickets = 받은 티켓 */
+  | { type: 'goldBox'; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[] }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
 
@@ -414,6 +423,30 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         account: { ...acc, units: acc.units.map((x) => (x.id === u.id ? after : x)), tickets: spend('abilityGrant') },
         value: { type: 'changed', before: u, after, used: 'abilityGrant', gainedAbility: true },
       }
+    }
+    case 'goldBox': {
+      if ((acc.gold ?? 0) < GOLD_BOX_PRICE) return fail(`골드가 모자라요 (${GOLD_BOX_PRICE} 골드 필요).`)
+      // 병사가 나올 수 있어서 막사에 한 칸은 비어 있어야 함
+      if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 한 칸 비우고 열어 주세요.`)
+      const prize = rollGoldBoxPrize(rng)
+      const paid: Account = { ...acc, gold: acc.gold - GOLD_BOX_PRICE }
+      if (prize === 'legend' || prize === 'commander' || prize === 'rainbow') {
+        const id = `u${acc.nextUnitId}`
+        const u = prize === 'rainbow' ? drawRainbowUnit(cfg, rng, id) : promoteUnit(cfg, rng, prize, id)
+        // 첫 총사령관이면 막사 확장 (승급과 같음)
+        return {
+          ok: true,
+          account: { ...paid, units: [...acc.units, u], nextUnitId: acc.nextUnitId + 1, ...(prize === 'legend' ? { barracksExpanded: true } : {}) },
+          value: { type: 'goldBox', prize, unit: u, tickets: [] },
+        }
+      }
+      if (prize === 'structure') {
+        const n = acc.nextStructureId ?? 1
+        const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter: rollStructureLetter(rng) }
+        return { ok: true, account: { ...paid, structures: [...(acc.structures ?? []), st], nextStructureId: n + 1 }, value: { type: 'goldBox', prize, structure: st, tickets: [] } }
+      }
+      const tickets: TicketKind[] = prize === 'levelTicket' ? ['commanderLevel'] : [...GOLD_BOX_TICKET_SET]
+      return { ok: true, account: { ...paid, tickets: addTickets(acc.tickets, tickets) }, value: { type: 'goldBox', prize, tickets } }
     }
     case 'buy': {
       const one = SHOP_PRICES[action.kind]
@@ -620,7 +653,11 @@ const addTickets = (t: Tickets, ks: (TicketKind | null)[]): Tickets => {
 
 export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, rng: Rng, skipOpenCheck = false): Answer<StageJudgement> {
   if (!skipOpenCheck && !stageOpen(acc, rep.stageNo)) return fail('아직 열리지 않은 탄이에요.')
-  const ids = Object.keys(rep.placements)
+  const allIds = Object.keys(rep.placements)
+  // 구조물(2026-12-15)은 병사와 따로: 출전 인원 밖, 글자만
+  const ids = allIds.filter((id) => !isStructureId(id))
+  const structures = acc.structures ?? []
+  if (allIds.some((id) => isStructureId(id) && !structures.some((st) => st.id === id))) return fail('없는 구조물이 배치돼 있어요.')
   if (commanderDeployCount(acc.units, ids) > 1) return fail('총사령관은 한 판에 한 명만 출전할 수 있어요.')
   if (ids.length === 0) return fail('병사를 한 명 이상 배치해 주세요.')
   // 깍두기(spec 24) 한 명은 인원에 안 셈
@@ -631,7 +668,7 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
   const cells = Object.values(rep.placements)
   if (cells.some((c) => map.tiles[c.y]?.[c.x] !== 'slot')) return fail('배치할 수 없는 칸이에요.')
   if (new Set(cells.map((c) => `${c.x},${c.y}`)).size !== cells.length) return fail('한 칸에 한 명만 놓을 수 있어요.')
-  const sim = createWave(cfg, map, stage, acc.units, rep.placements, cfg.startLives, rep.seed)
+  const sim = createWave(cfg, map, stage, acc.units, rep.placements, cfg.startLives, rep.seed, structures)
   const r = runWave(sim)
   const n = rep.stageNo
   // 출전한 금수저 중 가장 높은 배율 (2026-11-30 spec 22, 총사령관 2번 슬롯 포함)
@@ -641,7 +678,7 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
     if (!u) continue
     for (const a of unitAbilities(u)) if (a.kind === 'goldSpoon' && a.mulBp > spoonBp) spoonBp = a.mulBp
   }
-  const money = deployedWords(acc.units.filter((u) => ids.includes(u.id))).includes('MONEY')
+  const money = deployedWords(acc.units.filter((u) => ids.includes(u.id)), placedStructureLetters(structures, rep.placements)).includes('MONEY')
   const rolled = rollStageReward(acc, n, r.cleared, r.stars, rng, spoonBp, money)
   // 40탄·100탄 돌파 선물: 처음 해당 탄 이상을 깨면 무지개 티켓 1장 확정 (난수 안 씀)
   const gift40Now = r.cleared && !acc.gift40 && acc.best < GIFT_STAGE && n >= GIFT_STAGE

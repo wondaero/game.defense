@@ -60,6 +60,7 @@ import {
   type MonsterSpec,
   type StageDef,
 } from './stages.ts'
+import { placedStructureLetters, type Structure } from './structures.ts'
 import { deployedWords, REWARD_WORDS, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, type WordKind } from './words.ts'
 
 /**
@@ -269,7 +270,7 @@ export interface WaveSim {
   done: boolean
 }
 
-export function validatePlacements(cfg: DefenseConfig, map: GameMap, roster: readonly UnitInstance[], p: Placements): string | null {
+export function validatePlacements(cfg: DefenseConfig, map: GameMap, roster: readonly UnitInstance[], p: Placements, structures: readonly Structure[] = []): string | null {
   const ids = Object.keys(p)
   if (commanderDeployCount(roster, ids) > 1) return '총사령관은 한 판에 한 명만 출전할 수 있어요.'
   // 깍두기(spec 24) 한 명은 인원에 안 셈
@@ -277,7 +278,7 @@ export function validatePlacements(cfg: DefenseConfig, map: GameMap, roster: rea
   // 같은 그림·같은 특수능력도 여러 명 가능 (2026-11-26)
   const used = new Set<string>()
   for (const id of ids) {
-    const u = roster.find((r) => r.id === id)
+    const u = roster.find((r) => r.id === id) ?? structures.find((st) => st.id === id)
     if (!u) return `없는 병사: ${id}`
     const c = p[id]!
     if (map.tiles[c.y]?.[c.x] !== 'slot') return '배치 칸이 아님'
@@ -300,9 +301,11 @@ export function createWave(
    * 0 = 탄 번호만 씀 (체력 보정·테스트용 고정). 서버 검증 땐 이 값도 같이 받아 다시 돌림.
    */
   playSeed = 0,
+  /** 계정의 구조물 (2026-12-15) — 배치에 놓인 것의 글자만 단어에 더함. 기능 없음 */
+  structures: readonly Structure[] = [],
 ): WaveSim {
   if (map.id !== stage.mapId) throw new Error(`이 탄의 맵은 ${stage.mapId}`)
-  const err = validatePlacements(cfg, map, roster, placements)
+  const err = validatePlacements(cfg, map, roster, placements, structures)
   if (err) throw new Error(err)
   const spawns: WaveSim['spawns'] = []
   for (const g of stage.groups) {
@@ -335,7 +338,7 @@ export function createWave(
     safeZones: [],
     decoyId: 0,
     // 보상 단어(MONEY)는 전투 중 안 굴림 → 난수 순서도 예전 그대로
-    words: deployedWords(units.map((u) => u.inst)).filter((w) => !REWARD_WORDS.includes(w)),
+    words: deployedWords(units.map((u) => u.inst), placedStructureLetters(structures, placements)).filter((w) => !REWARD_WORDS.includes(w)),
     levelBuffs: [],
     lives,
     killed: 0,

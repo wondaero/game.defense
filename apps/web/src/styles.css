@@ -2510,3 +2510,12 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .lr-tiles.inline .letter-tile.sm { min-width: 20px; height: 20px; font-size: 12px; }
 /* 합성 막대 버튼 4개 (2026-12-11 전체 선택 추가): 좁은 화면에선 글자 작게 */
 @media (max-width: 340px) { .mode-bar.merge-bar > button { font-size: 13px; padding-left: 3px; padding-right: 3px; } }
+
+/* 구조물 줄 (2026-12-15): 배치 화면 단어 줄 아래 — 글자 칩을 눌러 고르고 판 빈칸에 놓기 */
+.struct-bar { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; margin: 2px 0 4px; padding: 4px 8px; border: 1.5px dashed #90a4ae; border-radius: 10px; background: #f4f7f8; font-size: 12px; }
+.struct-bar .sb-k { flex: none; font-weight: 700; color: #546e7a; font-size: 11.5px; }
+.struct-bar .sb-list { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.struct-bar .sb-chip { width: 26px; height: 28px; min-width: 0; padding: 0; border: 2px solid #78909c; border-radius: 13px 13px 4px 4px; background: #cfd8dc; color: #00838f; font-weight: 800; font-size: 14px; line-height: 1; box-shadow: none; opacity: 0.6; }
+.struct-bar .sb-chip.placed { opacity: 1; background: #b0bec5; border-color: #4e342e; }
+.struct-bar .sb-chip.on { outline: 3px solid #2e7d32; outline-offset: 1px; opacity: 1; }
+.struct-bar .sb-remove { flex: none; padding: 3px 8px; font-size: 12px; }
