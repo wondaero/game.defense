@@ -62,7 +62,7 @@ import {
   moraleBonusAt,
   moraleMulBpAt,
 } from '@def/defense'
-import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterScreenPos, monsterSprite, facesRightAtAttack, unitStrikeOrigin, newAnimState, PAD, prepMorale, prepMoraleMulBp, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
+import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterSize, monsterScreenPos, monsterSprite, facesRightAtAttack, unitStrikeOrigin, newAnimState, PAD, prepMorale, prepMoraleMulBp, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
@@ -899,7 +899,9 @@ export function App() {
       if (ev.type === 'reflect') {
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
         const color = MSKILL_COLOR.reflect
-        fxRef.current.push({ kind: 'mirror', born: now, life: 420, to }, { kind: 'text', born: now, life: 900, to: { x: to.x, y: to.y - 14 }, text: `${monsterAbilityIcon('reflect')} 반사!`, color })
+        const specSize = sim.monsters.find((m) => m.id === ev.monsterId)?.spec.size ?? 0.22
+        const mirrorScale = Math.min(1.5, Math.max(0.85, monsterSize(specSize) / monsterSize(0.22)))
+        fxRef.current.push({ kind: 'mirror', born: now, life: 420, to, size: mirrorScale }, { kind: 'text', born: now, life: 900, to: { x: to.x, y: to.y - 14 }, text: `${monsterAbilityIcon('reflect')} 반사!`, color })
         const p = unitPos(ev.unitId)
         if (p) fxRef.current.push({ kind: 'shot', born: now, life: 300, from: to, to: p, color }, { kind: 'text', born: now, life: 800, to: { x: p.x, y: p.y - 18 }, text: ev.resisted ? '저항!' : '멈춤', color: ev.resisted ? '#81d4fa' : '#e0f7fa' })
         continue
