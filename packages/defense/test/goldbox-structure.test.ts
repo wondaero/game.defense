@@ -6,6 +6,7 @@ import {
   DEFAULT_CONFIG,
   GOLD_BOX_PRICE,
   GOLD_BOX_TABLE,
+  GOLD_BOXES,
   judgeStage,
   MAP_DEFS,
   newAccount,
@@ -37,7 +38,7 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
       // 막사가 커지지 않게 받은 병사는 바로 치움
       if (r.value.type !== 'goldBox') throw new Error('type')
       seen[r.value.prize] = (seen[r.value.prize] ?? 0) + 1
-      expect(acc.gold).toBe(before.gold - GOLD_BOX_PRICE)
+      expect(acc.gold).toBe(before.gold - GOLD_BOX_PRICE + (r.value.gold ?? 0))
       if (r.value.unit) {
         expect(acc.units.length).toBe(before.units.length + 1)
         acc = { ...acc, units: before.units }
@@ -50,8 +51,45 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
     }
     expect(seen.structure).toBeGreaterThan(5)
     expect(seen.rainbow).toBeGreaterThan(80)
-    expect(seen.ticketSet).toBeGreaterThan(150)
+    expect(seen.ticketSet).toBeGreaterThan(110)
     expect(new Set(acc.structures!.map((s) => s.id)).size).toBe(acc.structures!.length)
+  })
+
+  it('10만 · 5만 상자 (v183): 확률 합 · 골드 결과 · 티켓 세트 수 · 10만이 골드 대비 더 좋음', () => {
+    for (const spec of Object.values(GOLD_BOXES)) expect(spec.table.reduce((a, [, w]) => a + w, 0)).toBe(10_000)
+    const base: Account = { ...newAccount(), gold: 10_000_000 }
+    expect(applyBarracks(cfg, { ...base, gold: 49_999 }, { type: 'goldBox', box: 'b50k' }, rng('x')).ok).toBe(false)
+    for (const box of ['b100k', 'b50k'] as const) {
+      const spec = GOLD_BOXES[box]
+      let goldSeen = 0
+      let setSeen = 0
+      for (let i = 0; i < 300; i++) {
+        const r = applyBarracks(cfg, base, { type: 'goldBox', box }, rng(`${box}-${i}`))
+        if (!r.ok || r.value.type !== 'goldBox') throw new Error('fail')
+        expect(r.value.box).toBe(box)
+        if (r.value.gold) {
+          goldSeen++
+          expect(Object.values(spec.gold)).toContain(r.value.gold)
+          expect(r.account.gold).toBe(base.gold - spec.price + r.value.gold)
+        } else expect(r.account.gold).toBe(base.gold - spec.price)
+        if (r.value.prize === 'ticketSet') {
+          setSeen++
+          expect(r.value.tickets.length).toBe(6 * spec.ticketSets)
+          expect(r.account.tickets.abilityGrant - base.tickets.abilityGrant).toBe(spec.ticketSets)
+        }
+      }
+      expect(goldSeen).toBeGreaterThan(10)
+      expect(setSeen).toBeGreaterThan(60)
+    }
+    // 같은 골드면 10만 상자 쪽 병사 가치(무지개 몇 명어치)가 더 큼 — 돌려받는 골드를 뺀 값으로
+    const worth = { legend: 150, supreme: 30, commander: 10, rainbow: 1 } as Record<string, number>
+    const per100k = (box: 'b100k' | 'b50k') => {
+      const s = GOLD_BOXES[box]
+      const v = s.table.reduce((a, [k, w]) => a + (worth[k] ?? 0) * w, 0) / 10_000
+      const back = s.table.reduce((a, [k, w]) => a + (k.startsWith('gold') ? s.gold[k as 'gold1'] * w : 0), 0) / 10_000
+      return (v * 100_000) / (s.price - back)
+    }
+    expect(per100k('b100k')).toBeGreaterThan(per100k('b50k'))
   })
 
   it('구조물은 배치 칸을 차지하고 출전 인원엔 안 셈 · 글자가 단어에 더해짐', () => {

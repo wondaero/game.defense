@@ -29,6 +29,7 @@ import {
   SHOP_PRICES,
   sellPrice,
   type ShopTicketKind,
+  type TicketKind,
   gift40Pending,
   GIFT_STAGE,
   gift100Pending,
@@ -54,9 +55,11 @@ import {
   type MonsterSpec,
   type Placements,
   placedStructureLetters,
-  GOLD_BOX_PRICE,
-  GOLD_BOX_TABLE,
-  GOLD_BOX_PRIZE_NAMES,
+  GOLD_BOXES,
+  GOLD_BOX_KINDS,
+  GOLD_BOX_TICKET_SET,
+  goldBoxPrizeName,
+  type GoldBoxKind,
   isStructureId,
   type UnitInstance,
   type WaveSim,
@@ -1451,24 +1454,33 @@ export function App() {
     setSelectedId(null)
   }
 
-  /** 황금 상자 열기 (2026-12-15): 확률 안내 + 확인 → 열기 → 결과 알림 */
-  const openGoldBox = async () => {
+  /** 10만 · 5만 상자 열기 (2026-12-15, v183): 확률 안내 + 확인 → 열기 → 결과 알림 */
+  const openGoldBox = async (box: GoldBoxKind) => {
+    const spec = GOLD_BOXES[box]
     const gold = account?.gold ?? 0
-    const odds = GOLD_BOX_TABLE.map(([k, w]) => `· ${GOLD_BOX_PRIZE_NAMES[k]} ${w / 100}%`).join('\n')
-    if (gold < GOLD_BOX_PRICE) return void showAlert(`황금 상자는 ${GOLD_BOX_PRICE.toLocaleString()} 골드예요 (${(GOLD_BOX_PRICE - gold).toLocaleString()} 모자라요).\n\n${odds}`, '황금 상자')
-    const y = await showConfirm({ title: '황금 상자', message: `${GOLD_BOX_PRICE.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - GOLD_BOX_PRICE).toLocaleString()})\n\n${odds}\n\n알파벳 = 글자 1개 팻말. 배치 칸에 놓으면 단어 글자로 쓰여요 (병사 글자와 따로 · 출전 인원 밖 · 글자는 못 바꿔요)`, ok: '열기' })
+    const odds = spec.table.map(([k, w]) => `· ${goldBoxPrizeName(box, k)} ${w / 100}%`).join('\n')
+    if (gold < spec.price) return void showAlert(`${spec.name}는 ${spec.price.toLocaleString()} 골드예요 (${(spec.price - gold).toLocaleString()} 모자라요).\n\n${odds}`, spec.name)
+    const y = await showConfirm({
+      title: spec.name,
+      message: `${spec.price.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - spec.price).toLocaleString()})\n\n${odds}\n\n티켓 세트 1세트 = ${GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장\n알파벳 = 글자 1개 팻말. 배치 칸에 놓으면 단어 글자로 쓰여요 (병사 글자와 따로 · 출전 인원 밖 · 글자는 못 바꿔요)`,
+      ok: '열기',
+    })
     if (!y) return
     try {
-      const { account: a, outcome } = await api.barracks({ type: 'goldBox' })
+      const { account: a, outcome } = await api.barracks({ type: 'goldBox', box })
       setAccount(a)
       if (outcome.type !== 'goldBox') return
-      const msg =
-        outcome.structure
-          ? `알파벳 「${outcome.structure.letter}」 를 얻었어요!\n배치 화면의 알파벳 줄에서 골라 판의 빈 배치 칸에 놓아 주세요`
-          : outcome.unit
-            ? `${GOLD_BOX_PRIZE_NAMES[outcome.prize]} 1명이 막사에 왔어요!${outcome.unit.letter ? `\n알파벳 「${outcome.unit.letter}」` : ''}`
-            : outcome.tickets.map((k) => `${TICKET_NAMES[k].replace(/\u00a0/g, ' ')} +1`).join('\n')
-      void showAlert(msg, outcome.prize === 'legend' ? '🎉 대박! 총사령관' : '황금 상자')
+      const msg = outcome.structure
+        ? `알파벳 「${outcome.structure.letter}」 를 얻었어요!\n배치 화면 보기에서 '알파벳'을 골라 판의 빈 배치 칸에 놓아 주세요`
+        : outcome.unit
+          ? `${goldBoxPrizeName(box, outcome.prize)} 1명이 막사에 왔어요!${outcome.unit.letter ? `\n알파벳 「${outcome.unit.letter}」` : ''}`
+          : outcome.gold
+            ? `${outcome.gold.toLocaleString()} 골드를 받았어요!`
+            : Object.entries(outcome.tickets.reduce<Record<string, number>>((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {}))
+                .map(([k, n]) => `${TICKET_NAMES[k as TicketKind].replace(/\u00a0/g, ' ')} +${n}`)
+                .join('\n')
+      const big = outcome.prize === 'legend' ? '🎉 대박! 총사령관' : outcome.prize === 'gold4' ? '🎉 골드 두 배!' : spec.name
+      void showAlert(msg, big)
     } catch (err) {
       void showAlert(err instanceof Error ? err.message : String(err), '열 수 없어요')
     }
@@ -1618,26 +1630,31 @@ export function App() {
               <>
                 <p className="dim">탄을 깨서 모은 골드로 티켓을 사요 · 남는 티켓은 70% 값에 팔 수 있어요</p>
                 <ul className="shop-list">
-                  {/* 황금 상자 (2026-12-15 사용자): 골드 소비처 — 바로 열림. 구조물은 여기서만 나옴 */}
-                  <li className="shop-row gold-box" onClick={() => void openGoldBox()}>
-                    <span className="big">
-                      <Icon name="gift" />
-                    </span>
-                    <div className="shop-name">
-                      <b>황금 상자</b>
-                      <span className="have">알파벳 · 총사령관 등</span>
-                    </div>
-                    <button
-                      className="buy"
-                      disabled={(account?.gold ?? 0) < GOLD_BOX_PRICE}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void openGoldBox()
-                      }}
-                    >
-                      <Icon name="coin" /> {GOLD_BOX_PRICE.toLocaleString()}
-                    </button>
-                  </li>
+                  {/* 10만 · 5만 상자 (2026-12-15 사용자, v183): 골드 소비처 — 바로 열림. 알파벳은 여기서만 나옴 */}
+                  {GOLD_BOX_KINDS.map((box) => {
+                    const spec = GOLD_BOXES[box]
+                    return (
+                      <li key={box} className="shop-row gold-box" onClick={() => void openGoldBox(box)}>
+                        <span className="big">
+                          <Icon name="gift" />
+                        </span>
+                        <div className="shop-name">
+                          <b>{spec.name}</b>
+                          <span className="have">알파벳 · 총사령관 · 골드 등</span>
+                        </div>
+                        <button
+                          className="buy"
+                          disabled={(account?.gold ?? 0) < spec.price}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            void openGoldBox(box)
+                          }}
+                        >
+                          <Icon name="coin" /> {spec.price.toLocaleString()}
+                        </button>
+                      </li>
+                    )
+                  })}
                   {SHOP_ITEMS.map((it) => {
                     const price = SHOP_PRICES[it.kind]
                     const gold = account?.gold ?? 0
@@ -2387,7 +2404,7 @@ export function App() {
             {/* 알파벳 보기 (2026-12-15 사용자): 줄을 눌러 고르고 판의 빈 배치 칸을 누르면 놓기 · 출전 인원 밖 · 개수 제한 없음 */}
             {view.filter === 'alpha' && (
               <ul className="alpha-list">
-                {structures.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 황금 상자에서 나와요</li>}
+                {structures.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요</li>}
                 {[...structures]
                   // 알파벳순 · 획득순(최근 먼저) — 보기 옆 정렬 (2026-12-15 사용자)
                   .sort((a, b) => (view.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))

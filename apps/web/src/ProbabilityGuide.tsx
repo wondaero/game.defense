@@ -10,10 +10,10 @@ import {
   commanderTicketBp,
   DRAW_BONUS_BP,
   FIRST_CLEAR_TICKET_TABLE,
-  GOLD_BOX_PRICE,
-  GOLD_BOX_PRIZE_NAMES,
-  GOLD_BOX_TABLE,
+  GOLD_BOXES,
+  GOLD_BOX_KINDS,
   GOLD_BOX_TICKET_SET,
+  goldBoxPrizeName,
   GIFT100_STAGE,
   LAST_NORMAL_STAGE,
   MERGE_COST,
@@ -184,20 +184,39 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         </ul>
       </section>
 
-      {/* 황금 상자 (2026-12-15 사용자) — 엔진 GOLD_BOX_TABLE 에서 바로 */}
+      {/* 10만 · 5만 상자 (2026-12-15 사용자, v183) — 엔진 GOLD_BOXES 에서 바로 */}
       <section>
-        <h3>황금 상자</h3>
+        <h3>10만 · 5만 상자</h3>
         <ul className="guide-list">
-          <li>상점에서 {GOLD_BOX_PRICE.toLocaleString()} 골드로 사면 바로 열려요. 막사에 한 칸은 비어 있어야 해요.</li>
+          <li>상점에서 골드로 사면 바로 열려요. 막사에 한 칸은 비어 있어야 해요.</li>
           <li>알파벳 = 글자 1개(A~Z 같은 확률). 배치 칸에 놓으면 단어 글자로 쓰여요 (출전 인원 밖 · 글자는 못 바꿔요).</li>
-          <li>티켓 세트 = {GOLD_BOX_TICKET_SET.map((k) => plain(TICKET_NAMES[k])).join(' · ')} 각 1장</li>
+          <li>티켓 세트 1세트 = {GOLD_BOX_TICKET_SET.map((k) => plain(TICKET_NAMES[k])).join(' · ')} 각 1장</li>
         </ul>
         <table className="prob-table guide-table">
+          <thead>
+            <tr>
+              <th />
+              {GOLD_BOX_KINDS.map((b) => (
+                <th key={b} className="num">
+                  {GOLD_BOXES[b].name}
+                </th>
+              ))}
+            </tr>
+          </thead>
           <tbody>
-            {GOLD_BOX_TABLE.map(([k, w]) => (
+            {GOLD_BOXES.b100k.table.map(([k]) => (
               <tr key={k}>
-                <td>{k === 'ticketSet' ? '티켓 세트' : GOLD_BOX_PRIZE_NAMES[k]}</td>
-                <td className="num">{pct(w)}</td>
+                <td>{k.startsWith('gold') ? '골드' : k === 'ticketSet' ? '티켓 세트' : goldBoxPrizeName('b100k', k)}</td>
+                {GOLD_BOX_KINDS.map((b) => {
+                  const w = GOLD_BOXES[b].table.find(([x]) => x === k)?.[1] ?? 0
+                  const note = k.startsWith('gold') || k === 'ticketSet' ? goldBoxPrizeName(b, k).replace('티켓 세트', '').replace(' 골드', '').trim() : ''
+                  return (
+                    <td key={b} className="num">
+                      {pct(w)}
+                      {note && <small> · {note}</small>}
+                    </td>
+                  )
+                })}
               </tr>
             ))}
           </tbody>

@@ -28,7 +28,7 @@ import type { Rng } from './rng.ts'
 import { commanderDeployCount, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
-import { GOLD_BOX_PRICE, GOLD_BOX_TICKET_SET, isStructureId, placedStructureLetters, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, type GoldBoxPrize, type Structure } from './structures.ts'
+import { GOLD_BOXES, GOLD_BOX_TICKET_SET, isGoldPrize, isStructureId, placedStructureLetters, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
 import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
 
 /**
@@ -206,8 +206,8 @@ export type BarracksAction =
   | { type: 'disband'; unitId: string }
   /** 사령관 글자 바꾸기 (2026-12-11 사용자): 같은 색 병사 LETTER_SWAP_COST 명 → 그 색 구간 안 무작위 글자 */
   | { type: 'swapLetter'; unitId: string; materialIds: string[] }
-  /** 황금 상자 (2026-12-15 사용자): GOLD_BOX_PRICE 골드로 바로 열기 — 총사령관 · 레벨업 티켓 · 구조물 · 모범병사 · 무지개 · 티켓 세트 */
-  | { type: 'goldBox' }
+  /** 10만 · 5만 상자 (2026-12-15 사용자, structures.ts GOLD_BOXES): 골드로 바로 열기 — 총사령관 · 레벨업 티켓 · 알파벳 · 사령관 · 모범병사 · 무지개 · 골드 · 티켓 세트 */
+  | { type: 'goldBox'; /** 없으면 10만 상자 (v183) */ box?: GoldBoxKind }
 
 /**
  * 상점 값 (골드, 2026-11-28 *임시*). 합성 비율(능력치 보통 3명 · 뽑기 5명 · 상급 8명 · 특수능력 10명 · 최상급 12명)에 맞춰
@@ -243,7 +243,7 @@ export type BarracksOutcome =
   | { type: 'sold'; kind: ShopTicketKind; gold: number; count: number }
   | { type: 'perfectClaimed'; ticket: TicketKind; from: number; to: number }
   /** 황금 상자 결과: unit = 병사 상품 · structure = 구조물 · tickets = 받은 티켓 */
-  | { type: 'goldBox'; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[] }
+  | { type: 'goldBox'; box: GoldBoxKind; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[]; /** 골드 결과로 받은 골드 */ gold?: number }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
 
@@ -425,11 +425,14 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       }
     }
     case 'goldBox': {
-      if ((acc.gold ?? 0) < GOLD_BOX_PRICE) return fail(`골드가 모자라요 (${GOLD_BOX_PRICE} 골드 필요).`)
+      const box: GoldBoxKind = action.box ?? 'b100k'
+      const spec = GOLD_BOXES[box]
+      if (!spec) return fail('없는 상자예요.')
+      if ((acc.gold ?? 0) < spec.price) return fail(`골드가 모자라요 (${spec.price} 골드 필요).`)
       // 병사가 나올 수 있어서 막사에 한 칸은 비어 있어야 함
       if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 한 칸 비우고 열어 주세요.`)
-      const prize = rollGoldBoxPrize(rng)
-      const paid: Account = { ...acc, gold: acc.gold - GOLD_BOX_PRICE }
+      const prize = rollGoldBoxPrize(rng, box)
+      const paid: Account = { ...acc, gold: acc.gold - spec.price }
       if (prize === 'legend' || prize === 'supreme' || prize === 'commander' || prize === 'rainbow') {
         const id = `u${acc.nextUnitId}`
         const u = prize === 'rainbow' ? drawRainbowUnit(cfg, rng, id) : promoteUnit(cfg, rng, prize, id)
@@ -437,16 +440,20 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         return {
           ok: true,
           account: { ...paid, units: [...acc.units, u], nextUnitId: acc.nextUnitId + 1, ...(prize === 'legend' ? { barracksExpanded: true } : {}) },
-          value: { type: 'goldBox', prize, unit: u, tickets: [] },
+          value: { type: 'goldBox', box, prize, unit: u, tickets: [] },
         }
       }
       if (prize === 'structure') {
         const n = acc.nextStructureId ?? 1
         const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter: rollStructureLetter(rng) }
-        return { ok: true, account: { ...paid, structures: [...(acc.structures ?? []), st], nextStructureId: n + 1 }, value: { type: 'goldBox', prize, structure: st, tickets: [] } }
+        return { ok: true, account: { ...paid, structures: [...(acc.structures ?? []), st], nextStructureId: n + 1 }, value: { type: 'goldBox', box, prize, structure: st, tickets: [] } }
       }
-      const tickets: TicketKind[] = prize === 'levelTicket' ? ['commanderLevel'] : [...GOLD_BOX_TICKET_SET]
-      return { ok: true, account: { ...paid, tickets: addTickets(acc.tickets, tickets) }, value: { type: 'goldBox', prize, tickets } }
+      if (isGoldPrize(prize)) {
+        const g = spec.gold[prize]
+        return { ok: true, account: { ...paid, gold: paid.gold + g }, value: { type: 'goldBox', box, prize, tickets: [], gold: g } }
+      }
+      const tickets: TicketKind[] = prize === 'levelTicket' ? ['commanderLevel'] : Array.from({ length: spec.ticketSets }, () => GOLD_BOX_TICKET_SET).flat()
+      return { ok: true, account: { ...paid, tickets: addTickets(acc.tickets, tickets) }, value: { type: 'goldBox', box, prize, tickets } }
     }
     case 'buy': {
       const one = SHOP_PRICES[action.kind]

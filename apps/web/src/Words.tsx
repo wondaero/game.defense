@@ -120,7 +120,7 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
     <div className="word-guide">
       <div className="wg-items">
         <div className="wg-items-head">
-          <span className="letter-tile sm stone">A</span> {mode === 'owned' ? '가진 알파벳' : '놓은 알파벳'} <small>(황금 상자 · 병사 글자와 따로)</small>
+          <span className="letter-tile sm stone">A</span> {mode === 'owned' ? '가진 알파벳' : '놓은 알파벳'} <small>(상점 상자 · 병사 글자와 따로)</small>
         </div>
         {sortedItems.length ? (
           <span className="wg-items-list">
@@ -131,7 +131,7 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
             ))}
           </span>
         ) : (
-          <span className="wg-items-none">{mode === 'owned' ? '없음 · 상점 황금 상자에서 나와요' : '없음'}</span>
+          <span className="wg-items-none">{mode === 'owned' ? '없음 · 상점 10만·5만 상자에서 나와요' : '없음'}</span>
         )}
       </div>
       <ul>
