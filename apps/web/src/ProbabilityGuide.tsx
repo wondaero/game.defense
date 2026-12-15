@@ -10,6 +10,10 @@ import {
   commanderTicketBp,
   DRAW_BONUS_BP,
   FIRST_CLEAR_TICKET_TABLE,
+  GOLD_BOX_PRICE,
+  GOLD_BOX_PRIZE_NAMES,
+  GOLD_BOX_TABLE,
+  GOLD_BOX_TICKET_SET,
   GIFT100_STAGE,
   LAST_NORMAL_STAGE,
   MERGE_COST,
@@ -178,6 +182,26 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
             </ul>
           </li>
         </ul>
+      </section>
+
+      {/* 황금 상자 (2026-12-15 사용자) — 엔진 GOLD_BOX_TABLE 에서 바로 */}
+      <section>
+        <h3>황금 상자</h3>
+        <ul className="guide-list">
+          <li>상점에서 {GOLD_BOX_PRICE.toLocaleString()} 골드로 사면 바로 열려요. 막사에 한 칸은 비어 있어야 해요.</li>
+          <li>알파벳 = 글자 1개(A~Z 같은 확률). 배치 칸에 놓으면 단어 글자로 쓰여요 (출전 인원 밖 · 글자는 못 바꿔요).</li>
+          <li>티켓 세트 = {GOLD_BOX_TICKET_SET.map((k) => plain(TICKET_NAMES[k])).join(' · ')} 각 1장</li>
+        </ul>
+        <table className="prob-table guide-table">
+          <tbody>
+            {GOLD_BOX_TABLE.map(([k, w]) => (
+              <tr key={k}>
+                <td>{k === 'ticketSet' ? '티켓 세트' : GOLD_BOX_PRIZE_NAMES[k]}</td>
+                <td className="num">{pct(w)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
 
       <section>
