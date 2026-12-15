@@ -168,4 +168,27 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
     }
     expect(n).toBeGreaterThan(0)
   })
+  it('THRU: 관통 레이저 — 지나가는 칸의 다른 슬라임에 공격력 50% − 방어력 (2026-12-15)', () => {
+    expect(activeWords([...'THRU'])).toEqual(['THRU'])
+    let procs = 0
+    let extra = 0
+    for (let stageNo = 100; stageNo <= 160; stageNo += 4) {
+      const st = stageDef(stageNo)
+      const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
+      const units = [...'THRUQXZJVK'].map((l, i) => sup(`t${i}`, l))
+      const sim = createWave(cfg, map, st, units, smartPlace(cfg, map, units), cfg.startLives, 3)
+      expect(sim.words).toEqual(['THRU'])
+      while (!sim.done && sim.tick < cfg.tickRate * 200) {
+        stepWave(sim)
+        for (const e of sim.events) {
+          if (e.type !== 'word' || e.word !== 'THRU') continue
+          procs++
+          // 같은 병사가 같은 틱에 다른 슬라임을 덤으로 맞힘 (splash 표시)
+          for (const x of sim.events) if (x.type === 'hit' && x.unitId === e.unitId && x.splash && x.monsterId !== e.monsterId) extra++
+        }
+      }
+    }
+    expect(procs).toBeGreaterThan(0)
+    expect(extra).toBeGreaterThan(0)
+  })
 })

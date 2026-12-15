@@ -60,7 +60,7 @@ import {
   type MonsterSpec,
   type StageDef,
 } from './stages.ts'
-import { deployedWords, REWARD_WORDS, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, type WordKind } from './words.ts'
+import { deployedWords, REWARD_WORDS, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, type WordKind } from './words.ts'
 
 /**
  * 탄 하나의 진행. 고정 틱 + 정수 계산 + 탄 번호 시드 난수 → 같은 배치면 항상 같은 결과
@@ -1175,6 +1175,19 @@ function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly W
     for (const m of sim.monsters) {
       if (m === target || m.hp <= 0 || m.spec.immunities.includes('splash')) continue
       if (inRange(tc, cellOfMonster(sim, m), WORD_SPLASH_RADIUS, 'square')) damage(sim, u, m, atk, false, true, undefined, WORD_SPLASH_BP)
+    }
+  }
+  if (words.includes('THRU')) {
+    // 관통 특수능력과 같은 레이저 (map.ts pierceLine): 지나가는 칸의 다른 슬라임에 공격력 × 50% − 방어력, 슬라임마다 명중 판정 (2026-12-15 사용자)
+    const line = new Set(pierceLine(sim.map, u.cell, cellOfMonster(sim, target)).map((c) => c.y * 1000 + c.x))
+    const st = unitStatsNow(sim, u)
+    const weak = sim.tick < u.weakenedUntil
+    for (const m of sim.monsters) {
+      if (m === target || m.hp <= 0 || m.spec.immunities.includes('pierce')) continue
+      const c = cellOfMonster(sim, m)
+      if (!line.has(c.y * 1000 + c.x)) continue
+      const hitBp = agilityChanceBp(st.agility, monsterAgility(sim, m))
+      if (sim.rng.int(BP) < (weak ? Math.floor(hitBp / 2) : hitBp) || inDanger(sim, m)) damage(sim, u, m, atk, false, true, undefined, WORD_THRU_BP)
     }
   }
   if (words.includes('CANCEL') && target.hp > 0 && cancelBuffs(sim, target)) {

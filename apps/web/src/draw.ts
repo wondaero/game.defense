@@ -194,6 +194,12 @@ function drawDecoyArrow(ctx: CanvasRenderingContext2D, x: number, tipY: number, 
 }
 
 /** 화면 효과 (시간은 performance.now 밀리초) */
+/** '#rrggbb' + 투명도 → rgba() (단어 레이저 등) */
+const withAlpha = (hex: string, a: number) => {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
+
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
   kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap' | 'skillLand' | 'mirror'
@@ -1665,11 +1671,19 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
         a = { x: c.x + (f.from.x - c.x) * e, y: c.y + (f.from.y - c.y) * e }
         b = { x: c.x + (f.to.x - c.x) * e, y: c.y + (f.to.y - c.y) * e }
       }
-      for (const [w, style] of [
-        [16, grad(0.3 * fade)],
-        [8, grad(0.95 * fade)],
-        [2.5, `rgba(255,255,255,${fade})`],
-      ] as const) {
+      // 색이 정해지면(단어 THRU — 2026-12-15) 그 색 한 가지로 가늘게: 관통 특수능력(무지개)과 구별
+      const layers: readonly (readonly [number, string | CanvasGradient])[] = f.color
+        ? [
+            [10, withAlpha(f.color, 0.3 * fade)],
+            [5, withAlpha(f.color, 0.95 * fade)],
+            [1.5, `rgba(255,255,255,${fade})`],
+          ]
+        : [
+            [16, grad(0.3 * fade)],
+            [8, grad(0.95 * fade)],
+            [2.5, `rgba(255,255,255,${fade})`],
+          ]
+      for (const [w, style] of layers) {
         ctx.strokeStyle = style
         ctx.lineWidth = w * (0.6 + 0.4 * fade)
         ctx.beginPath()

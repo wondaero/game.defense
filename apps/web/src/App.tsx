@@ -115,6 +115,31 @@ interface Save {
   unlockAll: boolean
 }
 const SAVE_KEY = 'defense.save.v1'
+/** 관통 레이저 자리: 각도 = 병사 칸 → 맞은 칸, 맞은 부위(슬라임 몸)에서 양쪽으로 판 끝까지 (관통 특수능력 · 단어 THRU) */
+function beamLine(map: GameMap, sim: WaveSim, unitCell: { x: number; y: number }, dist: number, monsterId: number) {
+  const hitCell = map.path[pathIndexAt(map, dist)]!
+  const ax = hitCell.x - unitCell.x
+  const ay = hitCell.y - unitCell.y
+  const alen = Math.hypot(ax, ay) || 1
+  const ux = ax / alen
+  const uy = ay / alen
+  const m = sim.monsters.find((x) => x.id === monsterId)
+  const impact = monsterImpactPos(map, dist, monsterId, m?.spec.size ?? 0.22, !!m?.isClone)
+  const W = map.width * CELL_PX
+  const H = map.height * CELL_PX
+  const reach = (sx: number, sy: number) => {
+    let t = Infinity
+    if (sx > 0) t = Math.min(t, (W - impact.x) / sx)
+    if (sx < 0) t = Math.min(t, -impact.x / sx)
+    if (sy > 0) t = Math.min(t, (H - impact.y) / sy)
+    if (sy < 0) t = Math.min(t, -impact.y / sy)
+    return Number.isFinite(t) ? Math.max(0, t) : 0
+  }
+  const tf = reach(ux, uy)
+  const tb = reach(-ux, -uy)
+  return { from: { x: impact.x - ux * tb, y: impact.y - uy * tb }, to: { x: impact.x + ux * tf, y: impact.y + uy * tf }, center: impact }
+}
+
 function loadSave(): Save {
   const empty: Save = { rosterSeed: '시험판-1', placementsByMap: {}, unlockAll: false }
   try {
@@ -828,29 +853,7 @@ export function App() {
             // 레이저 (2026-12-02 사용자): 각도 = 병사 칸 → 맞은 칸 (칸 가운데끼리 — 사거리 1 은 가로·세로, 사거리 2 는 45° 도),
             // 자리 = 총이 맞은 부위(슬라임 몸)를 지나는 그 각도의 직선, 길이 = 맞은 부위에서 양쪽으로 판 끝까지.
             // (예전: 주먹 자리 → 줄 끝 칸 가운데라 비스듬했음)
-            const hitCell = map.path[pathIndexAt(map, ev.dist)]!
-            const ax = hitCell.x - su.cell.x
-            const ay = hitCell.y - su.cell.y
-            const alen = Math.hypot(ax, ay) || 1
-            const ux = ax / alen
-            const uy = ay / alen
-            const m = sim.monsters.find((x) => x.id === ev.monsterId)
-            const impact = monsterImpactPos(map, ev.dist, ev.monsterId, m?.spec.size ?? 0.22, !!m?.isClone)
-            // 맞은 부위에서 방향 (sx, sy) 로 판(0~W, 0~H) 끝까지 가는 거리
-            const W = map.width * CELL_PX
-            const H = map.height * CELL_PX
-            const reach = (sx: number, sy: number) => {
-              let t = Infinity
-              if (sx > 0) t = Math.min(t, (W - impact.x) / sx)
-              if (sx < 0) t = Math.min(t, -impact.x / sx)
-              if (sy > 0) t = Math.min(t, (H - impact.y) / sy)
-              if (sy < 0) t = Math.min(t, -impact.y / sy)
-              return Number.isFinite(t) ? Math.max(0, t) : 0
-            }
-            const tf = reach(ux, uy)
-            const tb = reach(-ux, -uy)
-            const to = { x: impact.x + ux * tf, y: impact.y + uy * tf }
-            const from = { x: impact.x - ux * tb, y: impact.y - uy * tb }
+            const { from, to, center: impact } = beamLine(map, sim, su.cell, ev.dist, ev.monsterId)
             const center = impact
             // 레이저는 던진 소품이 표적에 닿는 순간 표적 양쪽으로 퍼진다.
             const facesRight = facesRightAtAttack(p.x, impact.x, anim.unitAttackAt.get(ev.unitId)?.facesRight)
@@ -874,6 +877,11 @@ export function App() {
         wordStack.set(ev.monsterId, nth + 1)
         fxRef.current.push({ kind: 'text', born: now, life: 900, to: { x: mp.x, y: mp.y - 30 - nth * 14 }, text: `${ev.word}!`, color: WORD_COLOR })
         if (ev.word === 'SPLASH' || ev.word === 'CANCEL') fxRef.current.push({ kind: 'skill', born: now, life: 450, to: mp, color: WORD_COLOR })
+        if (ev.word === 'THRU') {
+          // 단어 관통 (2026-12-15): 관통 특수능력과 같은 레이저를 청록 한 가지 색으로 가늘게
+          const su = sim.units.find((x) => x.inst.id === ev.unitId)
+          if (su) fxRef.current.push({ kind: 'beam', born: now, life: 400, ...beamLine(map, sim, su.cell, ev.dist, ev.monsterId), lockMonsterId: ev.monsterId, color: WORD_COLOR })
+        }
         if (ev.word === 'CLEAN') {
           for (const id of ev.unitIds ?? []) {
             const p = unitPos(id)
