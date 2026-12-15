@@ -6,6 +6,14 @@ import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
  */
 const O = '#3f3123' // 외곽선 (스프라이트와 같은 색)
 const W = 1.6
+const TICKET_BODY = 'M3 7 H21 V10 a2 2 0 0 0 0 4 V17 H3 V14 a2 2 0 0 0 0-4 Z'
+const RainbowBands = () => (
+  <>
+    {['#ff5252', '#ffa726', '#ffee58', '#66bb6a', '#42a5f5'].map((c, i) => (
+      <rect key={c} x="4.6" y={7 + i * 2} width="14.8" height="2" fill={c} />
+    ))}
+  </>
+)
 
 type Draw = () => JSX.Element
 
@@ -109,6 +117,37 @@ const ICONS = {
       ))}
       <path d="M3 7 H21 V10 a2 2 0 0 0 0 4 V17 H3 V14 a2 2 0 0 0 0-4 Z" fill="none" stroke={O} strokeWidth={W} strokeLinejoin="round" />
       <path d="M12 8.6 l1.1 2.2 2.4 .35-1.75 1.7.42 2.4-2.17-1.15-2.17 1.15.42-2.4-1.75-1.7 2.4-.35 Z" fill="#fff" stroke={O} strokeWidth={0.9} strokeLinejoin="round" />
+    </>
+  ),
+  /** 모범병사 티켓 (2026-12-15 사용자, v184): 무지개 티켓 + 금 별 1개 · 은 테두리 */
+  tkCommander: () => (
+    <>
+      <path d={TICKET_BODY} fill="#fff" />
+      <RainbowBands />
+      <path d={TICKET_BODY} fill="none" stroke="#9aa4b0" strokeWidth={1.9} strokeLinejoin="round" />
+      <path d="M12.00 8.40L12.95 10.69L15.42 10.89L13.54 12.50L14.12 14.91L12.00 13.62L9.88 14.91L10.46 12.50L8.58 10.89L11.05 10.69Z" fill="#ffd54f" stroke={O} strokeWidth={0.8} strokeLinejoin="round" />
+    </>
+  ),
+  /** 사령관 티켓: 무지개 티켓 + 금 별 2개 · 금 테두리 */
+  tkSupreme: () => (
+    <>
+      <path d={TICKET_BODY} fill="#fff" />
+      <RainbowBands />
+      <path d={TICKET_BODY} fill="none" stroke="#e0a800" strokeWidth={1.9} strokeLinejoin="round" />
+      <path d="M9.20 9.00L9.99 10.91L12.05 11.07L10.48 12.42L10.96 14.43L9.20 13.35L7.44 14.43L7.92 12.42L6.35 11.07L8.41 10.91Z" fill="#ffd54f" stroke={O} strokeWidth={0.8} strokeLinejoin="round" />
+      <path d="M14.80 9.00L15.59 10.91L17.65 11.07L16.08 12.42L16.56 14.43L14.80 13.35L13.04 14.43L13.52 12.42L11.95 11.07L14.01 10.91Z" fill="#ffd54f" stroke={O} strokeWidth={0.8} strokeLinejoin="round" />
+    </>
+  ),
+  /** 총사령관 티켓: 무지개 티켓 + 금 별 3개 · 금 테두리 + 모서리 반짝이 */
+  tkLegend: () => (
+    <>
+      <path d={TICKET_BODY} fill="#fff" />
+      <RainbowBands />
+      <circle cx="20.5" cy="5.5" r="1.3" fill="#fff59d" stroke="#e0a800" strokeWidth={0.6} />
+      <path d={TICKET_BODY} fill="none" stroke="#e0a800" strokeWidth={1.9} strokeLinejoin="round" />
+      <path d="M7.40 9.80L8.09 11.45L9.87 11.60L8.51 12.76L8.93 14.50L7.40 13.57L5.87 14.50L6.29 12.76L4.93 11.60L6.71 11.45Z" fill="#ffd54f" stroke={O} strokeWidth={0.8} strokeLinejoin="round" />
+      <path d="M12.00 8.30L12.77 10.14L14.76 10.30L13.24 11.60L13.70 13.55L12.00 12.50L10.30 13.55L10.76 11.60L9.24 10.30L11.23 10.14Z" fill="#ffd54f" stroke={O} strokeWidth={0.8} strokeLinejoin="round" />
+      <path d="M16.60 9.80L17.29 11.45L19.07 11.60L17.71 12.76L18.13 14.50L16.60 13.57L15.07 14.50L15.49 12.76L14.13 11.60L15.91 11.45Z" fill="#ffd54f" stroke={O} strokeWidth={0.8} strokeLinejoin="round" />
     </>
   ),
   /** 능력치 변경 (돌아가는 화살표) */

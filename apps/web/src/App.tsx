@@ -1472,14 +1472,14 @@ export function App() {
       if (outcome.type !== 'goldBox') return
       const msg = outcome.structure
         ? `알파벳 「${outcome.structure.letter}」 를 얻었어요!\n배치 화면 보기에서 '알파벳'을 골라 판의 빈 배치 칸에 놓아 주세요`
-        : outcome.unit
-          ? `${goldBoxPrizeName(box, outcome.prize)} 1명이 막사에 왔어요!${outcome.unit.letter ? `\n알파벳 「${outcome.unit.letter}」` : ''}`
+        : ['legend', 'supreme', 'commander', 'rainbow'].includes(outcome.prize)
+          ? `${goldBoxPrizeName(box, outcome.prize)} 1장을 받았어요!\n막사에서 [${outcome.prize === 'rainbow' ? '뽑기' : '받기'}]를 누르면 병사가 들어와요 (막사에 빈칸이 있어야 해요)`
           : outcome.gold
             ? `${outcome.gold.toLocaleString()} 골드를 받았어요!`
             : Object.entries(outcome.tickets.reduce<Record<string, number>>((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {}))
                 .map(([k, n]) => `${TICKET_NAMES[k as TicketKind].replace(/\u00a0/g, ' ')} +${n}`)
                 .join('\n')
-      const big = outcome.prize === 'legend' ? '🎉 대박! 총사령관' : outcome.prize === 'gold4' ? '🎉 골드 두 배!' : spec.name
+      const big = outcome.prize === 'legend' ? '🎉 대박! 총사령관 티켓' : outcome.prize === 'gold4' ? '🎉 골드 두 배!' : spec.name
       void showAlert(msg, big)
     } catch (err) {
       void showAlert(err instanceof Error ? err.message : String(err), '열 수 없어요')

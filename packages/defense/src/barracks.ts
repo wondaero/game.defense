@@ -11,9 +11,14 @@ import { rollLetter } from './words.ts'
  */
 
 /** 권 종류 */
-export type TicketKind = 'draw' | 'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'statLegend' | 'ability' | 'abilityGrant' | 'rainbow' | 'commanderLevel'
+export type TicketKind = 'draw' | 'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'statLegend' | 'ability' | 'abilityGrant' | 'rainbow' | 'commanderLevel' | UnitTicketKind
+/** 병사 티켓 (2026-12-15 사용자, v184): 10만 · 5만 상자에서만 나옴 · 막사에서 써서 그 등급 병사 1명 받기 (무지개 티켓과 같은 방식) · 상점 · 합성 · 되팔기 없음 */
+export type UnitTicketKind = 'unitCommander' | 'unitSupreme' | 'unitLegend'
+export const UNIT_TICKET_KINDS: readonly UnitTicketKind[] = ['unitLegend', 'unitSupreme', 'unitCommander']
+/** 병사 티켓 → 받는 등급 (모범병사 commander · 사령관 supreme · 총사령관 legend) */
+export const UNIT_TICKET_RANK: Readonly<Record<UnitTicketKind, 'commander' | 'supreme' | 'legend'>> = { unitCommander: 'commander', unitSupreme: 'supreme', unitLegend: 'legend' }
 /** 상점·합성에서 다루는 티켓 (무지개 티켓 · 능력치 변경 희귀급·전설급은 탄 보상으로만, 2026-12-04 · 12-07 사용자) */
-export type ShopTicketKind = Exclude<TicketKind, 'rainbow' | 'statRare' | 'statLegend' | 'commanderLevel'>
+export type ShopTicketKind = Exclude<TicketKind, 'rainbow' | 'statRare' | 'statLegend' | 'commanderLevel' | UnitTicketKind>
 export type Tickets = Record<TicketKind, number>
 
 export const TICKET_NAMES: Readonly<Record<TicketKind, string>> = {
@@ -32,10 +37,13 @@ export const TICKET_NAMES: Readonly<Record<TicketKind, string>> = {
   /** 2026-12-04: 무지개(88점 이상) 확정 뽑기. 40탄 돌파 선물 · 탄 보상 0.1%. 상점·합성·되팔기 없음 */
   commanderLevel: '총사령관 레벨업\u00a0티켓',
   rainbow: '무지개\u00a0티켓',
+  unitCommander: '모범병사\u00a0티켓',
+  unitSupreme: '사령관\u00a0티켓',
+  unitLegend: '총사령관\u00a0티켓',
 }
 
 /** 첫 시작 지급 (확정): 뽑기권 5 · 특수능력 변경권 1 · 능력치 변경권(보통) 3 */
-export const START_TICKETS: Readonly<Tickets> = { draw: 5, statNormal: 3, statHigh: 0, statTop: 0, statRare: 0, statLegend: 0, ability: 1, abilityGrant: 0, rainbow: 0, commanderLevel: 0 }
+export const START_TICKETS: Readonly<Tickets> = { draw: 5, statNormal: 3, statHigh: 0, statTop: 0, statRare: 0, statLegend: 0, ability: 1, abilityGrant: 0, rainbow: 0, commanderLevel: 0, unitCommander: 0, unitSupreme: 0, unitLegend: 0 }
 
 /** 막사 최대 인원 = cfg.rosterSize (100) */
 export const barracksFull = (cfg: DefenseConfig, units: readonly UnitInstance[]) => units.length >= cfg.rosterSize

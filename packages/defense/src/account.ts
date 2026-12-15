@@ -9,6 +9,8 @@ import {
   START_TICKETS,
   STAT_TICKET_KEEP,
   TICKET_NAMES,
+  UNIT_TICKET_RANK,
+  type UnitTicketKind,
   type StatKey,
   type ShopTicketKind,
   type TicketKind,
@@ -197,6 +199,8 @@ export type BarracksAction =
   | { type: 'claimPerfect'; block: number }
   /** 무지개 티켓으로 뽑기 (2026-12-04 사용자): 능력치 점수 88 이상이 나올 때까지 다시 굴림 */
   | { type: 'drawRainbow' }
+  /** 병사 티켓 쓰기 (2026-12-15 사용자, v184): 모범병사 · 사령관 · 총사령관 1명 */
+  | { type: 'useUnitTicket'; kind: UnitTicketKind }
   /** 40탄 돌파 선물 받기 — 선물이 생기기 전에 이미 40탄을 넘은 계정용 (새로 넘으면 judgeStage 가 바로 줌) */
   | { type: 'claimGift40' }
   /** 100탄 돌파 선물 받기 — 선물이 생기기 전에 이미 100탄을 넘은 계정용 (2026-12-07 사용자) */
@@ -359,6 +363,20 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const u = drawRainbowUnit(cfg, rng, `u${acc.nextUnitId}`)
       return { ok: true, account: { ...acc, units: [...acc.units, u], tickets: spend('rainbow'), nextUnitId: acc.nextUnitId + 1 }, value: { type: 'drawn', unit: u, bonus: 0 } }
     }
+    case 'useUnitTicket': {
+      const kind = action.kind
+      const rank = UNIT_TICKET_RANK[kind]
+      if (!rank) return fail('없는 티켓이에요.')
+      if ((acc.tickets[kind] ?? 0) < 1) return fail(`${TICKET_NAMES[kind].replace(/\u00a0/g, ' ')}이 없어요.`)
+      if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 합성으로 자리를 비워 주세요.`)
+      const u = promoteUnit(cfg, rng, rank, `u${acc.nextUnitId}`)
+      return {
+        ok: true,
+        // 첫 총사령관이면 막사 확장 (승급과 같음)
+        account: { ...acc, units: [...acc.units, u], tickets: spend(kind), nextUnitId: acc.nextUnitId + 1, ...(rank === 'legend' ? { barracksExpanded: true } : {}) },
+        value: { type: 'drawn', unit: u, bonus: 0 },
+      }
+    }
     case 'draw': {
       if (acc.tickets.draw < 1) return fail('뽑기 티켓이 없어요.')
       if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 합성으로 자리를 비워 주세요.`)
@@ -429,20 +447,12 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const spec = GOLD_BOXES[box]
       if (!spec) return fail('없는 상자예요.')
       if ((acc.gold ?? 0) < spec.price) return fail(`골드가 모자라요 (${spec.price} 골드 필요).`)
-      // 병사가 나올 수 있어서 막사에 한 칸은 비어 있어야 함
-      if (acc.units.length >= rosterCap(cfg, acc)) return fail(`막사가 꽉 찼어요 (${rosterCap(cfg, acc)}명). 한 칸 비우고 열어 주세요.`)
+      // 병사 결과는 늘 티켓으로 (2026-12-15 사용자, v184) → 막사가 꽉 차도 열 수 있음
       const prize = rollGoldBoxPrize(rng, box)
       const paid: Account = { ...acc, gold: acc.gold - spec.price }
-      if (prize === 'legend' || prize === 'supreme' || prize === 'commander' || prize === 'rainbow') {
-        const id = `u${acc.nextUnitId}`
-        const u = prize === 'rainbow' ? drawRainbowUnit(cfg, rng, id) : promoteUnit(cfg, rng, prize, id)
-        // 첫 총사령관이면 막사 확장 (승급과 같음)
-        return {
-          ok: true,
-          account: { ...paid, units: [...acc.units, u], nextUnitId: acc.nextUnitId + 1, ...(prize === 'legend' ? { barracksExpanded: true } : {}) },
-          value: { type: 'goldBox', box, prize, unit: u, tickets: [] },
-        }
-      }
+      const unitTicket: Partial<Record<GoldBoxPrize, TicketKind>> = { legend: 'unitLegend', supreme: 'unitSupreme', commander: 'unitCommander', rainbow: 'rainbow' }
+      const ut = unitTicket[prize]
+      if (ut) return { ok: true, account: { ...paid, tickets: addTickets(acc.tickets, [ut]) }, value: { type: 'goldBox', box, prize, tickets: [ut] } }
       if (prize === 'structure') {
         const n = acc.nextStructureId ?? 1
         const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter: rollStructureLetter(rng) }

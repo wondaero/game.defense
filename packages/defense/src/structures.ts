@@ -111,12 +111,12 @@ export function goldBoxPrizeName(box: GoldBoxKind, p: GoldBoxPrize): string {
 }
 
 export const GOLD_BOX_PRIZE_NAMES: Readonly<Record<Exclude<GoldBoxPrize, 'gold1' | 'gold2' | 'gold3' | 'gold4' | 'ticketSet'>, string>> = {
-  legend: '총사령관',
+  legend: '총사령관 티켓',
   levelTicket: '총사령관 레벨업 티켓 1장',
   structure: '알파벳 (글자 1개 팻말)',
-  supreme: '사령관',
-  commander: '모범병사',
-  rainbow: '무지개 병사',
+  supreme: '사령관 티켓',
+  commander: '모범병사 티켓',
+  rainbow: '무지개 티켓',
 }
 
 export function rollGoldBoxPrize(rng: Rng, box: GoldBoxKind = 'b100k'): GoldBoxPrize {

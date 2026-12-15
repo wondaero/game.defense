@@ -20,6 +20,7 @@ import {
   statTier,
   STAT_TIERS,
   TICKET_NAMES,
+  UNIT_TICKET_KINDS,
   commanderBaseLevelCost,
   commanderFailsOf,
   commanderLevelChanceBp,
@@ -38,6 +39,7 @@ import {
   type StatKey,
   type ShopTicketKind,
   type TicketKind,
+  type UnitTicketKind,
   type UnitInstance,
   SHOP_PRICES,
   rosterCap,
@@ -83,7 +85,7 @@ const TIER_SHORT = ['', '흰색', '노랑', '초록', '파랑', '보라'] as con
 const PROMOTE_ORDER: PromoteTo[] = ['commander', 'supreme', 'legend']
 type Popup =
   | null
-  | { kind: 'drawn'; unit: UnitInstance; bonus: number; rainbow?: boolean }
+  | { kind: 'drawn'; unit: UnitInstance; bonus: number; rainbow?: boolean; /** 병사 티켓으로 받았으면 (v184) */ unitTicket?: UnitTicketKind }
   | { kind: 'drawnMany'; units: UnitInstance[]; bonus: number }
   /** 캐릭 자세히 + 능력치 변경 · 특수능력 변경 (아래에서 올라오는 창) — 2026-11-28 */
   | { kind: 'unit'; unitId: string; /** 특별 티켓(희귀급·전설급) 버튼 보기 (2026-12-07 사용자) */ rare?: boolean }
@@ -112,7 +114,7 @@ const GRADE_SHORT: Record<StatGrade, string> = { statNormal: '보통', statHigh:
 /** 배지 숫자: 9999 까지 그대로, 넘으면 9999+ (2026-11-28) */
 const badgeText = (n: number) => (n > 9999 ? '9999+' : String(n))
 /** 권 아이콘 (합성 결과 창) */
-const TICKET_ICON: Record<TicketKind, IconName> = { draw: 'ticket', statNormal: 'rerollBronze', statHigh: 'rerollSilver', statTop: 'rerollGold', statRare: 'rerollRare', statLegend: 'rerollLegend', ability: 'sparkle', abilityGrant: 'gift', rainbow: 'rainbow', commanderLevel: 'crown' }
+const TICKET_ICON: Record<TicketKind, IconName> = { draw: 'ticket', statNormal: 'rerollBronze', statHigh: 'rerollSilver', statTop: 'rerollGold', statRare: 'rerollRare', statLegend: 'rerollLegend', ability: 'sparkle', abilityGrant: 'gift', rainbow: 'rainbow', commanderLevel: 'crown', unitCommander: 'tkCommander', unitSupreme: 'tkSupreme', unitLegend: 'tkLegend' }
 
 export function Barracks(props: {
   cfg: DefenseConfig
@@ -236,6 +238,14 @@ export function Barracks(props: {
     if (o?.type === 'drawn') {
       setLastId(o.unit.id)
       setPopup({ kind: 'drawn', unit: o.unit, bonus: 0, rainbow: true })
+    }
+  }
+  /** 병사 티켓 쓰기 (2026-12-15 사용자, v184): 총사령관 · 사령관 · 모범병사 1명 */
+  const useUnitTicket = async (kind: UnitTicketKind) => {
+    const o = await send({ type: 'useUnitTicket', kind })
+    if (o?.type === 'drawn') {
+      setLastId(o.unit.id)
+      setPopup({ kind: 'drawn', unit: o.unit, bonus: 0, unitTicket: kind })
     }
   }
   /** 모두 뽑기: 남은 뽑기 티켓을 한 번에 → 뽑힌 캐릭 목록 (점수 높은 순) */
@@ -466,19 +476,32 @@ export function Barracks(props: {
             <span key={k} className={tickets[k] ? '' : 'zero'} title={`${TICKET_NAMES[k].replace('\u00a0', ' ')} ${tickets[k] ?? 0}장`}>
               <Icon name={TICKET_ICON[k]} /> <b>{tickets[k] ?? 0}</b>
             </span>
-          ))}
+          )).map((el) => {
+            // 무지개 칸 = 병사 티켓 합계 (2026-12-15 사용자, v184: 무지개 + 총사령관 · 사령관 · 모범병사 티켓). 종류별은 길게 누르면 · 아래 띠
+            if (el.key !== 'rainbow') return el
+            const parts = (['rainbow', ...UNIT_TICKET_KINDS] as const).map((k) => [k, tickets[k] ?? 0] as const)
+            const sum = parts.reduce((a, [, n]) => a + n, 0)
+            return (
+              <span key="rainbow" className={sum ? '' : 'zero'} title={parts.map(([k, n]) => `${TICKET_NAMES[k].replace(/\u00a0/g, ' ')} ${n}장`).join(' · ')}>
+                <Icon name="rainbow" /> <b>{sum}</b>
+              </span>
+            )
+          })}
         </div>
-        {/* 무지개 티켓 띠 (2026-12-04 사용자, 안 D): 가진 게 있을 때만 */}
-        {(tickets.rainbow ?? 0) > 0 && !mode && (
-          <div className="rainbow-strip">
-            <span className="rs-text">
-              <Icon name="rainbow" /> 무지개 티켓 <b>{tickets.rainbow}장</b>
-            </span>
-            <button className="rs-btn" disabled={busy} onClick={() => void drawRainbow()}>
-              뽑기
-            </button>
-          </div>
-        )}
+        {/* 병사 티켓 띠 (2026-12-15 사용자, v184: 상자에서 나온 총사령관 · 사령관 · 모범병사 티켓) + 무지개 티켓 띠 (2026-12-04, 안 D): 가진 게 있을 때만 */}
+        {!mode &&
+          ([...UNIT_TICKET_KINDS, 'rainbow'] as const).map((k) =>
+            (tickets[k] ?? 0) > 0 ? (
+              <div key={k} className={`rainbow-strip tk-${k}`}>
+                <span className="rs-text">
+                  <Icon name={TICKET_ICON[k]} /> {TICKET_NAMES[k].replace(/\u00a0/g, ' ')} <b>{tickets[k]}장</b>
+                </span>
+                <button className="rs-btn" disabled={busy} onClick={() => void (k === 'rainbow' ? drawRainbow() : useUnitTicket(k))}>
+                  {k === 'rainbow' ? '뽑기' : '받기'}
+                </button>
+              </div>
+            ) : null,
+          )}
 
         {mode?.kind === 'promote' && (
           <div className="mode-bar">
@@ -1141,7 +1164,7 @@ function BarracksPopup(props: {
     }
     case 'drawn':
       return (
-        <Modal title={pp.unit.rank === 'supreme' ? '사령관이 왔어요!' : pp.rainbow ? '무지개 병사가 왔어요!' : '새 병사가 왔어요!'} onClose={onClose}>
+        <Modal title={pp.unit.rank === 'legend' ? '🎉 총사령관이 왔어요!' : pp.unit.rank === 'supreme' ? '사령관이 왔어요!' : pp.unitTicket === 'unitCommander' ? '모범병사가 왔어요!' : pp.rainbow ? '무지개 병사가 왔어요!' : '새 병사가 왔어요!'} onClose={onClose}>
           {/* 캐릭 자세히와 같은 모양: 등급 사다리 · 능력치 막대 · 특수능력 (2026-11-29) */}
           {pp.bonus > 0 && <DrawBonus n={pp.bonus} />}
           <div className="drawn-detail">
@@ -1152,6 +1175,7 @@ function BarracksPopup(props: {
             {/* 한 번에 뽑을 수 = 남은 티켓과 막사 빈자리 중 작은 것 (2026-11-29) */}
             {(() => {
               // 무지개 티켓으로 뽑았으면: 무지개 티켓이 더 있을 때 한 장 더 (2026-12-04)
+              if (pp.unitTicket) return null
               if (pp.rainbow)
                 return (props.tickets.rainbow ?? 0) > 0 && props.units.length < props.rosterMax ? (
                   <button onClick={() => void props.onDrawRainbow()}>

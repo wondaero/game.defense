@@ -24,7 +24,7 @@ const cfg = DEFAULT_CONFIG
 const rng = (s: string) => new Rng(createRngState(s))
 
 describe('황금 상자 · 구조물 (2026-12-15)', () => {
-  it('확률 합 100% · 10만 골드 · 막사가 꽉 차면 못 엶 · 결과대로 계정이 바뀜', () => {
+  it('확률 합 100% · 10만 골드 · 결과대로 계정이 바뀜', () => {
     expect(GOLD_BOX_TABLE.reduce((a, [, w]) => a + w, 0)).toBe(10_000)
     const base: Account = { ...newAccount(), gold: GOLD_BOX_PRICE * 400 }
     expect(applyBarracks(cfg, { ...base, gold: GOLD_BOX_PRICE - 1 }, { type: 'goldBox' }, rng('x')).ok).toBe(false)
@@ -39,10 +39,11 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
       if (r.value.type !== 'goldBox') throw new Error('type')
       seen[r.value.prize] = (seen[r.value.prize] ?? 0) + 1
       expect(acc.gold).toBe(before.gold - GOLD_BOX_PRICE + (r.value.gold ?? 0))
-      if (r.value.unit) {
-        expect(acc.units.length).toBe(before.units.length + 1)
-        acc = { ...acc, units: before.units }
-      }
+      // 병사 결과는 늘 티켓 (v184) — 막사 인원은 그대로
+      expect(r.value.unit).toBeUndefined()
+      expect(acc.units.length).toBe(before.units.length)
+      const tk = { legend: 'unitLegend', supreme: 'unitSupreme', commander: 'unitCommander', rainbow: 'rainbow' }[r.value.prize as string]
+      if (tk) expect(r.value.tickets).toEqual([tk])
       if (r.value.structure) {
         expect(acc.structures!.length).toBe((before.structures ?? []).length + 1)
         expect(r.value.structure.letter).toMatch(/^[A-Z]$/)
@@ -53,6 +54,24 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
     expect(seen.rainbow).toBeGreaterThan(80)
     expect(seen.ticketSet).toBeGreaterThan(110)
     expect(new Set(acc.structures!.map((s) => s.id)).size).toBe(acc.structures!.length)
+  })
+
+  it('병사 티켓 (v184): 막사가 꽉 차도 상자를 엶 · 티켓을 쓰면 그 등급 병사 · 꽉 차면 못 씀 · 첫 총사령관이면 막사 확장', () => {
+    const cap = cfg.rosterSize
+    const filler = promoteUnit(cfg, rng('f'), 'commander', 'u0')
+    const full: Account = { ...newAccount(), gold: 1_000_000, units: Array.from({ length: cap }, (_, i) => ({ ...filler, id: `u${i + 1}` })), nextUnitId: cap + 1 }
+    expect(applyBarracks(cfg, full, { type: 'goldBox' }, rng('full')).ok).toBe(true)
+    const withT: Account = { ...newAccount(), tickets: { ...newAccount().tickets, unitLegend: 1, unitSupreme: 1, unitCommander: 1 } }
+    expect(applyBarracks(cfg, { ...full, tickets: withT.tickets }, { type: 'useUnitTicket', kind: 'unitLegend' }, rng('x')).ok).toBe(false)
+    expect(applyBarracks(cfg, newAccount(), { type: 'useUnitTicket', kind: 'unitLegend' }, rng('x')).ok).toBe(false)
+    for (const [kind, rank] of [['unitLegend', 'legend'], ['unitSupreme', 'supreme'], ['unitCommander', 'commander']] as const) {
+      const r = applyBarracks(cfg, withT, { type: 'useUnitTicket', kind }, rng(kind))
+      if (!r.ok || r.value.type !== 'drawn') throw new Error('fail')
+      expect(r.value.unit.rank).toBe(rank === 'commander' ? undefined : rank)
+      expect(r.account.tickets[kind]).toBe(0)
+      expect(r.account.units.length).toBe(withT.units.length + 1)
+      expect(!!r.account.barracksExpanded).toBe(rank === 'legend')
+    }
   })
 
   it('10만 · 5만 상자 (v183): 확률 합 · 골드 결과 · 티켓 세트 수 · 10만이 골드 대비 더 좋음', () => {
