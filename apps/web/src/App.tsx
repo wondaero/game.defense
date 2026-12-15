@@ -828,13 +828,15 @@ export function App() {
     /** 소품 던지기: 손을 떠나는 시각 · 날아가는 시간 (평타 효과와 관통 레이저가 같이 씀) */
     const throwTravel = (hand: { x: number; y: number }, to: { x: number; y: number }) => Math.min(270, Math.max(155, (Math.hypot(to.x - hand.x, to.y - hand.y) || 1) * 1.4))
     /**
-     * 공속에 맞춘 날아가는 시간 (게임 시간 ms, 2026-12-15 사용자): 실제 시간으로 다음 공격 간격의 THROW_FIT 안에 닿게 빨라짐 —
+     * 공속에 맞춘 날아가는 시간 (게임 시간 ms, 2026-12-15 사용자): 기본 시간 ÷ 공속, 그리고 실제 시간으로 다음 공격 간격의 THROW_FIT 안에 닿게 빨라짐 —
      * 소품이 줄줄이 이어져 보이지 않게. 그래도 THROW_MIN_MS 보다 짧아지진 않음 (그때는 겹치는 소품을 건너뜀)
      */
     const speedMul = finaleRef.current ? 1 : Math.max(1, live.current.speed)
     const propTravel = (u: (typeof sim.units)[number], hand: { x: number; y: number }, to: { x: number; y: number }) => {
-      const intervalReal = 1000 / Math.max(1, unitStatsNow(sim, u).attackSpeed) / speedMul
-      return Math.max(THROW_MIN_MS, Math.min(throwTravel(hand, to), intervalReal * THROW_FIT)) * speedMul
+      const as = Math.max(1, unitStatsNow(sim, u).attackSpeed)
+      const intervalReal = 1000 / as / speedMul
+      // 소품 속도 = 공속배 (2026-12-15 사용자: 공속 2면 2배 · 5면 5배 빠르게) — 공속 1 기준 거리별 155~270ms
+      return Math.max(THROW_MIN_MS, Math.min(throwTravel(hand, to) / as, intervalReal * THROW_FIT)) * speedMul
     }
     const wordStack = new Map<number, number>()
     const procVia = new Map<string, AbilityKind>()
