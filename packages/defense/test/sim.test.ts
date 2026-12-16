@@ -901,6 +901,43 @@ describe('2026-12-08 특수능력·슬라임 기술 버그 회귀', () => {
     }
   })
 
+  it('슬라임 날려 보내기(scatter)는 알파벳이 놓인 칸으로 병사를 보내지 않는다 (2026-12-16 버그)', async () => {
+    const { MONSTER_ABILITIES } = await import('../src/index.ts')
+    const st = stageDef(1)
+    const map = maps[st.mapId]!
+    const slots: { x: number; y: number }[] = []
+    map.tiles.forEach((row, y) => row.forEach((t, x) => t === 'slot' && slots.push({ x, y })))
+    const near = slots.findIndex((c) => map.path.slice(0, 4).some((q) => Math.abs(q.x - c.x) + Math.abs(q.y - c.y) <= 2))
+    const unitCell = slots[near]!
+    const rest = slots.filter((_, i) => i !== near)
+    const freeCell = rest[rest.length - 1]!
+    // 병사 1칸 · 빈칸 1칸 · 나머지 전부 알파벳
+    const structures = rest.slice(0, -1).map((_, i) => ({ id: `st${i}`, letter: 'B' }))
+    const p: Record<string, { x: number; y: number }> = { u: unitCell }
+    rest.slice(0, -1).forEach((c, i) => (p[`st${i}`] = c))
+    const defS = MONSTER_ABILITIES.scatter as { chanceBp: number }
+    const saved = defS.chanceBp
+    defS.chanceBp = 10_000
+    try {
+      const customSt = {
+        ...st,
+        groups: [{ monster: 'normal' as const, count: 3, delayMs: 0, intervalMs: 300 }],
+        monsters: { ...st.monsters, normal: { ...st.monsters.normal!, hp: 10_000, abilities: ['scatter' as const] } },
+      }
+      const u: UnitInstance = { id: 'u', image: 'img1', atk: 1, range: 2, attackSpeed: 5, agility: 10, resist: 0, ability: null }
+      const sim = createWave(makeConfig(), map, customSt, [u], p, 20, 1, structures)
+      let scattered = false
+      for (let t = 0; t < 300 && !sim.done && !scattered; t++) {
+        stepWave(sim)
+        if (sim.events.some((e) => e.type === 'mskill' && e.kind === 'scatter')) scattered = true
+      }
+      expect(scattered).toBe(true)
+      expect(sim.units[0]!.cell).toEqual(freeCell)
+    } finally {
+      defS.chanceBp = saved
+    }
+  })
+
   it('스턴은 평타로 이미 죽은 슬라임에 저항 굴림/버팀 이벤트를 만들지 않는다', () => {
     const st = stageDef(1)
     const map = maps[st.mapId]!

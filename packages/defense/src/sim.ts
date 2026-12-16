@@ -247,6 +247,8 @@ export interface WaveSim {
   checkpoints: number[]
   /** 차원이동 통로: 길 칸 번호 from 에 닿으면 to 칸 가운데로 (판이 끝날 때까지) */
   portals: { from: number; to: number }[]
+  /** 알파벳(구조물)이 놓인 배치 칸 — 날려 보내기로 병사가 여기로 가지 않게 (2026-12-16 버그) */
+  structureCells: Cell[]
   /** 바나나 껍질이 놓인 길 칸 (판 끝까지) */
   bananas: number[]
   /** 안전공간 칸 (길 칸 번호, 판 끝까지) */
@@ -334,6 +336,7 @@ export function createWave(
     dangers: [],
     checkpoints: [],
     portals: [],
+    structureCells: structures.filter((st) => placements[st.id]).map((st) => ({ ...placements[st.id]! })),
     bananas: [],
     safeZones: [],
     decoyId: 0,
@@ -628,7 +631,7 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
 
 /** 비어 있는 배치 칸 */
 function freeSlots(sim: WaveSim): Cell[] {
-  const used = new Set(sim.units.map((u) => `${u.cell.x},${u.cell.y}`))
+  const used = new Set([...sim.units.map((u) => u.cell), ...sim.structureCells].map((c) => `${c.x},${c.y}`))
   const out: Cell[] = []
   sim.map.tiles.forEach((row, y) => row.forEach((t, x) => t === 'slot' && !used.has(`${x},${y}`) && out.push({ x, y })))
   return out
