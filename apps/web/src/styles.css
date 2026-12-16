@@ -2548,3 +2548,12 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .word-guide .wg-items-head small { font-weight: 500; color: #78909c; }
 .word-guide .wg-items-list { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
 .word-guide .wg-items-none { display: block; margin-top: 3px; color: #78909c; }
+
+/* 행동 버튼 줄. 윗면을 같은 높이로 늘리고, 2px 받침 버튼을 1px 내려 3px 받침 버튼과 끝선을 맞춘다. */
+:is(.prep-bar, .result-buttons, .modal .pause-row, .modal .row.end, .mode-bar):has(> button:is(.primary, .danger)):has(> button:not(.primary, .danger, .link)) {
+  align-items: stretch;
+}
+:is(.prep-bar, .result-buttons, .modal .pause-row, .modal .row.end, .mode-bar):has(> button:is(.primary, .danger)) > button:not(.primary, .danger, .link) {
+  position: relative;
+  top: 1px;
+}

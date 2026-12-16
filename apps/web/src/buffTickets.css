@@ -27,8 +27,17 @@
 .bt-sheet { width: min(440px, 100%); padding: 12px; max-height: 80dvh; overflow: auto; color: #4b3928; }
 .bt-heading { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; }
 .bt-heading .modal-title { grid-column: 2; margin: 0; }
-.bt-heading button { grid-column: 3; padding: 4px; }
+.bt-heading button {
+  grid-column: 3;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  box-shadow: none;
+}
+.bt-heading button:active:not(:disabled) { transform: none; box-shadow: none; }
 .bt-sheet ul { list-style: none; margin: 8px 0; padding: 0; }
-.bt-sheet li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto minmax(51px, auto); gap: 5px; align-items: center; padding: 6px 0; border-bottom: 1px solid #e5dbc5; font-size: 13px; }
-.bt-sheet li button { min-height: 36px; padding: 3px 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.bt-sheet li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto minmax(51px, auto); gap: 5px; align-items: center; padding: 6px 0 9px; border-bottom: 1px solid #e5dbc5; font-size: 13px; }
+.bt-sheet li button { min-height: 36px; margin: 0; padding: 3px 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .bt-sheet p { margin: 4px 0; font-size: 12px; line-height: 1.45; }
