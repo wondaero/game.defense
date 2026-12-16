@@ -84,7 +84,7 @@ type Mode =
   | null
   | { kind: 'merge'; target: ShopTicketKind; ids: string[] }
   | { kind: 'promote'; to: PromoteTo; ids: string[] }
-  /** 사령관 글자 바꾸기 (2026-12-11): 같은 색 병사 LETTER_SWAP_COST 명 고르기. 색은 처음 고른 병사로 정해짐 */
+  /** 사령관 글자 바꾸기 (2026-12-11): 병사 LETTER_SWAP_COST 명 고르기 — 같은 색이면 그 색 구간 · 섞이면 A~Z 전체 (2026-12-16) */
   | { kind: 'letter'; unitId: string; ids: string[] }
 const TIER_SHORT = ['', '흰색', '노랑', '초록', '파랑', '보라'] as const
 const PROMOTE_ORDER: PromoteTo[] = ['commander', 'supreme', 'legend']
@@ -268,7 +268,7 @@ export function Barracks(props: {
   const onUnitClick = (u: UnitInstance) => {
     // 빠르게 연달아 눌러도 빠짐없이 (이전 상태 기준으로 갱신)
     if (mode?.kind === 'merge') setMode((m) => (m?.kind === 'merge' ? { ...m, ids: m.ids.includes(u.id) ? m.ids.filter((x) => x !== u.id) : [...m.ids, u.id] } : m))
-    // 글자 바꾸기: 재료가 되는 같은 색 병사만, 20명까지
+    // 글자 바꾸기: 재료가 되는 병사만(색은 섞여도 됨), 20명까지
     else if (mode?.kind === 'letter') {
       if (!letterPickable(u)) return
       setMode((m) => (m?.kind === 'letter' ? { ...m, ids: m.ids.includes(u.id) ? m.ids.filter((x) => x !== u.id) : m.ids.length >= LETTER_SWAP_COST ? m.ids : [...m.ids, u.id] } : m))
@@ -285,20 +285,20 @@ export function Barracks(props: {
 
   clickRef.current = onUnitClick
 
-  /** 글자 바꾸기 재료 색 (처음 고른 병사 색) */
-  const letterFirst = mode?.kind === 'letter' && mode.ids.length ? units.find((x) => x.id === mode.ids[0]) : undefined
-  // 바꾸기 직후엔 재료가 막사에서 먼저 빠짐 → 못 찾으면 색 없음
-  const letterTier = letterFirst ? letterMaterialTier(cfg, letterFirst) : null
-  const letterPickable = (u: UnitInstance) => {
-    const t = letterMaterialTier(cfg, u)
-    return t !== null && (letterTier === null || t === letterTier || (mode?.kind === 'letter' && mode.ids.includes(u.id)))
-  }
-  /** 자동으로 채우기: 그 색에서 특수능력 없는 · 점수 낮은 병사부터 */
+  /**
+   * 글자 바꾸기 재료 색: 고른 병사가 모두 같은 색이면 그 색(1~5) · 섞였으면 'mixed'(A~Z 전체, 2026-12-16 사용자) · 아직 없으면 null.
+   * 바꾸기 직후엔 재료가 막사에서 먼저 빠짐 → 못 찾으면 null
+   */
+  const letterTiers = mode?.kind === 'letter' ? new Set(mode.ids.map((id) => units.find((x) => x.id === id)).filter((x): x is UnitInstance => !!x).map((x) => letterMaterialTier(cfg, x))) : new Set<null>()
+  const letterTier: 1 | 2 | 3 | 4 | 5 | 'mixed' | null = letterTiers.size === 0 || letterTiers.has(null) ? null : letterTiers.size > 1 ? 'mixed' : ([...letterTiers][0] as 1 | 2 | 3 | 4 | 5)
+  /** 무지개 · 계급 말고는 누구든 재료 (색이 섞여도 됨) */
+  const letterPickable = (u: UnitInstance) => letterMaterialTier(cfg, u) !== null
+  /** 자동으로 채우기: 같은 색이면 그 색에서, 섞였으면 아무 색에서 — 특수능력 없는 · 점수 낮은 병사부터 */
   const letterAutoFill = () => {
     if (mode?.kind !== 'letter' || letterTier === null) return
     const picked = new Set(mode.ids)
     const rest = units
-      .filter((u) => !picked.has(u.id) && letterMaterialTier(cfg, u) === letterTier)
+      .filter((u) => !picked.has(u.id) && u.id !== mode.unitId && letterPickable(u) && (letterTier === 'mixed' || letterMaterialTier(cfg, u) === letterTier))
       .map((u) => ({ u, s: statScore(cfg, u), a: u.ability ? 1 : 0 }))
       .sort((a, b) => a.a - b.a || a.s - b.s)
       .slice(0, LETTER_SWAP_COST - mode.ids.length)
@@ -345,13 +345,14 @@ export function Barracks(props: {
   const doLetter = async (unitId: string, ids: string[]) => {
     const u = units.find((x) => x.id === unitId)
     if (!u || letterTier === null) return
-    const range = LETTER_RANGES[letterTier]
+    const range = letterTier === 'mixed' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : LETTER_RANGES[letterTier]
     const withAb = ids.filter((id) => units.find((x) => x.id === id)?.ability).length
     const ok = await showConfirm({
       title: '글자 바꾸기',
       message:
-        `${TIER_SHORT[letterTier]} 병사 ${ids.length}명을 넣어 사령관 ${unitLetter(u) ?? ''}의 글자를 바꿀까요?\n\n` +
-        `· ${range[0]}~${range.at(-1)} 중 하나가 무작위로 나와요${unitLetter(u) && range.includes(unitLetter(u)!) ? ` (지금 글자 ${unitLetter(u)} 는 빼고)` : ''}\n` +
+        `${letterTier === 'mixed' ? '색이 섞인' : TIER_SHORT[letterTier]} 병사 ${ids.length}명을 넣어 사령관 ${unitLetter(u) ?? ''}의 글자를 바꿀까요?\n\n` +
+        `· ${range[0]}~${range.at(-1)}${letterTier === 'mixed' ? ' 전체' : ''} 중 하나가 무작위로 나와요${unitLetter(u) && range.includes(unitLetter(u)!) ? ` (지금 글자 ${unitLetter(u)} 는 빼고)` : ''}\n` +
+        (letterTier === 'mixed' ? '· 같은 색 20명을 넣으면 그 색 글자 몇 개 중에서 나와서 원하는 글자를 노리기 쉬워요\n' : '') +
         (withAb ? `· 넣는 병사 중 ${withAb}명은 특수능력이 있어요\n` : '') +
         '· 넣은 병사는 사라져요',
       ok: '바꾸기',
@@ -535,13 +536,14 @@ export function Barracks(props: {
             <div className="mode-bar letter-bar">
               <div className="merge-calc">
                 <div className="mc-what">
-                  <b>사령관 {target ? unitLetter(target) ?? '' : ''}</b> 글자 바꾸기 · 같은 색 {LETTER_SWAP_COST}명
+                  <b>사령관 {target ? unitLetter(target) ?? '' : ''}</b> 글자 바꾸기 · 병사 {LETTER_SWAP_COST}명
                 </div>
                 <div className="mc-count">
-                  {mode.ids.length} / {LETTER_SWAP_COST}명{letterTier !== null && <> · {TIER_SHORT[letterTier]} → <LetterTierTiles tier={letterTier as 1 | 2 | 3 | 4 | 5} have={units.map(unitLetter).filter((l): l is string => !!l)} /></>}
+                  {mode.ids.length} / {LETTER_SWAP_COST}명
+                  {letterTier === 'mixed' ? <> · 색 섞임 → <b>A~Z 전체</b></> : letterTier !== null && <> · {TIER_SHORT[letterTier]} → <LetterTierTiles tier={letterTier} have={units.map(unitLetter).filter((l): l is string => !!l)} /></>}
                   {ok && <span className="mc-ok"> ✓</span>}
                 </div>
-                <div className="mc-hint">{letterTier === null ? '첫 병사를 누르면 그 색으로 정해져요 (무지개·계급은 안 돼요)' : ok ? '바꾸기를 누르세요' : '같은 색만 고를 수 있어요'}</div>
+                <div className="mc-hint">{ok ? '바꾸기를 누르세요' : '같은 색만 넣으면 그 색 글자 · 섞으면 A~Z 전체 (무지개·계급은 안 돼요)'}</div>
               </div>
               <button disabled={letterTier === null || ok} onClick={letterAutoFill}>
                 자동 채우기
@@ -1036,7 +1038,7 @@ function BarracksPopup(props: {
                 <span className="a-main">
                   <span className="letter-tile sm">{unitLetter(u) ?? '?'}</span> 글자 바꾸기
                 </span>
-                <span className="a-sub">같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 구간 글자</span>
+                <span className="a-sub">병사 {LETTER_SWAP_COST}명: 같은 색 → 그 색 글자 · 섞임 → A~Z</span>
               </button>
             </div>
           )}

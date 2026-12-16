@@ -94,7 +94,7 @@ export function missingLetters(word: WordKind, letters: readonly string[]): stri
   return out
 }
 
-/** 글자 바꾸기 (2026-12-11 사용자): 같은 색 병사 LETTER_SWAP_COST 명 → 그 색 구간 안 무작위 글자. 무지개·계급 병사는 재료 아님 */
+/** 글자 바꾸기 (2026-12-11 사용자): 같은 색 병사 LETTER_SWAP_COST 명 → 그 색 구간 안 무작위 글자 · 색이 섞인 LETTER_SWAP_COST 명 → A~Z 전체 (2026-12-16 사용자). 무지개·계급 병사는 재료 아님 */
 export const LETTER_SWAP_COST = 20
 /** 헬멧 색(tier 1~5) → 글자 구간 */
 export const LETTER_RANGES: Readonly<Record<1 | 2 | 3 | 4 | 5, string>> = {
@@ -112,8 +112,11 @@ export function letterMaterialTier(cfg: DefenseConfig, u: UnitInstance): 1 | 2 |
   return t >= 1 && t <= 5 ? (t as 1 | 2 | 3 | 4 | 5) : null
 }
 
-/** 그 색 구간에서 새 글자 (지금 글자가 그 구간에 있으면 그 글자는 빼고 — 바꾸면 늘 바뀜, *임시*) */
-export function rollSwapLetter(rng: Rng, tier: 1 | 2 | 3 | 4 | 5, current: string | null): string {
-  const pool = [...LETTER_RANGES[tier]].filter((c) => c !== current)
+/**
+ * 그 색 구간에서 새 글자 (지금 글자가 그 구간에 있으면 그 글자는 빼고 — 바꾸면 늘 바뀜).
+ * tier = null: 색이 섞인 재료 (2026-12-16 사용자) → A~Z 전체에서 (지금 글자 빼고)
+ */
+export function rollSwapLetter(rng: Rng, tier: 1 | 2 | 3 | 4 | 5 | null, current: string | null): string {
+  const pool = [...(tier === null ? LETTERS : LETTER_RANGES[tier])].filter((c) => c !== current)
   return pool[rng.int(pool.length)]!
 }

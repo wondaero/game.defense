@@ -449,7 +449,7 @@ export function SoldierGuide({ cfg, onCodex, onProb }: { cfg: DefenseConfig; onC
         <Fold title="글자 바꾸기">
           <ul className="guide-bullets">
             <li>
-              막사에서 사령관을 누르고 <b>[글자 바꾸기]</b>: 같은 색 병사 {LETTER_SWAP_COST}명을 넣으면 그 색 구간에서 다른 글자가 나와요.
+              막사에서 사령관을 누르고 <b>[글자 바꾸기]</b>: 같은 색 병사 {LETTER_SWAP_COST}명을 넣으면 그 색 구간에서 다른 글자가 나와요. 색이 섞인 {LETTER_SWAP_COST}명을 넣으면 A~Z 전체에서 나와요.
             </li>
           </ul>
           <LetterRanges count={LETTER_SWAP_COST} />

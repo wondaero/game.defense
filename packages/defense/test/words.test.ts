@@ -69,7 +69,7 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
     expect(again).toBe(acc)
   })
 
-  it('글자 바꾸기: 같은 색 20명 → 그 색 구간 글자 (지금 글자와 다름) · 재료는 사라짐', () => {
+  it('글자 바꾸기: 같은 색 20명 → 그 색 구간 글자 (지금 글자와 다름) · 섞인 20명 → A~Z 전체 · 재료는 사라짐', () => {
     const s = sup('S1', 'A')
     const pool = rollRoster({ ...cfg, rosterSize: 400 }, createRngState('mat')).units.map((u, i) => ({ ...u, id: `m${i}` }))
     const whites = pool.filter((u) => letterMaterialTier(cfg, u) === 1).slice(0, LETTER_SWAP_COST)
@@ -84,9 +84,18 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
       expect(l).not.toBe('A')
       expect(r.account.units).toHaveLength(2)
     }
-    // 섞인 색 · 수 모자람 · 사령관 아님 · 무지개 재료는 거절
+    // 색이 섞인 20명 → A~Z 전체 (지금 글자 A 빼고, 2026-12-16 사용자)
     const mixed = [...whites.slice(0, 19), yellow].map((u) => u.id)
-    expect(applyBarracks(cfg, acc, { type: 'swapLetter', unitId: s.id, materialIds: mixed }, rng()).ok).toBe(false)
+    const seen = new Set<string>()
+    for (let i = 0; i < 300; i++) {
+      const r = applyBarracks(cfg, acc, { type: 'swapLetter', unitId: s.id, materialIds: mixed }, rng(`mx${i}`))
+      if (!r.ok) throw new Error(r.error)
+      seen.add(r.account.units.find((u) => u.id === s.id)!.letter!)
+    }
+    expect(seen.has('A')).toBe(false)
+    expect([...seen].some((l) => !LETTER_RANGES[1].includes(l) && !LETTER_RANGES[2].includes(l))).toBe(true)
+    expect(seen.size).toBeGreaterThan(20)
+    // 수 모자람 · 사령관 아님 · 무지개 재료는 거절
     expect(applyBarracks(cfg, acc, { type: 'swapLetter', unitId: s.id, materialIds: whites.slice(0, 19).map((u) => u.id) }, rng()).ok).toBe(false)
     expect(applyBarracks(cfg, acc, { type: 'swapLetter', unitId: whites[0]!.id, materialIds: whites.slice(1).map((u) => u.id) }, rng()).ok).toBe(false)
   })

@@ -155,7 +155,7 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
         )}
         출전한 사령관 글자 + 판에 놓은 알파벳으로 단어 철자가 모두 있으면(순서·자리 상관없음) 완성. 알파벳은 배치 칸을 차지하지만 출전 인원에는 안 세요. 완성 단어는 출전 병사 모두의 공격이 맞을 때마다 단어별로 10% 확률로 터져요. 단어끼리는 같은 글자를 같이 써요.
       </p>
-      <p className="wg-note wg-swap">글자 바꾸기: 같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 글자 중 하나 (무작위)</p>
+      <p className="wg-note wg-swap">글자 바꾸기: 같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 글자 중 하나 · 섞인 {LETTER_SWAP_COST}명 → A~Z 중 하나 (무작위)</p>
       <LetterRanges have={letters} haveLabel={mode === 'owned' ? '가진 글자' : '출전한 글자'} />
     </div>,
     '사령관 알파벳 · 단어',

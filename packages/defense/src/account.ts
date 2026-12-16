@@ -290,13 +290,13 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       if (u?.rank !== 'supreme') return fail('사령관만 글자를 바꿀 수 있어요.')
       const ids = [...new Set(action.materialIds)]
       if (ids.includes(u.id)) return fail('바꿀 사령관은 재료로 못 넣어요.')
-      if (ids.length !== LETTER_SWAP_COST) return fail(`같은 색 병사 ${LETTER_SWAP_COST}명을 넣어 주세요.`)
+      if (ids.length !== LETTER_SWAP_COST) return fail(`병사 ${LETTER_SWAP_COST}명을 넣어 주세요.`)
       const mats = ids.map(unit)
       if (mats.some((m) => !m)) return fail('없는 병사가 섞여 있어요.')
       const tiers = new Set(mats.map((m) => letterMaterialTier(cfg, m!)))
       if (tiers.has(null)) return fail('무지개·계급 병사는 재료로 못 넣어요.')
-      if (tiers.size !== 1) return fail('같은 색 병사만 넣을 수 있어요.')
-      const tier = [...tiers][0]!
+      // 같은 색 = 그 색 구간 · 섞이면 A~Z 전체 (2026-12-16 사용자)
+      const tier = tiers.size === 1 ? [...tiers][0]! : null
       const from = unitLetter(u)
       const to = rollSwapLetter(rng, tier, from)
       const after: UnitInstance = { ...u, letter: to }
