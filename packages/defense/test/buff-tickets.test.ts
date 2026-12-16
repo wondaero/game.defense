@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBarracks, autoBuffSpeed, autoPlace, BUFF_DURATION_MS, createRngState, GOLD_BOXES, judgeStage, makeConfig, MAP_DEFS, newAccount, parseMap, Rng, stageDef, type UnitInstance } from '../src/index.ts'
+import { applyBarracks, autoBuffSpeed, autoPlace, BUFF_DURATION_MS, createRngState, GOLD_BOXES, judgeStage, makeConfig, MAP_DEFS, migrateAccount, newAccount, parseMap, Rng, stageDef, type UnitInstance } from '../src/index.ts'
 
 const cfg = makeConfig()
 const rng = () => new Rng(createRngState('buff-ticket'))
@@ -8,11 +8,13 @@ const until = begin + BUFF_DURATION_MS
 
 describe('버프 티켓', () => {
   it('무료 선물은 계정당 한 번, 보상과 배속은 동시에 쓰고 각 사용은 한 장씩', () => {
-    const gift = applyBarracks(cfg, newAccount(), { type: 'claimBuffGift' }, rng(), begin)
-    if (!gift.ok) throw Error(gift.error)
-    const stored = JSON.parse(JSON.stringify(gift.account)) as typeof gift.account
+    const gifted = migrateAccount({ ...newAccount(), buffTickets: undefined })
+    expect(newAccount().buffTickets).toEqual(gifted.buffTickets)
+    const stored = JSON.parse(JSON.stringify(gifted)) as typeof gifted
     expect(stored.buffTickets?.counts).toEqual({ rewardBoost: 1, autoSpeed2: 1 })
-    expect(applyBarracks(cfg, stored, { type: 'claimBuffGift' }, rng(), begin).ok).toBe(false)
+    expect(migrateAccount(stored)).toBe(stored)
+    const previouslyClaimed = { ...stored, buffTickets: { giftClaimed: true, counts: { rewardBoost: 0, autoSpeed2: 0 } } }
+    expect(migrateAccount(previouslyClaimed)).toBe(previouslyClaimed)
     const reward = applyBarracks(cfg, stored, { type: 'useBuffTicket', kind: 'rewardBoost' }, rng(), begin)
     if (!reward.ok) throw Error(reward.error)
     expect(reward.account.buffTickets).toMatchObject({ counts: { rewardBoost: 0, autoSpeed2: 1 }, rewardUntil: until })

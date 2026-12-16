@@ -136,8 +136,14 @@ export function rosterCap(cfg: DefenseConfig, acc: Pick<Account, 'units' | 'barr
   return expanded ? Math.max(cfg.rosterSize, EXPANDED_ROSTER) : cfg.rosterSize
 }
 
+function grantBuffGift(state?: BuffTicketState): BuffTicketState {
+  if (state?.giftClaimed) return state
+  const counts = { ...state?.counts, rewardBoost: (state?.counts?.rewardBoost ?? 0) + 1, autoSpeed2: (state?.counts?.autoSpeed2 ?? 0) + 1 }
+  return { ...state, giftClaimed: true, counts }
+}
+
 export function newAccount(units: UnitInstance[] = []): Account {
-  return { units, tickets: { ...START_TICKETS }, nextUnitId: units.length + 1, best: 0, stars: {}, gold: 0, perfectBlocks: [], migrateV: CURRENT_MIGRATE_V }
+  return { units, buffTickets: grantBuffGift(), tickets: { ...START_TICKETS }, nextUnitId: units.length + 1, best: 0, stars: {}, gold: 0, perfectBlocks: [], migrateV: CURRENT_MIGRATE_V }
 }
 
 /**
@@ -170,7 +176,8 @@ export function migrateAccount(acc: Account): Account {
     }
     return u
   })
-  return changed ? { ...acc, units, migrateV: CURRENT_MIGRATE_V } : acc
+  const buffTickets = grantBuffGift(acc.buffTickets)
+  return changed || buffTickets !== acc.buffTickets ? { ...acc, units, migrateV: CURRENT_MIGRATE_V, buffTickets } : acc
 }
 
 export type StatGrade = 'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'statLegend'
@@ -180,7 +187,6 @@ export type StatGrade = 'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'st
 export const DRAW_BONUS_BP = 100
 
 export type BarracksAction =
-  | { type: 'claimBuffGift' }
   | { type: 'useBuffTicket'; kind: BuffTicketKind }
   | { type: 'draw' }
   /** 모두 뽑기 (2026-11-29): 뽑기 티켓을 막사 자리가 허락하는 만큼 한 번에 */
@@ -268,12 +274,6 @@ const fail = (error: string) => ({ ok: false as const, error })
 export const perfectBlockDone = (acc: Pick<Account, 'stars'>, block: number) => Array.from({ length: PERFECT_BLOCK }, (_, i) => acc.stars[block * PERFECT_BLOCK + 1 + i] ?? 0).every((s) => s >= 3)
 
 export function applyBarracks(cfg: DefenseConfig, acc: Account, action: BarracksAction, rng: Rng, now = Date.now()): Answer<BarracksOutcome> {
-  if (action.type === 'claimBuffGift') {
-    const buffs = acc.buffTickets
-    if (buffs?.giftClaimed) return fail('이미 받은 선물이에요.')
-    const counts = { ...buffs?.counts, rewardBoost: (buffs?.counts?.rewardBoost ?? 0) + 1, autoSpeed2: (buffs?.counts?.autoSpeed2 ?? 0) + 1 }
-    return { ok: true, account: { ...acc, buffTickets: { ...buffs, giftClaimed: true, counts } }, value: { type: 'buffTicketsChanged' } }
-  }
   if (action.type === 'useBuffTicket') {
     const { kind } = action
     if (!isBuffTicket(kind)) return fail('없는 버프 티켓이에요.')

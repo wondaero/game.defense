@@ -15,10 +15,9 @@ function remaining(until: number, now: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export function BuffTicketBar({ state, onUse, onClaim }: {
+export function BuffTicketBar({ state, onUse }: {
   state?: BuffTicketState
   onUse: (kind: BuffTicketKind) => Promise<void>
-  onClaim: () => Promise<void>
 }) {
   const [now, setNow] = useState(Date.now)
   const [open, setOpen] = useState(false)
@@ -56,12 +55,11 @@ export function BuffTicketBar({ state, onUse, onClaim }: {
     <button type="button" className="buff-ticket-bar" aria-label="버프 티켓 열기" onClick={() => { setNow(Date.now()); setOpen(true) }}>
       {active.length ? active.map(kind => <span className="bt-timer" key={kind}>
         <BuffIcon kind={kind} /><span>{BUFF_TICKET_NAMES[kind]}<strong>{remaining(buffEndsAt(state, kind), now)}</strong></span>
-      </span>) : <><Icon name="ticket" /><b>버프 티켓</b><span className="bt-status">{state?.giftClaimed ? `보유 ${total}장` : '무료 2장'}</span><span aria-hidden="true">›</span></>}
+      </span>) : <><Icon name="ticket" /><b>버프 티켓</b><span className="bt-status">{`보유 ${total}장`}</span><span aria-hidden="true">›</span></>}
     </button>
     {open && <div className="modal-backdrop bt-backdrop" onClick={close}>
       <section className="modal bt-sheet" role="dialog" aria-modal="true" aria-labelledby="buff-ticket-title" onClick={e => e.stopPropagation()}>
-        <header><h2 id="buff-ticket-title">버프 티켓</h2><button type="button" autoFocus onClick={close} aria-label="닫기"><Icon name="close" /></button></header>
-        {!state?.giftClaimed && <button type="button" className="primary bt-gift" disabled={busy} onClick={() => void act(onClaim)}>업데이트 선물 2장 받기</button>}
+        <div className="bt-heading"><h2 className="modal-title" id="buff-ticket-title">버프 티켓</h2><button type="button" autoFocus onClick={close} aria-label="닫기"><Icon name="close" /></button></div>
         <ul>
           {BUFF_TICKET_KINDS.map(kind => {
             const count = state?.counts?.[kind] ?? 0

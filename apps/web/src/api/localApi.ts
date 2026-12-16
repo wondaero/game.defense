@@ -73,7 +73,7 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
         // 새로 생긴 티켓 종류(특수능력 부여 등)는 0 으로 채움
         const zero = Object.fromEntries(Object.keys(newAccount().tickets).map((k) => [k, 0])) as Account['tickets']
         // 구 저장(migrateV 누락)은 0으로 넘겨 1회성 마이그레이션(migrateAccount)이 정확히 1번만 실행되게 함
-        const merged: Account = { ...newAccount(), ...a, migrateV: a.migrateV ?? 0, tickets: { ...zero, ...(a.tickets ?? newAccount().tickets) } }
+        const merged: Account = { ...newAccount(), ...a, buffTickets: a.buffTickets, migrateV: a.migrateV ?? 0, tickets: { ...zero, ...(a.tickets ?? newAccount().tickets) } }
         const migrated = migrateAccount(merged)
         if (migrated !== merged) write(migrated)
         return migrated

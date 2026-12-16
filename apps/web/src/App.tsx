@@ -2010,7 +2010,6 @@ export function App() {
 
         {tab === 'stages' && account && (
           <BuffTicketBar state={account.buffTickets}
-            onClaim={async () => setAccount((await api.barracks({ type: 'claimBuffGift' })).account)}
             onUse={async kind => setAccount((await api.barracks({ type: 'useBuffTicket', kind })).account)}
           />
         )}
