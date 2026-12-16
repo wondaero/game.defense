@@ -1,7 +1,7 @@
 import { referenceUnitTool, unitThrowTool, usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
 import { Icon } from './Icon.tsx'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ABILITY_NAMES, applyMorale, baseStats, commanderLevelOf, MAX_ATTACK_SPEED, RANK_MAX_ATTACK_SPEED, statScore, unitLetter, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { ABILITY_NAMES, baseStats, statsWithMorale, commanderLevelOf, statScore, unitLetter, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
 import { abilityText, fmtCompact, unitLook } from './format.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
 import { faceUrl } from './sprites.ts'
@@ -205,16 +205,12 @@ function RainbowFrame({ children }: { children: ReactNode }) {
 /** 능력치 5개 (실제로 쓰는 값, 2026-12-01 저항 추가). 꼬리표는 짧게: 공격·명중. 특수능력(전체 강화·호크아이)으로 올라간 값은 up */
 /** max = 원래 능력치(특수능력 빼고)가 뽑기 최고값 (2026-11-29 꼬리표 금색) */
 /** plus/mulBp = 배치 자리에서 받는 사기 충전(배수 먼저 → +plus 나중, 사거리 배수 제외 +2 한도, 공속 최대에서 자름) */
-export function statTags(cfg: DefenseConfig, u: UnitInstance, plus = 0, mulBp = 10_000): { label: string; value: number; up: boolean; max: boolean }[] {
-  const b0 = baseStats(cfg, u)
-  const b1 = plus > 0 || mulBp > 10_000 ? applyMorale(b0, plus, mulBp) : b0
-  const b = plus > 0 || mulBp > 10_000
-    ? { ...b1, attackSpeed: Math.min(u.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, b1.attackSpeed) }
-    : b0
+export function statTags(cfg: DefenseConfig, u: UnitInstance, plus = 0, mulBp = 10_000): { label: string; value: number; up: boolean; down?: boolean; max: boolean }[] {
+  const b = plus > 0 || mulBp > 10_000 ? statsWithMorale(cfg, u, plus, mulBp) : baseStats(cfg, u)
   return [
     { label: '공격', value: b.atk, up: b.atk !== u.atk, max: u.atk >= cfg.atk.max },
-    { label: '사거리', value: b.range, up: b.range !== u.range, max: u.range >= cfg.range.max },
-    { label: '공속', value: b.attackSpeed, up: b.attackSpeed !== u.attackSpeed, max: u.attackSpeed >= cfg.attackSpeed.max },
+    { label: '사거리', value: b.range, up: b.range > u.range, down: b.range < u.range, max: u.range >= cfg.range.max },
+    { label: '공속', value: b.attackSpeed, up: b.attackSpeed > u.attackSpeed, down: b.attackSpeed < u.attackSpeed, max: u.attackSpeed >= cfg.attackSpeed.max },
     { label: '명중', value: b.agility, up: b.agility !== u.agility, max: u.agility >= cfg.agility.max },
     { label: '저항', value: b.resist, up: b.resist !== unitResist(u), max: unitResist(u) >= cfg.resist.max },
   ]
@@ -223,7 +219,7 @@ export function statTags(cfg: DefenseConfig, u: UnitInstance, plus = 0, mulBp = 
 /** 능력치 한 줄 글자 (올라간 값은 ▲) */
 export function statText(cfg: DefenseConfig, u: UnitInstance): string {
   return statTags(cfg, u)
-    .map((t) => `${t.label} ${t.value}${t.up ? '▲' : ''}`)
+    .map((t) => `${t.label} ${t.value}${t.up ? '▲' : t.down ? '▼' : ''}`)
     .join(' · ')
 }
 
@@ -289,11 +285,11 @@ export const UnitRow = memo(function UnitRow(props: {
   const tags = statTags(props.cfg, u, props.plus ?? 0, props.mulBp ?? 10_000)
   const stats = (
     // measureKey: 꼬리표 글자가 바뀔 때만 폭을 다시 잼
-    <StatTagRow measureKey={tags.map((t) => `${t.value}${t.up ? '^' : ''}`).join('|')}>
+    <StatTagRow measureKey={tags.map((t) => `${t.value}${t.up ? '^' : t.down ? 'v' : ''}`).join('|')}>
       {tags.map((t) => (
         <span key={t.label} className={`${t.up ? 'up' : ''} ${t.max ? 'max' : ''}`} title={t.max ? '최고값' : undefined}>
           {t.label} <b>{fmtCompact(t.value)}</b>
-          {t.up && '▲'}
+          {t.up ? '▲' : t.down ? '▼' : ''}
         </span>
       ))}
     </StatTagRow>

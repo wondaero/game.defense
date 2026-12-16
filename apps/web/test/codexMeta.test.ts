@@ -40,13 +40,17 @@ describe('codexMeta: 7일 NEW 배지 & 정렬', () => {
     expect(isCodexNew(ABILITY_ADDED_AT.shock, dec15)).toBe(true)
     expect(isCodexNew(MONSTER_ABILITY_ADDED_AT.decoy, dec15)).toBe(true)
     expect(hasNewCodexEntry(dec15)).toBe(true)
-    // 2026-12-18: 12-11(감전·미끼)은 소멸, 12-15(갑옷 부수기·약점 노출·부활·강한 부활·반사)는 유지 → 2026-12-22에 모두 소멸
+    // 2026-12-18: 12-11(감전·미끼)은 소멸, 12-15(갑옷 부수기·약점 노출·부활·강한 부활·반사)는 유지 → 2026-12-22에 이 묶음 소멸
     const dec18 = new Date(2026, 11, 18)
     expect(isCodexNew(ABILITY_ADDED_AT.shock, dec18)).toBe(false)
     expect(isCodexNew(ABILITY_ADDED_AT.armorBreak, dec18)).toBe(true)
     expect(isCodexNew(MONSTER_ABILITY_ADDED_AT.reflect, dec18)).toBe(true)
     expect(hasNewCodexEntry(dec18)).toBe(true)
-    expect(hasNewCodexEntry(new Date(2026, 11, 22))).toBe(false)
+    const dec22 = new Date(2026, 11, 22)
+    expect(isCodexNew(ABILITY_ADDED_AT.armorBreak, dec22)).toBe(false)
+    expect(isCodexNew(ABILITY_ADDED_AT.heavyStrike, dec22)).toBe(true)
+    expect(hasNewCodexEntry(dec22)).toBe(true)
+    expect(hasNewCodexEntry(new Date(2026, 11, 23))).toBe(false)
   })
 
   it('기본 최신순(내림차순), 등록순(오름차순), 가나다순 정렬이 정확히 동작함', () => {

@@ -1,6 +1,6 @@
 import { usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
 import type { MonsterAbilityKind } from '@def/defense'
-import { ABILITY_NAMES, abilityDesc, LAST_NORMAL_STAGE, MONSTER_ABILITIES, RANK_NAMES, STAGES_PER_MAP, statTier, type DefenseConfig, type UnitInstance } from '@def/defense'
+import { ABILITY_NAMES, abilityDesc, LAST_NORMAL_STAGE, MONSTER_ABILITIES, RANK_NAMES, heavyStrikeOf, STAGES_PER_MAP, statTier, type DefenseConfig, type UnitInstance } from '@def/defense'
 
 /** 탄 이름 (2026-11-28): 1~100탄은 "N탄", 101탄부터는 "무한 N탄" (101 = 무한 1) */
 export const stageName = (n: number) => (n > LAST_NORMAL_STAGE ? `무한 ${n - LAST_NORMAL_STAGE}탄` : `${n}탄`)
@@ -64,12 +64,13 @@ export function unitLook(cfg: DefenseConfig, u: UnitInstance) {
   // 계급 (2026-12-01): 100점 = 사령관(예전 이름 총사령관), 사령관 3 합성 = 총사령관, 총사령관 5 합성 = 전설
   const special: 'legend' | 'supreme' | 'commander' | 'trainee' | null = u.rank ?? (t.score >= 100 ? 'commander' : t.score <= 0 ? 'trainee' : null)
   const body = special === 'legend' ? 'unit_leg' : special === 'supreme' ? 'unit_sup' : special === 'commander' ? 'unit_cmd' : `unit_t${t.tier}`
+  const held = heavyStrikeOf(u) ?? u.ability
   const balloonBody = special === 'commander' || special === 'supreme' ? 'unit_t6' : body
   return {
     // 사령관 = 선글라스 (2026-11-29) · 총사령관 = 금테 선글라스 + 망토 + 견장 · 전설 = + 빛 날개
     body,
-    frozenBody: u.ability && !usesRainbowReference(body) ? `${body}_equipped_ice` : body,
-    tool: u.ability ? `tool_${u.ability.kind}` : `tool_water_${balloonBody}`,
+    frozenBody: held && !usesRainbowReference(body) ? `${body}_equipped_ice` : body,
+    tool: held ? `tool_${held.kind}` : `tool_water_${balloonBody}`,
     color: t.color,
     tier: t.tier,
     tierName: t.name,

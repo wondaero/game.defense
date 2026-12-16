@@ -6,6 +6,8 @@ import { createPortal } from 'react-dom'
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   attackCellCount,
+  autoBuffSpeed,
+  isBuffTicket,
   MORALE_BONUS,
   smartPlace,
   deployCount,
@@ -77,6 +79,7 @@ import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
 import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
+import { BuffTicketBar } from './BuffTicketBar.tsx'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
 import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
@@ -274,11 +277,14 @@ export function App() {
   const loadTokenRef = useRef(0)
   const [result, setResult] = useState<{ cleared: boolean; text: string; failureReason?: string; stars: number; reward?: StageReward } | null>(null)
   /**
-   * 자동 모드 (2026-12-07 사용자): 한 번 깬 탄을 같은 배치로 1배속 반복. 전투는 그리지 않음(엔진만 돎 — 배터리).
+   * 자동 모드 (2026-12-07 사용자): 한 번 깬 탄을 같은 배치로 반복. 전투는 그리지 않음(엔진만 돎 — 배터리).
    * 결과 창 맨 아래 [자동 모드] → 설명 창 → [시작]. 실패·판 수 채움·취소·앱 내림이면 멈춤 (앱을 내리면 그 판은 일시정지 창으로)
    */
   const [auto, setAutoState] = useState<AutoRun | null>(null)
   const autoRef = useRef<AutoRun | null>(null)
+  const autoRoundSpeedRef = useRef(1)
+  const [autoRoundSpeed, setAutoRoundSpeed] = useState(1)
+  const stageEndedAt = useRef<number | undefined>(undefined)
   const setAuto = (a: AutoRun | null) => {
     autoRef.current = a
     setAutoState(a)
@@ -588,10 +594,11 @@ export function App() {
           if (sim.done) finishStage(sim)
         }
       } else if (sim && !sim.done && !L.paused && L.screen === 'play') {
-        accRef.current += dt * (L.auto ? 1 : L.speed)
+        accRef.current += dt * (L.auto ? autoRoundSpeedRef.current : L.speed)
         while (accRef.current >= tickMs && !sim.done) {
           accRef.current -= tickMs
           stepWave(sim)
+          if (sim.done) stageEndedAt.current = Date.now()
           // 자동 모드는 효과·소리·명장면 없음
           if (L.auto) continue
           collectFx(sim, now)
@@ -994,7 +1001,7 @@ export function App() {
         const look = unitLook(live.current.cfg, u.inst)
         const color = crit ? '#ff5252' : look.color
         const size = crit ? 1.6 : 1
-        const water = !u.inst.ability
+        const water = look.tool.startsWith('tool_water_')
         const bakedBalloon = water && usesBalloonThrow(look.body)
         // 슬라임을 살짝 흩어 그리는 화면 좌표 대신 길 좌표로 정확히 같은 세로선을 확인한다.
         const target = bakedBalloon ? positionAt(map, ev.dist) : undefined
@@ -1093,7 +1100,7 @@ export function App() {
       // 자동 모드: 보상을 모으고 다음 판 (실패 · 판 수를 채우면 멈춤)
       const a = autoRef.current
       if (a) {
-        const ticketCount = a.ticketCount + Number(!!r.reward?.ticket) + Number(!!r.reward?.gift) + (r.reward?.commanderLevelCount ?? Number(!!r.reward?.commanderLevelTicket))
+        const ticketCount = a.ticketCount + (r.reward?.ticketCount ?? Number(!!r.reward?.ticket)) + Number(!!r.reward?.gift) + (r.reward?.commanderLevelCount ?? Number(!!r.reward?.commanderLevelTicket))
         const next: AutoRun = { ...a, done: a.done + 1, gold: a.gold + (r.reward?.gold ?? 0), ticketCount }
         if (!r.cleared) return stopAuto('fail', next)
         if (next.total > 0 && next.done >= next.total) return stopAuto('done', next)
@@ -1111,7 +1118,7 @@ export function App() {
     const mine = { cleared: sim.lives > 0, stars: starsFor(sim.lives > 0, sim.leaked), killed: sim.killed, leaked: sim.leaked, ticks: sim.tick, bossLeaked: sim.bossLeaked }
     if (!run) return show(mine)
     api
-      .finishStage(run)
+      .finishStage({ ...run, finishedAt: stageEndedAt.current ?? Date.now() })
       .then(({ account, result }) => {
         setAccount(account)
         // 판정은 다시 돌린 결과를 믿음 (화면 결과와 다르면 알림 — 엔진 결정성이 깨졌다는 뜻)
@@ -1289,6 +1296,9 @@ export function App() {
     // 이 판에 나올 그림이 다 준비된 뒤 시작 (보통 배치 화면에서 이미 끝나 있음). 혹시 오래 걸려도 SPRITE_WAIT_MS 뒤엔 그냥 시작 — 덜 된 그림은 준비되는 대로 나옴
     // 배치 화면 로딩 때와 같은 목록(막사 병사 모두) — 줄이면 안 쓰는 병사 그림을 버렸다가 재도전 때 다시 불러오느라 로딩이 또 뜸 (2026-11-30)
     await Promise.race([stageSprites(spriteIdsFor(stage, roster)), new Promise((r) => setTimeout(r, SPRITE_WAIT_MS))])
+    stageEndedAt.current = undefined
+    autoRoundSpeedRef.current = autoRef.current ? autoBuffSpeed(account?.buffTickets, Date.now()) : 1
+    setAutoRoundSpeed(autoRoundSpeedRef.current)
     runRef.current = { runId, stageNo, placements: { ...placements } }
     replayRef.current = [cfg, map, stage, roster, placements, cfg.startLives, seed, structures]
     simRef.current = createWave(...replayRef.current)
@@ -1472,7 +1482,9 @@ export function App() {
       const { account: a, outcome } = await api.barracks({ type: 'goldBox', box })
       setAccount(a)
       if (outcome.type !== 'goldBox') return
-      const msg = outcome.structure
+      const msg = isBuffTicket(outcome.prize)
+        ? `${goldBoxPrizeName(box, outcome.prize)} 티켓을 받았어요!\n스테이지 화면의 버프 티켓에서 사용하세요.`
+        : outcome.structure
         ? `알파벳 「${outcome.structure.letter}」 를 얻었어요!\n배치 화면 보기에서 '알파벳'을 골라 판의 빈 배치 칸에 놓아 주세요`
         : ['legend', 'supreme', 'commander', 'rainbow'].includes(outcome.prize)
           ? `${goldBoxPrizeName(box, outcome.prize)} 1장을 받았어요!\n막사에서 [${outcome.prize === 'rainbow' ? '뽑기' : '받기'}]를 누르면 병사가 들어와요 (막사에 빈칸이 있어야 해요)`
@@ -1573,7 +1585,7 @@ export function App() {
             stars={account?.stars ?? {}}
             maxOpen={maxOpen}
             onOpen={openStage}
-            bottomSpace={TABBAR_SPACE}
+            bottomSpace={TABBAR_SPACE + (account ? 52 : 0)}
             hero={heroLook}
             claimed={account?.perfectBlocks ?? []}
             focus={save.lastStage ?? null}
@@ -1996,6 +2008,12 @@ export function App() {
           </>
         )}
 
+        {tab === 'stages' && account && (
+          <BuffTicketBar state={account.buffTickets}
+            onClaim={async () => setAccount((await api.barracks({ type: 'claimBuffGift' })).account)}
+            onUse={async kind => setAccount((await api.barracks({ type: 'useBuffTicket', kind })).account)}
+          />
+        )}
         <nav className="tabbar">
           {visibleTabs.map((t) => (
             <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
@@ -2112,7 +2130,7 @@ export function App() {
           <div className="modal auto-mode-ask" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">자동 모드</div>
             <ul className="auto-explain">
-              <li>{stageName(stageNo)}을 지금 배치 그대로 <b>1배속</b>으로 반복해요</li>
+              <li>{stageName(stageNo)}을 지금 배치 그대로 반복해요. 판을 시작할 때 적용 중인 자동 배속을 써요.</li>
               <li>전투 화면·효과·소리(배경음 포함)를 모두 끄고 계산만 해서 배터리를 아껴요 (진행 상황만 보여요)</li>
               <li>보상은 다시 깰 때와 같아요 · <b>실패하면 멈춰요</b></li>
               <li>앱을 내리거나 화면이 꺼지면 자동이 풀리고 그 판은 일시정지돼요</li>
@@ -2195,7 +2213,7 @@ export function App() {
               <div className="as-reward">
                 <Icon name="coin" /> +{auto.gold} 골드{auto.ticketCount > 0 ? ` · 티켓 ${auto.ticketCount}장` : ''}
               </div>
-              <div className="as-note">1배속 · 실패하면 멈춰요</div>
+              <div className="as-note">이번 판 {autoRoundSpeed}배속 · 실패하면 멈춰요</div>
               <button className="as-cancel" onClick={() => stopAuto('cancel', auto)}>
                 취소
               </button>

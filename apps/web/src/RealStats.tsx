@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { RANK_NAMES, RANK_STATS, unitAbilities, type UnitInstance } from '@def/defense'
+import { RANK_NAMES, RANK_STATS, heavyStrikeOf, unitAbilities, type UnitInstance } from '@def/defense'
 import { fmtCompact, fmtMul } from './format.ts'
 
 /**
@@ -24,9 +24,10 @@ export function buffSources(u: UnitInstance, s: Pick<RealStatValues, 'plus' | 'm
 /** 배치 화면 목록 줄 아래 한 줄: 초당 공격력 + 반영된 버프 */
 export const RealStatLine = memo(function RealStatLine({ u, s }: { u: UnitInstance; s: RealStatValues }) {
   const src = buffSources(u, s)
+  const multiplier = heavyStrikeOf(u)?.multiplier ?? 1
   return (
     <p className="real-line">
-      <b className="rl-tag">실전</b> 공격 <b>{fmtCompact(s.atk)}</b> × 공속 <b>{s.attackSpeed}</b> = 초당 <b>{fmtCompact(s.atk * s.attackSpeed)}</b>
+      <b className="rl-tag">실전</b> 공격 <b>{fmtCompact(s.atk)}</b>{multiplier > 1 && <> × 한 방 <b>{multiplier}</b></>} × 공속 <b>{s.attackSpeed}</b> = 초당 <b>{fmtCompact(s.atk * multiplier * s.attackSpeed)}</b>
       <span className="rl-src">{src.length ? `반영: ${src.join(' · ')}` : '버프 없음'}</span>
     </p>
   )

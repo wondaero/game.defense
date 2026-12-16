@@ -6,6 +6,7 @@ import {
   DEFAULT_CONFIG,
   GOLD_BOX_PRICE,
   GOLD_BOX_TABLE,
+  isBuffTicket,
   GOLD_BOXES,
   judgeStage,
   MAP_DEFS,
@@ -44,6 +45,8 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
       expect(acc.units.length).toBe(before.units.length)
       const tk = { legend: 'unitLegend', supreme: 'unitSupreme', commander: 'unitCommander', rainbow: 'rainbow' }[r.value.prize as string]
       if (tk) expect(r.value.tickets).toEqual([tk])
+      const prize = r.value.prize
+      if (isBuffTicket(prize)) expect(acc.buffTickets?.counts?.[prize]).toBe((before.buffTickets?.counts?.[prize] ?? 0) + 1)
       if (r.value.structure) {
         expect(acc.structures!.length).toBe((before.structures ?? []).length + 1)
         expect(r.value.structure.letter).toMatch(/^[A-Z]$/)
@@ -52,7 +55,8 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
     }
     expect(seen.structure).toBeGreaterThan(5)
     expect(seen.rainbow).toBeGreaterThan(80)
-    expect(seen.ticketSet).toBeGreaterThan(110)
+    expect(seen.ticketSet).toBeGreaterThan(75)
+    expect((seen.rewardBoost ?? 0) + (seen.autoSpeed2 ?? 0) + (seen.autoSpeed4 ?? 0)).toBeGreaterThan(25)
     expect(new Set(acc.structures!.map((s) => s.id)).size).toBe(acc.structures!.length)
   })
 

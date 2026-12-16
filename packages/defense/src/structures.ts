@@ -1,5 +1,6 @@
 import type { Rng } from './rng.ts'
 import type { TicketKind } from './barracks.ts'
+import { BUFF_TICKET_NAMES, type BuffTicketKind } from './buffTickets.ts'
 import { LETTERS } from './words.ts'
 
 /**
@@ -19,6 +20,7 @@ export const STRUCTURE_ID_PREFIX = 'st'
 export const isStructureId = (id: string) => id.startsWith(STRUCTURE_ID_PREFIX)
 
 export type GoldBoxPrize =
+  | BuffTicketKind
   | 'legend'
   | 'levelTicket'
   | 'structure'
@@ -67,7 +69,10 @@ export const GOLD_BOXES: Readonly<Record<GoldBoxKind, GoldBoxSpec>> = {
       ['gold2', 300],
       ['gold3', 200],
       ['gold4', 100],
-      ['ticketSet', 3750],
+      ['rewardBoost', 300],
+      ['autoSpeed2', 500],
+      ['autoSpeed4', 300],
+      ['ticketSet', 2650],
     ],
     gold: { gold1: 30_000, gold2: 50_000, gold3: 100_000, gold4: 200_000 },
     ticketSets: 2,
@@ -86,7 +91,10 @@ export const GOLD_BOXES: Readonly<Record<GoldBoxKind, GoldBoxSpec>> = {
       ['gold2', 300],
       ['gold3', 200],
       ['gold4', 100],
-      ['ticketSet', 6730],
+      ['rewardBoost', 100],
+      ['autoSpeed2', 200],
+      ['autoSpeed4', 100],
+      ['ticketSet', 6330],
     ],
     gold: { gold1: 10_000, gold2: 30_000, gold3: 50_000, gold4: 100_000 },
     ticketSets: 1,
@@ -111,6 +119,7 @@ export function goldBoxPrizeName(box: GoldBoxKind, p: GoldBoxPrize): string {
 }
 
 export const GOLD_BOX_PRIZE_NAMES: Readonly<Record<Exclude<GoldBoxPrize, 'gold1' | 'gold2' | 'gold3' | 'gold4' | 'ticketSet'>, string>> = {
+  ...BUFF_TICKET_NAMES,
   legend: '총사령관 티켓',
   levelTicket: '총사령관 레벨업 티켓 1장',
   structure: '알파벳 (글자 1개 팻말)',

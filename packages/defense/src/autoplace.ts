@@ -1,6 +1,6 @@
 import type { DefenseConfig } from './config.ts'
 import { inRange, type Cell, type GameMap } from './map.ts'
-import { baseStats, unitReaches, statScore, type UnitInstance } from './roster.ts'
+import { baseStats, heavyStrikeOf, unitReaches, statScore, type UnitInstance } from './roster.ts'
 import type { Placements } from './sim.ts'
 import { deployCount } from './abilities.ts'
 
@@ -33,7 +33,7 @@ export function pickDeploy<U extends Pick<UnitInstance, 'ability' | 'ability2' |
  */
 /** plus = 사거리에 더할 값 (배치 자리에서 사기 충전을 받으면 +1, 2026-11-30) */
 export function attackCellCount(cfg: DefenseConfig, map: GameMap, cell: Cell, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'ability' | 'ability2'>, plus = 0): number {
-  const r = baseStats(cfg, unit).range + Math.min(2, plus)
+  const r = baseStats(cfg, unit).range + (heavyStrikeOf(unit) ? 0 : Math.min(2, plus))
   return map.path.reduce((n, c) => n + (inRange(cell, c, r, cfg.rangeShape) ? 1 : 0), 0)
 }
 
@@ -112,17 +112,20 @@ export function smartPlace(cfg: DefenseConfig, map: GameMap, roster: readonly Un
   for (const { u } of units) {
     const free = slots.filter((s) => !used.has(key(s)))
     if (!free.length) break
-    const corner = free.filter((s) => isCorner.has(key(s)))
+    const heavy = heavyStrikeOf(u)
+    const rangeUnit = heavy ? u : { ...u, ability: null }
+    const corner = free.filter((s) => isCorner.has(key(s)) && (!heavy || attackCellCount(cfg, map, s, rangeUnit) > 0))
     const pool = corner.length ? corner : free
     let best: Cell | null = null
     let bestN = -1
     for (const s of pool) {
-      const n = attackCellCount(cfg, map, s, { ...u, ability: null })
+      const n = attackCellCount(cfg, map, s, rangeUnit)
       if (n > bestN) {
         best = s
         bestN = n
       }
     }
+    if (bestN <= 0 && heavy) continue
     if (!best || bestN <= 0) break
     p[u.id] = best
     used.add(key(best))

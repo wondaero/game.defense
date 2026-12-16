@@ -128,6 +128,11 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       return { main: [chance(t.shock.chanceBp), ' 확률로 벼락 발동: 평타와 따로 때린 슬라임 지금 체력의 ', o(t.shock.pctBp, a.pctBp, pct, '%'), '를 더 깎음'], notes: [['방어 무시'], ['왕도 깎임'], ['빗나가도 발동']] }
     case 'armorBreak':
       return { main: [chance(t.armorBreak.chanceBp), ' 확률로 때린 슬라임 방어력 −', o(t.armorBreak.amountBp, a.amountBp, pct, '%'), `, ${sec(ARMOR_BREAK_MS)}초 동안`], notes: [['여러 번 걸리면 센 쪽 하나'], ['왕도 걸림'], ['빗나가도 발동'], ['슬라임 회피로 저항']] }
+    case 'heavyStrike':
+      return {
+        main: ['사거리 1칸 · 공속 1 · 평타 공격력 ×', o(t.heavyStrike.multiplier, a.multiplier, String)],
+        notes: [['항상 적용 · 공속 1은 초당 한 번 공격'], ['명중하면 배율을 곱한 뒤 슬라임 방어력을 빼요'], ['호크아이 보너스(+1/+2/+3칸)를 더하면 사거리가 2/3/4칸이 돼요. 슬롯 순서는 상관없어요'], ['봉인되면 원래 사거리·공속·평타로 돌아가요']],
+      }
     case 'curse':
       return { main: [chance(t.curse.chanceBp), ` 확률로 약점 노출: ${sec(CURSE_MS)}초 동안 때린 슬라임이 받는 피해 ×`, o(t.curse.mulBp, a.mulBp, (v) => String(v / 10000))], notes: [['방어를 뺀 뒤 피해에 곱함'], ['여러 번 걸리면 센 쪽 하나'], ['왕도 걸림'], ['빗나가도 발동'], ['슬라임 회피로 저항']] }
     case 'random':
@@ -228,6 +233,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: t.shock.chanceBp[0], pctBp: t.shock.pctBp[0] }
     case 'armorBreak':
       return { kind, chanceBp: t.armorBreak.chanceBp[0], amountBp: t.armorBreak.amountBp[0] }
+    case 'heavyStrike':
+      return { kind, chanceBp: 0, multiplier: t.heavyStrike.multiplier[0] }
     case 'curse':
       return { kind, chanceBp: t.curse.chanceBp[0], mulBp: t.curse.mulBp[0] }
     default:

@@ -110,11 +110,11 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
       runs.set(runId, { stageNo, seed })
       return { runId, seed }
     },
-    async finishStage({ runId, stageNo, placements }) {
+    async finishStage({ runId, stageNo, placements, finishedAt = Date.now() }) {
       const run = runs.get(runId)
       if (!run || run.stageNo !== stageNo) throw new ApiError('시작하지 않은 탄이에요.')
       runs.delete(runId)
-      const { account, value } = take(judgeStage(getCfg(), read(), { stageNo, placements, seed: run.seed }, freshRng(), getUnlockAll()))
+      const { account, value } = take(judgeStage(getCfg(), read(), { stageNo, placements, seed: run.seed }, freshRng(), getUnlockAll(), finishedAt))
       return { account, result: value }
     },
     dev: {

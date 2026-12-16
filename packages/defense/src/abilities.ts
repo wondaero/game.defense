@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock' | 'armorBreak' | 'curse'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock' | 'armorBreak' | 'curse' | 'heavyStrike'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow'
 
@@ -113,7 +113,10 @@ export type Ability =
    */
   | { kind: 'curse'; chanceBp: number; mulBp: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock', 'armorBreak', 'curse']
+  /** 몰빵: 사거리·공속 1, 명중한 평타의 공격력 × multiplier. */
+  | { kind: 'heavyStrike'; chanceBp: 0; multiplier: number }
+
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock', 'armorBreak', 'curse', 'heavyStrike']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -147,6 +150,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   shock: '벼락',
   armorBreak: '갑옷 부수기',
   curse: '약점 노출',
+  heavyStrike: '몰빵',
 }
 
 /** 쿨타임 (0 = 없음 또는 개체별 cooldownMs). 장애물·공사중은 판당 1회라 따로 */
@@ -182,6 +186,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   shock: 0,
   armorBreak: 0,
   curse: 0,
+  heavyStrike: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -241,6 +246,7 @@ export const ROLL_TABLE = {
   armorBreak: { chanceBp: [500, 800, 1000, 1200, 1500], amountBp: [3000, 4000, 5000, 6000] },
   /** 약점 노출 (2026-12-15 사용자): 5/8/10/12/15% · 받는 피해 ×1.1/1.2/1.3/1.4/1.5 · 3초 (원안 ×1.1~1.4 평균 39% 하위 → 사용자가 ×1.5 까지 넓힘) */
   curse: { chanceBp: [500, 800, 1000, 1200, 1500], mulBp: [11_000, 12_000, 13_000, 14_000, 15_000] },
+  heavyStrike: { multiplier: [18, 19, 20, 21, 22, 23, 24, 25] },
 } as const
 /** 갑옷 부수기 · 약점 노출 지속 시간 */
 export const ARMOR_BREAK_MS = 3000
@@ -392,6 +398,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: pick(rng, t.armorBreak.chanceBp), amountBp: pick(rng, t.armorBreak.amountBp) }
     case 'curse':
       return { kind, chanceBp: pick(rng, t.curse.chanceBp), mulBp: pick(rng, t.curse.mulBp) }
+    case 'heavyStrike':
+      return { kind, chanceBp: 0, multiplier: pick(rng, t.heavyStrike.multiplier) }
   }
 }
 
@@ -605,6 +613,8 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 때린 슬라임 방어력 −${pct(a.amountBp)}, ${sec(ARMOR_BREAK_MS)} 동안 (여러 번이면 센 쪽 하나, 왕도, 빗나가도 발동, 슬라임 회피로 저항)`
     case 'curse':
       return `${pct(a.chanceBp)} 확률로 때린 슬라임 약점 노출: ${sec(CURSE_MS)} 동안 병사에게 받는 피해 × ${a.mulBp / 10000} (여러 번이면 센 쪽 하나, 왕도, 빗나가도 발동, 슬라임 회피로 저항)`
+    case 'heavyStrike':
+      return `사거리 1칸 · 공속 1. 명중한 평타 피해 = 공격력 × ${a.multiplier} − 슬라임 방어력. 호크아이 보너스(+1/+2/+3칸)를 더하면 사거리가 2/3/4칸이 돼요. 슬롯 순서는 상관없어요. 봉인 중에는 원래 평타로 돌아가요.`
     case 'ghost':
       return `출전 인원에 세지 않아요 (한 명 더 출전, 깍두기가 여럿이면 한 명만). 다른 효과 없음`
   }

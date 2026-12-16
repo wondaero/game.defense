@@ -33,7 +33,7 @@ import {
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
 import { Rng, seedFromString } from './rng.ts'
-import { commanderDeployCount, commanderLevelOf, baseStats, RANK_MAX_ATTACK_SPEED, RANK_STATS, statScore, unitAbilities, unitReaches, type UnitInstance } from './roster.ts'
+import { commanderDeployCount, commanderLevelOf, baseStats, heavyStrikeOf, RANK_MAX_ATTACK_SPEED, RANK_STATS, statScore, unitAbilities, unitReaches, type UnitInstance } from './roster.ts'
 import {
   BLINK_CELLS,
   FREEZE_IMMUNE_MS,
@@ -455,7 +455,9 @@ export function placedStats(cfg: DefenseConfig, roster: readonly UnitInstance[],
 }
 /** 사기 충전 +plus · 배율 mulBp 를 받은 실전 능력치 (전투 unitStats 와 같은 계산, 레벨업 버프 없음) */
 export function statsWithMorale(cfg: DefenseConfig, unit: UnitInstance, plus: number, mulBp: number) {
-  const s = applyMorale(baseStats(cfg, unit), plus, mulBp)
+  const base = baseStats(cfg, unit)
+  const s = applyMorale(base, plus, mulBp)
+  if (heavyStrikeOf(unit)) return { ...s, range: base.range, attackSpeed: 1, plus, mulBp }
   const windowTicks = msToTicks(cfg, ATTACK_WINDOW_MS)
   return { ...s, attackSpeed: Math.max(1, Math.min(unit.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, windowTicks, s.attackSpeed)), plus, mulBp }
 }
@@ -464,6 +466,7 @@ export function statsWithMorale(cfg: DefenseConfig, unit: UnitInstance, plus: nu
 export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0, mulBp = 10_000) {
   // 강화 특수능력이면 올라간 능력치에서 시작 (봉인 중엔 원래 값)
   const base = { ...baseStats(sim.cfg, inst, sealed) }
+  const heavyRange = !sealed && heavyStrikeOf(inst) ? base.range : undefined
   // 중첩 금지: 활성 버프 중 능력치별 가장 높은 단계 1개만 적용 (현재 아군 전체 레벨업은 무조건 all이지만 구 테스트 호환 위해 stat별 max)
   let lvAtk = 0
   let lvRange = 0
@@ -484,6 +487,7 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
   if (lvAgi) base.agility += levelBonus('agility', lvAgi)
   if (lvResist) base.resist += levelBonus('resist', lvResist)
   const { atk, range, attackSpeed, agility, resist } = applyMorale(base, plus, mulBp)
+  if (heavyRange !== undefined) return { atk, range: heavyRange, attackSpeed: 1, agility, resist }
   // 한 틱에 두 번 치지 않게 windowTicks 이하로도 묶음 (초당 20틱이면 20)
   // 사령관 · 총사령관은 공속 최대 10 (2026-12-01, 2026-12-08 재확정)
   return { atk, range, attackSpeed: Math.max(1, Math.min(inst.rank ? RANK_MAX_ATTACK_SPEED : MAX_ATTACK_SPEED, sim.windowTicks, attackSpeed)), agility, resist }
@@ -565,7 +569,7 @@ export function unitStatsNow(sim: WaveSim, u: SimUnit) {
   const st = unitStats(sim, u.inst, sim.tick < u.sealedUntil, moraleBonusAt(sim, u.cell), moraleMulBpAt(sim, u.cell))
   if (sim.tick < u.frenzyUntil) {
     // 광폭화 (2026-11-27): 공속 2배(한 틱 두 번은 안 치게 windowTicks 까지) · 민첩 2배
-    st.attackSpeed = Math.min(sim.windowTicks, st.attackSpeed * 2)
+    if (sim.tick < u.sealedUntil || !heavyStrikeOf(u.inst)) st.attackSpeed = Math.min(sim.windowTicks, st.attackSpeed * 2)
     st.agility = st.agility * 2
   }
   // 민첩 복사 (2026-11-28): 몬스터 민첩을 더함. 민첩 빼앗기에 걸리면 1 (가장 나중)
@@ -1430,7 +1434,8 @@ export function stepWave(sim: WaveSim) {
     const wordsHit = hit && sim.words.length ? sim.words.filter(() => sim.rng.int(BP) < WORD_CHANCE_BP) : []
     // CLEAN(풀린 병사가 있을 때만) · CANCEL(지운 버프가 있을 때만) · SLOW(저항을 넘었을 때만)는 applyWords 에서 표시
     for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW' && w !== 'CANCEL') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
-    if (hit) damage(sim, u, target, targetAtk, isCrit, false, undefined, scatter?.mainBp, wordsHit.includes('CRITICAL'))
+    const heavyMultiplier = sim.tick >= u.sealedUntil ? heavyStrikeOf(u.inst)?.multiplier ?? 1 : 1
+    if (hit) damage(sim, u, target, targetAtk * heavyMultiplier, isCrit, false, undefined, scatter?.mainBp, wordsHit.includes('CRITICAL'))
     else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     if (scatter && hit) {
       const tc = cellOfMonster(sim, target)

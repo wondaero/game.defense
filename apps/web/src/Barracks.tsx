@@ -15,6 +15,7 @@ import {
   STAT_KEYS,
   STAT_TICKET_KEEP,
   baseStats,
+  statsWithMorale,
   unitResist,
   statScore,
   statTier,
@@ -27,7 +28,6 @@ import {
   DISBAND_COUNT,
   commanderLevelCost,
   commanderLevelOf,
-  applyMorale,
   moraleMulBpOf,
   moraleOf,
   moraleRadiusOf,
@@ -680,7 +680,7 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters, itemLetters, li
         <span className="v">
           <b className={buffed ? 'up' : ''}>{shown}</b>
           {unit}
-          {buffed && <small className="up">▲</small>}
+          {buffed && <small className={now > orig ? 'up' : ''}>{now > orig ? '▲' : '▼'}</small>}
         </span>
         <span className="sbar">
           <i>{min}</i>
@@ -760,7 +760,7 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters, itemLetters, li
         const mulText = mul > 10_000 ? fmtMul(mul) : ''
         const radius = moraleRadiusOf(u)
         const area = radius === Infinity ? '판 전체' : radius === 2 ? '주변 5×5(24칸)' : '주변 8칸'
-        const selfBuffed = u.rank === 'legend' ? applyMorale(baseStats(cfg, u), m, mul) : null
+        const selfBuffed = u.rank === 'legend' ? statsWithMorale(cfg, u, m, mul) : null
         const buffDetails = (
           <div className="ab2 big unique-ab">
             <p className="ab2-box">

@@ -15,7 +15,7 @@ export interface GameApi {
   /** 탄 시작: 판 씨앗을 받음 (서버가 정해야 조작 불가) */
   startStage(stageNo: number): Promise<{ runId: string; seed: number }>
   /** 탄 끝: 배치만 보내면 같은 엔진으로 다시 돌려 판정 + 기록 저장 */
-  finishStage(req: { runId: string; stageNo: number; placements: Placements }): Promise<{ account: Account; result: StageJudgement }>
+  finishStage(req: { runId: string; stageNo: number; placements: Placements; finishedAt?: number }): Promise<{ account: Account; result: StageJudgement }>
   /** 시험판 전용 (서버엔 없음) */
   dev?: {
     grantTickets(n: number): Promise<Account>

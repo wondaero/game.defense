@@ -1,7 +1,7 @@
 import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, usesBalloonThrow, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
-import { baseStats, deployCount, inRange, unitReaches, isCommander, moraleMulBpOf, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type Structure, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, heavyStrikeOf, deployCount, inRange, unitReaches, isCommander, moraleMulBpOf, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type Structure, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -65,7 +65,7 @@ export type VerticalThrow = 'up' | 'down'
 export function unitStrikeOrigin(center: { x: number; y: number }, unit: UnitInstance, sim: WaveSim, throwing = false, facesRight = false, verticalThrow?: VerticalThrow) {
   const size = unitDrawSize(unit, unitLevelScale(sim))
   const body = unitLook(sim.cfg, unit).body
-  const hand = !unit.ability && usesBalloonThrow(body)
+  const hand = !unit.ability && !heavyStrikeOf(unit) && usesBalloonThrow(body)
     ? verticalThrow ? rainbowBalloonThrow.verticalHand[verticalThrow] : rainbowBalloonThrow.hand
     : referenceUnitTool.release
   const pose = throwing && usesRainbowReference(body)
@@ -935,7 +935,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     // 사거리 = 실제로 쓰이는 값 (2026-11-30 사용자): 진행 중엔 엔진의 지금 능력치(사기 충전 · 아군 레벨업 · 봉인 반영),
     // 배치 중엔 기본 사거리 + 그 자리에서 사기 충전을 받으면 +1 (총사령관 자신은 늘 받음, 옮기는 중이면 옛 자리는 빼고 셈)
     const su = d.sim?.units.find((x) => x.inst.id === selected.id)
-    const r = su && d.sim ? unitStatsNow(d.sim, su).range : baseStats(cfg, selected).range + Math.min(2, prepMorale(cfg, d.roster, d.placements, selected, rangeOrigin))
+    const r = su && d.sim ? unitStatsNow(d.sim, su).range : baseStats(cfg, selected).range + (heavyStrikeOf(selected) ? 0 : Math.min(2, prepMorale(cfg, d.roster, d.placements, selected, rangeOrigin)))
     const ov = rangeOverlay(map, cfg, selected.ability, rangeOrigin, r, Math.max(1, Math.min(4, Math.ceil(d.res * 2) / 2)), selected.ability2)
     ctx.globalAlpha = pulse
     ctx.drawImage(ov, 0, 0, map.width * CELL_PX, map.height * CELL_PX)
@@ -1213,7 +1213,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.translate(2 * cx, 0)
       ctx.scale(-1, 1)
     }
-    const toolBehindIce = frozen && !reference && !!u.ability && look.tool !== 'tool_ghost'
+    const toolBehindIce = frozen && !reference && !look.tool.startsWith('tool_water_') && look.tool !== 'tool_ghost'
     if (toolBehindIce && look.tool) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size, reference)
     const bodySprite = frozen ? look.frozenBody : look.body
     // 깍두기(spec 24): 몸만 반투명 (소품 유리 가면은 그대로, 얼었을 땐 얼음이 보이게 그대로) — 불투명도 0.6 은 GPT 시안 추천값

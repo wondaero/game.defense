@@ -39,7 +39,10 @@ import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMat
  * 지금은 브라우저(apps/web/src/api/localApi.ts)가 이 함수를 돌리고, 서버를 붙이면 서버가 같은 함수를 돌림.
  * 난수(Rng)는 부르는 쪽이 줌: 시험판 = 브라우저, 진짜 = 서버 (앱에서 굴리면 조작 가능)
  */
+import { BUFF_DURATION_MS, buffEndsAt, isBuffTicket, type BuffTicketKind, type BuffTicketState } from './buffTickets.ts'
+
 export interface Account {
+  buffTickets?: BuffTicketState
   units: UnitInstance[]
   tickets: Tickets
   /** 다음 캐릭 번호 (u1, u2, …) */
@@ -177,6 +180,8 @@ export type StatGrade = 'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'st
 export const DRAW_BONUS_BP = 100
 
 export type BarracksAction =
+  | { type: 'claimBuffGift' }
+  | { type: 'useBuffTicket'; kind: BuffTicketKind }
   | { type: 'draw' }
   /** 모두 뽑기 (2026-11-29): 뽑기 티켓을 막사 자리가 허락하는 만큼 한 번에 */
   | { type: 'drawAll' }
@@ -251,6 +256,7 @@ export type BarracksOutcome =
   /** 황금 상자 결과: unit = 병사 상품 · structure = 구조물 · tickets = 받은 티켓 */
   /** 알파벳 바꾸기 결과: removed = 없어진 알파벳 id (배치에서도 빼야 함) */
   | { type: 'structuresMerged'; removed: string[]; structure: Structure }
+  | { type: 'buffTicketsChanged' }
   | { type: 'goldBox'; box: GoldBoxKind; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[]; /** 골드 결과로 받은 골드 */ gold?: number }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
@@ -261,7 +267,25 @@ const fail = (error: string) => ({ ok: false as const, error })
 /** 이 묶음(0 = 1~10탄)을 모두 ★★★ 로 깼나 */
 export const perfectBlockDone = (acc: Pick<Account, 'stars'>, block: number) => Array.from({ length: PERFECT_BLOCK }, (_, i) => acc.stars[block * PERFECT_BLOCK + 1 + i] ?? 0).every((s) => s >= 3)
 
-export function applyBarracks(cfg: DefenseConfig, acc: Account, action: BarracksAction, rng: Rng): Answer<BarracksOutcome> {
+export function applyBarracks(cfg: DefenseConfig, acc: Account, action: BarracksAction, rng: Rng, now = Date.now()): Answer<BarracksOutcome> {
+  if (action.type === 'claimBuffGift') {
+    const buffs = acc.buffTickets
+    if (buffs?.giftClaimed) return fail('이미 받은 선물이에요.')
+    const counts = { ...buffs?.counts, rewardBoost: (buffs?.counts?.rewardBoost ?? 0) + 1, autoSpeed2: (buffs?.counts?.autoSpeed2 ?? 0) + 1 }
+    return { ok: true, account: { ...acc, buffTickets: { ...buffs, giftClaimed: true, counts } }, value: { type: 'buffTicketsChanged' } }
+  }
+  if (action.type === 'useBuffTicket') {
+    const { kind } = action
+    if (!isBuffTicket(kind)) return fail('없는 버프 티켓이에요.')
+    const buffs = acc.buffTickets
+    const count = buffs?.counts?.[kind] ?? 0
+    if (count < 1) return fail('보유한 티켓이 없어요.')
+    if (buffEndsAt(buffs, kind) > now) return fail('같은 효과가 이미 적용 중이에요.')
+    const until = now + BUFF_DURATION_MS
+    const active = kind === 'rewardBoost' ? { rewardUntil: until } : { auto: { until, speed: kind === 'autoSpeed2' ? 2 as const : 4 as const } }
+    const buffTickets = { ...buffs, ...active, counts: { ...buffs?.counts, [kind]: count - 1 } }
+    return { ok: true, account: { ...acc, buffTickets }, value: { type: 'buffTicketsChanged' } }
+  }
   const unit = (id: string) => acc.units.find((u) => u.id === id)
   if (action.type === 'claimPerfect') {
     const b = action.block
@@ -470,6 +494,11 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       // 병사 결과는 늘 티켓으로 (2026-12-15 사용자, v184) → 막사가 꽉 차도 열 수 있음
       const prize = rollGoldBoxPrize(rng, box)
       const paid: Account = { ...acc, gold: acc.gold - spec.price }
+      if (isBuffTicket(prize)) {
+        const buffs = paid.buffTickets
+        const counts = { ...buffs?.counts, [prize]: (buffs?.counts?.[prize] ?? 0) + 1 }
+        return { ok: true, account: { ...paid, buffTickets: { ...buffs, counts } }, value: { type: 'goldBox', box, prize, tickets: [] } }
+      }
       const unitTicket: Partial<Record<GoldBoxPrize, TicketKind>> = { legend: 'unitLegend', supreme: 'unitSupreme', commander: 'unitCommander', rainbow: 'rainbow' }
       const ut = unitTicket[prize]
       if (ut) return { ok: true, account: { ...paid, tickets: addTickets(acc.tickets, [ut]) }, value: { type: 'goldBox', box, prize, tickets: [ut] } }
@@ -604,6 +633,7 @@ export const FIRST_CLEAR_TICKET_TABLE: readonly (readonly [TicketKind, number])[
   ['statLegend', 3],
 ]
 export interface StageReward {
+  ticketCount?: number
   gold: number
   /** 그중 보스 첫 처치 보너스 */
   bossBonus: number
@@ -688,7 +718,7 @@ const addTickets = (t: Tickets, ks: (TicketKind | null)[]): Tickets => {
   return out
 }
 
-export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, rng: Rng, skipOpenCheck = false): Answer<StageJudgement> {
+export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, rng: Rng, skipOpenCheck = false, finishedAt?: number): Answer<StageJudgement> {
   if (!skipOpenCheck && !stageOpen(acc, rep.stageNo)) return fail('아직 열리지 않은 탄이에요.')
   const allIds = Object.keys(rep.placements)
   // 구조물(2026-12-15)은 병사와 따로: 출전 인원 밖, 글자만
@@ -740,8 +770,15 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
       }
     }
   }
+  if (r.cleared && finishedAt !== undefined && (acc.buffTickets?.rewardUntil ?? 0) > finishedAt) {
+    reward.gold *= 2
+    reward.bossBonus *= 2
+    if (reward.ticket) reward.ticketCount = 2
+    if (reward.commanderLevelTicket === 'clear') reward.commanderLevelCount = (reward.commanderLevelCount ?? 1) * 2
+  }
   const extraTickets: (TicketKind | null)[] = [
     reward.ticket,
+    ...(reward.ticketCount === 2 ? [reward.ticket] : []),
     gift40Now ? 'rainbow' : null,
     gift100Now ? 'rainbow' : null,
     ...Array.from({ length: reward.commanderLevelCount ?? 0 }, () => 'commanderLevel' as const),

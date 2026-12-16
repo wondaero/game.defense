@@ -101,6 +101,12 @@ export function rollRoster(cfg: DefenseConfig, rngState: RngState): { units: Uni
 export const LEGACY_RESIST = 10
 export const unitResist = (u: { resist?: number }) => u.resist ?? LEGACY_RESIST
 
+export function heavyStrikeOf(u: Pick<UnitInstance, 'ability' | 'ability2'>) {
+  if (u.ability?.kind === 'heavyStrike') return u.ability
+  if (u.ability2?.kind === 'heavyStrike') return u.ability2
+  return undefined
+}
+
 export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'resist' | 'ability' | 'ability2' | 'rank' | 'commanderLevel'>, sealed = false) {
   let { atk, range, attackSpeed, agility } = u
   let resist = unitResist(u)
@@ -126,6 +132,10 @@ export function baseStats(cfg: DefenseConfig, u: Pick<UnitInstance, 'atk' | 'ran
         agility = rnd(agility)
         resist = rnd(resist)
       }
+    }
+    if (heavyStrikeOf(u)) {
+      range = 1
+      attackSpeed = 1
     }
     // 호크아이: 원래 사거리 + 1/2/3 (2026-11-27) — 1·2번 슬롯 순서와 무관하게 전체 강화 배율 뒤에 더함
     for (const a of abs) {

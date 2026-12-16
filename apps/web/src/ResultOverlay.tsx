@@ -14,7 +14,7 @@ export function ResultOverlay(props: {
   detail: string
   failureReason?: string
   /** 받은 보상 (2026-11-27): 화폐 + 처음 깬 탄이면 가끔 권 */
-  reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; moneyGold?: boolean; spoonBp?: number; ticket: string | null; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean; gift?: string; giftStage?: number; commanderLevelTicket?: 'unlock' | 'clear'; commanderLevelCount?: number } | null
+  reward?: { gold: number; bossBonus?: number; luckyGold?: boolean; moneyGold?: boolean; spoonBp?: number; ticket: string | null; ticketCount?: number; ticketReason?: 'luck' | 'boss' | null; firstClear: boolean; gift?: string; giftStage?: number; commanderLevelTicket?: 'unlock' | 'clear'; commanderLevelCount?: number } | null
   onNext: () => void
   onRetry: () => void
   /** 전설 혜택 (2026-12-03 사용자): 배치 화면을 건너뛰고 같은 배치로 바로 다시. 없으면 버튼 안 보임 */
@@ -74,7 +74,7 @@ export function ResultOverlay(props: {
             {props.reward.ticket && (
               <span className="reward-gold reward-ticket">
                 <span className="rg-amount">
-                  <Icon name="party" /> {props.reward.ticket} +1
+                  <Icon name="party" /> {props.reward.ticket} +{props.reward.ticketCount ?? 1}
                 </span>
                 <span className="rg-badges">
                   {/* 보스 탄 첫 클리어 확정이면 "보스 보너스", 별 확률로 나왔으면 "보너스" (2026-11-29) */}

@@ -516,6 +516,11 @@ const TOOLS = {
     circ(4,-11,3.8,T('#ffd26a'), { 'stroke-width': 1.5 }) +
     circ(3,-12.2,1.25,T('#fff2bc'), { 'stroke-width': 0 }) +
     path('M10,-9 L8,-6 L9,-4', 'none', { stroke: T('#47636d'), 'stroke-width': 1.25, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }) },
+  heavyStrike: { name: '장난감 아령 — 몰빵', draw: (T) => g('rotate(-30)',
+    toolRect(-13,-3,26,6,3,T('#ffe8b5')) +
+    toolRect(-15,-9,7,18,3,T('#e97758')) +
+    toolRect(8,-9,7,18,3,T('#e97758')) +
+    path('M-12,-5 V-2 M11,-5 V-2', 'none', { stroke: T('#ffc39a'), 'stroke-width': 1.7, 'stroke-linecap': 'round' })) },
   curse: { name: '별빛 돋보기 — 약점 노출', draw: (T) =>
     handle(T('#9562bd'), 'M-2,3 L4,-10') +
     circ(8,-17,10,T('#a878cf')) +
