@@ -51,6 +51,8 @@ import {
   LETTER_SWAP_COST,
   letterMaterialTier,
   unitLetter,
+  WORDS,
+  missingLetters,
 } from '@def/defense'
 import { LetterTierTiles, showWordGuide } from './Words.tsx'
 import { AbBox, AbilityDesc, CommanderLevelBadge, idNumber, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
@@ -594,7 +596,7 @@ export function Barracks(props: {
         {/* 인원 · 보기 · 정렬 한 줄 (2026-11-28, "막사 (n/100명)" 제목 줄 대신) */}
         <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} alphaCount={(account.structures ?? []).length} lead={<><b>{units.length}</b> / {rosterCap(cfg, account)}</>} />
       </div>
-      {props.view.filter === 'alpha' && <AlphaMerge structures={account.structures ?? []} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={(ids) => send({ type: 'mergeStructures', ids })} />}
+      {props.view.filter === 'alpha' && <AlphaMerge structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={(ids) => send({ type: 'mergeStructures', ids })} />}
       {props.view.filter !== 'alpha' && units.length === 0 && <p className="empty-note">
           아직 병사가 없어요.
           <br />위 <b>병사 뽑기</b>로 첫 병사를 뽑아 보세요!
@@ -1504,14 +1506,65 @@ function ChangeDiff({ before, after, cfg, statReroll, slot = 1 }: { before: Unit
   )
 }
 
+/** 글자마다 한 단어에 가장 많이 들어가는 수 (단어는 글자를 따로 셈 — C 는 CRITICAL · CANCEL 에 2개) */
+const LETTER_NEED: ReadonlyMap<string, number> = (() => {
+  const m = new Map<string, number>()
+  for (const w of WORDS) {
+    const c = new Map<string, number>()
+    for (const ch of w) c.set(ch, (c.get(ch) ?? 0) + 1)
+    for (const [ch, n] of c) m.set(ch, Math.max(m.get(ch) ?? 0, n))
+  }
+  return m
+})()
+type AlphaTag = 'need' | 'spare' | 'none'
+const ALPHA_TAG_NAME: Record<AlphaTag, string> = { need: '필요', spare: '남음', none: '단어에 없음' }
+
+/**
+ * 알파벳마다 꼬리표 (2026-12-16 사용자): 단어에 없음 · 필요 · 남음.
+ * 가진 글자 = 사령관 글자 + 알파벳 (출전 조합은 안 따짐). 사령관 글자가 먼저 필요 수를 채우고, 남은 필요 수만큼 오래된 알파벳부터 "필요"
+ */
+function alphaTags(structures: readonly Structure[], unitLetters: readonly string[]): Map<string, AlphaTag> {
+  const out = new Map<string, AlphaTag>()
+  const byLetter = new Map<string, Structure[]>()
+  for (const st of [...structures].sort((a, b) => idNumber(a.id) - idNumber(b.id))) byLetter.set(st.letter, [...(byLetter.get(st.letter) ?? []), st])
+  for (const [l, sts] of byLetter) {
+    const need = LETTER_NEED.get(l) ?? 0
+    let left = Math.max(0, need - unitLetters.filter((x) => x === l).length)
+    for (const st of sts) {
+      if (!need) out.set(st.id, 'none')
+      else if (left > 0) {
+        out.set(st.id, 'need')
+        left--
+      } else out.set(st.id, 'spare')
+    }
+  }
+  return out
+}
+
 /**
  * 막사 알파벳 보기 · 알파벳 바꾸기 (2026-12-16 사용자): 5개 이상 → 새 알파벳 1개, 넣은 글자는 새 글자에서 빠짐.
  * 판에 놓인 알파벳도 고를 수 있음 (바꾸면 모든 맵 배치에서 빠짐 — 확인 창에서 알림)
  */
-function AlphaMerge(props: { structures: readonly Structure[]; placed?: ReadonlySet<string>; sort: RosterView['sort']; busy: boolean; onMerge: (ids: string[]) => Promise<BarracksOutcome | null> }) {
+function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: readonly string[]; placed?: ReadonlySet<string>; sort: RosterView['sort']; busy: boolean; onMerge: (ids: string[]) => Promise<BarracksOutcome | null> }) {
   const [pick, setPick] = useState<string[] | null>(null)
   const list = [...props.structures].sort((a, b) => (props.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
   const letterOf = (id: string) => props.structures.find((st) => st.id === id)?.letter ?? '?'
+  const tags = useMemo(() => alphaTags(props.structures, props.unitLetters), [props.structures, props.unitLetters])
+  const allLetters = useMemo(() => [...props.unitLetters, ...props.structures.map((st) => st.letter)], [props.unitLetters, props.structures])
+  /** 아직 못 켠 단어에 모자란 글자 (중복 없이, 알파벳순) */
+  const missing = useMemo(() => [...new Set(WORDS.flatMap((w) => missingLetters(w, allLetters)))].sort(), [allLetters])
+  /** 추천 고르기: 단어에 없음 → 남음 (필요 · 판에 놓인 건 안 고름 · 서로 다른 글자 25종까지) */
+  const autoPick = () => {
+    const order = [...list].filter((st) => tags.get(st.id) !== 'need' && !props.placed?.has(st.id)).sort((a, b) => (tags.get(a.id) === 'none' ? 0 : 1) - (tags.get(b.id) === 'none' ? 0 : 1))
+    const out: string[] = []
+    const ks = new Set<string>()
+    for (const st of order) {
+      if (!ks.has(st.letter) && ks.size >= STRUCTURE_MERGE_MAX_KINDS) continue
+      ks.add(st.letter)
+      out.push(st.id)
+    }
+    setPick(out)
+  }
   const kinds = new Set((pick ?? []).map(letterOf))
   const ok = !!pick && pick.length >= STRUCTURE_MERGE_COUNT && kinds.size <= STRUCTURE_MERGE_MAX_KINDS
   const toggle = (st: Structure) => {
@@ -1540,6 +1593,21 @@ function AlphaMerge(props: { structures: readonly Structure[]; placed?: Readonly
   }
   return (
     <ul className="alpha-list">
+      {/* 모자란 글자 + 단어 보기 (2026-12-16 사용자) */}
+      <li className="alpha-guide">
+        <span className="ag-text">
+          {missing.length ? (
+            <>
+              모자란 글자 <b>{missing.join(' · ')}</b>
+            </>
+          ) : (
+            '모든 단어를 켤 글자가 있어요'
+          )}
+        </span>
+        <button className="ag-btn" onClick={() => void showWordGuide(props.unitLetters, 'owned', undefined, props.structures.map((st) => st.letter))}>
+          단어 보기
+        </button>
+      </li>
       {list.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요</li>}
       {list.length >= STRUCTURE_MERGE_COUNT &&
         (pick ? (
@@ -1547,17 +1615,24 @@ function AlphaMerge(props: { structures: readonly Structure[]; placed?: Readonly
             <span className="amb-text">
               <b>{pick.length}</b>개 골랐어요 · 빠지는 글자 <b>{kinds.size}</b> · 남은 글자 <b>{26 - kinds.size}</b>
             </span>
-            <button className="primary inline" disabled={!ok || props.busy} onClick={() => void go()}>
-              바꾸기
-            </button>
-            <button onClick={() => setPick(null)}>취소</button>
+            <span className="amb-btns">
+              <button onClick={autoPick}>추천 고르기</button>
+              <button className="amb-go" disabled={!ok || props.busy} onClick={() => void go()}>
+                바꾸기
+              </button>
+              <button onClick={() => setPick(null)}>취소</button>
+            </span>
           </li>
         ) : (
           <li className="alpha-merge-bar">
             <span className="amb-text">
               알파벳 {STRUCTURE_MERGE_COUNT}개 이상 → 새 알파벳 1개 <small>(넣은 글자는 안 나와요 · 많이 넣을수록 원하는 글자에 가까워져요)</small>
             </span>
-            <button onClick={() => setPick([])}>바꾸기</button>
+            <span className="amb-btns">
+              <button className="amb-go" onClick={() => setPick([])}>
+                바꾸기
+              </button>
+            </span>
           </li>
         ))}
       {list.map((st) => (
@@ -1567,7 +1642,9 @@ function AlphaMerge(props: { structures: readonly Structure[]; placed?: Readonly
             <span>
               알파벳 <b>{st.letter}</b>
             </span>
-            <small>{props.placed?.has(st.id) ? '판에 놓임' : '안 놓임'}</small>
+            <small>
+              <i className={`ar-tag ${tags.get(st.id) ?? 'none'}`}>{ALPHA_TAG_NAME[tags.get(st.id) ?? 'none']}</i> {props.placed?.has(st.id) ? '판에 놓임' : '안 놓임'}
+            </small>
           </span>
           {pick && <span className="ar-check">{pick.includes(st.id) ? '✓' : ''}</span>}
         </li>

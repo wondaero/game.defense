@@ -2521,10 +2521,22 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .alpha-list .ar-name small { color: var(--dim); font-size: 11.5px; }
 .alpha-list .ar-remove { flex: none; padding: 4px 10px; font-size: 12px; }
 /* 알파벳 바꾸기 (2026-12-16) */
-.alpha-list .alpha-merge-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1.5px dashed var(--line); border-radius: 10px; font-size: 12.5px; }
-.alpha-list .alpha-merge-bar .amb-text { flex: 1; min-width: 0; }
+.alpha-list .alpha-merge-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1.5px dashed var(--line); border-radius: 10px; font-size: 12.5px; }
+.alpha-list .alpha-merge-bar .amb-text { flex: 1 1 140px; min-width: 0; }
 .alpha-list .alpha-merge-bar .amb-text small { color: var(--dim); }
-.alpha-list .alpha-merge-bar button { flex: none; padding: 4px 10px; font-size: 12px; }
+/* 버튼 줄: 모두 같은 높이 · 작은 버튼 (2026-12-16 사용자: 큰 초록 버튼이 이상해 보임) */
+.alpha-list .alpha-merge-bar .amb-btns { display: flex; gap: 6px; margin-left: auto; }
+.alpha-list .alpha-merge-bar button { flex: none; height: 30px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }
+.alpha-list .alpha-merge-bar button.amb-go { background: var(--primary); color: #fff; border-color: var(--primary-dark); font-weight: 700; }
+.alpha-list .alpha-merge-bar button.amb-go:disabled { opacity: 0.5; }
+.alpha-list .alpha-guide { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: #e0f2f1; font-size: 12.5px; }
+.alpha-list .alpha-guide .ag-text { flex: 1; min-width: 0; }
+.alpha-list .alpha-guide .ag-text b { color: #00695c; letter-spacing: 0.5px; }
+.alpha-list .alpha-guide .ag-btn { flex: none; height: 30px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }
+.alpha-list .ar-tag { font-style: normal; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 6px; margin-right: 3px; }
+.alpha-list .ar-tag.need { background: #c8e6c9; color: #1b5e20; }
+.alpha-list .ar-tag.spare { background: #fff3c4; color: #8a6d00; }
+.alpha-list .ar-tag.none { background: #e0e0e0; color: #555; }
 .alpha-list .alpha-row.locked { opacity: 0.45; cursor: default; }
 .alpha-list .ar-check { flex: none; width: 22px; height: 22px; border: 1.5px solid var(--line); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #2e7d32; }
 /* 황금 상자 알파벳 (2026-12-15 사용자: 병사 알파벳과 구분) — 회색 동그라미 + 청록 글자 (판 위 알파벳과 같은 모양) */
