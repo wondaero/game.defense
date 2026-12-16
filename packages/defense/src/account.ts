@@ -30,7 +30,7 @@ import type { Rng } from './rng.ts'
 import { commanderDeployCount, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
-import { GOLD_BOXES, GOLD_BOX_TICKET_SET, isGoldPrize, isStructureId, mergeStructureLetter, placedStructureLetters, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, STRUCTURE_MERGE_COUNT, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
+import { GOLD_BOXES, GOLD_BOX_TICKET_SET, isGoldPrize, isStructureId, mergeStructureLetter, placedStructureLetters, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, STRUCTURE_MERGE_COUNT, STRUCTURE_MERGE_MAX_KINDS, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
 import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
 
 /**
@@ -212,7 +212,7 @@ export type BarracksAction =
   | { type: 'swapLetter'; unitId: string; materialIds: string[] }
   /** 10만 · 5만 상자 (2026-12-15 사용자, structures.ts GOLD_BOXES): 골드로 바로 열기 — 총사령관 · 레벨업 티켓 · 알파벳 · 사령관 · 모범병사 · 무지개 · 골드 · 티켓 세트 */
   | { type: 'goldBox'; /** 없으면 10만 상자 (v183) */ box?: GoldBoxKind }
-  /** 알파벳 바꾸기 (2026-12-16 사용자): 알파벳 5개 → 새 알파벳 1개 (넣은 글자 제외) */
+  /** 알파벳 바꾸기 (2026-12-16 사용자): 알파벳 5개 이상 → 새 알파벳 1개 (넣은 글자 제외) */
   | { type: 'mergeStructures'; ids: string[] }
 
 /**
@@ -449,9 +449,10 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
     case 'mergeStructures': {
       const ids = action.ids
       const own = acc.structures ?? []
-      if (ids.length !== STRUCTURE_MERGE_COUNT || new Set(ids).size !== ids.length) return fail(`알파벳 ${STRUCTURE_MERGE_COUNT}개를 골라 주세요.`)
+      if (ids.length < STRUCTURE_MERGE_COUNT || new Set(ids).size !== ids.length) return fail(`알파벳을 ${STRUCTURE_MERGE_COUNT}개 이상 골라 주세요.`)
       const picked = ids.map((id) => own.find((st) => st.id === id))
       if (picked.some((st) => !st)) return fail('없는 알파벳이 있어요.')
+      if (new Set(picked.map((st) => st!.letter)).size > STRUCTURE_MERGE_MAX_KINDS) return fail(`서로 다른 글자는 ${STRUCTURE_MERGE_MAX_KINDS}종까지 넣을 수 있어요.`)
       const letter = mergeStructureLetter(rng, picked.map((st) => st!.letter))
       const n = acc.nextStructureId ?? 1
       const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter }

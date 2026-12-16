@@ -32,6 +32,9 @@ import {
   moraleOf,
   moraleRadiusOf,
   type Account,
+  STRUCTURE_MERGE_COUNT,
+  STRUCTURE_MERGE_MAX_KINDS,
+  type Structure,
   type BarracksAction,
   type BarracksOutcome,
   type DefenseConfig,
@@ -50,7 +53,7 @@ import {
   unitLetter,
 } from '@def/defense'
 import { LetterTierTiles, showWordGuide } from './Words.tsx'
-import { AbBox, AbilityDesc, CommanderLevelBadge, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
+import { AbBox, AbilityDesc, CommanderLevelBadge, idNumber, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { abilityText, fmtCompact, fmtMul, unitLook } from './format.ts'
 import type { GameApi } from './api/api.ts'
 import { AbilityRolls } from './abilityRolls.tsx'
@@ -132,6 +135,8 @@ export function Barracks(props: {
   onOpenShop?: () => void
   /** 병사가 배치된 스테이지 글 (자세히 창에 보임, 2026-12-01) */
   usedStages?: (unitId: string) => string
+  /** 어느 맵에든 놓인 id (알파벳 바꾸기에서 "판에 놓임", 2026-12-16) */
+  placedIds?: ReadonlySet<string>
 }) {
   const { cfg, account } = props
   const { units, tickets } = account
@@ -161,7 +166,7 @@ export function Barracks(props: {
     setBusy(true)
     try {
       const { account: next, outcome } = await props.api.barracks(action)
-      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : action.type === 'swapLetter' ? action.materialIds : action.type === 'disband' ? [action.unitId] : undefined)
+      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : action.type === 'mergeStructures' ? action.ids : action.type === 'swapLetter' ? action.materialIds : action.type === 'disband' ? [action.unitId] : undefined)
       return outcome
     } catch (e) {
       void showAlert(e instanceof Error ? e.message : String(e))
@@ -587,14 +592,15 @@ export function Barracks(props: {
         )}
 
         {/* 인원 · 보기 · 정렬 한 줄 (2026-11-28, "막사 (n/100명)" 제목 줄 대신) */}
-        <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} lead={<><b>{units.length}</b> / {rosterCap(cfg, account)}</>} />
+        <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} alphaCount={(account.structures ?? []).length} lead={<><b>{units.length}</b> / {rosterCap(cfg, account)}</>} />
       </div>
-      {units.length === 0 && <p className="empty-note">
+      {props.view.filter === 'alpha' && <AlphaMerge structures={account.structures ?? []} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={(ids) => send({ type: 'mergeStructures', ids })} />}
+      {props.view.filter !== 'alpha' && units.length === 0 && <p className="empty-note">
           아직 병사가 없어요.
           <br />위 <b>병사 뽑기</b>로 첫 병사를 뽑아 보세요!
         </p>}
       <ul className="roster picking">
-        {shown.map((u) => (
+        {props.view.filter !== 'alpha' && shown.map((u) => (
           <UnitRow key={u.id} u={u} cfg={cfg} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={(mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)) || (mode?.kind === 'letter' && !letterPickable(u))} onPick={onPick} />
         ))}
       </ul>
@@ -1495,5 +1501,77 @@ function ChangeDiff({ before, after, cfg, statReroll, slot = 1 }: { before: Unit
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * 막사 알파벳 보기 · 알파벳 바꾸기 (2026-12-16 사용자): 5개 이상 → 새 알파벳 1개, 넣은 글자는 새 글자에서 빠짐.
+ * 판에 놓인 알파벳도 고를 수 있음 (바꾸면 모든 맵 배치에서 빠짐 — 확인 창에서 알림)
+ */
+function AlphaMerge(props: { structures: readonly Structure[]; placed?: ReadonlySet<string>; sort: RosterView['sort']; busy: boolean; onMerge: (ids: string[]) => Promise<BarracksOutcome | null> }) {
+  const [pick, setPick] = useState<string[] | null>(null)
+  const list = [...props.structures].sort((a, b) => (props.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
+  const letterOf = (id: string) => props.structures.find((st) => st.id === id)?.letter ?? '?'
+  const kinds = new Set((pick ?? []).map(letterOf))
+  const ok = !!pick && pick.length >= STRUCTURE_MERGE_COUNT && kinds.size <= STRUCTURE_MERGE_MAX_KINDS
+  const toggle = (st: Structure) => {
+    if (!pick) return
+    if (pick.includes(st.id)) return setPick(pick.filter((x) => x !== st.id))
+    // 26종째 글자는 못 넣음 (나올 글자가 없어짐)
+    if (!kinds.has(st.letter) && kinds.size >= STRUCTURE_MERGE_MAX_KINDS) return
+    setPick([...pick, st.id])
+  }
+  const go = async () => {
+    if (!pick || !ok) return
+    const letters = pick.map(letterOf)
+    const ex = [...kinds].sort()
+    const placedN = pick.filter((id) => props.placed?.has(id)).length
+    const y = await showConfirm({
+      title: '알파벳 바꾸기',
+      message: `알파벳 ${pick.length}개 (${letters.sort().join(' · ')})를 새 알파벳 1개로 바꿀까요?\n\n새 글자는 ${ex.join(' · ')} 를 뺀 ${26 - ex.length}개 중에서 같은 확률로 나와요.\n넣은 알파벳은 없어져요.${placedN ? `\n\n판에 놓인 알파벳 ${placedN}개는 배치에서도 빠져요.` : ''}`,
+      ok: '바꾸기',
+    })
+    if (!y) return
+    const o = await props.onMerge(pick)
+    if (o?.type === 'structuresMerged') {
+      setPick(null)
+      void showAlert(`새 알파벳 「${o.structure.letter}」 를 얻었어요!`, '알파벳 바꾸기')
+    }
+  }
+  return (
+    <ul className="alpha-list">
+      {list.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요</li>}
+      {list.length >= STRUCTURE_MERGE_COUNT &&
+        (pick ? (
+          <li className="alpha-merge-bar">
+            <span className="amb-text">
+              <b>{pick.length}</b>개 골랐어요 · 빠지는 글자 <b>{kinds.size}</b> · 남은 글자 <b>{26 - kinds.size}</b>
+            </span>
+            <button className="primary inline" disabled={!ok || props.busy} onClick={() => void go()}>
+              바꾸기
+            </button>
+            <button onClick={() => setPick(null)}>취소</button>
+          </li>
+        ) : (
+          <li className="alpha-merge-bar">
+            <span className="amb-text">
+              알파벳 {STRUCTURE_MERGE_COUNT}개 이상 → 새 알파벳 1개 <small>(넣은 글자는 안 나와요 · 많이 넣을수록 원하는 글자에 가까워져요)</small>
+            </span>
+            <button onClick={() => setPick([])}>바꾸기</button>
+          </li>
+        ))}
+      {list.map((st) => (
+        <li key={st.id} className={`alpha-row${pick?.includes(st.id) ? ' on' : ''}${props.placed?.has(st.id) ? ' placed' : ''}`} onClick={() => toggle(st)}>
+          <span className="letter-tile stone">{st.letter}</span>
+          <span className="ar-name">
+            <span>
+              알파벳 <b>{st.letter}</b>
+            </span>
+            <small>{props.placed?.has(st.id) ? '판에 놓임' : '안 놓임'}</small>
+          </span>
+          {pick && <span className="ar-check">{pick.includes(st.id) ? '✓' : ''}</span>}
+        </li>
+      ))}
+    </ul>
   )
 }
