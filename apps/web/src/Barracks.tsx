@@ -367,17 +367,24 @@ export function Barracks(props: {
     }
   }
 
-  const doStat = async (grade: StatGrade, unit: UnitInstance, keep: StatKey[]) => {
+  /** 티켓 한 장 쓰는 안내 줄: "능력치 변경 티켓(B급) 1장 사용 · 남은 3장" */
+  // 티켓 이름은 줄바꿈 안 되는 빈칸을 그대로 둠 ("변경 / 티켓" 처럼 갈라지지 않게) · 남은 장 수는 따로 한 줄 (2026-12-16 사용자: 줄바꿈이 헷갈림)
+  const ticketLine = (k: TicketKind) => `${TICKET_NAMES[k]} 1장을 써요.\n(남은 티켓 ${Math.max(0, (tickets[k] ?? 0) - 1)}장)`
+  /**
+   * 능력치 바꾸기. redo = 결과 창 [다시 바꾸기]에서 이어서 누름 · 유지할 능력치를 고르는 창을 거침 → 확인 창 없음 (2026-12-16 사용자: 상세 창에서 처음 누를 때만 한 번 물어봄, 잘못 눌러 바로 바뀌지 않게).
+   * 무지개 · 모범병사는 바꾸면 거의 낮아짐 → 다시 바꾸기여도 매번 물어봄 (2026-11-30 사용자)
+   */
+  const doStat = async (grade: StatGrade, unit: UnitInstance, keep: StatKey[], redo = false) => {
     if (unit.rank) return void showAlert('사령관·총사령관은 능력치를 바꿀 수 없어요.')
-    // 총사령관 · 무지개는 바꾸면 거의 낮아짐 → 한 번 물어봄 (2026-11-30 사용자). 다시 바꾸기로 또 무지개가 나와도 매번 물어봄
     const look = unitLook(cfg, unit)
-    if (look.tier >= 6) {
+    if (look.tier >= 6 || !redo) {
       const commander = look.special === 'commander'
+      const warn = look.tier >= 6 ? (commander ? `${look.title}이에요 (능력치 모두 최고).\n바꾸면 지금보다 낮아져요.\n` : `${look.title}예요.\n바꾸면 지금보다 낮아질 수 있어요.\n`) : ''
       const ok = await showConfirm({
         title: '능력치 바꾸기',
-        message: commander ? `${look.title}이에요 (능력치 모두 최고).\n바꾸면 지금보다 낮아져요.\n그래도 바꿀까요?` : `${look.title}예요.\n바꾸면 지금보다 낮아질 수 있어요.\n그래도 바꿀까요?`,
+        message: `${warn}능력치를 새로 정해요.${keep.length ? `\n(유지: ${keep.map((k) => STAT_KEY_NAMES[k]).join(' · ')})` : ''}\n\n${ticketLine(grade)}`,
         ok: '바꾸기',
-        danger: true,
+        danger: look.tier >= 6,
       })
       if (!ok) return
     }
@@ -385,16 +392,20 @@ export function Barracks(props: {
     if (o?.type === 'changed') setPopup({ kind: 'changed', title: `${TICKET_NAMES[grade]} 사용`, before: o.before, after: o.after, note: o.gainedAbility ? '럭키! 특수능력이 생겼어요. (5%)' : undefined, redo: { type: 'stat', grade, keep } })
     else setPopup(null)
   }
-  const doAbility = async (unit: UnitInstance, slot: 1 | 2 = 1) => {
+  /** 특수능력 바꾸기. redo = 결과 창 [다시 바꾸기] → 확인 창 없음 (총사령관은 늘 물어봄) — 2026-12-16 사용자 */
+  const doAbility = async (unit: UnitInstance, slot: 1 | 2 = 1, redo = false) => {
     const slotLabel = unit.ability2 ? ` (${slot}번 슬롯)` : ''
     // 총사령관은 탄생·10렙 해금 시 최상급 특수능력 → 바꾸면 수치가 무작위 (2026-12-01, 2026-12-08)
+    const legend = unit.rank === 'legend'
     if (
-      unit.rank === 'legend' &&
+      (legend || !redo) &&
       !(await showConfirm({
         title: `특수능력 바꾸기${slotLabel}`,
-        message: `총사령관의 ${unit.ability2 ? `${slot}번 ` : ''}특수능력을 바꿀까요?\n바꾸면 종류도 수치도 무작위로 나와요.`,
+        message: legend
+          ? `총사령관의 ${unit.ability2 ? `${slot}번 ` : ''}특수능력을 바꿀까요?\n종류도 수치도 무작위로 나와요.\n\n${ticketLine('ability')}`
+          : `특수능력을 새로 정해요.\n\n${ticketLine('ability')}`,
         ok: '바꾸기',
-        danger: true,
+        danger: legend,
       }))
     )
       return
@@ -410,7 +421,9 @@ export function Barracks(props: {
       })
     else setPopup(null)
   }
-  const doGrant = async (unit: UnitInstance) => {
+  const doGrant = async (unit: UnitInstance, asked = false) => {
+    // 부여도 티켓을 쓰니 한 번 물어봄 (2026-12-16 사용자) — 이미 고르는 창을 거쳤으면(asked) 안 물음
+    if (!asked && !(await showConfirm({ title: '특수능력 부여', message: `특수능력이 하나 생겨요.\n\n${ticketLine('abilityGrant')}`, ok: '쓰기' }))) return
     const o = await send({ type: 'grantAbility', unitId: unit.id })
     if (o?.type === 'changed') setPopup({ kind: 'changed', title: '특수능력 부여 티켓 사용', before: o.before, after: o.after, note: '특수능력이 생겼어요!', redo: { type: 'ability' } })
     else setPopup(null)
@@ -956,9 +969,9 @@ function BarracksPopup(props: {
   gold: number
   onBuy: (kind: ShopTicketKind) => Promise<void>
   onClose: () => void
-  onStat: (g: StatGrade, u: UnitInstance, keep: StatKey[]) => Promise<void>
-  onAbility: (u: UnitInstance, slot?: 1 | 2) => Promise<void>
-  onGrant: (u: UnitInstance) => Promise<void>
+  onStat: (g: StatGrade, u: UnitInstance, keep: StatKey[], redo?: boolean) => Promise<void>
+  onAbility: (u: UnitInstance, slot?: 1 | 2, redo?: boolean) => Promise<void>
+  onGrant: (u: UnitInstance, asked?: boolean) => Promise<void>
   onDrawAll: () => Promise<void>
   onDrawRainbow: () => Promise<void>
   onLevelCommander: (u: UnitInstance) => Promise<void>
@@ -1112,9 +1125,9 @@ function BarracksPopup(props: {
               )}
             </button>
           )}
-          {/* 안내 한 줄 (2026-11-30 사용자): 바로 적용된다는 것 + 자세한 설명 링크 (설정 > 능력 설명 > 티켓) */}
+          {/* 안내 한 줄 (2026-11-30 사용자): 한 번 물어본 뒤 적용(2026-12-16) + 자세한 설명 링크 (설정 > 능력 설명 > 티켓) */}
           <p className="ud-note">
-            누르면 바로 적용돼요 ·{' '}
+            누르면 한 번 물어본 뒤 적용돼요 ·{' '}
             <button className="link" onClick={() => props.onOpenGuide?.()}>
               자세한 설명 ›
             </button>
@@ -1226,7 +1239,7 @@ function BarracksPopup(props: {
           )}
           <div className="row end">
             <button onClick={onClose}>취소</button>
-            <button className="primary inline" disabled={pp.keep.length !== need} onClick={() => void props.onStat(pp.grade, pp.unit, pp.keep)}>
+            <button className="primary inline" disabled={pp.keep.length !== need} onClick={() => void props.onStat(pp.grade, pp.unit, pp.keep, true)}>
               바꾸기
             </button>
           </div>
@@ -1261,7 +1274,7 @@ function BarracksPopup(props: {
           )}
           <div className="row end">
             <button onClick={onClose}>취소</button>
-            <button className="primary inline" onClick={() => void (pp.unit.ability ? props.onAbility(pp.unit) : props.onGrant(pp.unit))}>
+            <button className="primary inline" onClick={() => void (pp.unit.ability ? props.onAbility(pp.unit, 1, true) : props.onGrant(pp.unit, true))}>
               {pp.unit.ability ? '바꾸기' : '붙이기'}
             </button>
           </div>
@@ -1277,7 +1290,8 @@ function BarracksPopup(props: {
       const buyable = rk in SHOP_PRICES
       const price = buyable ? SHOP_PRICES[rk as ShopTicketKind] : 0
       const short = left < 1 && props.gold < price
-      const redo = () => void (left < 1 ? props.onBuy(rk as ShopTicketKind) : r.type === 'stat' ? props.onStat(r.grade, pp.after, r.keep) : props.onAbility(pp.after, r.slot ?? 1))
+      // 결과 창에서 이어서 누르면 확인 창 없이 (redo = true, 2026-12-16 사용자)
+      const redo = () => void (left < 1 ? props.onBuy(rk as ShopTicketKind) : r.type === 'stat' ? props.onStat(r.grade, pp.after, r.keep, true) : props.onAbility(pp.after, r.slot ?? 1, true))
       const keepText = r.type === 'stat' && r.keep.length ? `${r.keep.map((k) => STAT_KEY_NAMES[k]).join('·')} 유지` : ''
       return (
         <Modal title="" onClose={onClose} sheet>
