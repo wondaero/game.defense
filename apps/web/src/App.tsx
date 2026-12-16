@@ -56,6 +56,7 @@ import {
   type Placements,
   placedStructureLetters,
   GOLD_BOXES,
+  STRUCTURE_MERGE_COUNT,
   GOLD_BOX_KINDS,
   GOLD_BOX_TICKET_SET,
   goldBoxPrizeName,
@@ -326,6 +327,8 @@ export function App() {
     setScreen('prepare')
   }
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** 알파벳 바꾸기 고르는 중 (2026-12-16 사용자): 고른 알파벳 id · null = 안 고르는 중 */
+  const [alphaMerge, setAlphaMerge] = useState<string[] | null>(null)
   /** 판 위 마우스 칸 (2026-11-30 성능: 상태였을 땐 칸을 옮길 때마다 App 전체 + 목록 100줄을 다시 그림 → ref, 그리기 루프만 읽음) */
   const hoverRef = useRef<Cell | null>(null)
   const [speed, setSpeed] = useState(1)
@@ -1488,6 +1491,33 @@ export function App() {
     }
   }
 
+  /** 알파벳 바꾸기 (2026-12-16 사용자): 고른 5개 → 새 알파벳 1개 (고른 글자는 안 나옴) · 없어진 알파벳은 모든 맵 배치에서 뺌 */
+  const doAlphaMerge = async (ids: string[]) => {
+    const letters = ids.map((id) => structures.find((st) => st.id === id)?.letter ?? '?')
+    const ex = [...new Set(letters)].sort()
+    const y = await showConfirm({
+      title: '알파벳 바꾸기',
+      message: `알파벳 ${letters.join(' · ')} (${ids.length}개)를 새 알파벳 1개로 바꿀까요?\n\n새 글자는 ${ex.join(' · ')} 를 뺀 ${26 - ex.length}개 중에서 같은 확률로 나와요.\n넣은 알파벳은 없어져요.`,
+      ok: '바꾸기',
+    })
+    if (!y) return
+    try {
+      const { account: a, outcome } = await api.barracks({ type: 'mergeStructures', ids })
+      setAccount(a)
+      setAlphaMerge(null)
+      if (outcome.type !== 'structuresMerged') return
+      const removed = outcome.removed
+      setSave((s) => ({
+        ...s,
+        placementsByMap: Object.fromEntries(Object.entries(s.placementsByMap).map(([m, p]) => [m, Object.fromEntries(Object.entries(p).filter(([id]) => !removed.includes(id)))])),
+      }))
+      if (selectedId && removed.includes(selectedId)) setSelectedId(null)
+      void showAlert(`새 알파벳 「${outcome.structure.letter}」 를 얻었어요!`, '알파벳 바꾸기')
+    } catch (err) {
+      void showAlert(err instanceof Error ? err.message : String(err), '바꿀 수 없어요')
+    }
+  }
+
   const removeUnit = (id: string) => {
     const p = { ...placements }
     delete p[id]
@@ -2407,11 +2437,49 @@ export function App() {
             {view.filter === 'alpha' && (
               <ul className="alpha-list">
                 {structures.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요</li>}
+                {/* 알파벳 바꾸기 (2026-12-16 사용자): 5개 → 1개 · 넣은 글자는 새 글자에서 빠짐 · 판에 놓인 건 먼저 빼기 */}
+                {structures.length >= STRUCTURE_MERGE_COUNT &&
+                  (alphaMerge ? (
+                    <li className="alpha-merge-bar">
+                      <span className="amb-text">
+                        <b>
+                          {alphaMerge.length} / {STRUCTURE_MERGE_COUNT}
+                        </b>{' '}
+                        골랐어요 · 판에 놓인 건 빼고 골라요
+                      </span>
+                      <button className="primary inline" disabled={alphaMerge.length !== STRUCTURE_MERGE_COUNT} onClick={() => void doAlphaMerge(alphaMerge)}>
+                        바꾸기
+                      </button>
+                      <button onClick={() => setAlphaMerge(null)}>취소</button>
+                    </li>
+                  ) : (
+                    <li className="alpha-merge-bar">
+                      <span className="amb-text">
+                        알파벳 {STRUCTURE_MERGE_COUNT}개 → 새 알파벳 1개 <small>(넣은 글자는 안 나와요)</small>
+                      </span>
+                      <button
+                        onClick={() => {
+                          setSelectedId(null)
+                          setAlphaMerge([])
+                        }}
+                      >
+                        바꾸기
+                      </button>
+                    </li>
+                  ))}
                 {[...structures]
                   // 알파벳순 · 획득순(최근 먼저) — 보기 옆 정렬 (2026-12-15 사용자)
                   .sort((a, b) => (view.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
                   .map((st) => (
-                    <li key={st.id} className={`alpha-row${selectedId === st.id ? ' on' : ''}${placements[st.id] ? ' placed' : ''}`} onClick={() => toggleSel(st.id)}>
+                    <li
+                      key={st.id}
+                      className={`alpha-row${(alphaMerge ? alphaMerge.includes(st.id) : selectedId === st.id) ? ' on' : ''}${placements[st.id] ? ' placed' : ''}${alphaMerge && placements[st.id] ? ' locked' : ''}`}
+                      onClick={() => {
+                        if (!alphaMerge) return toggleSel(st.id)
+                        if (placements[st.id]) return
+                        setAlphaMerge(alphaMerge.includes(st.id) ? alphaMerge.filter((x) => x !== st.id) : alphaMerge.length < STRUCTURE_MERGE_COUNT ? [...alphaMerge, st.id] : alphaMerge)
+                      }}
+                    >
                       <span className="letter-tile stone">{st.letter}</span>
                       <span className="ar-name">
                         <span>
@@ -2419,6 +2487,7 @@ export function App() {
                         </span>
                         <small>{placements[st.id] ? '판에 놓임' : '안 놓임'}</small>
                       </span>
+                      {alphaMerge && !placements[st.id] && <span className="ar-check">{alphaMerge.includes(st.id) ? '✓' : ''}</span>}
                       {placements[st.id] && (
                         <button
                           className="ar-remove"

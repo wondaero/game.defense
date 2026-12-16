@@ -30,7 +30,7 @@ import type { Rng } from './rng.ts'
 import { commanderDeployCount, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
-import { GOLD_BOXES, GOLD_BOX_TICKET_SET, isGoldPrize, isStructureId, placedStructureLetters, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
+import { GOLD_BOXES, GOLD_BOX_TICKET_SET, isGoldPrize, isStructureId, mergeStructureLetter, placedStructureLetters, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, STRUCTURE_MERGE_COUNT, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
 import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
 
 /**
@@ -212,6 +212,8 @@ export type BarracksAction =
   | { type: 'swapLetter'; unitId: string; materialIds: string[] }
   /** 10만 · 5만 상자 (2026-12-15 사용자, structures.ts GOLD_BOXES): 골드로 바로 열기 — 총사령관 · 레벨업 티켓 · 알파벳 · 사령관 · 모범병사 · 무지개 · 골드 · 티켓 세트 */
   | { type: 'goldBox'; /** 없으면 10만 상자 (v183) */ box?: GoldBoxKind }
+  /** 알파벳 바꾸기 (2026-12-16 사용자): 알파벳 5개 → 새 알파벳 1개 (넣은 글자 제외) */
+  | { type: 'mergeStructures'; ids: string[] }
 
 /**
  * 상점 값 (골드, 2026-11-28 *임시*). 합성 비율(능력치 보통 3명 · 뽑기 5명 · 상급 8명 · 특수능력 10명 · 최상급 12명)에 맞춰
@@ -247,6 +249,8 @@ export type BarracksOutcome =
   | { type: 'sold'; kind: ShopTicketKind; gold: number; count: number }
   | { type: 'perfectClaimed'; ticket: TicketKind; from: number; to: number }
   /** 황금 상자 결과: unit = 병사 상품 · structure = 구조물 · tickets = 받은 티켓 */
+  /** 알파벳 바꾸기 결과: removed = 없어진 알파벳 id (배치에서도 빼야 함) */
+  | { type: 'structuresMerged'; removed: string[]; structure: Structure }
   | { type: 'goldBox'; box: GoldBoxKind; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[]; /** 골드 결과로 받은 골드 */ gold?: number }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
@@ -440,6 +444,21 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         ok: true,
         account: { ...acc, units: acc.units.map((x) => (x.id === u.id ? after : x)), tickets: spend('abilityGrant') },
         value: { type: 'changed', before: u, after, used: 'abilityGrant', gainedAbility: true },
+      }
+    }
+    case 'mergeStructures': {
+      const ids = action.ids
+      const own = acc.structures ?? []
+      if (ids.length !== STRUCTURE_MERGE_COUNT || new Set(ids).size !== ids.length) return fail(`알파벳 ${STRUCTURE_MERGE_COUNT}개를 골라 주세요.`)
+      const picked = ids.map((id) => own.find((st) => st.id === id))
+      if (picked.some((st) => !st)) return fail('없는 알파벳이 있어요.')
+      const letter = mergeStructureLetter(rng, picked.map((st) => st!.letter))
+      const n = acc.nextStructureId ?? 1
+      const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter }
+      return {
+        ok: true,
+        account: { ...acc, structures: [...own.filter((x) => !ids.includes(x.id)), st], nextStructureId: n + 1 },
+        value: { type: 'structuresMerged', removed: [...ids], structure: st },
       }
     }
     case 'goldBox': {

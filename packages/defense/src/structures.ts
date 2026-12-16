@@ -128,6 +128,13 @@ export function rollGoldBoxPrize(rng: Rng, box: GoldBoxKind = 'b100k'): GoldBoxP
   return 'ticketSet'
 }
 
+/** 알파벳 바꾸기 (2026-12-16 사용자): 알파벳 STRUCTURE_MERGE_COUNT 개 → 새 알파벳 1개. 넣은 글자들은 새 글자에서 빠짐 (남은 글자 중 같은 확률) */
+export const STRUCTURE_MERGE_COUNT = 5
+export function mergeStructureLetter(rng: Rng, used: readonly string[]): string {
+  const pool = [...LETTERS].filter((l) => !used.includes(l))
+  return pool[rng.int(pool.length)]!
+}
+
 /** 새 구조물 글자: A~Z 무작위 */
 export const rollStructureLetter = (rng: Rng) => LETTERS[rng.int(LETTERS.length)]!
 

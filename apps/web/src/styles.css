@@ -2520,6 +2520,13 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .alpha-list .ar-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
 .alpha-list .ar-name small { color: var(--dim); font-size: 11.5px; }
 .alpha-list .ar-remove { flex: none; padding: 4px 10px; font-size: 12px; }
+/* 알파벳 바꾸기 (2026-12-16) */
+.alpha-list .alpha-merge-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1.5px dashed var(--line); border-radius: 10px; font-size: 12.5px; }
+.alpha-list .alpha-merge-bar .amb-text { flex: 1; min-width: 0; }
+.alpha-list .alpha-merge-bar .amb-text small { color: var(--dim); }
+.alpha-list .alpha-merge-bar button { flex: none; padding: 4px 10px; font-size: 12px; }
+.alpha-list .alpha-row.locked { opacity: 0.45; cursor: default; }
+.alpha-list .ar-check { flex: none; width: 22px; height: 22px; border: 1.5px solid var(--line); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #2e7d32; }
 /* 황금 상자 알파벳 (2026-12-15 사용자: 병사 알파벳과 구분) — 회색 동그라미 + 청록 글자 (판 위 알파벳과 같은 모양) */
 .letter-tile.stone { padding: 0; min-width: 0; aspect-ratio: 1 / 1; background: linear-gradient(#cfd8dc, #90a4ae); border-color: #4e342e; box-shadow: 0 2px 0 #4e342e; color: #006064; text-shadow: none; border-radius: 50%; }
 .word-bar .wb-letters b.item { width: 17px; height: 17px; background: #cfd8dc; color: #006064; border: 1px solid #4e342e; border-radius: 50%; }

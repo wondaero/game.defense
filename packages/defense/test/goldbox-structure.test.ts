@@ -74,6 +74,25 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
     }
   })
 
+  it('알파벳 바꾸기 (2026-12-16): 5개 → 1개 · 넣은 글자는 안 나옴 · 개수·없는 id 는 거절', () => {
+    const base: Account = { ...newAccount(), structures: [...'ABCDEQ'].map((l, i) => ({ id: `st${i + 1}`, letter: l })), nextStructureId: 7 }
+    const ids = ['st1', 'st2', 'st3', 'st4', 'st5']
+    expect(applyBarracks(cfg, base, { type: 'mergeStructures', ids: ids.slice(0, 4) }, rng('m')).ok).toBe(false)
+    expect(applyBarracks(cfg, base, { type: 'mergeStructures', ids: [...ids.slice(0, 4), 'st1'] }, rng('m')).ok).toBe(false)
+    expect(applyBarracks(cfg, base, { type: 'mergeStructures', ids: [...ids.slice(0, 4), 'st99'] }, rng('m')).ok).toBe(false)
+    const got = new Set<string>()
+    for (let i = 0; i < 300; i++) {
+      const r = applyBarracks(cfg, base, { type: 'mergeStructures', ids }, rng(`m${i}`))
+      if (!r.ok || r.value.type !== 'structuresMerged') throw new Error('fail')
+      expect(r.account.structures!.length).toBe(2)
+      expect(r.account.structures!.map((s) => s.id)).toEqual(['st6', 'st7'])
+      expect(r.account.nextStructureId).toBe(8)
+      got.add(r.value.structure.letter)
+    }
+    for (const l of 'ABCDE') expect(got.has(l)).toBe(false)
+    expect(got.size).toBe(21)
+  })
+
   it('10만 · 5만 상자 (v183): 확률 합 · 골드 결과 · 티켓 세트 수 · 10만이 골드 대비 더 좋음', () => {
     for (const spec of Object.values(GOLD_BOXES)) expect(spec.table.reduce((a, [, w]) => a + w, 0)).toBe(10_000)
     const base: Account = { ...newAccount(), gold: 10_000_000 }
