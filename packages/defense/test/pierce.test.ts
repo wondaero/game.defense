@@ -35,7 +35,7 @@ describe('관통 줄', () => {
   })
 })
 
-import { makeConfig, MAP_DEFS, parseMap, rollRoster, createRngState, smartPlace, pathCorners, statScore, deployCount } from '../src/index.ts'
+import { makeConfig, MAP_DEFS, parseMap, rollRoster, createRngState, smartPlace, pathCorners, statScore, deployCount, type GameMap, type UnitInstance } from '../src/index.ts'
 describe('스마트 배치', () => {
   const cfg = makeConfig()
   const map = parseMap(MAP_DEFS[0]!)
@@ -51,6 +51,25 @@ describe('스마트 배치', () => {
     expect(smartPlace(cfg, map, roster)).toEqual(p)
     expect(pathCorners(map).length).toBeGreaterThan(0)
   })
+  it('점수 높은 병사에게 코너보다 더 많은 길 칸을 공격하는 자리를 먼저 준다', () => {
+    const corner = { x: 0, y: 0 }
+    const straight = { x: 5, y: 0 }
+    const path = [{ x: 1, y: 3 }, { x: 1, y: 2 }, ...Array.from({ length: 8 }, (_, i) => ({ x: i + 1, y: 1 }))]
+    const testMap: GameMap = {
+      id: 'coverage', name: 'coverage', width: 9, height: 4, length: 10_000, turns: 1, path,
+      tiles: Array.from({ length: 4 }, (_, y) => Array.from({ length: 9 }, (_, x) => {
+        if (y === 0 && (x === corner.x || x === straight.x)) return 'slot'
+        return path.some(c => c.x === x && c.y === y) ? 'path' : 'block'
+      })),
+    }
+    const low: UnitInstance = { id: 'low', image: 'img1', atk: 10, range: 2, attackSpeed: 1, agility: 5, resist: 1, ability: null }
+    const high: UnitInstance = { ...low, id: 'high', atk: 29, attackSpeed: 5 }
+    const p = smartPlace(cfg, testMap, [low, high])
+    expect(Object.keys(p)).toEqual(['high', 'low'])
+    expect(p.high).toEqual(straight)
+    expect(p.low).toEqual(corner)
+  })
+
   it('이미 놓은 캐릭은 그대로, 빈 자리만', () => {
     const first = smartPlace(cfg, map, roster)
     const [id, cell] = Object.entries(first)[0]!

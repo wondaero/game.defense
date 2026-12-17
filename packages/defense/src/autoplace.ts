@@ -1,7 +1,7 @@
 import type { DefenseConfig } from './config.ts'
 import { inRange, type Cell, type GameMap } from './map.ts'
 import { baseStats, heavyStrikeOf, unitReaches, statScore, type UnitInstance } from './roster.ts'
-import type { Placements } from './sim.ts'
+import { placedMorale, type Placements } from './sim.ts'
 import { deployCount } from './abilities.ts'
 
 /**
@@ -32,9 +32,9 @@ export function pickDeploy<U extends Pick<UnitInstance, 'ability' | 'ability2' |
  * 사거리는 특수능력(호크아이 등)까지 더한 값 · 설정의 사거리 모양(마름모/네모)을 따름
  */
 /** plus = 사거리에 더할 값 (배치 자리에서 사기 충전을 받으면 +1, 2026-11-30) */
-export function attackCellCount(cfg: DefenseConfig, map: GameMap, cell: Cell, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'ability' | 'ability2'>, plus = 0): number {
+export function attackCellCount(cfg: DefenseConfig, map: GameMap, cell: Cell, unit: Pick<UnitInstance, 'atk' | 'range' | 'attackSpeed' | 'agility' | 'ability' | 'ability2' | 'rank'>, plus = 0): number {
   const r = baseStats(cfg, unit).range + (heavyStrikeOf(unit) ? 0 : Math.min(2, plus))
-  return map.path.reduce((n, c) => n + (inRange(cell, c, r, cfg.rangeShape) ? 1 : 0), 0)
+  return map.path.reduce((n, c) => n + (unitReaches(cfg, unit.ability, cell, c, r, false, unit.ability2) ? 1 : 0), 0)
 }
 
 /**
@@ -86,49 +86,43 @@ export function pathCorners(map: GameMap): Cell[] {
 
 /**
  * 스마트 배치 (2026-11-28, 배치 화면 "자동 배치" 버튼):
- * - 능력치 점수 높은 캐릭부터 (특수능력은 안 봄)
- * - 길 꺾이는 칸 바로 옆(대각선 포함) 배치 칸 = 코너 자리를 먼저 차지
- * - 코너가 다 차면 나머지 칸 중 공격 칸 수가 많은 곳
+ * - 능력치 점수 높은 캐릭부터, 동점이면 계급·레벨·id 순
+ * - 실제 사거리 안에 드는 길 칸이 가장 많은 빈 자리를 선택
  * - 이미 놓은 캐릭·자리는 그대로 두고 빈 자리만 채움. 같은 입력이면 항상 같은 결과
  */
 export function smartPlace(cfg: DefenseConfig, map: GameMap, roster: readonly UnitInstance[], existing: Placements = {}): Placements {
   const key = (c: Cell) => `${c.x},${c.y}`
   const slots: Cell[] = []
   map.tiles.forEach((row, y) => row.forEach((t, x) => t === 'slot' && slots.push({ x, y })))
-  const corners = pathCorners(map)
-  const isCorner = new Set(slots.filter((s) => corners.some((c) => Math.abs(c.x - s.x) <= 1 && Math.abs(c.y - s.y) <= 1)).map(key))
   const p: Placements = { ...existing }
   const used = new Set(Object.values(existing).map((c) => key(c!)))
   // 깍두기(spec 24)는 인원에 안 셈 → 이미 놓인 깍두기가 없으면 가장 좋은 깍두기 한 명을 덤으로 (2026-12-01)
   const left = cfg.maxDeploy - deployCount(roster, Object.keys(existing))
   const ghostFree = !roster.some((u) => existing[u.id] && (u.ability?.kind === 'ghost' || u.ability2?.kind === 'ghost'))
-  // 계급이 높은 병사부터 (전설 > 총사령관 > 점수순, 2026-12-01)
+  // 계급과 레벨은 점수가 같을 때만 비교
   const rankW = (u: UnitInstance) => (u.rank === 'legend' ? 2 : u.rank === 'supreme' ? 1 : 0)
   const sorted = roster
     .filter((u) => !existing[u.id])
-    .map((u) => ({ u, score: statScore(cfg, { ...u, ability: null }) }))
-    .sort((a, b) => rankW(b.u) - rankW(a.u) || (b.u.commanderLevel ?? 1) - (a.u.commanderLevel ?? 1) || b.score - a.score || (a.u.id < b.u.id ? -1 : 1))
-  const units = pickDeploy(cfg, sorted.map((x) => x.u), left, ghostFree, !roster.some((u) => u.rank === 'legend' && existing[u.id])).map((u) => sorted.find((x) => x.u === u)!)
-  for (const { u } of units) {
-    const free = slots.filter((s) => !used.has(key(s)))
-    if (!free.length) break
-    const heavy = heavyStrikeOf(u)
-    const rangeUnit = heavy ? u : { ...u, ability: null }
-    const corner = free.filter((s) => isCorner.has(key(s)) && (!heavy || attackCellCount(cfg, map, s, rangeUnit) > 0))
-    const pool = corner.length ? corner : free
-    let best: Cell | null = null
-    let bestN = -1
-    for (const s of pool) {
-      const n = attackCellCount(cfg, map, s, rangeUnit)
-      if (n > bestN) {
-        best = s
-        bestN = n
+    .map((u) => ({ u, score: statScore(cfg, u) }))
+    .sort((a, b) => b.score - a.score || rankW(b.u) - rankW(a.u) || (b.u.commanderLevel ?? 1) - (a.u.commanderLevel ?? 1) || (a.u.id < b.u.id ? -1 : 1))
+  const units = pickDeploy(cfg, sorted.map(({ u }) => u), left, ghostFree, !roster.some((u) => u.rank === 'legend' && existing[u.id]))
+  const placed = roster.filter(u => existing[u.id])
+  for (const u of units) {
+    let best: Cell | undefined
+    let bestN = 0
+    for (const slot of slots) {
+      if (used.has(key(slot))) continue
+      const { plus } = placedMorale(cfg, placed, p, u, slot)
+      const count = attackCellCount(cfg, map, slot, u, plus)
+      if (count > bestN) {
+        best = slot
+        bestN = count
       }
     }
-    if (bestN <= 0 && heavy) continue
-    if (!best || bestN <= 0) break
+    if (!best) continue
     p[u.id] = best
     used.add(key(best))
+    placed.push(u)
   }
   return p
 }

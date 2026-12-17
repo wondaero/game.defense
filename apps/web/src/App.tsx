@@ -2237,8 +2237,8 @@ export function App() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">자동 배치할까요?</div>
             <ul className="auto-explain">
-              <li>능력치 점수가 높은 병사 {cfg.maxDeploy}명을 골라요 (특수능력은 안 봐요 · 깍두기가 있으면 한 명 더)</li>
-              <li>길이 꺾이는 코너 자리부터 먼저 채우고, 그다음 공격 칸이 많은 자리에 놓아요</li>
+              <li>능력치 점수가 높은 병사부터 골라요. 깍두기가 있으면 한 명 더 출전해요</li>
+              <li>병사마다 사거리 안에 들어오는 길 칸을 세고, 가장 많이 닿는 빈자리에 놓아요</li>
             </ul>
             {placedCount > 0 && <p className="warn-line">지금 배치({placedCount}명)는 지워지고 새로 배치돼요</p>}
             <div className="row pause-row">
@@ -2411,7 +2411,7 @@ export function App() {
                   {/* 총사령관 출전 규칙 (2026-12-10 사용자: 잘 보이는 곳에 명시) — 총사령관이 있는 막사에만 */}
                   {hasLegend && <small className="dm-rule">총사령관은 1명만</small>}
                 </div>
-                {/* 자동 배치(기존 배치 지우고 새로, 능력치 점수 순 · 코너 먼저) · 모두 빼기 — 둘 다 확인 창 (2026-11-28) */}
+                {/* 자동 배치(기존 배치 지우고 새로, 능력치 점수 순 · 사거리 안 길 칸 최대) · 모두 빼기 — 둘 다 확인 창 (2026-11-28) */}
                 <div className="place-tools">
                   <button disabled={roster.length === 0} onClick={() => setAskAuto(true)}>
                     자동 배치
