@@ -93,7 +93,7 @@ export function AbilityDesc({ name, desc }: { name: string; desc: string }) {
   )
 }
 
-export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onChange: (v: RosterView) => void; roster: readonly UnitInstance[]; /** 줄 맨 왼쪽 (예: 100/100) */ lead?: ReactNode; /** 배치 화면: 가진 알파벳 수 — 있으면 보기에 "알파벳" (2026-12-15) */ alphaCount?: number }) {
+export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onChange: (v: RosterView) => void; roster: readonly UnitInstance[]; /** 줄 맨 왼쪽 (예: 100/100) */ lead?: ReactNode; /** 배치 화면: 가진 알파벳 수 — 있으면 보기에 "알파벳" (2026-12-15) */ alphaCount?: number; /** 배치 그룹 (2026-12-17 사용자): 보기 목록 아래에 그룹 이름 · 고르면 onGroup */ groups?: readonly { id: string; name: string; count: number }[]; groupId?: string; onGroup?: (id: string) => void }) {
   const { view, roster } = props
   const box = useRef<HTMLDivElement>(null)
   // 보기·정렬을 바꾸면 목록 맨 위로 (2026-12-01 사용자): 목록을 담은 스크롤 상자(없으면 페이지)를 맨 위로
@@ -126,8 +126,13 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
       <div className="rt-picks">
         <select
           aria-label="보기"
-          value={view.filter}
+          value={props.groupId ? `g:${props.groupId}` : view.filter}
           onChange={(e) => {
+            if (e.target.value.startsWith('g:')) {
+              props.onGroup?.(e.target.value.slice(2))
+              return
+            }
+            if (props.groupId) props.onGroup?.('')
             const filter = e.target.value as RosterView['filter']
             // 알파벳순 · 획득순은 사령관 · 알파벳 보기에서만 — 다른 보기로 가면 점수순, 알파벳 보기는 능력치 정렬이 없어 알파벳순
             const sort = filter === 'alpha' && !letterSortable(view.filter) ? 'letter' : !letterSortable(filter) && (view.sort === 'letter' || view.sort === 'acquired') ? 'score' : view.sort
@@ -149,15 +154,24 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
               </option>
             ))}
           </optgroup>
+          {!!props.groups?.length && (
+            <optgroup label="그룹">
+              {props.groups.map((g) => (
+                <option key={g.id} value={`g:${g.id}`}>
+                  {g.name} {g.count}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <select aria-label="정렬" value={view.sort} onChange={(e) => change({ ...view, sort: e.target.value as RosterView['sort'] })}>
-          {letterSortable(view.filter) && (
+          {!props.groupId && letterSortable(view.filter) && (
             <>
               <option value="letter">알파벳순</option>
               <option value="acquired">획득순 (최근 먼저)</option>
             </>
           )}
-          {view.filter !== 'alpha' &&
+          {(props.groupId || view.filter !== 'alpha') &&
             SORT_LABELS.map(([k, label]) => (
               <option key={k} value={k}>
                 {label} 높은 순

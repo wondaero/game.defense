@@ -1,68 +1,60 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { DefenseConfig, Structure, UnitInstance } from '@def/defense'
 import { useBackClose } from './backClose.ts'
-import { Icon } from './Icon.tsx'
-import { unitLook } from './format.ts'
 import './placementGroups.css'
 
+/** 배치 그룹 (2026-12-17 사용자): 지금 맵에 놓인 병사·알파벳 id 를 이름 붙여 저장 → 보기 필터에서 그 구성원만 보기. 위치는 저장 안 함 */
 export interface PlacementGroup {
   id: string
   name: string
   members: string[]
 }
 
-export function PlacementGroupEditor({ group, roster, structures, cfg, onClose, onSave }: {
-  group: PlacementGroup
-  roster: readonly UnitInstance[]
-  structures: readonly Structure[]
-  cfg: DefenseConfig
-  onClose: () => void
-  onSave: (group: PlacementGroup) => void
-}) {
-  const [name, setName] = useState(group.name)
-  const [marked, setMarked] = useState(() => new Set(group.members))
+/** 그룹은 20개까지 (2026-12-17 사용자) */
+export const PLACEMENT_GROUP_MAX = 20
+export const PLACEMENT_GROUP_NAME_MAX = 6
+
+/** [그룹 저장] → 이름 입력 창 (최대 6글자) */
+export function GroupNameDialog({ summary, onClose, onSave }: { summary: string; onClose: () => void; onSave: (name: string) => void }) {
+  const [name, setName] = useState('')
   useBackClose(true, onClose)
-  const toggle = (id: string) => setMarked(previous => {
-    const next = new Set(previous)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    return next
-  })
-  const soldiers = roster.filter(unit => marked.has(unit.id))
-  const letters = structures.filter(letter => marked.has(letter.id))
-  const cleanName = name.trim()
-  const valid = cleanName.length > 0 && Array.from(cleanName).length <= 6 && soldiers.length + letters.length > 0
-  return createPortal(<div className="modal-backdrop placement-group-back" onClick={onClose}>
-    <form className="modal placement-group-editor" role="dialog" aria-modal="true" aria-labelledby="placement-group-title"
-      onClick={event => event.stopPropagation()} onSubmit={event => {
-        event.preventDefault()
-        if (valid) onSave({ ...group, name: cleanName, members: [...soldiers, ...letters].map(member => member.id) })
-      }}>
-      <div className="bt-heading">
-        <h2 className="modal-title" id="placement-group-title">{group.name ? '그룹 덮어쓰기' : '그룹 만들기'}</h2>
-        <button type="button" aria-label="닫기" onClick={onClose}><Icon name="close" /></button>
-      </div>
-      <label className="pg-name">그룹 이름
-        <input value={name} onChange={event => setName(Array.from(event.target.value).slice(0, 6).join(''))} placeholder="최대 6글자" readOnly={!!group.name} />
-      </label>
-      <div className="pg-members">
-        <fieldset>
-          <legend>병사 · {soldiers.length}명 선택</legend>
-          {roster.map(unit => <label key={unit.id}>
-            <input type="checkbox" checked={marked.has(unit.id)} onChange={() => toggle(unit.id)}/>
-            {unitLook(cfg, unit).title} <small>· {unit.id}</small>
-          </label>)}
-        </fieldset>
-        <fieldset>
-          <legend>알파벳 · {letters.length}개 선택</legend>
-          {structures.map(letter => <label key={letter.id}>
-            <input type="checkbox" checked={marked.has(letter.id)} onChange={() => toggle(letter.id)}/>
-            {letter.letter} <small>· {letter.id}</small>
-          </label>)}
-        </fieldset>
-      </div>
-      <button type="submit" className="primary" disabled={!valid}>저장</button>
-    </form>
-  </div>, document.body)
+  const clean = name.trim()
+  return createPortal(
+    <div className="modal-backdrop placement-group-back" onClick={onClose}>
+      <form
+        className="modal placement-group-editor"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="placement-group-title"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (clean) onSave(clean)
+        }}
+      >
+        <div className="modal-title" id="placement-group-title">
+          그룹 저장
+        </div>
+        <p className="pg-summary">{summary}</p>
+        <input
+          className="pg-input"
+          value={name}
+          autoFocus
+          maxLength={PLACEMENT_GROUP_NAME_MAX * 2}
+          onChange={(e) => setName(Array.from(e.target.value).slice(0, PLACEMENT_GROUP_NAME_MAX).join(''))}
+          placeholder={`그룹 이름 (최대 ${PLACEMENT_GROUP_NAME_MAX}글자)`}
+          aria-label="그룹 이름"
+        />
+        <div className="row pause-row">
+          <button type="button" onClick={onClose}>
+            취소
+          </button>
+          <button type="submit" className="primary inline" disabled={!clean}>
+            저장
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  )
 }

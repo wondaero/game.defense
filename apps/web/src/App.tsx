@@ -79,7 +79,7 @@ import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
 import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
-import { PlacementGroupEditor, type PlacementGroup } from './PlacementGroups.tsx'
+import { GroupNameDialog, PLACEMENT_GROUP_MAX, type PlacementGroup } from './PlacementGroups.tsx'
 import { BuffTicketBar } from './BuffTicketBar.tsx'
 import { WeeklyRewardPreview } from './WeeklyRewardPreview.tsx'
 import { StageMap } from './StageMap.tsx'
@@ -231,7 +231,8 @@ export function App() {
   const [showSprites, setShowSprites] = useState(false)
   const [save, setSave] = useState<Save>(loadSave)
   const [groupId, setGroupId] = useState('')
-  const [editingGroup, setEditingGroup] = useState<PlacementGroup | null>(null)
+  /** [그룹 저장] 이름 입력 창 */
+  const [namingGroup, setNamingGroup] = useState(false)
   const placementGroups = save.placementGroups ?? []
   const activeGroup = placementGroups.find(group => group.id === groupId)
   // 계정 창구: 지금은 브라우저 안(localApi), 서버를 붙이면 serverApi 로 바꿈 (화면 코드는 그대로)
@@ -1555,7 +1556,45 @@ export function App() {
   const groupMembers = useMemo(() => activeGroup ? new Set(activeGroup.members) : null, [activeGroup])
   const groupRoster = useMemo(() => groupMembers ? roster.filter(unit => groupMembers.has(unit.id)) : roster, [roster, groupMembers])
   const groupStructures = useMemo(() => groupMembers ? structures.filter(item => groupMembers.has(item.id)) : structures, [structures, groupMembers])
-  const prepList = useMemo(() => (screen === 'prepare' ? viewRoster(cfg, groupRoster, view) : []), [screen, cfg, groupRoster, view])
+  /** 알파벳 줄 목록 (알파벳 보기 · 그룹 보기에서 병사 아래) */
+  const alphaList = (
+              <ul className={`alpha-list${activeGroup ? ' group-alpha' : ''}`}>
+                {groupStructures.length === 0 && <li className="empty-note">{activeGroup ? '이 그룹에 알파벳이 없어요.' : '가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요.'}</li>}
+                {[...groupStructures]
+                  // 알파벳순 · 획득순(최근 먼저) — 보기 옆 정렬 (2026-12-15 사용자)
+                  .sort((a, b) => (view.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
+                  .map((st) => (
+                    <li key={st.id} className={`alpha-row${selectedId === st.id ? ' on' : ''}${placements[st.id] ? ' placed' : ''}`} onClick={() => toggleSel(st.id)}>
+                      <span className="letter-tile stone">{st.letter}</span>
+                      <span className="ar-name">
+                        <span>
+                          알파벳 <b>{st.letter}</b>
+                        </span>
+                        <small>{placements[st.id] ? '판에 놓임' : '안 놓임'}</small>
+                      </span>
+                      {placements[st.id] && (
+                        <button
+                          className="ar-remove"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            removeUnit(st.id)
+                          }}
+                        >
+                          빼기
+                        </button>
+                      )}
+                    </li>
+                  ))}
+              </ul>
+  )
+  /** [그룹 저장]에 들어갈 지금 맵 배치 (병사 · 알파벳 id) */
+  const placedMemberIds = useMemo(() => Object.keys(placements), [placements])
+  const placedSummary = (() => {
+    const nu = placedMemberIds.filter((id) => roster.some((u) => u.id === id)).length
+    const na = placedMemberIds.length - nu
+    return [nu ? `병사 ${nu}명` : '', na ? `알파벳 ${na}개` : ''].filter(Boolean).join(' · ')
+  })()
+  const prepList = useMemo(() => (screen === 'prepare' ? viewRoster(cfg, groupRoster, activeGroup ? { ...view, filter: 'all' } : view) : []), [screen, cfg, groupRoster, view, activeGroup])
   const removeRef = useRef(removeUnit)
   removeRef.current = removeUnit
   const onRemove = useCallback((id: string) => removeRef.current(id), [])
@@ -2432,35 +2471,76 @@ export function App() {
               </div>
               {/* 사령관 단어 (2026-12-11): 출전한 사령관에 글자가 있을 때만 */}
               <WordBar units={placedUnits} extraLetters={placedLetters} />
-              <RosterTools cfg={cfg} view={view} onChange={setView} roster={groupRoster} alphaCount={structures.length ? groupStructures.length : undefined} />
+              <RosterTools
+                cfg={cfg}
+                view={view}
+                onChange={setView}
+                roster={roster}
+                alphaCount={structures.length}
+                groups={placementGroups.map((g) => ({ id: g.id, name: g.name, count: g.members.filter((id) => roster.some((u) => u.id === id) || structures.some((st) => st.id === id)).length }))}
+                groupId={activeGroup?.id}
+                onGroup={(id) => {
+                  setGroupId(id)
+                  setSelectedId(null)
+                  // 그룹 보기는 병사 + 알파벳을 함께 → 보기는 전체, 알파벳순 정렬은 점수순으로
+                  if (id && (view.sort === 'letter' || view.sort === 'acquired')) setView({ filter: 'all', sort: 'score' })
+                }}
+              />
+              {/* 배치 그룹 (2026-12-17 사용자): 평소엔 [그룹 저장] 하나, 그룹을 보기에서 고르면 [삭제] [저장] */}
               <div className="placement-group-tools">
-                <select aria-label="그룹 필터" value={activeGroup?.id ?? ''} onChange={event => {
-                  setGroupId(event.target.value)
-                  setSelectedId(null)
-                }}>
-                  <option value="">전체 그룹</option>
-                  {placementGroups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
-                </select>
-                {activeGroup && <>
-                  <button onClick={async () => {
-                    if (!await showConfirm({ title: '그룹 삭제', message: `‘${activeGroup.name}’ 그룹을 삭제할까요?`, ok: '삭제', danger: true })) return
-                    setSave(previous => ({ ...previous, placementGroups: previous.placementGroups?.filter(group => group.id !== activeGroup.id) }))
-                    setGroupId('')
-                  }}>삭제</button>
-                  <button onClick={() => setEditingGroup(activeGroup)}>저장</button>
-                </>}
-                <button disabled={!roster.length && !structures.length} onClick={() => setEditingGroup({ id: crypto.randomUUID(), name: '', members: Object.keys(placements) })}>그룹 만들기</button>
+                {activeGroup ? (
+                  <>
+                    <span className="pg-label">그룹 ‘{activeGroup.name}’</span>
+                    <button
+                      onClick={async () => {
+                        if (!(await showConfirm({ title: '그룹 삭제', message: `‘${activeGroup.name}’ 그룹을 지울까요?\n병사와 알파벳은 그대로예요.`, ok: '삭제', danger: true }))) return
+                        setSave((prev) => ({ ...prev, placementGroups: prev.placementGroups?.filter((g) => g.id !== activeGroup.id) }))
+                        setGroupId('')
+                      }}
+                    >
+                      삭제
+                    </button>
+                    <button
+                      disabled={placedMemberIds.length === 0}
+                      onClick={async () => {
+                        if (!(await showConfirm({ title: '그룹 저장', message: `‘${activeGroup.name}’ 그룹을 지금 배치로 바꿀까요?\n(${placedSummary})`, ok: '저장' }))) return
+                        setSave((prev) => ({ ...prev, placementGroups: (prev.placementGroups ?? []).map((g) => (g.id === activeGroup.id ? { ...g, members: placedMemberIds } : g)) }))
+                      }}
+                    >
+                      저장
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    disabled={placedMemberIds.length === 0}
+                    onClick={() => {
+                      if (placementGroups.length >= PLACEMENT_GROUP_MAX) return void showAlert(`그룹은 ${PLACEMENT_GROUP_MAX}개까지 만들 수 있어요.\n보기에서 그룹을 골라 [삭제]로 지워 주세요.`, '그룹 저장')
+                      setNamingGroup(true)
+                    }}
+                  >
+                    그룹 저장
+                  </button>
+                )}
               </div>
-              {editingGroup && <PlacementGroupEditor key={editingGroup.id} group={editingGroup} roster={roster} structures={structures} cfg={cfg}
-                onClose={() => setEditingGroup(null)} onSave={group => {
-                  setSave(previous => {
-                    const groups = previous.placementGroups ?? []
-                    return { ...previous, placementGroups: groups.some(item => item.id === group.id) ? groups.map(item => item.id === group.id ? group : item) : [...groups, group] }
-                  })
-                  setGroupId(group.id)
-                  setSelectedId(null)
-                  setEditingGroup(null)
-                }} />}
+              {namingGroup && (
+                <GroupNameDialog
+                  summary={`지금 판에 놓인 ${placedSummary}를 묶어요.`}
+                  onClose={() => setNamingGroup(false)}
+                  onSave={async (name) => {
+                    const same = placementGroups.find((g) => g.name === name)
+                    if (same && !(await showConfirm({ title: '그룹 저장', message: `‘${name}’ 그룹이 이미 있어요.\n지금 배치로 덮어쓸까요?`, ok: '덮어쓰기' }))) return
+                    const id = same?.id ?? crypto.randomUUID()
+                    setSave((prev) => {
+                      const groups = prev.placementGroups ?? []
+                      return { ...prev, placementGroups: same ? groups.map((g) => (g.id === id ? { ...g, members: placedMemberIds } : g)) : [...groups, { id, name, members: placedMemberIds }] }
+                    })
+                    setNamingGroup(false)
+                    setGroupId(id)
+                    setSelectedId(null)
+                    if (view.sort === 'letter' || view.sort === 'acquired') setView({ filter: 'all', sort: 'score' })
+                  }}
+                />
+              )}
             </div>
             {roster.length === 0 && view.filter !== 'alpha' && (
               <p className="empty-note">
@@ -2470,41 +2550,13 @@ export function App() {
               </p>
             )}
             {/* 알파벳 보기 (2026-12-15 사용자): 줄을 눌러 고르고 판의 빈 배치 칸을 누르면 놓기 · 출전 인원 밖 · 개수 제한 없음 */}
-            {view.filter === 'alpha' && (
-              <ul className="alpha-list">
-                {groupStructures.length === 0 && <li className="empty-note">{activeGroup ? '이 그룹에 알파벳이 없어요.' : '가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요.'}</li>}
-                {[...groupStructures]
-                  // 알파벳순 · 획득순(최근 먼저) — 보기 옆 정렬 (2026-12-15 사용자)
-                  .sort((a, b) => (view.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
-                  .map((st) => (
-                    <li key={st.id} className={`alpha-row${selectedId === st.id ? ' on' : ''}${placements[st.id] ? ' placed' : ''}`} onClick={() => toggleSel(st.id)}>
-                      <span className="letter-tile stone">{st.letter}</span>
-                      <span className="ar-name">
-                        <span>
-                          알파벳 <b>{st.letter}</b>
-                        </span>
-                        <small>{placements[st.id] ? '판에 놓임' : '안 놓임'}</small>
-                      </span>
-                      {placements[st.id] && (
-                        <button
-                          className="ar-remove"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            removeUnit(st.id)
-                          }}
-                        >
-                          빼기
-                        </button>
-                      )}
-                    </li>
-                  ))}
-              </ul>
-            )}
+            {view.filter === 'alpha' && !activeGroup && alphaList}
             <ul className="roster">
               {prepList.map((u) => (
                 <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} moraleMulBp={placements[u.id] ? prepMoraleMulBp(cfg, roster, placements, u, placements[u.id]!) : 10_000} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
               ))}
             </ul>
+            {activeGroup && groupStructures.length > 0 && alphaList}
             <p className="hint">병사를 고른 뒤 초록 칸을 누르면 배치돼요. 판 위 병사를 고르고 다른 칸을 누르면 옮기거나 자리를 바꿔요. 배치는 맵마다 기억해요.</p>
           </section>
           )}

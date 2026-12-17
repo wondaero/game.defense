@@ -23,11 +23,11 @@
 }
 /* 배경은 한 색 (2026-11-28): 예전 위→아래 그라데이션은 고정 영역(판·막사 머리 등 배경색 상자)과 색이 어긋나 보여서 없앰 */
 body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Malgun Gothic', sans-serif; font-size: 14px; }
-button { font: inherit; cursor: pointer; background: #fff; color: var(--text); border: 1.5px solid var(--line-dark); border-radius: 10px; padding: 4px 10px; box-shadow: 0 2px 0 var(--line-dark); }
+button { font: inherit; cursor: pointer; background: #fff; color: var(--text); border: 1.5px solid var(--line-dark); border-radius: 10px; padding: 4px 10px; box-shadow: 0 3px 0 var(--line-dark); }
 button:hover:not(:disabled) { background: #fff8e6; }
-button:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 var(--line-dark); }
+button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--line-dark); }
 button:disabled { opacity: 0.45; cursor: default; }
-button.on { background: var(--gold); color: var(--text); border-color: #e0a800; box-shadow: 0 2px 0 #e0a800; }
+button.on { background: var(--gold); color: var(--text); border-color: #e0a800; box-shadow: 0 3px 0 #e0a800; }
 button.primary { background: var(--primary); color: #fff; border-color: var(--primary-dark); box-shadow: 0 3px 0 var(--primary-dark); font-size: 16px; font-weight: 700; padding: 8px 16px; width: 100%; margin-top: 8px; text-shadow: 0 1px 0 rgba(0,0,0,0.25); }
 button.primary:hover:not(:disabled) { background: #6cc76c; }
 button.link { background: none; border: none; box-shadow: none; color: var(--primary-dark); padding: 0; }
@@ -2555,9 +2555,7 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
    팝업: 배경 한 가지 · 폭 380px · 제목 18px 가운데 · 짧게 뜨는 효과. 버튼 줄은 같은 폭, 취소 왼쪽 · 실행 오른쪽.
    바텀시트: 아래에 붙고 올라오는 효과 · 닫기 X 는 오른쪽 위 동그라미 하나. */
 :root { --btn-s: 32px; --modal-w: 380px; }
-button { box-shadow: 0 3px 0 var(--line-dark); }
-button:active:not(:disabled) { box-shadow: 0 1px 0 var(--line-dark); transform: translateY(2px); }
-button.on { box-shadow: 0 3px 0 #e0a800; }
+/* 받침 3px 은 맨 위 기본 button 규칙에서 (여기서 전역으로 덮으면 배속 탭처럼 받침 없는 부품까지 덮어 버림 — 2026-12-17 버그) */
 button.link, .unit-detail-links button, .seg button, nav.tabbar button { box-shadow: none; }
 button.link:active:not(:disabled), .unit-detail-links button:active:not(:disabled) { transform: none; box-shadow: none; }
 
