@@ -2649,3 +2649,8 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 .word-bar.fold .wb-q { padding: 0; background: #fff; box-shadow: none; color: #00838f; font-weight: 900; --depth: 0px; }
 /* 배치 머리 위아래 여백 (2026-12-17 사용자): [버튼 줄 받침 아래끝] ~ 알파벳 칸 ~ 보기 줄 = 위아래 같게 8px */
 .roster-head .word-bar { margin: 11px 0 8px; }
+/* 무지개로 알파벳 바꾸기 줄 (2026-12-17 사용자) */
+.alpha-list .alpha-merge-bar.rr { border-style: solid; border-color: #c9a6e8; background: #faf5ff; }
+.alpha-list .alpha-merge-bar .amb-btns:has(select) { align-items: flex-start; }
+/* 받침 없는 선택 상자 = 입체 버튼 전체 높이(윗면 + 받침 3px) → 아래끝이 맞음 */
+.alpha-list .alpha-merge-bar select { height: calc(var(--btn-s) + 3px); min-width: 0; max-width: 150px; padding: 0 6px; font-size: 12.5px; border-radius: 10px; }

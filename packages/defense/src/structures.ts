@@ -145,6 +145,16 @@ export function mergeStructureLetter(rng: Rng, used: readonly string[]): string 
   return pool[rng.int(pool.length)]!
 }
 
+/**
+ * 무지개로 알파벳 바꾸기 (2026-12-17 사용자): 합치기는 5개 → 1개라 4개가 사라짐 → 그 손해 없이
+ * 알파벳 1개 + **같은 점수** 무지개(88~99점, 계급 없음) STRUCTURE_REROLL_RAINBOWS 명 → 그 알파벳 글자만 A~Z 중 지금 글자 빼고 무작위 (자리 · id 그대로)
+ */
+export const STRUCTURE_REROLL_RAINBOWS = 5
+export function rerollStructureLetter(rng: Rng, from: string): string {
+  const pool = [...LETTERS].filter((l) => l !== from)
+  return pool[rng.int(pool.length)]!
+}
+
 /** 새 구조물 글자: A~Z 무작위 */
 export const rollStructureLetter = (rng: Rng) => LETTERS[rng.int(LETTERS.length)]!
 

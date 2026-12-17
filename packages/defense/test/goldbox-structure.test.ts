@@ -16,6 +16,7 @@ import {
   Rng,
   smartPlace,
   stageDef,
+  statScore,
   validatePlacements,
   type Account,
   type UnitInstance,
@@ -103,6 +104,41 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
     expect(applyBarracks(cfg, all, { type: 'mergeStructures', ids: allIds }, rng('a')).ok).toBe(false)
     const r25 = applyBarracks(cfg, all, { type: 'mergeStructures', ids: allIds.filter((id) => id !== 'st26') }, rng('a'))
     expect(r25.ok && r25.value.type === 'structuresMerged' && r25.value.structure.letter).toBe('Z')
+  })
+
+  it('무지개로 알파벳 바꾸기 (2026-12-17): 같은 점수 무지개 5명 → 그 알파벳 글자만 바뀜 (지금 글자 빼고 25개) · 잘못된 재료는 거절', () => {
+    // 점수별 무지개 능력치 찾기 (계급 없음 · 88~99점)
+    const byScore = new Map<number, Omit<UnitInstance, 'id'>>()
+    for (let atk = cfg.atk.min; atk <= cfg.atk.max; atk++)
+      for (let attackSpeed = cfg.attackSpeed.min; attackSpeed <= cfg.attackSpeed.max; attackSpeed++) {
+        const u = { image: 'a', atk, range: cfg.range.max, attackSpeed, agility: cfg.agility.max, resist: cfg.resist.max, ability: null }
+        const sc = statScore(cfg, u)
+        if (sc >= 88 && sc < 100 && !byScore.has(sc)) byScore.set(sc, u)
+      }
+    const [s1, s2] = [...byScore.keys()]
+    expect(s1 !== undefined && s2 !== undefined).toBe(true)
+    const mk = (id: string, sc: number): UnitInstance => ({ ...byScore.get(sc)!, id })
+    const units = [...Array.from({ length: 6 }, (_, i) => mk(`u${i + 1}`, s1!)), mk('u7', s2!), { ...mk('u8', s1!), rank: 'supreme' as const }]
+    const base: Account = { ...newAccount(), units, structures: [{ id: 'st1', letter: 'Q' }, { id: 'st2', letter: 'A' }], nextStructureId: 3 }
+    const five = ['u1', 'u2', 'u3', 'u4', 'u5']
+    const act = (structureId: string, materialIds: string[], seed = 'r') => applyBarracks(cfg, base, { type: 'rerollStructure', structureId, materialIds }, rng(seed))
+    expect(act('st1', five.slice(0, 4)).ok).toBe(false) // 4명
+    expect(act('st1', [...five.slice(0, 4), 'u1']).ok).toBe(false) // 같은 병사 두 번
+    expect(act('st1', [...five.slice(0, 4), 'u7']).ok).toBe(false) // 점수 다름
+    expect(act('st1', [...five.slice(0, 4), 'u8']).ok).toBe(false) // 계급 병사
+    expect(act('st9', five).ok).toBe(false) // 없는 알파벳
+    const got = new Set<string>()
+    for (let i = 0; i < 400; i++) {
+      const r = act('st1', five, `r${i}`)
+      if (!r.ok || r.value.type !== 'structureRerolled') throw new Error('fail')
+      expect(r.value.from).toBe('Q')
+      expect(r.account.structures).toEqual([{ id: 'st1', letter: r.value.to }, { id: 'st2', letter: 'A' }])
+      expect(r.account.nextStructureId).toBe(3)
+      expect(r.account.units.map((u) => u.id)).toEqual(['u6', 'u7', 'u8'])
+      got.add(r.value.to)
+    }
+    expect(got.has('Q')).toBe(false)
+    expect(got.size).toBe(25)
   })
 
   it('10만 · 5만 상자 (v183): 확률 합 · 골드 결과 · 티켓 세트 수 · 10만이 골드 대비 더 좋음', () => {

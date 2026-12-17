@@ -27,10 +27,10 @@ import type { DefenseConfig } from './config.ts'
 import { parseMap } from './map.ts'
 import { MAP_DEFS } from './maps.ts'
 import type { Rng } from './rng.ts'
-import { commanderDeployCount, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
+import { commanderDeployCount, statScore, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
-import { GOLD_BOXES, GOLD_BOX_TICKET_SET, isGoldPrize, isStructureId, mergeStructureLetter, placedStructureLetters, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, STRUCTURE_MERGE_COUNT, STRUCTURE_MERGE_MAX_KINDS, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
+import { GOLD_BOXES, GOLD_BOX_TICKET_SET, isGoldPrize, isStructureId, mergeStructureLetter, placedStructureLetters, rerollStructureLetter, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, STRUCTURE_MERGE_COUNT, STRUCTURE_MERGE_MAX_KINDS, STRUCTURE_REROLL_RAINBOWS, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
 import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
 
 /**
@@ -225,6 +225,8 @@ export type BarracksAction =
   | { type: 'goldBox'; /** 없으면 10만 상자 (v183) */ box?: GoldBoxKind }
   /** 알파벳 바꾸기 (2026-12-16 사용자): 알파벳 5개 이상 → 새 알파벳 1개 (넣은 글자 제외) */
   | { type: 'mergeStructures'; ids: string[] }
+  /** 무지개로 알파벳 바꾸기 (2026-12-17 사용자): 알파벳 1개 + 같은 점수 무지개 5명 → 그 알파벳 글자만 새로 (A~Z 중 지금 글자 빼고) */
+  | { type: 'rerollStructure'; structureId: string; materialIds: string[] }
 
 /**
  * 상점 값 (골드, 2026-11-28 *임시*). 합성 비율(능력치 보통 3명 · 뽑기 5명 · 상급 8명 · 특수능력 10명 · 최상급 12명)에 맞춰
@@ -262,6 +264,8 @@ export type BarracksOutcome =
   /** 황금 상자 결과: unit = 병사 상품 · structure = 구조물 · tickets = 받은 티켓 */
   /** 알파벳 바꾸기 결과: removed = 없어진 알파벳 id (배치에서도 빼야 함) */
   | { type: 'structuresMerged'; removed: string[]; structure: Structure }
+  /** 무지개로 알파벳 바꾸기 결과 (자리 · id 그대로, 글자만 from → to) */
+  | { type: 'structureRerolled'; structure: Structure; from: string; to: string }
   | { type: 'buffTicketsChanged' }
   | { type: 'goldBox'; box: GoldBoxKind; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[]; /** 골드 결과로 받은 골드 */ gold?: number }
 
@@ -484,6 +488,24 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         ok: true,
         account: { ...acc, structures: [...own.filter((x) => !ids.includes(x.id)), st], nextStructureId: n + 1 },
         value: { type: 'structuresMerged', removed: [...ids], structure: st },
+      }
+    }
+    case 'rerollStructure': {
+      const own = acc.structures ?? []
+      const st = own.find((x) => x.id === action.structureId)
+      if (!st) return fail('없는 알파벳이에요.')
+      const ids = [...new Set(action.materialIds)]
+      if (ids.length !== STRUCTURE_REROLL_RAINBOWS) return fail(`같은 점수 무지개 ${STRUCTURE_REROLL_RAINBOWS}명을 넣어 주세요.`)
+      const mats = ids.map(unit)
+      if (mats.some((m) => !m)) return fail('없는 병사가 섞여 있어요.')
+      if (mats.some((m) => !promoteInput(cfg, 'commander', m!))) return fail('무지개 병사만 넣을 수 있어요.')
+      if (new Set(mats.map((m) => statScore(cfg, { ...m!, ability: null }))).size !== 1) return fail('같은 점수 무지개끼리만 넣을 수 있어요.')
+      const to = rerollStructureLetter(rng, st.letter)
+      const after: Structure = { ...st, letter: to }
+      return {
+        ok: true,
+        account: { ...acc, units: acc.units.filter((x) => !ids.includes(x.id)), structures: own.map((x) => (x.id === st.id ? after : x)) },
+        value: { type: 'structureRerolled', structure: after, from: st.letter, to },
       }
     }
     case 'goldBox': {

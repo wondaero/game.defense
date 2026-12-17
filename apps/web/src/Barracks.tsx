@@ -34,6 +34,7 @@ import {
   type Account,
   STRUCTURE_MERGE_COUNT,
   STRUCTURE_MERGE_MAX_KINDS,
+  STRUCTURE_REROLL_RAINBOWS,
   type Structure,
   type BarracksAction,
   type BarracksOutcome,
@@ -168,7 +169,7 @@ export function Barracks(props: {
     setBusy(true)
     try {
       const { account: next, outcome } = await props.api.barracks(action)
-      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : action.type === 'mergeStructures' ? action.ids : action.type === 'swapLetter' ? action.materialIds : action.type === 'disband' ? [action.unitId] : undefined)
+      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : action.type === 'mergeStructures' ? action.ids : action.type === 'swapLetter' || action.type === 'rerollStructure' ? action.materialIds : action.type === 'disband' ? [action.unitId] : undefined)
       return outcome
     } catch (e) {
       void showAlert(e instanceof Error ? e.message : String(e))
@@ -611,7 +612,7 @@ export function Barracks(props: {
         {/* 인원 · 보기 · 정렬 한 줄 (2026-11-28, "막사 (n/100명)" 제목 줄 대신) */}
         <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} alphaCount={(account.structures ?? []).length} lead={<><b>{units.length}</b> / {rosterCap(cfg, account)}</>} />
       </div>
-      {props.view.filter === 'alpha' && <AlphaMerge structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={(ids) => send({ type: 'mergeStructures', ids })} />}
+      {props.view.filter === 'alpha' && <AlphaMerge structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={(ids) => send({ type: 'mergeStructures', ids })} cfg={cfg} units={units} onReroll={(structureId, materialIds) => send({ type: 'rerollStructure', structureId, materialIds })} />}
       {props.view.filter !== 'alpha' && units.length === 0 && <p className="empty-note">
           아직 병사가 없어요.
           <br />위 <b>병사 뽑기</b>로 첫 병사를 뽑아 보세요!
@@ -1561,8 +1562,20 @@ function alphaTags(structures: readonly Structure[], unitLetters: readonly strin
  * 막사 알파벳 보기 · 알파벳 바꾸기 (2026-12-16 사용자): 5개 이상 → 새 알파벳 1개, 넣은 글자는 새 글자에서 빠짐.
  * 판에 놓인 알파벳도 고를 수 있음 (바꾸면 모든 맵 배치에서 빠짐 — 확인 창에서 알림)
  */
-function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: readonly string[]; placed?: ReadonlySet<string>; sort: RosterView['sort']; busy: boolean; onMerge: (ids: string[]) => Promise<BarracksOutcome | null> }) {
+function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: readonly string[]; placed?: ReadonlySet<string>; sort: RosterView['sort']; busy: boolean; onMerge: (ids: string[]) => Promise<BarracksOutcome | null>; cfg: DefenseConfig; units: readonly UnitInstance[]; onReroll: (structureId: string, materialIds: string[]) => Promise<BarracksOutcome | null> }) {
   const [pick, setPick] = useState<string[] | null>(null)
+  /** 무지개로 바꾸기 (2026-12-17 사용자): null = 안 하는 중 · { st } = 바꿀 알파벳 (아직 안 골랐으면 null) */
+  const [rr, setRr] = useState<{ st: string | null; score: number | null } | null>(null)
+  /** 같은 점수 무지개 묶음 (5명 이상만, 점수 높은 순) */
+  const rainbowGroups = useMemo(() => {
+    const m = new Map<number, UnitInstance[]>()
+    for (const u of props.units) {
+      if (!promoteInput(props.cfg, 'commander', u)) continue
+      const sc = statScore(props.cfg, { ...u, ability: null })
+      m.set(sc, [...(m.get(sc) ?? []), u])
+    }
+    return [...m.entries()].filter(([, us]) => us.length >= STRUCTURE_REROLL_RAINBOWS).sort((a, b) => b[0] - a[0])
+  }, [props.units, props.cfg])
   const list = [...props.structures].sort((a, b) => (props.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
   const letterOf = (id: string) => props.structures.find((st) => st.id === id)?.letter ?? '?'
   const tags = useMemo(() => alphaTags(props.structures, props.unitLetters), [props.structures, props.unitLetters])
@@ -1607,6 +1620,32 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
       void showAlert(`새 알파벳 「${o.structure.letter}」 를 얻었어요!`, '알파벳 합치기')
     }
   }
+  const rrScore = rr ? (rr.score ?? rainbowGroups[0]?.[0] ?? null) : null
+  /** 재료: 그 점수 무지개 중 안 놓인 · 특수능력 없는 병사부터 */
+  const rrMats = () => {
+    const us = rainbowGroups.find(([sc]) => sc === rrScore)?.[1] ?? []
+    return [...us].sort((a, b) => (props.placed?.has(a.id) ? 1 : 0) - (props.placed?.has(b.id) ? 1 : 0) || (a.ability ? 1 : 0) - (b.ability ? 1 : 0) || idNumber(a.id) - idNumber(b.id)).slice(0, STRUCTURE_REROLL_RAINBOWS)
+  }
+  const goReroll = async () => {
+    if (!rr?.st || rrScore === null) return
+    const mats = rrMats()
+    if (mats.length < STRUCTURE_REROLL_RAINBOWS) return
+    const from = letterOf(rr.st)
+    const withAb = mats.filter((u) => u.ability).length
+    const placedU = mats.filter((u) => props.placed?.has(u.id)).length
+    const y = await showConfirm({
+      title: '무지개로 알파벳 바꾸기',
+      message: `알파벳(${from})을 다른 알파벳으로 바꿀까요?\n\n새 알파벳은 지금 알파벳(${from})을 뺀 25개 중에서 같은 확률로 나와요.\n무지개 ${100 - rrScore}호(${rrScore}점) ${STRUCTURE_REROLL_RAINBOWS}명은 없어져요.${withAb ? `\n\n특수능력이 있는 무지개 ${withAb}명도 들어가요.` : ''}${placedU ? `\n판에 놓인 병사 ${placedU}명은 배치에서도 빠져요.` : ''}${props.placed?.has(rr.st) ? '\n\n판에 놓인 알파벳은 자리 그대로 글자만 바뀌어요.' : ''}`,
+      ok: '바꾸기',
+      danger: withAb > 0,
+    })
+    if (!y) return
+    const o = await props.onReroll(rr.st, mats.map((u) => u.id))
+    if (o?.type === 'structureRerolled') {
+      setRr({ st: rr.st, score: rr.score })
+      void showAlert(`알파벳 ${o.from} → 「${o.to}」 로 바뀌었어요!`, '무지개로 알파벳 바꾸기')
+    }
+  }
   return (
     <ul className="alpha-list">
       {/* 모자란 글자 + 단어 보기 (2026-12-16 사용자) */}
@@ -1625,7 +1664,7 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
         </button>
       </li>
       {list.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요.</li>}
-      {list.length >= STRUCTURE_MERGE_COUNT &&
+      {!rr && list.length >= STRUCTURE_MERGE_COUNT &&
         (pick ? (
           <li className="alpha-merge-bar">
             <span className="amb-text">
@@ -1651,8 +1690,47 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
             </span>
           </li>
         ))}
+      {list.length > 0 &&
+        !pick &&
+        (rr ? (
+          <li className="alpha-merge-bar rr">
+            <span className="amb-text">
+              {rr.st ? (
+                <>
+                  알파벳 <b>{letterOf(rr.st)}</b> 골랐어요 · {letterOf(rr.st)} 뺀 25개 중 하나로
+                </>
+              ) : (
+                '바꿀 알파벳을 눌러 주세요.'
+              )}
+            </span>
+            <span className="amb-btns">
+              <select aria-label="재료 무지개" value={rrScore ?? ''} onChange={(e) => setRr({ ...rr, score: Number(e.target.value) })}>
+                {rainbowGroups.map(([sc, us]) => (
+                  <option key={sc} value={sc}>
+                    무지개 {100 - sc}호 · {us.length}명
+                  </option>
+                ))}
+              </select>
+              <button className="amb-go" disabled={!rr.st || rrScore === null || props.busy} onClick={() => void goReroll()}>
+                바꾸기
+              </button>
+              <button onClick={() => setRr(null)}>취소</button>
+            </span>
+          </li>
+        ) : (
+          <li className="alpha-merge-bar">
+            <span className="amb-text">
+              알파벳 1개 + 같은 점수 무지개 {STRUCTURE_REROLL_RAINBOWS}명 → 그 알파벳을 다른 알파벳으로 <small>{rainbowGroups.length ? '(알파벳은 줄지 않아요)' : `(같은 점수 무지개 ${STRUCTURE_REROLL_RAINBOWS}명이 없어요)`}</small>
+            </span>
+            <span className="amb-btns">
+              <button className="amb-go" disabled={!rainbowGroups.length} onClick={() => setRr({ st: null, score: null })}>
+                바꾸기
+              </button>
+            </span>
+          </li>
+        ))}
       {list.map((st) => (
-        <li key={st.id} className={`alpha-row${pick?.includes(st.id) ? ' on' : ''}${props.placed?.has(st.id) ? ' placed' : ''}`} onClick={() => toggle(st)}>
+        <li key={st.id} className={`alpha-row${pick?.includes(st.id) || rr?.st === st.id ? ' on' : ''}${props.placed?.has(st.id) ? ' placed' : ''}`} onClick={() => (rr ? setRr({ ...rr, st: st.id }) : toggle(st))}>
           <span className="letter-tile stone">{st.letter}</span>
           <span className="ar-name">
             <span>
@@ -1662,7 +1740,7 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
               <i className={`ar-tag ${tags.get(st.id) ?? 'none'}`}>{ALPHA_TAG_NAME[tags.get(st.id) ?? 'none']}</i> {props.placed?.has(st.id) ? '판에 놓임' : '안 놓임'}
             </small>
           </span>
-          {pick && <span className="ar-check">{pick.includes(st.id) ? '✓' : ''}</span>}
+          {(pick || rr) && <span className="ar-check">{pick?.includes(st.id) || rr?.st === st.id ? '✓' : ''}</span>}
         </li>
       ))}
     </ul>
