@@ -25,7 +25,8 @@
 body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Malgun Gothic', sans-serif; font-size: 14px; }
 button { font: inherit; cursor: pointer; background: #fff; color: var(--text); border: 1.5px solid var(--line-dark); border-radius: 10px; padding: 4px 10px; box-shadow: 0 3px 0 var(--line-dark); }
 button:hover:not(:disabled) { background: #fff8e6; }
-button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--line-dark); }
+/* 누르면 윗면만 받침 두께(--depth, 기본 3px)만큼 내려앉음 — 아래끝 고정. 우선순위를 낮게(:where) 둬서 발판 · 스위치처럼 자기 눌림이 있는 부품은 그대로 */
+:where(button:not(.switch)):active:not(:disabled) { transform: translateY(var(--depth, 3px)); box-shadow: 0 0 0 transparent !important; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.on { background: var(--gold); color: var(--text); border-color: #e0a800; box-shadow: 0 3px 0 #e0a800; }
 button.primary { background: var(--primary); color: #fff; border-color: var(--primary-dark); box-shadow: 0 3px 0 var(--primary-dark); font-size: 16px; font-weight: 700; padding: 8px 16px; width: 100%; margin-top: 8px; text-shadow: 0 1px 0 rgba(0,0,0,0.25); }
@@ -979,7 +980,7 @@ input.vol:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(76,17
 .roster-head-top h3 { margin: 0; }
 .place-tools { display: flex; gap: 6px; margin-left: auto; }
 .place-tools button { padding: 4px 10px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-.place-tools button.place-auto:not(:disabled) { background: #e8f5e0; border-color: #66bb6a; box-shadow: 0 2px 0 #66bb6a; color: #2e7d32; }
+.place-tools button.place-auto:not(:disabled) { background: #e8f5e0; border-color: #66bb6a; box-shadow: 0 3px 0 #66bb6a; color: #2e7d32; }
 .roster-head .roster-head-top + .roster-tools { margin-top: 8px; }
 
 /* 얼음 맵 눈 내림 (2026-11-28) */
@@ -2599,7 +2600,6 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
   position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center; z-index: 1; box-shadow: 0 3px 0 var(--line-dark);
 }
-.bt-heading button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--line-dark); }
 .bt-heading { display: block; position: static; }
 .bt-heading .modal-title { margin: 2px 40px 12px; }
 .modal:has(> .bt-heading), .modal:has(> .sheet-close) { position: relative; }
@@ -2617,3 +2617,21 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 .modal .redo-row { gap: 10px; }
 .modal .redo-row > button, .modal .redo-row > button.primary.inline { flex: 1 1 0; min-width: 0; min-height: var(--btn-h); margin: 0; }
 .modal .redo-row > button.primary.inline { font-size: 15px; }
+/* 배속 탭 = 입체 버튼 (2026-12-17 사용자: "입체로 할 거면 입체로, 기준은 아래끝")
+   받침 2px 를 아래 여백 자리에 그림 → 받침 아래끝 = 배속 줄 안쪽 아래끝. 누르면 윗면만 받침만큼 내려앉고 아래끝은 그대로 */
+.speed-controls button {
+  margin-bottom: 2px;
+  background: #fbfcf6;
+  border: 1px solid #b9c4a6;
+  box-shadow: 0 2px 0 #a9b596;
+}
+.speed-controls button.on { background: #ffe899; border-color: #d4a944; box-shadow: 0 2px 0 #c39532; }
+/* ── 누를 때 규칙 하나로 (2026-12-17 사용자: "입체 버튼의 기준은 아래끝") ──
+   누르면 윗면이 받침 두께(--depth)만큼 내려앉고 받침은 0 → 아래끝 그대로.
+   색깔 받침을 직접 준 버튼(뽑기·합성·능력치…)도 받침이 꼭 줄도록 !important. 받침 두께가 3px 가 아닌 버튼만 --depth 를 따로 */
+.shop-list button.buy, .back-btn:not(.big), .speed-controls button, .dev-edit-btn, .auto-screen .as-cancel { --depth: 2px; }
+/* 한 줄에 3px 버튼과 같이 서는 것은 3px 로 (아래끝 맞춤): 자동 배치 · 배치 화면 아래 [막사] [스테이지] */
+.prep-bar .back-btn.big { box-shadow: 0 3px 0 var(--line-dark); }
+.app.play-view .controls > button { --depth: var(--pause-depth); }
+/* 받침 없는 납작한 버튼 · 탭은 눌러도 안 움직임 */
+.tabbar button, .seg button, .rare-text, .word-bar, button.link, .unit-detail-links button, .letter-ab .link { --depth: 0px; }
