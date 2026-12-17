@@ -59,10 +59,10 @@ export function LetterRanges({ count, have, haveLabel = '가진 글자' }: { /**
           </span>
         )}
         <span>
-          <span className="letter-tile sm need">A</span> {have ? '필요한데 없는 글자' : '단어에 쓰이는 글자'}
+          <span className="letter-tile sm need">A</span> {have ? '필요한데 없는 알파벳' : '단어에 쓰이는 알파벳'}
         </span>
         <span>
-          <span className="letter-tile sm off">B</span> 안 쓰이는 글자
+          <span className="letter-tile sm off">B</span> 안 쓰이는 알파벳
         </span>
       </div>
       {([1, 2, 3, 4, 5] as const).map((t) => (
@@ -81,7 +81,7 @@ export function LetterRanges({ count, have, haveLabel = '가진 글자' }: { /**
           </span>
         </div>
       ))}
-      <p className="lr-note">안 쓰이는 글자도 바꾸기로 나오지만 지금 단어에는 안 쓰여요</p>
+      <p className="lr-note">안 쓰이는 알파벳도 바꾸기로 나오지만 지금 단어에는 안 쓰여요.</p>
     </div>
   )
 }
@@ -120,7 +120,7 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
     <div className="word-guide">
       <div className="wg-items">
         <div className="wg-items-head">
-          <span className="letter-tile sm stone">A</span> {mode === 'owned' ? '가진 알파벳' : '놓은 알파벳'} <small>(상점 상자 · 병사 글자와 따로)</small>
+          <span className="letter-tile sm stone">A</span> {mode === 'owned' ? '가진 알파벳' : '놓은 알파벳'} <small>(상점 상자 · 사령관 알파벳과 따로)</small>
         </div>
         {sortedItems.length ? (
           <span className="wg-items-list">
@@ -131,7 +131,7 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
             ))}
           </span>
         ) : (
-          <span className="wg-items-none">{mode === 'owned' ? '없음 · 상점 10만·5만 상자에서 나와요' : '없음'}</span>
+          <span className="wg-items-none">{mode === 'owned' ? '없음 · 상점 10만·5만 상자에서 나와요.' : '없음'}</span>
         )}
       </div>
       <ul>
@@ -149,17 +149,17 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
       <p className="wg-note">
         {mode === 'owned' && (
           <>
-            청록 네모 = 막사에 있는 사령관 글자 · 회색 동그라미 = 가진 알파벳이에요.
+            청록 네모 = 막사에 있는 사령관 알파벳 · 회색 동그라미 = 가진 알파벳이에요.
             <br />
           </>
         )}
-        출전한 사령관 글자 + 판에 놓은 알파벳으로 단어 철자가 모두 있으면(순서·자리 상관없음) 완성. 알파벳은 배치 칸을 차지하지만 출전 인원에는 안 세요. 완성 단어는 출전 병사 모두의 공격이 맞을 때마다 단어별로 10% 확률로 터져요. 단어끼리는 같은 글자를 같이 써요.
+        출전한 사령관 알파벳 + 판에 놓은 알파벳으로 단어 철자가 모두 있으면(순서·자리 상관없음) 단어가 완성돼요. 알파벳은 배치 칸을 차지하지만 출전 인원에는 안 세요. 완성 단어는 출전 병사 모두의 공격이 맞을 때마다 단어별로 10% 확률로 터져요. 단어끼리는 같은 알파벳을 같이 써요.
       </p>
-      <p className="wg-note wg-swap">글자 바꾸기: 같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 글자 중 하나 · 섞인 {LETTER_SWAP_COST}명 → A~Z 중 하나 (무작위)</p>
-      <LetterRanges have={letters} haveLabel={mode === 'owned' ? '가진 글자' : '출전한 글자'} />
+      <p className="wg-note wg-swap">알파벳 바꾸기: 같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 알파벳 중 하나 · 섞인 {LETTER_SWAP_COST}명 → A~Z 중 하나 (무작위)</p>
+      <LetterRanges have={letters} haveLabel={mode === 'owned' ? '가진 알파벳' : '출전한 알파벳'} />
     </div>,
     '사령관 알파벳 · 단어',
-    { header: selectedLetter && <p className="wg-selected-letter">이 병사의 글자 <span className="letter-tile">{selectedLetter}</span></p> },
+    { header: selectedLetter && <p className="wg-selected-letter">이 병사의 알파벳 <span className="letter-tile">{selectedLetter}</span></p> },
   )
 }
 
@@ -173,7 +173,7 @@ export const WordBar = memo(function WordBar({ units, extraLetters, onOpen }: { 
   return (
     <button className="word-bar" onClick={() => (onOpen ? onOpen(unitLetters, items) : void showWordGuide(unitLetters, 'deployed', undefined, items))} aria-label="사령관 단어 설명">
       <span className="wb-row">
-        <span className="wb-k">모인 글자</span>
+        <span className="wb-k">모인 알파벳</span>
         <span className="wb-letters">
           {unitLetters.map((l, i) => (
             <b key={i}>{l}</b>

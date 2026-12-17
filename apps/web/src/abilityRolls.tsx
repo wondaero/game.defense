@@ -86,7 +86,7 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'goldSpoon':
       return { main: ['출전해서 깨면 탄 골드 × ', o(t.goldSpoon.mulBp, a.mulBp, (m) => `${m / 10000}`)], notes: [['전투 효과 없음'], ['금수저가 여럿이면 가장 높은 것 하나'], ['우두머리 +100 은 그대로']] }
     case 'ghost':
-      return { main: ['출전 인원에 세지 않아요 (한 명 더 출전)'], notes: [['깍두기가 여럿이면 한 명만'], ['다른 효과 없음']] }
+      return { main: ['출전 인원에 안 셈 (한 명 더 출전)'], notes: [['깍두기가 여럿이면 한 명만'], ['다른 효과 없음']] }
     case 'squareRange':
       return { main: ['사거리 모양이 네모 (사거리 1 = 3×3 · 2 = 5×5 · 3 = 7×7 …)'], notes: [['항상'], ['레벨업·사기 충전으로 오른 사거리도 네모'], ['봉인되면 원래 모양']] }
     case 'hypnosis':
@@ -131,7 +131,7 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
     case 'heavyStrike':
       return {
         main: ['사거리 1칸 · 공속 1 · 평타 공격력 ×', o(t.heavyStrike.multiplier, a.multiplier, String)],
-        notes: [['항상 적용 · 공속 1은 초당 한 번 공격'], ['명중하면 배율을 곱한 뒤 슬라임 방어력을 빼요'], ['호크아이 보너스(+1/+2/+3칸)를 더하면 사거리가 2/3/4칸이 돼요. 슬롯 순서는 상관없어요'], ['봉인되면 원래 사거리·공속·평타로 돌아가요']],
+        notes: [['항상 적용 · 공속 1은 초당 한 번 공격'], ['명중하면 배율을 곱한 뒤 슬라임 방어 뺌'], ['호크아이(+1/+2/+3칸)와 함께면 사거리 2/3/4칸 · 슬롯 순서 상관없음'], ['봉인되면 원래 사거리·공속·평타']],
       }
     case 'curse':
       return { main: [chance(t.curse.chanceBp), ` 확률로 약점 노출: ${sec(CURSE_MS)}초 동안 때린 슬라임이 받는 피해 ×`, o(t.curse.mulBp, a.mulBp, (v) => String(v / 10000))], notes: [['방어를 뺀 뒤 피해에 곱함'], ['여러 번 걸리면 센 쪽 하나'], ['왕도 걸림'], ['빗나가도 발동'], ['슬라임 회피로 저항']] }

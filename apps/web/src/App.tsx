@@ -1487,7 +1487,7 @@ export function App() {
     if (gold < spec.price) return void showAlert(`${spec.name}는 ${spec.price.toLocaleString()} 골드예요 (${(spec.price - gold).toLocaleString()} 모자라요).\n\n${odds}`, spec.name)
     const y = await showConfirm({
       title: spec.name,
-      message: `${spec.price.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - spec.price).toLocaleString()})\n\n${odds}\n\n티켓 세트 1세트 = ${GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장\n알파벳 = 글자 1개 팻말. 배치 칸에 놓으면 단어 글자로 쓰여요 (병사 글자와 따로 · 출전 인원 밖 · 글자는 못 바꿔요)`,
+      message: `${spec.price.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - spec.price).toLocaleString()})\n\n${odds}\n\n티켓 세트 1세트 = ${GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장\n알파벳 = A~Z 중 1개 팻말. 배치 칸에 놓으면 단어 철자로 쓰여요 (사령관 알파벳과 따로 · 출전 인원 밖 · 막사에서 5개 이상 합치기 가능).`,
       ok: '열기',
     })
     if (!y) return
@@ -1498,7 +1498,7 @@ export function App() {
       const msg = isBuffTicket(outcome.prize)
         ? `${goldBoxPrizeName(box, outcome.prize)} 티켓을 받았어요!\n스테이지 화면의 버프 티켓에서 사용하세요.`
         : outcome.structure
-        ? `알파벳 「${outcome.structure.letter}」 를 얻었어요!\n배치 화면 보기에서 '알파벳'을 골라 판의 빈 배치 칸에 놓아 주세요`
+        ? `알파벳 「${outcome.structure.letter}」 를 얻었어요!\n배치 화면 보기에서 '알파벳'을 골라 판의 빈 배치 칸에 놓아 주세요.`
         : ['legend', 'supreme', 'commander', 'rainbow'].includes(outcome.prize)
           ? `${goldBoxPrizeName(box, outcome.prize)} 1장을 받았어요!\n막사에서 [${outcome.prize === 'rainbow' ? '뽑기' : '받기'}]를 누르면 병사가 들어와요 (막사에 빈칸이 있어야 해요)`
           : outcome.gold
@@ -1662,7 +1662,7 @@ export function App() {
             </div>
             {shopTab === 'shop' ? (
               <>
-                <p className="dim">탄을 깨서 모은 골드로 티켓을 사요 · 남는 티켓은 70% 값에 팔 수 있어요</p>
+                <p className="dim">탄을 깨서 모은 골드로 티켓을 사요 · 남는 티켓은 70% 값에 팔 수 있어요.</p>
                 <ul className="shop-list">
                   {/* 10만 · 5만 상자 (2026-12-15 사용자, v183): 골드 소비처 — 바로 열림. 알파벳은 여기서만 나옴 */}
                   {GOLD_BOX_KINDS.map((box) => {
@@ -1753,7 +1753,7 @@ export function App() {
                               .catch((err: unknown) => void showAlert(err instanceof Error ? err.message : String(err)))
                           }
                         >
-                          <Icon name="coin" /> {price} 골드로 구매하기
+                          <Icon name="coin" /> {price} 골드로 사기
                         </button>
                         {/* 10장 사기 (2026-12-11 사용자): 골드 부족이면 흐림. 확인은 상세 창을 연 동안 처음 한 번만 — 창을 닫았다 열면 다시 물음 */}
                         <button
@@ -2000,7 +2000,7 @@ export function App() {
             <section className="danger-zone">
               <h3>초기화</h3>
               <p className="dim" style={{ margin: '0 0 8px' }}>
-                병사·스테이지 기록·별·골드·배치를 모두 지우고, 처음 시작할 때 주는 티켓(뽑기 티켓 · 능력치 변경 티켓 · 특수능력 변경 티켓)을 새로 받아요
+                병사·스테이지 기록·별·골드·배치를 모두 지우고, 처음 시작할 때 주는 티켓(뽑기 티켓 · 능력치 변경 티켓 · 특수능력 변경 티켓)을 새로 받아요.
               </p>
               <button
                 className="danger"
@@ -2148,9 +2148,9 @@ export function App() {
             <ul className="auto-explain">
               <li>{stageName(stageNo)}을 지금 배치 그대로 반복해요. 판을 시작할 때 적용 중인 자동 배속을 써요.</li>
               <li>전투 화면·효과·소리(배경음 포함)를 모두 끄고 계산만 해서 배터리를 아껴요 (진행 상황만 보여요)</li>
-              <li>보상은 다시 깰 때와 같아요 · <b>실패하면 멈춰요</b></li>
-              <li>앱을 내리거나 화면이 꺼지면 자동이 풀리고 그 판은 일시정지돼요</li>
-              <li className="dim">화면이 꺼지지 않게 휴대폰 설정에서 화면 자동 꺼짐 시간을 늘려 주세요. 밝기를 낮추면 더 아껴요</li>
+              <li>보상은 다시 깰 때와 같아요 · <b>실패하면 멈춰요.</b></li>
+              <li>앱을 내리거나 화면이 꺼지면 자동이 풀리고 그 판은 일시정지돼요.</li>
+              <li className="dim">화면이 꺼지지 않게 휴대폰 설정에서 화면 자동 꺼짐 시간을 늘려 주세요. 밝기를 낮추면 더 아껴요.</li>
             </ul>
             <div className="auto-runs" role="group" aria-label="판 수">
               {AUTO_RUNS.map((n) => (
@@ -2159,7 +2159,7 @@ export function App() {
                 </button>
               ))}
             </div>
-            {!autoReady && <p className="warn-line">이 맵의 배치가 바뀌었어요 — 재도전에서 배치한 뒤 써 주세요</p>}
+            {!autoReady && <p className="warn-line">이 맵의 배치가 바뀌었어요 — 재도전에서 배치한 뒤 써 주세요.</p>}
             <div className="row pause-row">
               <button onClick={() => setAskAutoMode(false)}>취소</button>
               <button className="primary inline" disabled={!autoReady} onClick={startAuto}>
@@ -2229,7 +2229,7 @@ export function App() {
               <div className="as-reward">
                 <Icon name="coin" /> +{auto.gold} 골드{auto.ticketCount > 0 ? ` · 티켓 ${auto.ticketCount}장` : ''}
               </div>
-              <div className="as-note">이번 판 {autoRoundSpeed}배속 · 실패하면 멈춰요</div>
+              <div className="as-note">이번 판 {autoRoundSpeed}배속 · 실패하면 멈춰요.</div>
               <button className="as-cancel" onClick={() => stopAuto('cancel', auto)}>
                 취소
               </button>
@@ -2246,10 +2246,10 @@ export function App() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">자동 배치할까요?</div>
             <ul className="auto-explain">
-              <li>능력치 점수가 높은 병사부터 골라요. 깍두기가 있으면 한 명 더 출전해요</li>
-              <li>병사마다 사거리 안에 들어오는 길 칸을 세고, 가장 많이 닿는 빈자리에 놓아요</li>
+              <li>능력치 점수가 높은 병사부터 골라요. 깍두기가 있으면 한 명 더 출전해요.</li>
+              <li>병사마다 사거리 안에 들어오는 길 칸을 세고, 가장 많이 닿는 빈자리에 놓아요.</li>
             </ul>
-            {placedCount > 0 && <p className="warn-line">지금 배치({placedCount}명)는 지워지고 새로 배치돼요</p>}
+            {placedCount > 0 && <p className="warn-line">지금 배치({placedCount}명)는 지워지고 새로 배치돼요.</p>}
             <div className="row pause-row">
               <button onClick={() => setAskAuto(false)}>취소</button>
               <button
@@ -2273,9 +2273,9 @@ export function App() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">모두 뺄까요?</div>
             <p>
-              출전한 병사 {placedCount}명을 판에서 모두 빼요
+              출전한 병사 {placedCount}명을 판에서 모두 빼요.
               <br />
-              <span className="dim">이 맵의 배치가 지워져요</span>
+              <span className="dim">이 맵의 배치가 지워져요.</span>
             </p>
             <div className="row pause-row">
               <button onClick={() => setAskClear(false)}>취소</button>
@@ -2303,7 +2303,7 @@ export function App() {
             <SoundSettings compact />
             {/* 명장면 다시 보기 켜기/끄기도 여기서 (2026-11-29, 설정과 같은 값) */}
             <ReplaySetting compact />
-            <p className="dim">스테이지로 가면 지금 하던 판은 사라져요</p>
+            <p className="dim">스테이지 화면으로 가면 지금 하던 판은 사라져요.</p>
             {/* 순서: 스테이지로(왼쪽) · 계속하기(오른쪽) — 결과 창과 같은 줄 순서 (2026-11-29 사용자) */}
             <div className="row pause-row">
               <button
@@ -2312,7 +2312,7 @@ export function App() {
                   goSelect()
                 }}
               >
-                스테이지로
+                스테이지
               </button>
               <button
                 className="primary inline"
@@ -2342,7 +2342,7 @@ export function App() {
           />
           {screen === 'prepare' && selectedId && (
             <p className="prep-selection-hint" role="status">
-              {placements[selectedId] ? '옮길 칸을 눌러 주세요' : '배치할 칸을 눌러 주세요'}
+              {placements[selectedId] ? '옮길 칸을 눌러 주세요.' : '배치할 칸을 눌러 주세요.'}
             </p>
           )}
           {screen === 'play' && (
@@ -2472,7 +2472,7 @@ export function App() {
             {/* 알파벳 보기 (2026-12-15 사용자): 줄을 눌러 고르고 판의 빈 배치 칸을 누르면 놓기 · 출전 인원 밖 · 개수 제한 없음 */}
             {view.filter === 'alpha' && (
               <ul className="alpha-list">
-                {groupStructures.length === 0 && <li className="empty-note">{activeGroup ? '이 그룹에 알파벳이 없어요' : '가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요'}</li>}
+                {groupStructures.length === 0 && <li className="empty-note">{activeGroup ? '이 그룹에 알파벳이 없어요.' : '가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요.'}</li>}
                 {[...groupStructures]
                   // 알파벳순 · 획득순(최근 먼저) — 보기 옆 정렬 (2026-12-15 사용자)
                   .sort((a, b) => (view.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
@@ -2505,7 +2505,7 @@ export function App() {
                 <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} moraleMulBp={placements[u.id] ? prepMoraleMulBp(cfg, roster, placements, u, placements[u.id]!) : 10_000} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
               ))}
             </ul>
-            <p className="hint">병사를 고른 뒤 초록 칸을 누르면 배치 · 판 위 병사를 고르고 다른 칸을 누르면 이동·자리 바꾸기. 배치는 맵마다 기억됨</p>
+            <p className="hint">병사를 고른 뒤 초록 칸을 누르면 배치돼요. 판 위 병사를 고르고 다른 칸을 누르면 옮기거나 자리를 바꿔요. 배치는 맵마다 기억해요.</p>
           </section>
           )}
         </aside>
@@ -2800,7 +2800,7 @@ function DevSnapshots({ api }: { api: GameApi }) {
       </div>
       {list.length === 0 ? (
         <p className="dim" style={{ margin: '8px 0 0' }}>
-          아직 저장한 상태가 없어요
+          아직 저장한 상태가 없어요.
         </p>
       ) : (
         <ul className="snap-list">
@@ -2861,7 +2861,7 @@ function DevSnapshots({ api }: { api: GameApi }) {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">이 상태로 되돌릴까요?</div>
             <p>
-              {fmt(ask.at)} 에 저장한 상태로 바꿔요
+              {fmt(ask.at)} 에 저장한 상태로 바꿔요.
               <br />
               <span className="dim">지금 상태는 사라져요 (먼저 저장해 두세요)</span>
             </p>
@@ -3045,17 +3045,17 @@ function InstallSection() {
       <h3>앱으로 설치</h3>
       {pwa.canInstall ? (
         <>
-          <p className="dim">홈 화면에 아이콘이 생기고, 주소창 없이 꽉 찬 화면으로 열려요</p>
+          <p className="dim">홈 화면에 아이콘이 생기고, 주소창 없이 꽉 찬 화면으로 열려요.</p>
           <button className="primary" onClick={() => void pwa.install()}>
             <Icon name="install" /> 홈 화면에 설치
           </button>
         </>
       ) : pwa.ios ? (
         <p className="dim">
-          Safari 아래 <b>공유 버튼</b> → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요
+          Safari 아래 <b>공유 버튼</b> → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요.
         </p>
       ) : (
-        <p className="dim">브라우저 메뉴(⋮)의 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>로 설치할 수 있어요</p>
+        <p className="dim">브라우저 메뉴(⋮)의 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>로 설치할 수 있어요.</p>
       )}
     </section>
   )
@@ -3118,7 +3118,7 @@ function VibrateSetting({ compact }: { compact?: boolean } = {}) {
           <span className="sr">{ok && on ? '켜짐' : '꺼짐'}</span>
         </button>
       </div>
-      {!ok ? <p className="dim setting-note">이 기기에서는 진동을 지원하지 않아요. (아이폰·컴퓨터)</p> : !compact && <p className="dim setting-note">슬라임이 도착지에 들어오면, 그리고 스테이지를 깨면 진동이 울려요</p>}
+      {!ok ? <p className="dim setting-note">이 기기에서는 진동을 지원하지 않아요. (아이폰·컴퓨터)</p> : !compact && <p className="dim setting-note">슬라임이 도착지에 들어오면, 그리고 스테이지를 깨면 진동이 울려요.</p>}
     </div>
   )
 }
@@ -3146,7 +3146,7 @@ function ReplaySetting({ compact, onLiteMore }: { compact?: boolean; onLiteMore?
             <span className="sr">{on ? '켜짐' : '꺼짐'}</span>
           </button>
         </div>
-        {!compact && <p className="dim setting-note">보스 처치 · 마지막 처치 · 마지막 통과를 확대해서 천천히 보여 줘요</p>}
+        {!compact && <p className="dim setting-note">보스 처치 · 마지막 처치 · 마지막 통과를 확대해서 천천히 보여 줘요.</p>}
       </div>
       {!compact && <VibrateSetting />}
       {/* 일시정지 창에서도 최적화 모드 (2026-11-30 사용자) — 판 도중에 켜도 바로 적용 */}
@@ -3304,7 +3304,7 @@ function Settings({ cfg, onChange }: { cfg: DefenseConfig; onChange: (p: Partial
       {num('특수능력 확률 (%)', cfg.abilityChanceBp / 100, (v) => ({ abilityChanceBp: Math.min(100, v) * 100 }), 10)}
       <button onClick={() => onChange({ ...DEFAULT_CONFIG })}>기본값으로</button>
       <p className="dim" style={{ gridColumn: '1 / -1', margin: 0 }}>
-        능력치 범위를 바꾸면 병사가 다시 뽑힙니다 (같은 씨앗이라도 숫자가 달라짐).
+        능력치 범위를 바꾸면 병사가 다시 뽑혀요 (같은 씨앗이라도 숫자가 달라져요).
       </p>
     </div>
   )

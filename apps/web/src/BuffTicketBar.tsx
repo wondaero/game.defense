@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { BUFF_TICKET_KINDS, BUFF_TICKET_NAMES, buffEndsAt, type BuffTicketKind, type BuffTicketState } from '@def/defense'
 import { useBackClose } from './backClose.ts'
 import { Icon } from './Icon.tsx'
@@ -58,8 +59,8 @@ export function BuffTicketBar({ state, onUse }: {
         <BuffIcon kind={kind} /><span>{BUFF_TICKET_NAMES[kind]}<strong>{remaining(buffEndsAt(state, kind), now)}</strong></span>
       </span>) : <><Icon name="ticket" /><b>버프 티켓</b><span className="bt-status">{`보유 ${total}장`}</span><span aria-hidden="true">›</span></>}
     </button>
-    {open && <div className="modal-backdrop bt-backdrop" onClick={close}>
-      <section className="modal bt-sheet" role="dialog" aria-modal="true" aria-labelledby="buff-ticket-title" onClick={e => e.stopPropagation()}>
+    {open && createPortal(<div className="modal-backdrop sheet bt-backdrop" onClick={close}>
+      <section className="modal sheet bt-sheet" role="dialog" aria-modal="true" aria-labelledby="buff-ticket-title" onClick={e => e.stopPropagation()}>
         <div className="bt-heading"><h2 className="modal-title" id="buff-ticket-title">버프 티켓</h2><button type="button" autoFocus onClick={close} aria-label="닫기"><Icon name="close" /></button></div>
         <ul>
           {BUFF_TICKET_KINDS.map(kind => {
@@ -74,10 +75,10 @@ export function BuffTicketBar({ state, onUse }: {
             </li>
           })}
         </ul>
-        <p>한 장당 1시간 · 앱을 닫아도 시간이 흘러요</p>
-        <p>보상은 클리어할 때, 자동 배속은 판을 시작할 때 적용돼요</p>
+        <p>한 장당 1시간 · 앱을 닫아도 시간이 흘러요.</p>
+        <p>보상은 클리어할 때, 자동 배속은 판을 시작할 때 적용돼요.</p>
         {error && <p role="alert">{error}</p>}
       </section>
-    </div>}
+    </div>, document.body)}
   </>
 }

@@ -311,7 +311,7 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
   switch (action.type) {
     case 'swapLetter': {
       const u = unit(action.unitId)
-      if (u?.rank !== 'supreme') return fail('사령관만 글자를 바꿀 수 있어요.')
+      if (u?.rank !== 'supreme') return fail('사령관만 알파벳을 바꿀 수 있어요.')
       const ids = [...new Set(action.materialIds)]
       if (ids.includes(u.id)) return fail('바꿀 사령관은 재료로 못 넣어요.')
       if (ids.length !== LETTER_SWAP_COST) return fail(`병사 ${LETTER_SWAP_COST}명을 넣어 주세요.`)
@@ -476,7 +476,7 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       if (ids.length < STRUCTURE_MERGE_COUNT || new Set(ids).size !== ids.length) return fail(`알파벳을 ${STRUCTURE_MERGE_COUNT}개 이상 골라 주세요.`)
       const picked = ids.map((id) => own.find((st) => st.id === id))
       if (picked.some((st) => !st)) return fail('없는 알파벳이 있어요.')
-      if (new Set(picked.map((st) => st!.letter)).size > STRUCTURE_MERGE_MAX_KINDS) return fail(`서로 다른 글자는 ${STRUCTURE_MERGE_MAX_KINDS}종까지 넣을 수 있어요.`)
+      if (new Set(picked.map((st) => st!.letter)).size > STRUCTURE_MERGE_MAX_KINDS) return fail(`서로 다른 알파벳은 ${STRUCTURE_MERGE_MAX_KINDS}종까지 넣을 수 있어요.`)
       const letter = mergeStructureLetter(rng, picked.map((st) => st!.letter))
       const n = acc.nextStructureId ?? 1
       const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter }

@@ -136,7 +136,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         <h4 className="prob-sub">무지개 티켓</h4>
         <ul className="guide-list">
           <li>
-            {pct(RAINBOW_SUPREME_BP)} 확률로 <b>사령관</b>이 바로 나와요 (능력치 5개 모두 최고 · 특수능력은 사령관 만들기와 같음)
+            {pct(RAINBOW_SUPREME_BP)} 확률로 <b>사령관</b>이 바로 나와요 (능력치 5개 모두 최고 · 특수능력은 사령관 만들기와 같아요).
           </li>
           <li>그 밖에는 능력치 점수 {RAINBOW_MIN_SCORE}점 이상(무지개)이 나올 때까지 다시 뽑아요 — 무지개 안에서는 모두 같은 확률</li>
           <li>특수능력이 붙을 확률은 보통 뽑기와 같아요: {pct(cfg.abilityChanceBp)}</li>
@@ -189,7 +189,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         <h3>10만 · 5만 상자</h3>
         <ul className="guide-list">
           <li>상점에서 골드로 사면 바로 열려요. 병사는 티켓으로 나와서, 막사가 꽉 차도 열 수 있어요 (막사에서 티켓을 쓸 때 빈칸이 있어야 해요).</li>
-          <li>알파벳 = 글자 1개(A~Z 같은 확률). 배치 칸에 놓으면 단어 글자로 쓰여요 (출전 인원 밖 · 글자는 못 바꿔요).</li>
+          <li>알파벳 = A~Z 중 1개(같은 확률). 배치 칸에 놓으면 단어 철자로 쓰여요 (출전 인원 밖 · 막사에서 5개 이상 합치기 가능).</li>
           <li>티켓 세트 1세트 = {GOLD_BOX_TICKET_SET.map((k) => plain(TICKET_NAMES[k])).join(' · ')} 각 1장</li>
         </ul>
         <table className="prob-table guide-table">
@@ -314,7 +314,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
               <li>탄마다 +{pct(TICKET_BP_PER_STAGE)}씩 올라요 (상한 없음, 최대 100%)</li>
               <li>다시 깰 때(이미 깬 탄)는 그 값의 1/{REPLAY_TICKET_DIV}</li>
               <li>보스 탄(10·20·30…)은 처음 깨면 티켓 확정</li>
-              <li>실패하면 티켓 없음</li>
+              <li>실패하면 티켓이 없어요.</li>
             </ul>
           </li>
           <li>
@@ -323,7 +323,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
           <li>
             10탄 묶음(1~10, 11~20 …)을 모두 ★★★ 로 깨면 티켓 1장 더 (묶음마다 한 번)
             <ul>
-              <li>종류는 아래 비율과 같음</li>
+              <li>종류는 아래 비율과 같아요.</li>
             </ul>
           </li>
         </ul>

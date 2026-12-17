@@ -225,11 +225,11 @@ export function GameGuide({ cfg, onGo }: { cfg: DefenseConfig; onGo: (view: 'gui
           <dt>슬라임 기술</dt>
           <dd>슬라임이 맞을 때 확률로 쓰는 기술</dd>
           <dt>처음 깸 / 다시 깸</dt>
-          <dd>처음 깬 탄은 보상이 크고, 다시 깨면 보상이 줄어요</dd>
+          <dd>처음 깬 탄은 보상이 크고, 다시 깨면 보상이 줄어요.</dd>
           <dt>무한 탄</dt>
           <dd>{LAST_NORMAL_STAGE}탄 다음부터 끝없이 이어지는 탄</dd>
           <dt>계급</dt>
-          <dd>모범병사 → 사령관 → 총사령관. 합성으로 올려요</dd>
+          <dd>모범병사 → 사령관 → 총사령관. 합성으로 올려요.</dd>
         </dl>
       </section>
     </div>
@@ -250,7 +250,7 @@ export function SoldierGuide({ cfg, onCodex, onProb }: { cfg: DefenseConfig; onC
   return (
     <div className="guide-page">
       <Tip>
-        병사 = <b>능력치 5개</b> + <b>특수능력</b>(없을 수도 있음). 능력치가 좋을수록 헬멧 색(등급)이 올라가요.
+        병사 = <b>능력치 5개</b> + <b>특수능력</b>(없을 수도 있어요). 능력치가 좋을수록 헬멧 색(등급)이 올라가요.
       </Tip>
       <Toc
         items={[
@@ -393,11 +393,11 @@ export function SoldierGuide({ cfg, onCodex, onProb }: { cfg: DefenseConfig; onC
         </table>
         <ol className="guide-steps">
           <li>
-            막사에서 <b>[합성]</b> → 창 아래 <b>특수조합</b>에서 만들 계급을 골라요
+            막사에서 <b>[합성]</b> → 창 아래 <b>특수조합</b>에서 만들 계급을 골라요.
           </li>
           <li>재료 병사를 정해진 수만큼 눌러요 (재료가 아니면 흐리게 보여요)</li>
           <li>
-            <b>[합성하기]</b> → 확인하면 새 병사가 나와요
+            <b>[합성하기]</b> → 확인하면 새 병사가 나와요.
           </li>
         </ol>
         <Fold title="사기 충전이란?">
@@ -434,7 +434,7 @@ export function SoldierGuide({ cfg, onCodex, onProb }: { cfg: DefenseConfig; onC
       <section id="s-letter">
         <h3>사령관 알파벳 · 단어</h3>
         <p className="guide-p">
-          <b>사령관</b>은 알파벳 하나를 가져요. 출전한 사령관들의 글자로 아래 단어를 완성하면, 판의 모든 병사 공격에 <b>10%</b> 확률로 단어 효과가 붙어요. 같은 단어를 두 벌 모으면 두 번 굴려요.
+          <b>사령관</b>은 알파벳 하나를 가져요. 출전한 사령관들의 알파벳으로 아래 단어를 완성하면, 판의 모든 병사 공격에 <b>10%</b> 확률로 단어 효과가 붙어요. 같은 단어를 두 벌 모으면 두 번 굴려요.
         </p>
         <ul className="guide-words">
           {WORDS_BY_NAME.map((w) => (
@@ -446,14 +446,14 @@ export function SoldierGuide({ cfg, onCodex, onProb }: { cfg: DefenseConfig; onC
             </li>
           ))}
         </ul>
-        <Fold title="글자 바꾸기">
+        <Fold title="알파벳 바꾸기">
           <ul className="guide-bullets">
             <li>
-              막사에서 사령관을 누르고 <b>[글자 바꾸기]</b>: 같은 색 병사 {LETTER_SWAP_COST}명을 넣으면 그 색 구간에서 다른 글자가 나와요. 색이 섞인 {LETTER_SWAP_COST}명을 넣으면 A~Z 전체에서 나와요.
+              막사에서 사령관을 누르고 <b>[알파벳 바꾸기]</b>: 같은 색 병사 {LETTER_SWAP_COST}명을 넣으면 그 색 구간에서 다른 알파벳이 나와요. 색이 섞인 {LETTER_SWAP_COST}명을 넣으면 A~Z 전체에서 나와요.
             </li>
           </ul>
           <LetterRanges count={LETTER_SWAP_COST} />
-          <p className="guide-p dim">총사령관은 글자가 없어서 단어에 들어가지 않아요.</p>
+          <p className="guide-p dim">총사령관은 알파벳이 없어서 단어에 들어가지 않아요.</p>
         </Fold>
       </section>
 
@@ -698,7 +698,7 @@ export function LiteGuide() {
             <b>명장면 다시 보기</b> — 마지막 순간 확대·슬로우 없이 바로 결과
           </li>
           <li>
-            <b>화면 흔들림</b> — 2배 데미지 때 판이 흔들리지 않음
+            <b>화면 흔들림</b> — 2배 데미지 때 판이 흔들리지 않아요.
           </li>
           <li>
             <b>맞을 때 꾸밈</b> — 불똥 · 특수능력 고리 · 자장가 음표를 안 그림

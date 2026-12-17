@@ -207,9 +207,9 @@ export function Barracks(props: {
       title: '총사령관 분해',
       message:
         `총사령관${lv > 1 ? ` Lv.${lv}` : ''}을 분해해서 사령관 ${DISBAND_COUNT}명으로 만들까요?\n\n` +
-        `· 총사령관의 ${lv > 1 ? `레벨(Lv.${lv})과 ` : ''}${abilities}은 사라져요\n` +
-        (lv > 1 ? '· 레벨업에 쓴 티켓은 돌려받지 못해요\n' : '') +
-        `· 사령관 ${DISBAND_COUNT}명은 능력치가 모두 최고이고, 특수능력은 각자 새로 무작위로 붙어요\n` +
+        `· 총사령관의 ${lv > 1 ? `레벨(Lv.${lv})과 ` : ''}${abilities}은 사라져요.\n` +
+        (lv > 1 ? '· 레벨업에 쓴 티켓은 돌려받지 못해요.\n' : '') +
+        `· 사령관 ${DISBAND_COUNT}명은 능력치가 모두 최고이고, 특수능력은 각자 새로 무작위로 붙어요.\n` +
         `· 총사령관은 사령관 5명으로 만들어요 (분해하면 ${DISBAND_COUNT}명)\n` +
         `· 막사 자리가 ${DISBAND_COUNT - 1}칸 비어 있어야 해요 (1명 → ${DISBAND_COUNT}명)\n\n` +
         '되돌릴 수 없어요.',
@@ -228,10 +228,10 @@ export function Barracks(props: {
   const draw = async () => {
     if ((tickets.draw ?? 0) < 1) {
       const go = await showConfirm({
-        title: '병사 뽑기 티켓 부족',
-        message: '병사 뽑기 티켓이 없어요.\n상점으로 이동할까요?',
-        ok: '네',
-        cancel: '아니오',
+        title: '뽑기 티켓 부족',
+        message: '뽑기 티켓이 없어요.\n상점으로 갈까요?',
+        ok: '상점',
+        cancel: '취소',
       })
       if (go) props.onOpenShop?.()
       return
@@ -333,8 +333,8 @@ export function Barracks(props: {
       title: '전체 선택',
       message:
         `지금 목록의 ${add.length}명을 모두 고를까요?\n\n` +
-        (warn.length ? warn.map(([k, n]) => `· ${k} ${n}명이 들어가요`).join('\n') : '· 특수능력·무지개·계급 병사는 없어요') +
-        '\n\n합성하기를 눌러야 실제로 합성돼요',
+        (warn.length ? warn.map(([k, n]) => `· ${k} ${n}명이 들어가요.`).join('\n') : '· 특수능력·무지개·계급 병사는 없어요.') +
+        '\n\n합성하기를 눌러야 실제로 합성돼요.',
       ok: '모두 고르기',
       danger: warn.length > 0,
     })
@@ -348,13 +348,13 @@ export function Barracks(props: {
     const range = letterTier === 'mixed' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : LETTER_RANGES[letterTier]
     const withAb = ids.filter((id) => units.find((x) => x.id === id)?.ability).length
     const ok = await showConfirm({
-      title: '글자 바꾸기',
+      title: '알파벳 바꾸기',
       message:
-        `${letterTier === 'mixed' ? '색이 섞인' : TIER_SHORT[letterTier]} 병사 ${ids.length}명을 넣어 사령관 ${unitLetter(u) ?? ''}의 글자를 바꿀까요?\n\n` +
-        `· ${range[0]}~${range.at(-1)}${letterTier === 'mixed' ? ' 전체' : ''} 중 하나가 무작위로 나와요${unitLetter(u) && range.includes(unitLetter(u)!) ? ` (지금 글자 ${unitLetter(u)} 는 빼고)` : ''}\n` +
-        (letterTier === 'mixed' ? '· 같은 색 20명을 넣으면 그 색 글자 몇 개 중에서 나와서 원하는 글자를 노리기 쉬워요\n' : '') +
-        (withAb ? `· 넣는 병사 중 ${withAb}명은 특수능력이 있어요\n` : '') +
-        '· 넣은 병사는 사라져요',
+        `${letterTier === 'mixed' ? '색이 섞인' : TIER_SHORT[letterTier]} 병사 ${ids.length}명을 넣어 사령관 ${unitLetter(u) ?? ''}의 알파벳을 바꿀까요?\n\n` +
+        `· ${range[0]}~${range.at(-1)}${letterTier === 'mixed' ? ' 전체' : ''} 중 하나가 무작위로 나와요${unitLetter(u) && range.includes(unitLetter(u)!) ? ` (지금 알파벳 ${unitLetter(u)} 는 빼고)` : ''}\n` +
+        (letterTier === 'mixed' ? '· 같은 색 20명을 넣으면 그 색 알파벳 몇 개 중에서 나와서 원하는 알파벳을 노리기 쉬워요.\n' : '') +
+        (withAb ? `· 넣는 병사 중 ${withAb}명은 특수능력이 있어요.\n` : '') +
+        '· 넣은 병사는 사라져요.',
       ok: '바꾸기',
       danger: true,
     })
@@ -363,7 +363,7 @@ export function Barracks(props: {
     if (o?.type === 'letterSwapped') {
       setMode(null)
       setLastId(o.unit.id)
-      void showAlert(`${o.from ?? '?'} → ${o.to}`, '글자가 바뀌었어요')
+      void showAlert(`${o.from ?? '?'} → ${o.to}`, '알파벳 바꾸기 완료')
     }
   }
 
@@ -533,7 +533,7 @@ export function Barracks(props: {
               <div className="mc-count">
                 {mode.ids.length} / {PROMOTE[mode.to].count}명{promoteOk && <span className="mc-ok"> ✓</span>}
               </div>
-              <div className="mc-hint">{promoteOk ? '합성하기를 누르세요' : `${PROMOTE[mode.to].from}만 고를 수 있어요 (흐린 병사는 안 돼요)`}</div>
+              <div className="mc-hint">{promoteOk ? '[합성하기]를 눌러 주세요.' : `${PROMOTE[mode.to].from}만 고를 수 있어요 (흐린 병사는 안 돼요)`}</div>
             </div>
             <button onClick={() => setPopup({ kind: 'mergePick' })}>바꾸기</button>
             <button className="primary inline" disabled={!promoteOk} onClick={() => void doPromote(mode.to, mode.ids)}>
@@ -549,14 +549,14 @@ export function Barracks(props: {
             <div className="mode-bar letter-bar">
               <div className="merge-calc">
                 <div className="mc-what">
-                  <b>사령관 {target ? unitLetter(target) ?? '' : ''}</b> 글자 바꾸기 · 병사 {LETTER_SWAP_COST}명
+                  <b>사령관 {target ? unitLetter(target) ?? '' : ''}</b> 알파벳 바꾸기 · 병사 {LETTER_SWAP_COST}명
                 </div>
                 <div className="mc-count">
                   {mode.ids.length} / {LETTER_SWAP_COST}명
                   {letterTier === 'mixed' ? <> · 색 섞임 → <b>A~Z 전체</b></> : letterTier !== null && <> · {TIER_SHORT[letterTier]} → <LetterTierTiles tier={letterTier} have={units.map(unitLetter).filter((l): l is string => !!l)} /></>}
                   {ok && <span className="mc-ok"> ✓</span>}
                 </div>
-                <div className="mc-hint">{ok ? '바꾸기를 누르세요' : '같은 색만 넣으면 그 색 글자 · 섞으면 A~Z 전체 (무지개·계급은 안 돼요)'}</div>
+                <div className="mc-hint">{ok ? '[바꾸기]를 눌러 주세요.' : '같은 색만 넣으면 그 색 알파벳 · 섞으면 A~Z 전체 (무지개·계급 제외)'}</div>
               </div>
               <button disabled={letterTier === null || ok} onClick={letterAutoFill}>
                 자동 채우기
@@ -592,10 +592,10 @@ export function Barracks(props: {
                   </div>
                   {rem > 0 && (
                     <div className="mc-hint">
-                      {mergeCost - rem}명 더 고르면 {full + 1}장{full > 0 ? ` · 또는 ${rem}명 빼면 ${full}장` : ''} — 딱 맞아야 합성돼요
+                      {mergeCost - rem}명 더 고르면 {full + 1}장{full > 0 ? ` · 또는 ${rem}명 빼면 ${full}장` : ''} — 딱 맞아야 합성돼요.
                     </div>
                   )}
-                  {n === 0 && <div className="mc-hint">합성할 병사를 누르세요</div>}
+                  {n === 0 && <div className="mc-hint">합성할 병사를 누르세요.</div>}
                 </div>
               )
             })()}
@@ -785,10 +785,10 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters, itemLetters, li
                 {u.rank === 'legend' && (
                   <>
                     <span className="ab-note">Lv.{commanderLevelOf(u)} · 1렙 ×1.01 · 2렙 ×1.02 · 3렙 ×1.03… 복리(30렙+ ×1.30 상한) 후 +max(2, Lv)</span>
-                    <span className="ab-note">5렙 판 전체 개방 · 10렙 최상급 2번째 특수능력 슬롯 자동 해금</span>
+                    <span className="ab-note">Lv.5 판 전체 개방 · Lv.10 최상급 특수능력 2번째 칸 해금</span>
                   </>
                 )}
-                <span className="ab-note">능력치 변경 티켓은 못 써요 · 특수능력 변경은 돼요</span>
+                <span className="ab-note">능력치 변경 티켓은 못 써요 · 특수능력 변경은 돼요.</span>
               </p>
             )}
           </div>
@@ -817,7 +817,7 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters, itemLetters, li
           </AbBox>
         </div>
       ) : (
-        <p className="dim">특수능력 없음 — 부여 티켓으로 붙이거나, 능력치 변경 때 5% 확률로 생겨요</p>
+        <p className="dim">특수능력 없음 — 부여 티켓으로 붙이거나, 능력치 변경 때 5% 확률로 생겨요.</p>
       )}
       {u.ability2 ? (
         <div className="ab2 big">
@@ -830,7 +830,7 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters, itemLetters, li
         </div>
       ) : u.rank === 'legend' ? (
         <p className="dim" style={{ marginTop: 8, fontSize: 12 }}>
-          특수능력 2: Lv.{COMMANDER_ABILITY2_LEVEL} 달성 시 최상급 특수능력 1개 추가 해금 (중복 불가)
+          특수능력 2: Lv.{COMMANDER_ABILITY2_LEVEL}이 되면 최상급 특수능력 1개가 더 열려요 (같은 능력은 안 나와요).
         </p>
       ) : null}
       {stages !== undefined && (
@@ -875,7 +875,7 @@ function MergeConfirm({ units: list, target, cfg, onClose, onMerge }: { units: U
           <p className="warn">
             <Icon name="warn" /> 좋은 병사 {precious.length}명이 들어 있어요.
             <br />
-            (파랑 이상이거나 특수능력 있음)
+            (파랑 이상이거나 특수능력이 있어요)
             <br />
             합성하면 사라져요.
           </p>
@@ -1041,7 +1041,7 @@ function BarracksPopup(props: {
                   {lv + 1 === COMMANDER_ABILITY2_LEVEL && !u.ability2 ? ' · 특수능력 2 열림' : ''}
                 </p>
                 {/* 출전 규칙 안내 (2026-12-10 사용자: 잘 보이는 곳에 명시) */}
-                <p className="rule-note"><Icon name="crown" /> 총사령관은 한 판에 <b>1명</b>만 출전할 수 있어요</p>
+                <p className="rule-note"><Icon name="crown" /> 총사령관은 한 판에 <b>1명</b>만 출전할 수 있어요.</p>
               </div>
             )
           })()}
@@ -1049,9 +1049,9 @@ function BarracksPopup(props: {
             <div className="ud-actions four letter-action">
               <button className="act stat" onClick={() => props.onLetterStart(u)}>
                 <span className="a-main">
-                  <span className="letter-tile sm">{unitLetter(u) ?? '?'}</span> 글자 바꾸기
+                  <span className="letter-tile sm">{unitLetter(u) ?? '?'}</span> 알파벳 바꾸기
                 </span>
-                <span className="a-sub">병사 {LETTER_SWAP_COST}명: 같은 색 → 그 색 글자 · 섞임 → A~Z</span>
+                <span className="a-sub">병사 {LETTER_SWAP_COST}명: 같은 색 → 그 색 알파벳 · 섞임 → A~Z</span>
               </button>
             </div>
           )}
@@ -1257,16 +1257,16 @@ function BarracksPopup(props: {
             <>
               <h4 className="sheet-step">특수능력 변경 티켓 쓰기</h4>
               <p className="dim">
-                특수능력만 다시 뽑아요
+                특수능력만 다시 뽑아요.
                 <br />
-                종류·수치 모두 새로 뽑고, 특수능력이 없어지지는 않아요
+                종류·수치 모두 새로 뽑고, 특수능력이 없어지지는 않아요.
               </p>
             </>
           ) : (
             <>
               <h4 className="sheet-step">특수능력 부여 티켓 쓰기</h4>
               <p className="dim">
-                이 병사에 특수능력을 하나 붙여요
+                이 병사에 특수능력을 하나 붙여요.
                 <br />
                 종류·수치는 무작위 (능력치는 그대로)
               </p>
@@ -1399,7 +1399,7 @@ function BarracksPopup(props: {
           {/* 첫 전설 = 막사 확장 공사 (2026-12-03 사용자) */}
           {pp.expandedTo && (
             <p className="barracks-expanded">
-              <Icon name="tent" /> 막사 확장 공사 완료! 이제 병사를 최대 <b>{pp.expandedTo}명</b>까지 둘 수 있어요
+              <Icon name="tent" /> 막사 확장 공사 완료! 이제 병사를 최대 <b>{pp.expandedTo}명</b>까지 둘 수 있어요.
             </p>
           )}
           <div className="row end">
@@ -1596,15 +1596,15 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
     const ex = [...kinds].sort()
     const placedN = pick.filter((id) => props.placed?.has(id)).length
     const y = await showConfirm({
-      title: '알파벳 바꾸기',
-      message: `알파벳 ${pick.length}개 (${letters.sort().join(' · ')})를 새 알파벳 1개로 바꿀까요?\n\n새 글자는 ${ex.join(' · ')} 를 뺀 ${26 - ex.length}개 중에서 같은 확률로 나와요.\n넣은 알파벳은 없어져요.${placedN ? `\n\n판에 놓인 알파벳 ${placedN}개는 배치에서도 빠져요.` : ''}`,
-      ok: '바꾸기',
+      title: '알파벳 합치기',
+      message: `알파벳 ${pick.length}개 (${letters.sort().join(' · ')})를 새 알파벳 1개로 합칠까요?\n\n새 알파벳은 ${ex.join(' · ')} 를 뺀 ${26 - ex.length}개 중에서 같은 확률로 나와요.\n넣은 알파벳은 없어져요.${placedN ? `\n\n판에 놓인 알파벳 ${placedN}개는 배치에서도 빠져요.` : ''}`,
+      ok: '합치기',
     })
     if (!y) return
     const o = await props.onMerge(pick)
     if (o?.type === 'structuresMerged') {
       setPick(null)
-      void showAlert(`새 알파벳 「${o.structure.letter}」 를 얻었어요!`, '알파벳 바꾸기')
+      void showAlert(`새 알파벳 「${o.structure.letter}」 를 얻었어요!`, '알파벳 합치기')
     }
   }
   return (
@@ -1614,27 +1614,27 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
         <span className="ag-text">
           {missing.length ? (
             <>
-              모자란 글자 <b>{missing.join(' · ')}</b>
+              모자란 알파벳 <b>{missing.join(' · ')}</b>
             </>
           ) : (
-            '모든 단어를 켤 글자가 있어요'
+            '모든 단어를 켤 알파벳이 있어요.'
           )}
         </span>
         <button className="ag-btn" onClick={() => void showWordGuide(props.unitLetters, 'owned', undefined, props.structures.map((st) => st.letter))}>
           단어 보기
         </button>
       </li>
-      {list.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요</li>}
+      {list.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요.</li>}
       {list.length >= STRUCTURE_MERGE_COUNT &&
         (pick ? (
           <li className="alpha-merge-bar">
             <span className="amb-text">
-              <b>{pick.length}</b>개 골랐어요 · 빠지는 글자 <b>{kinds.size}</b> · 남은 글자 <b>{26 - kinds.size}</b>
+              <b>{pick.length}</b>개 골랐어요 · 빠지는 알파벳 <b>{kinds.size}</b> · 남은 알파벳 <b>{26 - kinds.size}</b>
             </span>
             <span className="amb-btns">
               <button onClick={autoPick}>추천 고르기</button>
               <button className="amb-go" disabled={!ok || props.busy} onClick={() => void go()}>
-                바꾸기
+                합치기
               </button>
               <button onClick={() => setPick(null)}>취소</button>
             </span>
@@ -1642,11 +1642,11 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
         ) : (
           <li className="alpha-merge-bar">
             <span className="amb-text">
-              알파벳 {STRUCTURE_MERGE_COUNT}개 이상 → 새 알파벳 1개 <small>(넣은 글자는 안 나와요 · 많이 넣을수록 원하는 글자에 가까워져요)</small>
+              알파벳 {STRUCTURE_MERGE_COUNT}개 이상 → 새 알파벳 1개 <small>(넣은 알파벳은 안 나와요 · 많이 넣을수록 원하는 알파벳에 가까워져요)</small>
             </span>
             <span className="amb-btns">
               <button className="amb-go" onClick={() => setPick([])}>
-                바꾸기
+                합치기
               </button>
             </span>
           </li>
