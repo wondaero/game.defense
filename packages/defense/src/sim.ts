@@ -194,6 +194,7 @@ export interface Obstacle {
 }
 
 export type SimEvent =
+  | { type: 'rescuePulse'; monsterId: number; dist: number }
   | { type: 'instakill'; monsterId: number; dist: number }
   | { type: 'hit'; unitId: string; monsterId: number; dist: number; amount: number; crit: boolean; splash: boolean; lightning?: true }
   | { type: 'miss'; unitId: string; monsterId: number; dist: number }
@@ -214,13 +215,13 @@ export type SimEvent =
   | { type: 'kill'; monsterId: number; monsterType: MonsterId; dist: number }
   | { type: 'leak'; monsterId: number; lives: number }
   /** 무적이라 피해가 안 들어감 */
-  | { type: 'block'; unitId: string; monsterId: number; dist: number }
+  | { type: 'block'; unitId: string; monsterId: number; dist: number; rescue?: true }
   /** 특수능력이 발동했지만 몬스터가 민첩으로 버팀 */
   | { type: 'resist'; unitId: string; monsterId: number; dist: number; kind: AbilityKind }
   /** 왕이라 안 통함 (즉사) */
   | { type: 'immune'; unitId: string; monsterId: number; dist: number; kind: AbilityKind }
   /** 흡수: 피해가 체력으로 */
-  | { type: 'heal'; monsterId: number; dist: number; amount: number }
+  | { type: 'heal'; monsterId: number; dist: number; amount: number; rescue?: true }
   /** 몬스터 능력 발동. unitIds = 걸린 캐릭, dodgedIds = 예전 민첩 피하기 자리 (2026-12-01 부터 늘 빈 배열) */
   | { type: 'mskill'; kind: MonsterAbilityKind; monsterId: number; dist: number; unitIds: string[]; dodgedIds: string[] }
   /** 슬라임 기술이 터지려다 때린 병사의 저항에 막힘 (2026-12-01) */
@@ -229,6 +230,8 @@ export type SimEvent =
   | { type: 'word'; word: WordKind; unitId: string; monsterId: number; dist: number; unitIds?: string[] }
 
 export interface WaveSim {
+  rescue?: { source: Monster; until: number; blocked: number }
+  rescueReadyAt?: number
   cfg: DefenseConfig
   map: GameMap
   stage: StageDef
@@ -559,7 +562,20 @@ function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean
   const dmg0 = Math.max(1, (pctBp === undefined ? raw : applyBp(raw, pctBp)) - armor)
   // 약점 노출 (2026-12-15): 방어를 뺀 최종 피해 × curseBp
   const dmg = sim.tick < m.cursedUntil ? Math.floor((dmg0 * m.curseBp) / 10_000) : dmg0
-  if (hurt(sim, m, dmg)) sim.events.push({ type: 'hit', unitId: u.inst.id, monsterId: m.id, dist: m.dist, amount: dmg, crit: crit || wordCrit, splash, ...(lightning ? { lightning } : {}) })
+  if (sim.rescue?.source === m && sim.tick < sim.rescue.until) {
+    sim.rescue.blocked += dmg
+    sim.events.push({ type: 'block', unitId: u.inst.id, monsterId: m.id, dist: m.dist, rescue: true })
+    return
+  }
+  if (hurt(sim, m, dmg)) {
+    sim.events.push({ type: 'hit', unitId: u.inst.id, monsterId: m.id, dist: m.dist, amount: dmg, crit: crit || wordCrit, splash, ...(lightning ? { lightning } : {}) })
+    const rescue = MONSTER_ABILITIES.rescue
+    if (m.hp > 0 && m.type !== 'boss' && sim.tick >= (sim.rescueReadyAt ?? 0) && m.spec.abilities.includes('rescue') && sim.rng.int(10_000) < rescue.chanceBp) {
+      sim.rescue = { source: m, until: sim.tick + msToTicks(sim.cfg, rescue.durationMs), blocked: 0 }
+      sim.rescueReadyAt = sim.tick + msToTicks(sim.cfg, rescue.cooldownMs)
+      sim.events.push({ type: 'mskill', kind: 'rescue', monsterId: m.id, dist: m.dist, unitIds: [], dodgedIds: [] })
+    }
+  }
   if (sim.tick < m.sleepUntil && ++m.sleepHits >= LULLABY_WAKE_HITS) m.sleepUntil = 0
 }
 
@@ -1257,6 +1273,21 @@ function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly W
 export function stepWave(sim: WaveSim) {
   sim.events = []
   if (sim.done) return
+  const rescue = sim.rescue
+  if (rescue && sim.tick >= rescue.until) {
+    sim.rescue = undefined
+    const amount = Math.floor(rescue.blocked / 5)
+    if (amount > 0) {
+      sim.events.push({ type: 'rescuePulse', monsterId: rescue.source.id, dist: rescue.source.dist })
+      for (const ally of sim.monsters) {
+        if (ally.hp <= 0) continue
+        const heal = Math.min(amount, Math.max(0, ally.maxHp - ally.hp))
+        if (heal <= 0) continue
+        ally.hp += heal
+        sim.events.push({ type: 'heal', monsterId: ally.id, dist: ally.dist, amount: heal, rescue: true })
+      }
+    }
+  }
   const { cfg, map } = sim
   const cellOf = (m: Monster) => map.path[pathIndexAt(map, m.dist)]!
   const obstacleAt = (m: Monster) => {

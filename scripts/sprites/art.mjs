@@ -891,6 +891,10 @@ const bananaPeel = (T) =>
 /** 소품 그리기. T = 물들이기(맞음·얼음) */
 const ACCESSORIES = {
   plain: () => ({}),
+  firstAid: (p, T) => ({ front: g('translate(68 65) rotate(8)',
+    path('M-4,-10 V-13 Q-4,-15 -2,-15 H2 Q4,-15 4,-13 V-10', 'none', { 'stroke-width': 2.5 }) +
+    toolRect(-11,-10,22,17,4,T('#fff1dc')) +
+    path('M-2,-7 H2 V-3 H6 V1 H2 V5 H-2 V1 H-6 V-3 H-2Z', T('#e85d62'), { 'stroke-width': 0 })) }),
   banana: (p, T) => ({ front: g('translate(44 32) rotate(-8) scale(.88)', bananaPeel(T)) }),
   cape: (p, T) => {
     const f = [0, 1, 2, 1, 0, -1][p.phase ?? 0]
@@ -1229,8 +1233,8 @@ const ACC_SAMPLES = {
  * 슬라임 기술 소품 (2026-11-30 사용자): 그 기술을 가진 슬라임 위에 겹쳐 그리는 그림 (몸 없이 소품만, 슬라임과 같은 모션·같은 들썩임).
  * 게임은 apps/web/src/draw.ts MON_AB_PROPS 로 그림. 짝을 바꾸려면 여기와 draw.ts 둘 다
  */
-const MON_AB_PROPS = { invincible: ['halo'], scatter: ['fan'], freeze: ['snowpin'], banana: ['banana'] }
-const MON_AB_NAMES = { invincible: '천사 고리 — 무적', scatter: '부채 — 날려 보내기', freeze: '눈꽃 삔 — 얼리기', banana: '바나나 껍질 — 이동속도 증가' }
+const MON_AB_PROPS = { invincible: ['halo'], scatter: ['fan'], freeze: ['snowpin'], banana: ['banana'], rescue: ['firstAid'] }
+const MON_AB_NAMES = { invincible: '천사 고리 — 무적', scatter: '부채 — 날려 보내기', freeze: '눈꽃 삔 — 얼리기', banana: '바나나 껍질 — 이동속도 증가', rescue: '구급가방 — 응급처치' }
 function propLayer(p, acc) {
   const T = tinter(p)
   const parts = acc.map((a) => ACCESSORIES[a](p, T, { acc }))

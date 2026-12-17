@@ -192,6 +192,7 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   revive: '#fff59d',
   bigRevive: '#fff59d',
   reflect: '#e0f7fa',
+  rescue: '#83ffc6',
 }
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
@@ -935,6 +936,11 @@ export function App() {
         continue
       }
       // 부활 · 강한 부활 (2026-12-15): 노란 고리 + 이름
+      if (ev.type === 'rescuePulse') {
+        const to = monsterScreenPos(map, ev.dist, ev.monsterId)
+        fxRef.current.push({ kind: 'rescuePulse', born: now, life: 340, to, color: MSKILL_COLOR.rescue })
+        continue
+      }
       if (ev.type === 'revive') {
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
         const color = MSKILL_COLOR[ev.kind]
@@ -1028,7 +1034,7 @@ export function App() {
           fxRef.current.push({ kind: 'water', gameTime: true, born: fireAt + travel, life: 260, to: end, targetMonsterId, color, rainbow, size: ev.type === 'miss' ? 0.72 : 1 })
         }
         if (ev.type === 'block') {
-          fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: 600, to, targetMonsterId, text: '무적', color: '#ffd54f' })
+          if (!ev.rescue) fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: 600, to, targetMonsterId, text: '무적', color: '#ffd54f' })
           continue
         }
         if (ev.type === 'miss') {
@@ -1057,7 +1063,7 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now, life: 800, to: { ...monsterScreenPos(map, ev.dist, ev.monsterId), y: monsterScreenPos(map, ev.dist, ev.monsterId).y - 14 }, text: '왕은 안 통함', color: '#b0bec5' })
       } else if (ev.type === 'heal') {
         // 흡수: 피해가 체력으로
-        if (ev.amount > 0) fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: `+${ev.amount}`, color: '#69f0ae' })
+        if (ev.amount > 0) fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: ev.rescue ? '+' : `+${ev.amount}`, color: '#69f0ae' })
       } else if (ev.type === 'mskill') {
         if (ev.kind === 'siren') sfx.siren()
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
@@ -1066,7 +1072,7 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now, life: 900, to: { x: to.x, y: to.y - 14 }, text: `${monsterAbilityIcon(ev.kind)} ${def.name}!`, color })
         if (ev.kind === 'giant') {
           fxRef.current.push({ kind: 'giantPulse', born: now, life: 260, to, color })
-        } else {
+        } else if (ev.kind !== 'rescue') {
           fxRef.current.push({ kind: 'skill', born: now, life: 600, to, color })
         }
         for (const id of ev.unitIds) {

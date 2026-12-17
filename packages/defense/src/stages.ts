@@ -36,7 +36,7 @@ export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
 export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '회피', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
-export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant' | 'decoy' | 'revive' | 'bigRevive' | 'reflect'
+export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant' | 'decoy' | 'revive' | 'bigRevive' | 'reflect' | 'rescue'
 
 /** 몬스터 종류의 기본값 (1탄 기준) */
 export interface MonsterBase {
@@ -165,12 +165,13 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   // 25. 반사 (2026-12-15 사용자): 병사의 스턴·빙결이 이 슬라임에 걸릴 때 30%(탄 따라 오름) 확률로 튕겨 그 병사가 같은 시간 멈춤 (스턴 = 스턴 시간, 빙결 = 1초).
   //     병사 저항으로 막을 수 있음 · 왕도. 시뮬레이션: 스턴 덱 37→27%(능력 없는 덱 29% 수준), 다른 덱엔 영향 없음
   reflect: { name: '반사', icon: '◇', chanceBp: 3000, cooldownMs: 0, durationMs: 0, uses: 0 },
+  rescue: { name: '응급처치', icon: '+', chanceBp: 2000, cooldownMs: 3000, durationMs: 1000, uses: 0 },
 }
 /** 부활 체력 (최대 체력의 basis point): 부활 30% · 강한 부활 50% */
 export const REVIVE_HP_BP = 3000
 export const BIG_REVIVE_HP_BP = 5000
 /** 탄 따라 확률이 오르지 않는 슬라임 기술 (2026-12-14 사용자: 부활 5% 고정) */
-export const FIXED_CHANCE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['revive', 'bigRevive']
+export const FIXED_CHANCE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['revive', 'bigRevive', 'rescue']
 /** 미끼 방어력 배율 (2026-12-11 사용자: 시뮬레이션 ×1.2 = 거의 효과 없음, ×1.5 = 안전공간·거대화쯤 → ×1.5) */
 export const DECOY_ARMOR_BP = 15_000
 /** 거대화 배율 (2026-12-04 사용자: 1.5배 — 시뮬레이션: 무적의 절반쯤, 2배면 무적과 같음). 그림도 이 배율로 커짐 */
@@ -203,9 +204,10 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
   'revive',
   'bigRevive',
   'reflect',
+  'rescue',
 ]
 /** 맞을 때 굴리지 않는 능력 (항상 켜져 있거나 다른 때 굴림: 부활 = 죽을 때, 반사 = 스턴·빙결이 걸릴 때) */
-export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset', 'revive', 'bigRevive', 'reflect']
+export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset', 'revive', 'bigRevive', 'reflect', 'rescue']
 /** 차원이동: 입구에서 출구까지 칸 수 (*임시* 3칸, 출구 칸 바로 앞까지만) */
 export const PORTAL_CELLS = 3
 /** 차원이동: 한 판에 생기는 통로 최대 개수 (2026-12-02 사용자: 예전엔 상한이 없어 한 판 2~5개 · 길 40~60% 를 건너뛰어 그 탄만 못 깸) */
@@ -384,6 +386,8 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
       return `죽을 때 ${pct} 확률로 그 자리에서 부활: 최대 체력의 ${REVIVE_HP_BP / 100}% (확률은 탄 따라 안 오름, 왕도)${tail}`
     case 'bigRevive':
       return `죽을 때 ${pct} 확률로 그 자리에서 강한 부활: 최대 체력의 ${BIG_REVIVE_HP_BP / 100}% (확률은 탄 따라 안 오름, 왕도)${tail}`
+    case 'rescue':
+      return `맞고 살아남으면 ${pct} 확률로 발동. 이후 1초간 막은 피해를 모아, 1초 뒤 살아 있는 슬라임 각각을 그 총합의 20%만큼 회복해요. 판 전체 재발동 대기 3초.`
     case 'reflect':
       return `병사의 스턴·빙결이 걸릴 때 ${pct} 확률로 거울처럼 튕겨 냄: 그 병사가 대신 같은 시간 멈춤 (병사 저항으로 막을 수 있음, 왕도)`
     case 'portal':
@@ -427,7 +431,7 @@ export function stageDefWithHp(n: number, hpBp: number, bossBp = hpBp): StageDef
   // 몬스터 능력 (탄마다 어느 종류가 무엇을 갖는지 바뀜)
   //   1~9탄: 보스만 / 10~29탄: 한 종류만 1개 / 30~49탄: 두 종류가 1개씩
   //   50~69탄: 모든 종류가 1개씩 / 70탄부터: 모든 종류가 2개씩 (*임시*, 예전엔 '전부')
-  const abilityPool: readonly MonsterAbilityKind[] = MONSTER_ABILITY_KINDS
+  const abilityPool = MONSTER_ABILITY_KINDS.filter(kind => kind !== 'rescue')
   // 나올 종류: 열린 종류 중 최대 (2 + n/20)종. 이 탄에 처음 열린 종류는 꼭, 나머지는 무작위
   const unlocked = MONSTER_UNLOCK.filter(([, at]) => n >= at).map(([id]) => id)
   const debut = MONSTER_UNLOCK.find(([, at]) => at === n)?.[0]
@@ -503,6 +507,8 @@ export function stageDefWithHp(n: number, hpBp: number, bossBp = hpBp): StageDef
     const c = Math.floor(count / normals.length) + (i < count % normals.length ? 1 : 0)
     if (c > 0) groups.push({ monster: t, count: c, delayMs: i * 2000, intervalMs: Math.floor(interval * normals.length * (MONSTER_BASES[t].speed >= 1400 ? 0.8 : 1)) })
   })
+  // 후반 일부 탄에만 한 종류에게 배정하고 기존 난수 순서를 유지한다.
+  if (n >= 145 && n % 10 === 5 && groups[0]) monsters[groups[0].monster]!.abilities.push('rescue')
   if (isBoss) groups.push({ monster: 'boss', count: n >= 50 ? 2 : 1, delayMs: Math.floor((count * interval) / 2), intervalMs: 4000 })
 
   return { stage: n, mapId, seed, monsters, groups, isBoss }

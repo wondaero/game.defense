@@ -205,7 +205,7 @@ const withAlpha = (hex: string, a: number) => {
 
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap' | 'skillLand' | 'mirror'
+  kind: 'rescuePulse' | 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap' | 'skillLand' | 'mirror'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
   /** 크기 배율 (2배 데미지는 크게) */
@@ -772,7 +772,7 @@ function rangeOverlay(map: GameMap, cfg: DefenseConfig, ability: UnitInstance['a
 }
 
 /** 슬라임 기술 소품을 겹쳐 그리는 기술 (그림은 art.mjs MON_AB_PROPS → 시트 mab_<기술>) */
-export const MON_AB_PROPS = ['invincible', 'scatter', 'freeze', 'banana'] as const
+export const MON_AB_PROPS = ['invincible', 'scatter', 'freeze', 'banana', 'rescue'] as const
 /** 천사 고리를 올릴 높이 (몸 크기 비율): 보스 왕 모자(투구 위면 더) · 투구·깃털 모자 */
 function haloLift(spec: { id: string; traits: readonly string[] }): number {
   if (spec.id === 'boss') return spec.traits.includes('armor') ? 0.42 : 0.28
@@ -1384,6 +1384,14 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
             : k === 'banana' ? (headTop(t) - 0.57) * size : 0
           drawSprite(ctx, `mab_${k}`, motion, mt, p.x, foot - up, size, flip)
         }
+      if (d.sim.rescue?.source === m) {
+        ctx.beginPath()
+        ctx.ellipse(p.x, foot, size * 0.53, size * 0.17, 0, 0, Math.PI * 2)
+        ctx.strokeStyle = '#7affbd'
+        ctx.lineWidth = 1.8
+        ctx.stroke()
+        ctx.lineWidth = 1
+      }
       // 헤드셋 슬라임 (2026-11-30): 자장가 면역이 눈에 보이게 머리에 헤드셋
       if (t.abilities.includes('headset')) drawHeadset(ctx, p.x, foot, size, flip)
       // 사이렌 경광등 (2026-11-30 사용자: 체력 막대 위에 떠 있으면 혹 같음 → 머리 위에 올려 둠). 몸·모자 다음에 그려서 머리에 얹힌 모양
@@ -1632,6 +1640,14 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.lineWidth = 1.6 * sz
       ctx.beginPath()
       ctx.arc(to.x, to.y, (3 + k * 9) * sz, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.lineWidth = 1
+    } else if (f.kind === 'rescuePulse') {
+      const reach = Math.hypot(d.map.width * CELL_PX + 2 * PAD, d.map.height * CELL_PX + 2 * PAD)
+      ctx.strokeStyle = f.color ?? '#83ffc6'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(to.x, to.y, 8 + k * reach, 0, Math.PI * 2)
       ctx.stroke()
       ctx.lineWidth = 1
     } else if (f.kind === 'area') {

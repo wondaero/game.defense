@@ -68,6 +68,6 @@ describe('codexMeta: 7일 NEW 배지 & 정렬', () => {
 
     const monsterNames = Object.fromEntries(MONSTER_ABILITY_KINDS.map((k) => [k, MONSTER_ABILITIES[k].name])) as Record<(typeof MONSTER_ABILITY_KINDS)[number], string>
     const monsterNewest = sortCodexKinds(MONSTER_ABILITY_KINDS, monsterNames, 'newest')
-    expect(MONSTER_ABILITY_ADDED_AT[monsterNewest[0]!]).toBe('2026-12-15')
+    expect(monsterNewest[0]).toBe('rescue')
   })
 })
