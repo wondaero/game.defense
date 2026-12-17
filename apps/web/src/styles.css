@@ -2357,7 +2357,8 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .word-bar .wb-word small { margin-left: 2px; font-size: 10.5px; font-weight: 600; color: #3c8a93; }
 .word-bar .wb-words.none { font-weight: 600; color: #5f8f95; }
 .word-bar .wb-q { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #4dd0e1; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; }
-.play-roster .word-bar { margin: 2px 0 10px; }
+/* 제목과 알파벳 칸 사이 = 출연 슬라임 제목~카드 사이(10px)와 같게 (2026-12-17 사용자) */
+.play-roster .word-bar { margin: 10px 0 10px; }
 .letter-tile { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 3px; border-radius: 5px; background: linear-gradient(#4dd0e1, #0097a7); border: 1.5px solid #006064; box-shadow: 0 2px 0 #006064; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.35); font-weight: 900; font-size: 14px; line-height: 1; vertical-align: middle; }
 /* 상세 창 "알파벳: D" — 제목 span 의 갈색 글씨가 칸에 묻어 나와 흰 글씨로 (2026-12-11 사용자: 색이 후짐) */
 .ab2-title .letter-tile { color: #fff; min-width: 26px; height: 26px; font-size: 16px; border-radius: 6px; margin-left: 2px; }
@@ -2635,3 +2636,16 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 .app.play-view .controls > button { --depth: var(--pause-depth); }
 /* 받침 없는 납작한 버튼 · 탭은 눌러도 안 움직임 */
 .tabbar button, .seg button, .rare-text, .word-bar, button.link, .unit-detail-links button, .letter-ab .link { --depth: 0px; }
+
+/* 배치 화면 알파벳 칸 접기 (2026-12-17 사용자): 고정 머리라 알파벳이 늘어도 한 줄. 요약 줄을 누르면 펼침/접힘, ? 는 설명 창 */
+.word-bar.fold { padding: 0; }
+.word-bar.fold .wb-toggle { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; min-height: 26px; margin: 0; padding: 4px 30px 4px 8px; background: none; border: none; border-radius: inherit; box-shadow: none; color: inherit; font: inherit; text-align: left; --depth: 0px; }
+.word-bar.fold.open .wb-toggle { flex-direction: column; align-items: stretch; gap: 3px; }
+.word-bar.fold .wb-count { flex: none; font-size: 12px; font-weight: 700; color: #3c8a93; white-space: nowrap; }
+.word-bar.fold .wb-count b { color: #00646f; font-weight: 900; }
+.word-bar.fold .wb-names { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 12px; }
+.word-bar.fold .wb-toggle { padding-right: 46px; }
+.word-bar.fold .wb-caret { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); font-size: 12px; line-height: 1; color: #00838f; }
+.word-bar.fold .wb-q { padding: 0; background: #fff; box-shadow: none; color: #00838f; font-weight: 900; --depth: 0px; }
+/* 배치 머리 위아래 여백 (2026-12-17 사용자): [버튼 줄 받침 아래끝] ~ 알파벳 칸 ~ 보기 줄 = 위아래 같게 8px */
+.roster-head .word-bar { margin: 11px 0 8px; }

@@ -169,7 +169,7 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
         </select>
         {props.groupId && props.onGroupDelete && (
           <button className="rt-group-del" aria-label="그룹 삭제" title="그룹 삭제" onClick={props.onGroupDelete}>
-            ✕
+            삭제
           </button>
         )}
         <select aria-label="정렬" value={view.sort} onChange={(e) => change({ ...view, sort: e.target.value as RosterView['sort'] })}>

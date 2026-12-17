@@ -2487,7 +2487,7 @@ export function App() {
                 </div>
               </div>
               {/* 사령관 단어 (2026-12-11): 출전한 사령관에 글자가 있을 때만 */}
-              <WordBar units={placedUnits} extraLetters={placedLetters} />
+              <WordBar units={placedUnits} extraLetters={placedLetters} foldable />
               <RosterTools
                 cfg={cfg}
                 view={view}

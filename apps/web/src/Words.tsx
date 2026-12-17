@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import { LETTER_RANGES, LETTER_SWAP_COST, STAT_TIERS, unitLetter, WORD_INFO, WORDS, activeWords, type UnitInstance } from '@def/defense'
 import { showRichAlert } from './dialog.tsx'
 
@@ -164,14 +164,51 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
 }
 
 /** 출전 사령관 글자 → 모인 글자 · 완성 단어 (배치 · 진행 화면, 2026-12-11 사용자). 사령관 글자가 하나도 없으면 안 그림 */
-export const WordBar = memo(function WordBar({ units, extraLetters, onOpen }: { units: readonly UnitInstance[]; /** 판에 놓인 황금 상자 알파벳 (2026-12-15) */ extraLetters?: readonly string[]; /** 설명 창 열기 (진행 화면은 일시정지를 감싸서 줌) */ onOpen?: (letters: string[], items: string[]) => void }) {
+export const WordBar = memo(function WordBar({ units, extraLetters, onOpen, foldable }: { units: readonly UnitInstance[]; /** 판에 놓인 황금 상자 알파벳 (2026-12-15) */ extraLetters?: readonly string[]; /** 설명 창 열기 (진행 화면은 일시정지를 감싸서 줌) */ onOpen?: (letters: string[], items: string[]) => void; /** 접기 (배치 화면 고정 머리, 2026-12-17 사용자): 처음엔 한 줄 요약, 눌러서 펼침 */ foldable?: boolean }) {
+  const [open, setOpen] = useState(false)
   const unitLetters = units.map(unitLetter).filter((l): l is string => !!l).sort()
   const items = [...(extraLetters ?? [])].sort()
   if (!unitLetters.length && !items.length) return null
   const letters = [...unitLetters, ...items]
   const on = activeWords(letters)
+  const guide = () => (onOpen ? onOpen(unitLetters, items) : void showWordGuide(unitLetters, 'deployed', undefined, items))
+  if (foldable && !open) {
+    // 알파벳이 많아져도 고정 머리 높이가 늘지 않게 한 줄만 (단어 이름은 넘치면 … 으로)
+    return (
+      <div className="word-bar fold">
+        <button className="wb-toggle" aria-expanded={false} onClick={() => setOpen(true)}>
+          <span className="wb-count">
+            알파벳 <b>{letters.length}</b> · 단어 <b>{on.length}</b>
+          </span>
+          <span className="wb-names">{on.join(' · ')}</span>
+          <span className="wb-caret" aria-hidden="true">▾</span>
+        </button>
+        <button className="wb-q" onClick={guide} aria-label="사령관 단어 설명">?</button>
+      </div>
+    )
+  }
+  if (foldable) {
+    return (
+      <div className="word-bar fold open">
+        <button className="wb-toggle" aria-expanded onClick={() => setOpen(false)}>
+          <WordRows unitLetters={unitLetters} items={items} on={on} />
+          <span className="wb-caret" aria-hidden="true">▴</span>
+        </button>
+        <button className="wb-q" onClick={guide} aria-label="사령관 단어 설명">?</button>
+      </div>
+    )
+  }
   return (
-    <button className="word-bar" onClick={() => (onOpen ? onOpen(unitLetters, items) : void showWordGuide(unitLetters, 'deployed', undefined, items))} aria-label="사령관 단어 설명">
+    <button className="word-bar" onClick={guide} aria-label="사령관 단어 설명">
+      <WordRows unitLetters={unitLetters} items={items} on={on} />
+      <span className="wb-q">?</span>
+    </button>
+  )
+})
+
+function WordRows({ unitLetters, items, on }: { unitLetters: string[]; items: string[]; on: ReturnType<typeof activeWords> }) {
+  return (
+    <>
       <span className="wb-row">
         <span className="wb-k">모인 알파벳</span>
         <span className="wb-letters">
@@ -200,7 +237,6 @@ export const WordBar = memo(function WordBar({ units, extraLetters, onOpen }: { 
           <span className="wb-words none">없음</span>
         )}
       </span>
-      <span className="wb-q">?</span>
-    </button>
+    </>
   )
-})
+}

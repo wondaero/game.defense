@@ -6,7 +6,8 @@
   .roster-head .place-tools button { flex: 1 1 0; min-width: 0; }
 }
 /* 그룹을 고르면 보기 칸 옆 작은 ✕ = 그룹 삭제 */
-.roster-tools .rt-group-del { flex: none; width: 30px; padding: 0; font-size: 13px; color: #c62828; margin-right: auto; }
+/* 그룹 삭제 (2026-12-17 사용자: ✕ 대신 '삭제' 글자 버튼) — 글자를 위아래·좌우 가운데, 받침 포함 아래끝을 옆 선택 상자와 맞춤 */
+.roster-tools .rt-group-del { flex: none; display: inline-flex; align-items: center; justify-content: center; align-self: flex-end; height: 24px; padding: 0 10px; margin-bottom: 3px; font-size: 12px; font-weight: 800; line-height: 1; white-space: nowrap; color: #c62828; margin-right: auto; }
 .placement-group-back { z-index: 61; }
 .placement-group-editor .pg-summary { margin: 0 0 10px; color: var(--dim); font-size: 13px; }
 .placement-group-editor .pg-input { width: 100%; padding: 10px 12px; font-size: 16px; border-radius: 10px; text-align: center; }
