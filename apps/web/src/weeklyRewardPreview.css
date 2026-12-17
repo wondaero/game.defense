@@ -1,0 +1,14 @@
+.weekly-preview-back { z-index: 60; padding: 12px; }
+.weekly-preview { max-width: 340px; max-height: calc(100dvh - 24px); overflow: auto; padding: 12px; }
+.weekly-preview p.weekly-preview-note { margin: 5px 0 9px; font-size: 12px; }
+.weekly-preview ol, .weekly-preview ul { list-style: none; margin: 0; padding: 0; }
+.weekly-preview-progress, .weekly-preview-milestones { padding: 9px; border: 1px solid var(--line); border-radius: 10px; text-align: left; font-size: 13px; }
+.weekly-preview-progress > div { display: flex; justify-content: space-between; gap: 8px; }
+.weekly-preview-progress progress { display: block; width: 100%; height: 10px; margin: 6px 0; accent-color: var(--primary-dark); }
+.weekly-preview-progress small { display: block; color: var(--dim); }
+.weekly-preview ol.weekly-preview-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 9px 0; }
+.weekly-preview-days li { padding: 4px 0; border-radius: 7px; border: 1px solid var(--line); font-size: 12px; font-weight: 700; }
+.weekly-preview-days li[data-complete="true"] { background: #e3f2d5; color: var(--primary-dark); }
+.weekly-preview-days span { display: block; }
+.weekly-preview-milestones li { display: grid; grid-template-columns: 28px 1fr; gap: 5px; padding: 5px 0; border-top: 1px solid var(--line); }
+.weekly-preview-milestones ul { margin-top: 5px; }

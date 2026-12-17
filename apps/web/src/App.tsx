@@ -80,6 +80,7 @@ import { ResultOverlay } from './ResultOverlay.tsx'
 import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
 import { BuffTicketBar } from './BuffTicketBar.tsx'
+import { WeeklyRewardPreview } from './WeeklyRewardPreview.tsx'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
 import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
@@ -1956,6 +1957,7 @@ export function App() {
                   <Icon name="test" /> 그리기 성능 시험 (200개~)
                 </button>
                 <button onClick={() => setShowSprites((v) => !v)}>{showSprites ? '스프라이트 접기' : <><Icon name="picture" /> 스프라이트 모아 보기</>}</button>
+                <WeeklyRewardPreview />
               </div>
               {showSprites && (
                 <Suspense fallback={<p className="dim">불러오는 중…</p>}>
