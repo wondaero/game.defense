@@ -74,8 +74,8 @@ export function BuffTicketBar({ state, onUse }: {
             </li>
           })}
         </ul>
-        <p>한 장당 1시간 · 앱을 닫아도 시간이 흘러요.</p>
-        <p>보상은 클리어할 때, 자동 배속은 판을 시작할 때 적용돼요.</p>
+        <p>한 장당 1시간 · 앱을 닫아도 시간이 흘러요</p>
+        <p>보상은 클리어할 때, 자동 배속은 판을 시작할 때 적용돼요</p>
         {error && <p role="alert">{error}</p>}
       </section>
     </div>}

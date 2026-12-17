@@ -35,7 +35,7 @@ describe('관통 줄', () => {
   })
 })
 
-import { makeConfig, MAP_DEFS, parseMap, rollRoster, createRngState, smartPlace, pathCorners, statScore, deployCount, type GameMap, type UnitInstance } from '../src/index.ts'
+import { makeConfig, MAP_DEFS, parseMap, rollRoster, createRngState, smartPlace, pathCorners, statScore, deployCount, type UnitInstance } from '../src/index.ts'
 describe('스마트 배치', () => {
   const cfg = makeConfig()
   const map = parseMap(MAP_DEFS[0]!)

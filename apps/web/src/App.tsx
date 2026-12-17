@@ -79,6 +79,7 @@ import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
 import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
+import { PlacementGroupEditor, type PlacementGroup } from './PlacementGroups.tsx'
 import { BuffTicketBar } from './BuffTicketBar.tsx'
 import { WeeklyRewardPreview } from './WeeklyRewardPreview.tsx'
 import { StageMap } from './StageMap.tsx'
@@ -127,6 +128,7 @@ interface Save {
   lastPlayedStage?: number
   rosterSeed: string
   placementsByMap: Record<string, Placements>
+  placementGroups?: PlacementGroup[]
   unlockAll: boolean
 }
 const SAVE_KEY = 'defense.save.v1'
@@ -228,6 +230,10 @@ export function App() {
   /** 개발자 탭: 스프라이트 모아 보기 펼침 */
   const [showSprites, setShowSprites] = useState(false)
   const [save, setSave] = useState<Save>(loadSave)
+  const [groupId, setGroupId] = useState('')
+  const [editingGroup, setEditingGroup] = useState<PlacementGroup | null>(null)
+  const placementGroups = save.placementGroups ?? []
+  const activeGroup = placementGroups.find(group => group.id === groupId)
   // 계정 창구: 지금은 브라우저 안(localApi), 서버를 붙이면 serverApi 로 바꿈 (화면 코드는 그대로)
   const cfgRef = useRef(cfg)
   cfgRef.current = cfg
@@ -1546,7 +1552,10 @@ export function App() {
     [save.placementsByMap],
   )
   // 배치 화면 목록 (2026-11-30 성능): 정렬은 재료가 바뀔 때만, 배치 화면이 아니면 안 함 · 줄 버튼은 늘 같은 함수
-  const prepList = useMemo(() => (screen === 'prepare' ? viewRoster(cfg, roster, view) : []), [screen, cfg, roster, view])
+  const groupMembers = useMemo(() => activeGroup ? new Set(activeGroup.members) : null, [activeGroup])
+  const groupRoster = useMemo(() => groupMembers ? roster.filter(unit => groupMembers.has(unit.id)) : roster, [roster, groupMembers])
+  const groupStructures = useMemo(() => groupMembers ? structures.filter(item => groupMembers.has(item.id)) : structures, [structures, groupMembers])
+  const prepList = useMemo(() => (screen === 'prepare' ? viewRoster(cfg, groupRoster, view) : []), [screen, cfg, groupRoster, view])
   const removeRef = useRef(removeUnit)
   removeRef.current = removeUnit
   const onRemove = useCallback((id: string) => removeRef.current(id), [])
@@ -1899,7 +1908,7 @@ export function App() {
                   onClick={() =>
                     void showConfirm({ title: '막사 다시 뽑기', message: '막사 병사를 모두 새로 뽑을까요? 배치도 지워져요.', ok: '다시 뽑기', danger: true }).then((y) => void (y && api.dev?.resetBarracks(`시험판-${Math.floor(Math.random() * 1e6)}`).then((a) => {
                       setAccount(a)
-                      setSave((s) => ({ ...s, placementsByMap: {} }))
+                      setSave((s) => ({ ...s, placementsByMap: {}, placementGroups: [] }))
                     })))
                   }
                 >
@@ -2005,7 +2014,7 @@ export function App() {
                     if (y)
                       void api.dev?.resetAll().then((a) => {
                         setAccount(a)
-                        setSave((s) => ({ ...s, placementsByMap: {} }))
+                        setSave((s) => ({ ...s, placementsByMap: {}, placementGroups: [] }))
                       })
                   })
                 }
@@ -2423,7 +2432,35 @@ export function App() {
               </div>
               {/* 사령관 단어 (2026-12-11): 출전한 사령관에 글자가 있을 때만 */}
               <WordBar units={placedUnits} extraLetters={placedLetters} />
-              <RosterTools cfg={cfg} view={view} onChange={setView} roster={roster} alphaCount={structures.length} />
+              <RosterTools cfg={cfg} view={view} onChange={setView} roster={groupRoster} alphaCount={structures.length ? groupStructures.length : undefined} />
+              <div className="placement-group-tools">
+                <select aria-label="그룹 필터" value={activeGroup?.id ?? ''} onChange={event => {
+                  setGroupId(event.target.value)
+                  setSelectedId(null)
+                }}>
+                  <option value="">전체 그룹</option>
+                  {placementGroups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+                </select>
+                {activeGroup && <>
+                  <button onClick={async () => {
+                    if (!await showConfirm({ title: '그룹 삭제', message: `‘${activeGroup.name}’ 그룹을 삭제할까요?`, ok: '삭제', danger: true })) return
+                    setSave(previous => ({ ...previous, placementGroups: previous.placementGroups?.filter(group => group.id !== activeGroup.id) }))
+                    setGroupId('')
+                  }}>삭제</button>
+                  <button onClick={() => setEditingGroup(activeGroup)}>저장</button>
+                </>}
+                <button disabled={!roster.length && !structures.length} onClick={() => setEditingGroup({ id: crypto.randomUUID(), name: '', members: Object.keys(placements) })}>그룹 만들기</button>
+              </div>
+              {editingGroup && <PlacementGroupEditor key={editingGroup.id} group={editingGroup} roster={roster} structures={structures} cfg={cfg}
+                onClose={() => setEditingGroup(null)} onSave={group => {
+                  setSave(previous => {
+                    const groups = previous.placementGroups ?? []
+                    return { ...previous, placementGroups: groups.some(item => item.id === group.id) ? groups.map(item => item.id === group.id ? group : item) : [...groups, group] }
+                  })
+                  setGroupId(group.id)
+                  setSelectedId(null)
+                  setEditingGroup(null)
+                }} />}
             </div>
             {roster.length === 0 && view.filter !== 'alpha' && (
               <p className="empty-note">
@@ -2435,8 +2472,8 @@ export function App() {
             {/* 알파벳 보기 (2026-12-15 사용자): 줄을 눌러 고르고 판의 빈 배치 칸을 누르면 놓기 · 출전 인원 밖 · 개수 제한 없음 */}
             {view.filter === 'alpha' && (
               <ul className="alpha-list">
-                {structures.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요</li>}
-                {[...structures]
+                {groupStructures.length === 0 && <li className="empty-note">{activeGroup ? '이 그룹에 알파벳이 없어요' : '가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요'}</li>}
+                {[...groupStructures]
                   // 알파벳순 · 획득순(최근 먼저) — 보기 옆 정렬 (2026-12-15 사용자)
                   .sort((a, b) => (view.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
                   .map((st) => (
