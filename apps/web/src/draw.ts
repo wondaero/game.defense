@@ -1882,12 +1882,12 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     } else if (f.kind === 'skillLand') {
       // 특수능력이 실제로 걸림 (2026-12-12): 노란 원 + 어두운 테두리 (모래·얼음·벚꽃 바닥에서도 보이게). 가벼워서 lite 에서도 그림
       const r = 10 + k * 34
-      ctx.lineWidth = 7
+      ctx.lineWidth = 4.5
       ctx.strokeStyle = 'rgba(40,30,0,0.55)'
       ctx.beginPath()
       ctx.arc(to.x, to.y, r, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.lineWidth = 4
+      ctx.lineWidth = 2.5
       ctx.strokeStyle = f.color ?? '#ffeb3b'
       ctx.stroke()
       ctx.lineWidth = 1

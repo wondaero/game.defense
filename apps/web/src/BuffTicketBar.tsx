@@ -36,6 +36,7 @@ export function BuffTicketBar({ state, onUse }: {
   const autoKind = state?.auto?.speed === 4 ? 'autoSpeed4' : 'autoSpeed2'
   const active = BUFF_TICKET_KINDS.filter(kind => (kind === 'rewardBoost' || kind === autoKind) && buffEndsAt(state, kind) > now)
   const total = BUFF_TICKET_KINDS.reduce((sum, kind) => sum + (state?.counts?.[kind] ?? 0), 0)
+  const canUseTicket = BUFF_TICKET_KINDS.some(kind => (state?.counts?.[kind] ?? 0) > 0 && buffEndsAt(state, kind) <= now)
   const act = async (run: () => Promise<void>) => {
     if (pending.current) return
     pending.current = true
@@ -52,7 +53,7 @@ export function BuffTicketBar({ state, onUse }: {
     }
   }
   return <>
-    <button type="button" className="buff-ticket-bar" aria-label="버프 티켓 열기" onClick={() => { setNow(Date.now()); setOpen(true) }}>
+    <button type="button" className={`buff-ticket-bar${!open && canUseTicket ? ' bt-has-ticket' : ''}`} aria-label="버프 티켓 열기" onClick={() => { setNow(Date.now()); setOpen(true) }}>
       {active.length ? active.map(kind => <span className="bt-timer" key={kind}>
         <BuffIcon kind={kind} /><span>{BUFF_TICKET_NAMES[kind]}<strong>{remaining(buffEndsAt(state, kind), now)}</strong></span>
       </span>) : <><Icon name="ticket" /><b>버프 티켓</b><span className="bt-status">{`보유 ${total}장`}</span><span aria-hidden="true">›</span></>}

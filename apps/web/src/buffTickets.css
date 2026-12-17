@@ -41,3 +41,14 @@
 .bt-sheet li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto minmax(51px, auto); gap: 5px; align-items: center; padding: 6px 0 9px; border-bottom: 1px solid #e5dbc5; font-size: 13px; }
 .bt-sheet li button { min-height: 36px; margin: 0; padding: 3px 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .bt-sheet p { margin: 4px 0; font-size: 12px; line-height: 1.45; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .buff-ticket-bar.bt-has-ticket { animation: bt-hop 5s ease-in-out infinite; }
+
+  @keyframes bt-hop {
+    0%, 18%, 100% { translate: 0 0; }
+    5% { translate: 0 -5px; }
+    9% { translate: 0 0; }
+    13% { translate: 0 -2px; }
+  }
+}
