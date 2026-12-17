@@ -51,6 +51,9 @@ const FILTER_LABELS: [RosterView['filter'], string][] = [
   ['none', '능력 없음'],
 ]
 
+/** 보기 이름 (자동 배치 확인 창 등) */
+export const viewFilterLabel = (f: RosterView['filter']) => (f === 'alpha' ? '알파벳' : (FILTER_LABELS.find(([k]) => k === f) ?? GRADE_LABELS.find(([k]) => k === f))?.[1] ?? '전체')
+
 export function viewRoster(cfg: DefenseConfig, roster: UnitInstance[], view: RosterView): UnitInstance[] {
   const list = roster.filter((u) => matchFilter(cfg, u, view.filter))
   // 실제로 쓰는 값(전체 강화·호크아이 반영)으로 높은 순, 같으면 점수 → 계급(총사령관 > 사령관 > 나머지) → 총사령관 레벨 높은 순 → 원래 순서(얻은 순)
@@ -93,7 +96,7 @@ export function AbilityDesc({ name, desc }: { name: string; desc: string }) {
   )
 }
 
-export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onChange: (v: RosterView) => void; roster: readonly UnitInstance[]; /** 줄 맨 왼쪽 (예: 100/100) */ lead?: ReactNode; /** 배치 화면: 가진 알파벳 수 — 있으면 보기에 "알파벳" (2026-12-15) */ alphaCount?: number; /** 배치 그룹 (2026-12-17 사용자): 보기 목록 아래에 그룹 이름 · 고르면 onGroup */ groups?: readonly { id: string; name: string; count: number }[]; groupId?: string; onGroup?: (id: string) => void }) {
+export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onChange: (v: RosterView) => void; roster: readonly UnitInstance[]; /** 줄 맨 왼쪽 (예: 100/100) */ lead?: ReactNode; /** 배치 화면: 가진 알파벳 수 — 있으면 보기에 "알파벳" (2026-12-15) */ alphaCount?: number; /** 배치 그룹 (2026-12-17 사용자): 보기 목록 아래에 그룹 이름 · 고르면 onGroup */ groups?: readonly { id: string; name: string; count: number }[]; groupId?: string; onGroup?: (id: string) => void; /** 그룹을 고른 상태에서 보기 옆 ✕ */ onGroupDelete?: () => void }) {
   const { view, roster } = props
   const box = useRef<HTMLDivElement>(null)
   // 보기·정렬을 바꾸면 목록 맨 위로 (2026-12-01 사용자): 목록을 담은 스크롤 상자(없으면 페이지)를 맨 위로
@@ -164,6 +167,11 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
             </optgroup>
           )}
         </select>
+        {props.groupId && props.onGroupDelete && (
+          <button className="rt-group-del" aria-label="그룹 삭제" title="그룹 삭제" onClick={props.onGroupDelete}>
+            ✕
+          </button>
+        )}
         <select aria-label="정렬" value={view.sort} onChange={(e) => change({ ...view, sort: e.target.value as RosterView['sort'] })}>
           {!props.groupId && letterSortable(view.filter) && (
             <>

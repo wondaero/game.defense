@@ -62,7 +62,6 @@ import {
   GOLD_BOX_TICKET_SET,
   goldBoxPrizeName,
   type GoldBoxKind,
-  isStructureId,
   type UnitInstance,
   type WaveSim,
   WORD_COLOR,
@@ -85,7 +84,7 @@ import { WeeklyRewardPreview } from './WeeklyRewardPreview.tsx'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
 import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
-import { idNumber, RosterTools, splitDesc, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
+import { idNumber, RosterTools, splitDesc, UnitFace, UnitRow, viewFilterLabel, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
 import { showWordGuide, WordBar } from './Words.tsx'
 import { RealStatLine } from './RealStats.tsx'
@@ -2285,17 +2284,20 @@ export function App() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">자동 배치할까요?</div>
             <ul className="auto-explain">
+              <li>
+                지금 보기(<b>{activeGroup ? `그룹 ‘${activeGroup.name}’` : viewFilterLabel(view.filter)}</b>)의 병사 <b>{prepList.length}명</b> 중에서 골라요.
+              </li>
               <li>능력치 점수가 높은 병사부터 골라요. 깍두기가 있으면 한 명 더 출전해요.</li>
               <li>병사마다 사거리 안에 들어오는 길 칸을 세고, 가장 많이 닿는 빈자리에 놓아요.</li>
             </ul>
-            {placedCount > 0 && <p className="warn-line">지금 배치({placedCount}명)는 지워지고 새로 배치돼요.</p>}
+            {placedMemberIds.length > 0 && <p className="warn-line">지금 배치({placedSummary})는 모두 빠지고 새로 배치돼요. 알파벳은 다시 놓지 않아요.</p>}
             <div className="row pause-row">
               <button onClick={() => setAskAuto(false)}>취소</button>
               <button
                 className="primary inline"
                 onClick={() => {
-                  // 놓아 둔 구조물은 그 자리 그대로 두고 병사만 새로 (2026-12-15)
-                  setPlacements(smartPlace(cfg, map, roster, Object.fromEntries(Object.entries(placements).filter(([id]) => isStructureId(id)))))
+                  // 2026-12-17 사용자: 지금 보기(그룹·등급·능력 …)에 보이는 병사로만, 알파벳은 모두 뺌
+                  setPlacements(smartPlace(cfg, map, prepList))
                   setSelectedId(null)
                   setAskAuto(false)
                 }}
@@ -2460,8 +2462,23 @@ export function App() {
                   {hasLegend && <small className="dm-rule">총사령관은 1명만</small>}
                 </div>
                 {/* 자동 배치(기존 배치 지우고 새로, 능력치 점수 순 · 사거리 안 길 칸 최대) · 모두 빼기 — 둘 다 확인 창 (2026-11-28) */}
+                {/* 그룹 저장 (2026-12-17 사용자: 자동 배치 줄로) — 그룹을 보기에서 고르면 [저장] = 그 그룹을 지금 배치로. 좁으면 세 버튼이 한꺼번에 둘째 줄로 */}
                 <div className="place-tools">
-                  <button disabled={roster.length === 0} onClick={() => setAskAuto(true)}>
+                  <button
+                    disabled={placedMemberIds.length === 0}
+                    onClick={async () => {
+                      if (activeGroup) {
+                        if (!(await showConfirm({ title: '그룹 저장', message: `‘${activeGroup.name}’ 그룹을 지금 배치로 바꿀까요?\n(${placedSummary})`, ok: '저장' }))) return
+                        setSave((prev) => ({ ...prev, placementGroups: (prev.placementGroups ?? []).map((g) => (g.id === activeGroup.id ? { ...g, members: placedMemberIds } : g)) }))
+                        return
+                      }
+                      if (placementGroups.length >= PLACEMENT_GROUP_MAX) return void showAlert(`그룹은 ${PLACEMENT_GROUP_MAX}개까지 만들 수 있어요.\n보기에서 그룹을 골라 옆의 ✕로 지워 주세요.`, '그룹 저장')
+                      setNamingGroup(true)
+                    }}
+                  >
+                    그룹 저장
+                  </button>
+                  <button className="place-auto" disabled={prepList.length === 0} title={prepList.length === 0 ? '알파벳 보기에서는 자동 배치를 못 써요' : undefined} onClick={() => setAskAuto(true)}>
                     자동 배치
                   </button>
                   <button disabled={placedCount === 0} onClick={() => setAskClear(true)}>
@@ -2485,43 +2502,13 @@ export function App() {
                   // 그룹 보기는 병사 + 알파벳을 함께 → 보기는 전체, 알파벳순 정렬은 점수순으로
                   if (id && (view.sort === 'letter' || view.sort === 'acquired')) setView({ filter: 'all', sort: 'score' })
                 }}
+                onGroupDelete={async () => {
+                  if (!activeGroup) return
+                  if (!(await showConfirm({ title: '그룹 삭제', message: `‘${activeGroup.name}’ 그룹을 지울까요?\n병사와 알파벳은 그대로예요.`, ok: '삭제', danger: true }))) return
+                  setSave((prev) => ({ ...prev, placementGroups: prev.placementGroups?.filter((g) => g.id !== activeGroup.id) }))
+                  setGroupId('')
+                }}
               />
-              {/* 배치 그룹 (2026-12-17 사용자): 평소엔 [그룹 저장] 하나, 그룹을 보기에서 고르면 [삭제] [저장] */}
-              <div className="placement-group-tools">
-                {activeGroup ? (
-                  <>
-                    <span className="pg-label">그룹 ‘{activeGroup.name}’</span>
-                    <button
-                      onClick={async () => {
-                        if (!(await showConfirm({ title: '그룹 삭제', message: `‘${activeGroup.name}’ 그룹을 지울까요?\n병사와 알파벳은 그대로예요.`, ok: '삭제', danger: true }))) return
-                        setSave((prev) => ({ ...prev, placementGroups: prev.placementGroups?.filter((g) => g.id !== activeGroup.id) }))
-                        setGroupId('')
-                      }}
-                    >
-                      삭제
-                    </button>
-                    <button
-                      disabled={placedMemberIds.length === 0}
-                      onClick={async () => {
-                        if (!(await showConfirm({ title: '그룹 저장', message: `‘${activeGroup.name}’ 그룹을 지금 배치로 바꿀까요?\n(${placedSummary})`, ok: '저장' }))) return
-                        setSave((prev) => ({ ...prev, placementGroups: (prev.placementGroups ?? []).map((g) => (g.id === activeGroup.id ? { ...g, members: placedMemberIds } : g)) }))
-                      }}
-                    >
-                      저장
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    disabled={placedMemberIds.length === 0}
-                    onClick={() => {
-                      if (placementGroups.length >= PLACEMENT_GROUP_MAX) return void showAlert(`그룹은 ${PLACEMENT_GROUP_MAX}개까지 만들 수 있어요.\n보기에서 그룹을 골라 [삭제]로 지워 주세요.`, '그룹 저장')
-                      setNamingGroup(true)
-                    }}
-                  >
-                    그룹 저장
-                  </button>
-                )}
-              </div>
               {namingGroup && (
                 <GroupNameDialog
                   summary={`지금 판에 놓인 ${placedSummary}를 묶어요.`}

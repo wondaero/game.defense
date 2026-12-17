@@ -979,7 +979,7 @@ input.vol:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(76,17
 .roster-head-top h3 { margin: 0; }
 .place-tools { display: flex; gap: 6px; margin-left: auto; }
 .place-tools button { padding: 4px 10px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-.place-tools button:first-child:not(:disabled) { background: #e8f5e0; border-color: #66bb6a; box-shadow: 0 2px 0 #66bb6a; color: #2e7d32; }
+.place-tools button.place-auto:not(:disabled) { background: #e8f5e0; border-color: #66bb6a; box-shadow: 0 2px 0 #66bb6a; color: #2e7d32; }
 .roster-head .roster-head-top + .roster-tools { margin-top: 8px; }
 
 /* 얼음 맵 눈 내림 (2026-11-28) */

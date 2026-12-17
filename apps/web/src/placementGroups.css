@@ -1,7 +1,12 @@
-/* 배치 그룹 (2026-12-17 사용자): [그룹 저장] 하나 · 그룹을 보기에서 고르면 [삭제] [저장] */
-.placement-group-tools { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
-.placement-group-tools button { min-height: var(--btn-s, 32px); padding: 2px 12px; font-size: 13px; white-space: nowrap; }
-.placement-group-tools .pg-label { margin-right: auto; align-self: center; font-size: 12.5px; color: var(--dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 배치 그룹 (2026-12-17 사용자): [그룹 저장]은 [자동 배치] · [모두 빼기] 와 한 줄 — 안 들어가면 세 버튼이 한꺼번에 둘째 줄로 */
+.roster-head .roster-head-top { flex-wrap: wrap; }
+.roster-head .place-tools { flex: none; margin-left: auto; }
+@media (max-width: 340px) {
+  .roster-head .place-tools { width: 100%; }
+  .roster-head .place-tools button { flex: 1 1 0; min-width: 0; }
+}
+/* 그룹을 고르면 보기 칸 옆 작은 ✕ = 그룹 삭제 */
+.roster-tools .rt-group-del { flex: none; width: 30px; padding: 0; font-size: 13px; color: #c62828; margin-right: auto; }
 .placement-group-back { z-index: 61; }
 .placement-group-editor .pg-summary { margin: 0 0 10px; color: var(--dim); font-size: 13px; }
 .placement-group-editor .pg-input { width: 100%; padding: 10px 12px; font-size: 16px; border-radius: 10px; text-align: center; }
