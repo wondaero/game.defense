@@ -80,7 +80,8 @@ import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
 import { GroupNameDialog, PLACEMENT_GROUP_MAX, type PlacementGroup } from './PlacementGroups.tsx'
 import { BuffTicketBar } from './BuffTicketBar.tsx'
-import { WeeklyRewardPreview } from './WeeklyRewardPreview.tsx'
+import { WEEKLY_REWARDS_FROM } from '@def/defense'
+import { WeeklyRewardPreview, useWeeklyRewardClock } from './WeeklyRewardPreview.tsx'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
 import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
@@ -243,6 +244,8 @@ export function App() {
   unlockRef.current = unlockAll
   const api = useMemo<GameApi>(() => createLocalApi(() => cfgRef.current, () => unlockRef.current), [])
   const [account, setAccount] = useState<Account | null>(null)
+  const weeklyNow = useWeeklyRewardClock()
+  const weeklyOpen = !!account && weeklyNow >= WEEKLY_REWARDS_FROM
   useEffect(() => {
     void api.loadAccount().then(setAccount)
   }, [api])
@@ -1305,7 +1308,7 @@ export function App() {
 
   const startStage = async () => {
     // 판마다 새 씨앗 (api 가 정함 — 서버라면 서버가 정해서 조작 불가) → 다시 해도 장애물 자리·명중·특수능력 발동이 달라짐
-    const { runId, seed } = await api.startStage(stageNo)
+    const { runId, seed } = await api.startStage(stageNo, autoRef.current ? 'auto' : 'manual')
     // 이 판에 나올 그림이 다 준비된 뒤 시작 (보통 배치 화면에서 이미 끝나 있음). 혹시 오래 걸려도 SPRITE_WAIT_MS 뒤엔 그냥 시작 — 덜 된 그림은 준비되는 대로 나옴
     // 배치 화면 로딩 때와 같은 목록(막사 병사 모두) — 줄이면 안 쓰는 병사 그림을 버렸다가 재도전 때 다시 불러오느라 로딩이 또 뜸 (2026-11-30)
     await Promise.race([stageSprites(spriteIdsFor(stage, roster)), new Promise((r) => setTimeout(r, SPRITE_WAIT_MS))])
@@ -1639,7 +1642,7 @@ export function App() {
             stars={account?.stars ?? {}}
             maxOpen={maxOpen}
             onOpen={openStage}
-            bottomSpace={TABBAR_SPACE + (account ? 52 : 0)}
+            bottomSpace={TABBAR_SPACE + (account ? 52 : 0) + (weeklyOpen ? 51 : 0)}
             hero={heroLook}
             claimed={account?.perfectBlocks ?? []}
             focus={save.lastStage ?? null}
@@ -2063,6 +2066,11 @@ export function App() {
           </>
         )}
 
+        {tab === 'stages' && weeklyOpen && account && (
+          <WeeklyRewardPreview live={{ state: account.weeklyRewards, now: weeklyNow,
+            onClaim: async () => setAccount((await api.barracks({ type: 'claimWeeklyReward' })).account),
+          }} />
+        )}
         {tab === 'stages' && account && (
           <BuffTicketBar state={account.buffTickets}
             onUse={async kind => setAccount((await api.barracks({ type: 'useBuffTicket', kind })).account)}

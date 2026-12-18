@@ -39,9 +39,11 @@ import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMat
  * 지금은 브라우저(apps/web/src/api/localApi.ts)가 이 함수를 돌리고, 서버를 붙이면 서버가 같은 함수를 돌림.
  * 난수(Rng)는 부르는 쪽이 줌: 시험판 = 브라우저, 진짜 = 서버 (앱에서 굴리면 조작 가능)
  */
+import { recordWeeklyReplay, weeklyRewardView, WEEKLY_DAILY_TICKETS, WEEKLY_MILESTONES, WEEKLY_REPLAY_TARGET, type WeeklyRewardState } from './weeklyRewards.ts'
 import { BUFF_DURATION_MS, buffEndsAt, isBuffTicket, type BuffTicketKind, type BuffTicketState } from './buffTickets.ts'
 
 export interface Account {
+  weeklyRewards?: WeeklyRewardState
   buffTickets?: BuffTicketState
   units: UnitInstance[]
   tickets: Tickets
@@ -187,6 +189,7 @@ export type StatGrade = 'statNormal' | 'statHigh' | 'statTop' | 'statRare' | 'st
 export const DRAW_BONUS_BP = 100
 
 export type BarracksAction =
+  | { type: 'claimWeeklyReward' }
   | { type: 'useBuffTicket'; kind: BuffTicketKind }
   | { type: 'draw' }
   /** 모두 뽑기 (2026-11-29): 뽑기 티켓을 막사 자리가 허락하는 만큼 한 번에 */
@@ -266,6 +269,7 @@ export type BarracksOutcome =
   | { type: 'structuresMerged'; removed: string[]; structure: Structure }
   /** 무지개로 알파벳 바꾸기 결과 (자리 · id 그대로, 글자만 from → to) */
   | { type: 'structureRerolled'; structure: Structure; from: string; to: string }
+  | { type: 'weeklyRewardClaimed' }
   | { type: 'buffTicketsChanged' }
   | { type: 'goldBox'; box: GoldBoxKind; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[]; /** 골드 결과로 받은 골드 */ gold?: number }
 
@@ -278,6 +282,22 @@ const fail = (error: string) => ({ ok: false as const, error })
 export const perfectBlockDone = (acc: Pick<Account, 'stars'>, block: number) => Array.from({ length: PERFECT_BLOCK }, (_, i) => acc.stars[block * PERFECT_BLOCK + 1 + i] ?? 0).every((s) => s >= 3)
 
 export function applyBarracks(cfg: DefenseConfig, acc: Account, action: BarracksAction, rng: Rng, now = Date.now()): Answer<BarracksOutcome> {
+  if (action.type === 'claimWeeklyReward') {
+    const view = weeklyRewardView(acc.weeklyRewards, now)
+    if (!view.enabled || view.claimed || view.count < WEEKLY_REPLAY_TARGET) return fail('지금 받을 주간 보상이 없어요.')
+    const milestone = WEEKLY_MILESTONES.find(item => item.days === view.claimedDays + 1)
+    const tickets = addTickets(acc.tickets, [WEEKLY_DAILY_TICKETS[view.weekday]!, ...(milestone?.tickets ?? [])])
+    const weeklyRewards: WeeklyRewardState = {
+      week: view.week, days: { ...view.days, [view.weekday]: { count: view.count, claimed: true } },
+    }
+    const buffs = acc.buffTickets
+    const buffTickets = milestone?.days === 7 ? {
+      ...buffs, counts: {
+        ...buffs?.counts, rewardBoost: (buffs?.counts?.rewardBoost ?? 0) + 1, autoSpeed2: (buffs?.counts?.autoSpeed2 ?? 0) + 1,
+      },
+    } : buffs
+    return { ok: true, account: { ...acc, tickets, weeklyRewards, buffTickets }, value: { type: 'weeklyRewardClaimed' } }
+  }
   if (action.type === 'useBuffTicket') {
     const { kind } = action
     if (!isBuffTicket(kind)) return fail('없는 버프 티켓이에요.')
@@ -740,7 +760,7 @@ const addTickets = (t: Tickets, ks: (TicketKind | null)[]): Tickets => {
   return out
 }
 
-export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, rng: Rng, skipOpenCheck = false, finishedAt?: number): Answer<StageJudgement> {
+export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, rng: Rng, skipOpenCheck = false, finishedAt?: number, manualStartedAt?: number): Answer<StageJudgement> {
   if (!skipOpenCheck && !stageOpen(acc, rep.stageNo)) return fail('아직 열리지 않은 탄이에요.')
   const allIds = Object.keys(rep.placements)
   // 구조물(2026-12-15)은 병사와 따로: 출전 인원 밖, 글자만
@@ -805,9 +825,12 @@ export function judgeStage(cfg: DefenseConfig, acc: Account, rep: StageReport, r
     gift100Now ? 'rainbow' : null,
     ...Array.from({ length: reward.commanderLevelCount ?? 0 }, () => 'commanderLevel' as const),
   ]
+  const weeklyRewards = r.cleared && !reward.firstClear && finishedAt !== undefined && manualStartedAt !== undefined
+    ? recordWeeklyReplay(acc.weeklyRewards, manualStartedAt, finishedAt) : acc.weeklyRewards
   const next: Account = r.cleared
     ? {
         ...acc,
+        weeklyRewards,
         best: Math.max(acc.best, n),
         stars: { ...acc.stars, [n]: Math.max(acc.stars[n] ?? 0, r.stars) },
         gold: (acc.gold ?? 0) + reward.gold,

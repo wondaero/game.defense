@@ -12,3 +12,5 @@
 .weekly-preview-days span { display: block; }
 .weekly-preview-milestones li { display: grid; grid-template-columns: 28px 1fr; gap: 5px; padding: 5px 0; border-top: 1px solid var(--line); }
 .weekly-preview-milestones ul { margin-top: 5px; }
+.buff-ticket-bar.weekly-reward-bar { bottom: calc(127px + env(safe-area-inset-bottom)); }
+.weekly-preview .bt-heading { margin-bottom: 8px; }

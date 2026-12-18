@@ -94,7 +94,7 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
     return { account: a.account, value: a.value }
   }
   // 탄 시작 때 준 씨앗 (서버라면 서버가 기억)
-  const runs = new Map<string, { stageNo: number; seed: number }>()
+  const runs = new Map<string, { stageNo: number; seed: number; manualStartedAt?: number }>()
 
   return {
     async loadAccount() {
@@ -104,17 +104,17 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
       const { account, value } = take(applyBarracks(getCfg(), read(), action, freshRng()))
       return { account, outcome: value }
     },
-    async startStage(stageNo) {
+    async startStage(stageNo, mode = 'manual') {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]! || 1
       const runId = `${Date.now()}-${seed}`
-      runs.set(runId, { stageNo, seed })
+      runs.set(runId, { stageNo, seed, manualStartedAt: mode === 'manual' ? Date.now() : undefined })
       return { runId, seed }
     },
     async finishStage({ runId, stageNo, placements, finishedAt = Date.now() }) {
       const run = runs.get(runId)
       if (!run || run.stageNo !== stageNo) throw new ApiError('시작하지 않은 탄이에요.')
       runs.delete(runId)
-      const { account, value } = take(judgeStage(getCfg(), read(), { stageNo, placements, seed: run.seed }, freshRng(), getUnlockAll(), finishedAt))
+      const { account, value } = take(judgeStage(getCfg(), read(), { stageNo, placements, seed: run.seed }, freshRng(), getUnlockAll(), finishedAt, run.manualStartedAt))
       return { account, result: value }
     },
     dev: {

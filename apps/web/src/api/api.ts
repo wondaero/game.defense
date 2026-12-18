@@ -13,7 +13,7 @@ export interface GameApi {
   /** 막사 요청 (뽑기 · 능력치 변경 · 특수능력 변경 · 합성). 안 되면 ApiError */
   barracks(action: BarracksAction): Promise<{ account: Account; outcome: BarracksOutcome }>
   /** 탄 시작: 판 씨앗을 받음 (서버가 정해야 조작 불가) */
-  startStage(stageNo: number): Promise<{ runId: string; seed: number }>
+  startStage(stageNo: number, mode?: 'manual' | 'auto'): Promise<{ runId: string; seed: number }>
   /** 탄 끝: 배치만 보내면 같은 엔진으로 다시 돌려 판정 + 기록 저장 */
   finishStage(req: { runId: string; stageNo: number; placements: Placements; finishedAt?: number }): Promise<{ account: Account; result: StageJudgement }>
   /** 시험판 전용 (서버엔 없음) */
