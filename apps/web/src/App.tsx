@@ -84,7 +84,7 @@ import { WEEKLY_REWARDS_FROM } from '@def/defense'
 import { WeeklyRewardPreview, useWeeklyRewardClock } from './WeeklyRewardPreview.tsx'
 import { StageMap } from './StageMap.tsx'
 import { Title } from './Title.tsx'
-import { fmtCompact, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
+import { fmtCompact, realValue, UNKNOWN_SHORT, monsterAbilityIcon, unitLook, stageName, stageRangeName, stageTheme } from './format.ts'
 import { idNumber, RosterTools, splitDesc, UnitFace, UnitRow, viewFilterLabel, viewRoster, type RosterView } from './UnitList.tsx'
 import { Barracks, UnitDetail } from './Barracks.tsx'
 import { showWordGuide, WordBar } from './Words.tsx'
@@ -941,7 +941,7 @@ export function App() {
       // 감전 (2026-12-11): 노란 지지직 + 노란 숫자
       if (ev.type === 'shock') {
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
-        fxRef.current.push({ kind: 'zap', born: now, life: 320, to }, { kind: 'text', born: now, life: 650, to: { x: to.x, y: to.y - 8 }, text: fmtCompact(ev.amount), color: '#fff176' })
+        fxRef.current.push({ kind: 'zap', born: now, life: 320, to }, { kind: 'text', born: now, life: 650, to: { x: to.x, y: to.y - 8 }, text: fmtCompact(ev.amount, sim.gravity, UNKNOWN_SHORT), color: '#fff176' })
         continue
       }
       // 부활 · 강한 부활 (2026-12-15): 노란 고리 + 이름
@@ -968,7 +968,7 @@ export function App() {
         continue
       }
       if (ev.type === 'poison') {
-        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: fmtCompact(ev.amount), color: '#ce93d8' })
+        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: fmtCompact(ev.amount, sim.gravity, UNKNOWN_SHORT), color: '#ce93d8' })
         continue
       }
       // 검문에 걸림 (spec 25): 머리 위에 "검문!"
@@ -981,7 +981,7 @@ export function App() {
         continue
       }
       if (ev.type === 'thorn') {
-        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: fmtCompact(ev.amount), color: '#ef9a9a' })
+        fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: fmtCompact(ev.amount, sim.gravity, UNKNOWN_SHORT), color: '#ef9a9a' })
         continue
       }
       if (ev.type === 'kill') {
@@ -1006,10 +1006,10 @@ export function App() {
         if (ev.type === 'hit' && ev.splash) {
           if (ev.lightning) {
             fxRef.current.push({ kind: 'lightning', born: now, life: 330, to, targetMonsterId })
-            fxRef.current.push({ kind: 'text', born: now, life: 600, to, text: fmtCompact(ev.amount), color: '#9be9ff' })
+            fxRef.current.push({ kind: 'text', born: now, life: 600, to, text: fmtCompact(ev.amount, sim.gravity, UNKNOWN_SHORT), color: '#9be9ff' })
           } else {
             if (u.inst.ability?.kind !== 'scatter' && u.inst.ability2?.kind !== 'scatter') fxRef.current.push({ kind: 'burst', born: now + 120, life: 260, to, targetMonsterId, color: '#ffb74d', size: 0.8 })
-            fxRef.current.push({ kind: 'text', born: now + 120, life: 600, to, text: fmtCompact(ev.amount), color: '#ffb74d' })
+            fxRef.current.push({ kind: 'text', born: now + 120, life: 600, to, text: fmtCompact(ev.amount, sim.gravity, UNKNOWN_SHORT), color: '#ffb74d' })
           }
           continue
         }
@@ -1055,7 +1055,7 @@ export function App() {
           fxRef.current.push({ kind: 'scatterCircle', gameTime: true, born: fireAt + travel, life: 230,
             to: { x: (cell.x + 0.5) * CELL_PX, y: (cell.y + 0.5) * CELL_PX }, radius: SCATTER_RADIUS })
         } else if (!water) fxRef.current.push({ kind: 'burst', gameTime: true, born: fireAt + travel, life: crit ? 380 : 260, to, targetMonsterId, color, size })
-        fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${fmtCompact(ev.amount)}!!` : fmtCompact(ev.amount), color: crit ? '#ff5252' : '#fff' })
+        fxRef.current.push({ kind: 'text', gameTime: true, born: fireAt + travel, life: crit ? 900 : 600, to, text: crit ? `${fmtCompact(ev.amount, sim.gravity, UNKNOWN_SHORT)}!!` : fmtCompact(ev.amount, sim.gravity, UNKNOWN_SHORT), color: crit ? '#ff5252' : '#fff' })
         if (crit) anim.shakeUntil = now + (releaseMs + travel) / (finaleRef.current ? 1 : live.current.speed) + 160
       } else if (ev.type === 'instakill') {
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
@@ -1072,7 +1072,7 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now, life: 800, to: { ...monsterScreenPos(map, ev.dist, ev.monsterId), y: monsterScreenPos(map, ev.dist, ev.monsterId).y - 14 }, text: '왕은 안 통함', color: '#b0bec5' })
       } else if (ev.type === 'heal') {
         // 흡수: 피해가 체력으로
-        if (ev.amount > 0) fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: ev.rescue ? '+' : `+${ev.amount}`, color: '#69f0ae' })
+        if (ev.amount > 0) fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: ev.rescue ? '+' : `+${fmtCompact(ev.amount, sim.gravity, UNKNOWN_SHORT)}`, color: '#69f0ae' })
       } else if (ev.type === 'mskill') {
         if (ev.kind === 'siren') sfx.siren()
         const to = monsterScreenPos(map, ev.dist, ev.monsterId)
@@ -2593,13 +2593,13 @@ export function App() {
             {/* 능력치 = 캐릭 목록과 같은 꼬리표 (2026-11-28) */}
             <div className="stat-tags mi-stats">
               <span>
-                체력 <b>{Math.max(1, Math.floor((monsterInfo.spec.hp * cfg.monsterHpBp) / 10000))}</b>
+                체력 <b>{fmtCompact(Math.max(1, Math.floor((monsterInfo.spec.hp * cfg.monsterHpBp) / 10000)), monsterInfo.spec.gravity)}</b>
               </span>
               <span>
-                방어 <b>{monsterInfo.spec.armor}</b>
+                방어 <b>{fmtCompact(monsterInfo.spec.armor, monsterInfo.spec.gravity)}</b>
               </span>
               <span>
-                회피 <b>{monsterInfo.spec.agility}</b>
+                회피 <b>{fmtCompact(monsterInfo.spec.agility, monsterInfo.spec.gravity)}</b>
               </span>
               <span>
                 속도 <b>{((monsterInfo.spec.speed * cfg.monsterSpeedBp) / 10000 / 1000).toFixed(1)}</b>칸/초
@@ -2647,7 +2647,7 @@ export function App() {
                     now < su.frozenUntil && '얼어서 못 때림',
                     now < su.agiStolenUntil && '민첩 뺏김',
                   ].filter(Boolean) as string[]
-                  return <UnitDetail u={unitInfo} cfg={cfg} liveStats={{ stats: { ...st, plus: moraleBonusAt(sim, su.cell), mulBp: moraleMulBpAt(sim, su.cell) }, title: '현재 능력치', note: notes.join(' · ') || undefined }} />
+                  return <UnitDetail u={unitInfo} cfg={cfg} liveStats={{ stats: { ...st, atk: realValue(st.atk, sim.gravity), agility: realValue(st.agility, sim.gravity), resist: realValue(st.resist, sim.gravity), plus: moraleBonusAt(sim, su.cell), mulBp: moraleMulBpAt(sim, su.cell) }, title: '현재 능력치', note: notes.join(' · ') || undefined }} />
                 }
                 const at = placements[unitInfo.id]
                 const liveStats = at ? { stats: placedStats(cfg, roster, placements, unitInfo, at), title: '이 자리 능력치' } : undefined
@@ -3298,7 +3298,7 @@ function MonsterRow({ spec, count, cfg }: { spec: MonsterSpec; /** 없으면 마
         {count !== undefined && ` ×${count}`}
         <span className="dim">
           {' '}
-          체력 {hp} · 방어 {spec.armor} · 회피 {spec.agility} · 속도 {speed.toFixed(1)}칸/초
+          체력 {fmtCompact(hp, spec.gravity)} · 방어 {fmtCompact(spec.armor, spec.gravity)} · 회피 {fmtCompact(spec.agility, spec.gravity)} · 속도 {speed.toFixed(1)}칸/초
         </span>
       </div>
       {spec.abilities.map((a) => (

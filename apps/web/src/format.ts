@@ -8,24 +8,57 @@ export const stageName = (n: number) => (n > LAST_NORMAL_STAGE ? `무한 ${n - L
 export const stageRangeName = (a: number, b: number) => (a > LAST_NORMAL_STAGE ? `무한 ${a - LAST_NORMAL_STAGE}~${b - LAST_NORMAL_STAGE}탄` : `${a}~${b}탄`)
 /** 지도 동그라미 안 글자: 100까지는 숫자, 그 뒤는 ∞1, ∞2 … */
 export const stageShort = (n: number) => (n > LAST_NORMAL_STAGE ? `∞${n - LAST_NORMAL_STAGE}` : `${n}`)
-/** 큰 능력치·체력·피해 숫자 축약 (280px 가독성): 1만 미만 그대로 · 1만~9999만 `1.2만`/`16만` · 1억~ `1.2억` */
-export function fmtCompact(n: number): string {
-  const a = Math.abs(n)
-  const sign = n < 0 ? '-' : ''
-  if (a < 10_000) return `${Math.round(n)}`
-  if (a < 100_000_000) {
-    const v = a / 10_000
-    return `${sign}${v >= 100 ? Math.round(v) : Number(v.toFixed(1))}만`
+/** 큰 수 단위 (4자리마다). 무량대수(10^68)까지 — 그 위(10^72~)는 "알 수 없음" (2026-12-18 사용자) */
+const BIG_UNITS = ['', '만', '억', '조', '경', '해', '자', '양', '구', '간', '정', '재', '극', '항하사', '아승기', '나유타', '불가사의', '무량대수']
+/** 자릿수 문자열 → 한국식 단위 (앞 두 자리면 소수 한 자리, 세 자리 이상이면 반올림 정수) */
+function koreanDigits(d: string): string {
+  if (d.length <= 5 && Number(d) <= 10_000) return String(Number(d))
+  let k = Math.min(BIG_UNITS.length - 1, Math.floor((d.length - 1) / 4))
+  const h = d.length - 4 * k
+  // 앞자리 + 두 자리 더 → 소수 둘째 자리까지
+  let v = Number(d.slice(0, h + 2).padEnd(h + 2, '0')) / 100
+  let r = v >= 100 ? Math.round(v) : Number(v.toFixed(1))
+  // 반올림해서 9999.95무량대수 → 1만무량대수가 되면 알 수 없음 (빈 글자)
+  if (r >= 10_000 && k + 1 >= BIG_UNITS.length) return ''
+  if (r >= 10_000) {
+    k++
+    v = r / 10_000
+    r = Number(v.toFixed(1))
   }
-  const v = a / 100_000_000
-  return `${sign}${v >= 100 ? Math.round(v) : Number(v.toFixed(1))}억`
+  return `${r}${BIG_UNITS[k]}`
 }
+/** 무량대수(1000무량대수)를 넘는 숫자 — 정보 창 글자. 판 위 피해 숫자는 UNKNOWN_SHORT */
+export const UNKNOWN = '알 수 없음'
+export const UNKNOWN_SHORT = '???'
+/** 이 자릿수를 넘으면(10^72 이상) 알 수 없음 */
+const KNOWN_DIGITS = 72
+/**
+ * 큰 능력치·체력·피해 숫자 (2026-12-18 사용자): 10000까지는 숫자 그대로, 그 위는 `1.2만` · `16만` · `100만` · `1.2억` · `3조` … `1000무량대수`,
+ * 그보다 크면 unknown("알 수 없음", 판 위는 "???").
+ * gravity: 중력으로 나눠진 값이면 그 지수 — 실제 값(× 10^gravity)으로 보여 줌
+ */
+export function fmtCompact(n: number, gravity = 0, unknown = UNKNOWN): string {
+  if (Number.isNaN(n)) return '0'
+  const sign = n < 0 ? '-' : ''
+  const a = Math.abs(n)
+  if (!Number.isFinite(a)) return unknown
+  const r = Math.round(a)
+  if (r === 0) return '0'
+  if (!gravity && r <= 10_000) return `${sign}${r}`
+  const d = BigInt(r).toString() + '0'.repeat(gravity)
+  if (d.length > KNOWN_DIGITS) return unknown
+  const t = koreanDigits(d)
+  return t ? sign + t : unknown
+}
+/** 중력으로 나눠진 값을 실제 값(근삿값)으로 */
+export const realValue = (v: number, gravity = 0) => (gravity ? Number(BigInt(Math.round(v)) * 10n ** BigInt(gravity)) : v)
 /** 복리 배율(basis point, 10000 = ×1.00) 보기 좋은 문자열로 */
 export function fmtMul(mulBp: number): string {
   const m = mulBp / 10_000
   if (m < 10) return `×${m.toFixed(2)}`
   if (m < 100) return `×${m.toFixed(1)}`
-  return `×${fmtCompact(Math.round(m))}`
+  const t = fmtCompact(Math.round(m))
+  return t === UNKNOWN ? t : `×${t}`
 }
 
 /** 판과 지도가 공유하는 테마 경계. 무한 탄 번호는 LAST_NORMAL_STAGE를 따른다. */

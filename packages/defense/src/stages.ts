@@ -236,6 +236,8 @@ export const GROUP_HEAL_BP = 1000
 export interface MonsterSpec {
   id: MonsterId
   name: string
+  /** 중력: 체력·방어·회피·단단해지기가 10^gravity 로 나눠진 값 (실제 = 값 × 10^gravity). 없으면 0 */
+  gravity?: number
   hp: number
   armor: number
   agility: number
@@ -267,53 +269,76 @@ export interface StageDef {
   monsters: Partial<Record<MonsterId, MonsterSpec>>
   groups: StageGroup[]
   isBoss: boolean
+  /** 중력: 체력·방어·회피·위력이 10^gravity 로 나눠져 있음 (실제 값 = 값 × 10^gravity). 없으면 0 */
+  gravity?: number
+  /** 슬라임 기술 위력 (중력 적용). 없으면 stageSkillPower(stage) */
+  skillPower?: number
 }
 
 export const LAST_NORMAL_STAGE = 160
 /** 101탄부터 체력이 탄마다 오르는 비율 — 2026-12-02 사용자: ×1.025 (1~100탄 보정 표 뒤부터 계속 이어짐, 161탄부터 무한) */
 export const HP_GROWTH_AFTER_BP = 10_250
-/** 체력 배율 상한 (정수 범위 안전) */
-const HP_BP_CAP = 1e13
-/** 전투 정수 안전 상한 (1000억: ×10000 bp 계산 시에도 JS 안전 정수 9e15 이내) */
-export const MAX_COMBAT_STAT = 100_000_000_000
+/**
+ * 중력 (2026-12-18 사용자): 숫자에 상한을 두지 않고, 값이 커지면 판 계산에서만 양쪽(병사·슬라임)을 같은 10^중력 으로 나눔.
+ * 난이도는 그대로 (비율 계산) — 이 탄의 가장 큰 슬라임 값이 GRAVITY_LIMIT 이하가 되는 가장 작은 중력.
+ * 1000억: ×10000 bp 계산을 해도 JS 안전 정수(9e15) 안, 유효 숫자 10자리 이상. 공속·사거리·이동속도는 안 나눔
+ */
+export const GRAVITY_LIMIT = 100_000_000_000n
 /** 1~160탄 슬라임 기술 위력 기본값 (저항 차단 공식: 병사 저항 / (병사 저항 + 슬라임 위력)) */
 export const BASE_SKILL_POWER = 20
 
 const INF_SCALE_UNIT = 1_000_000n
-const INF_SCALE_CAP = 10_000_000_000_000_000n
+/** 무한 탄 복리 배수 (×1e6 고정소수, 상한 없음). 탄마다 한 번씩만 계산해 둠 */
+const infMulCache: bigint[] = [INF_SCALE_UNIT]
 function infMulScaled(n: number): bigint {
-  let m = INF_SCALE_UNIT
-  for (let k = LAST_NORMAL_STAGE + 1; k <= n && m < INF_SCALE_CAP; k++) {
-    m = (m * BigInt(HP_GROWTH_AFTER_BP) + 5000n) / 10_000n
-  }
-  return m < INF_SCALE_CAP ? m : INF_SCALE_CAP
+  const k = Math.max(0, n - LAST_NORMAL_STAGE)
+  while (infMulCache.length <= k) infMulCache.push((infMulCache[infMulCache.length - 1]! * BigInt(HP_GROWTH_AFTER_BP) + 5000n) / 10_000n)
+  return infMulCache[k]!
 }
-function infScaleValue(base160: number, n: number): number {
-  if (n <= LAST_NORMAL_STAGE) return base160
-  const scaled = (BigInt(base160) * infMulScaled(n) + INF_SCALE_UNIT / 2n) / INF_SCALE_UNIT
-  return scaled > BigInt(MAX_COMBAT_STAT) ? MAX_COMBAT_STAT : Number(scaled)
+/** 160탄 값을 n탄 실제 값으로 (161탄~ ×1.025 복리, 상한 없음) */
+function infScaleBig(base160: number, n: number): bigint {
+  if (n <= LAST_NORMAL_STAGE) return BigInt(base160)
+  return (BigInt(base160) * infMulScaled(n) + INF_SCALE_UNIT / 2n) / INF_SCALE_UNIT
 }
-/** n탄 슬라임 기술 위력 (1~160탄 = 20 고정, 161탄~ 무한 = 20 × 1.025^(n-160) 복리) */
-export const stageSkillPower = (n: number): number => infScaleValue(BASE_SKILL_POWER, n)
+/** n탄 슬라임 기술 위력 실제 값 (1~160탄 = 20 고정, 161탄~ 무한 = 20 × 1.025^(n-160) 복리). 아주 크면 근삿값 — 판 계산은 StageDef.skillPower(중력 적용) */
+export const stageSkillPower = (n: number): number => Number(infScaleBig(BASE_SKILL_POWER, n))
+
+/** 10^g (bigint), 자주 쓰는 것만 기억 */
+const powCache: bigint[] = [1n]
+export function pow10n(g: number): bigint {
+  while (powCache.length <= g) powCache.push(powCache[powCache.length - 1]! * 10n)
+  return powCache[g]!
+}
+/** 가장 큰 값이 GRAVITY_LIMIT 이하가 되는 가장 작은 중력 */
+export function gravityFor(max: bigint): number {
+  let g = 0
+  while (max > GRAVITY_LIMIT * pow10n(g)) g++
+  return g
+}
 
 /**
  * n 탄 체력 배율 (basis point, MONSTER_BASES 기본 체력에 곱함). 표가 없으면(보정 전) 100%
- * 71탄부터: 61~69탄(일반 탄) 평균을 바탕으로 탄마다 +3%. 보스 탄(10의 배수)은
- * 70탄의 "일반 탄 대비 비율"을 그대로 씀 (예전엔 70탄 값 하나를 바탕으로 해서, 70탄이 보스 탄이라
- * 체력이 낮게 잡혀 71탄부터 너무 쉬웠음 — 2026-11-27 수정)
+ * 아주 큰 탄은 근삿값 (정확한 값은 stageHpBpBig)
  */
 export function stageHpBp(n: number): number {
-  // 표(1~100탄, npm run calibrate)에 있으면 그대로. 그 뒤(무한 탄)는 마지막 10탄 평균에서 탄마다 × HP_GROWTH_AFTER_BP
+  return Number(stageHpBpBig(n))
+}
+/** 표(1~100탄, npm run calibrate)에 있으면 그대로. 그 뒤(무한 탄)는 마지막 10탄 평균에서 탄마다 × HP_GROWTH_AFTER_BP (상한 없음) */
+export function stageHpBpBig(n: number): bigint {
   const last = STAGE_HP_BP.length
-  if (n <= last || !last) return STAGE_HP_BP[Math.min(n, last) - 1] ?? 10_000
+  if (n <= last || !last) return BigInt(STAGE_HP_BP[Math.min(n, last) - 1] ?? 10_000)
   const tail = STAGE_HP_BP.slice(last - 10, last - 1)
   const normalBase = Math.floor(tail.reduce((s, v) => s + v, 0) / tail.length)
   // 보스 탄도 같은 배율 (2026-11-30: 표의 보스 탄 값 = 보스 뺀 잔몹 기준이라 일반 탄과 같은 눈금)
-  return grow(normalBase, last, n)
+  return grow(normalHpCache, normalBase, last, n)
 }
-const grow = (bp: number, from: number, n: number) => {
-  for (let k = from + 1; k <= n && bp < HP_BP_CAP; k++) bp = Math.floor((bp * HP_GROWTH_AFTER_BP) / 10_000)
-  return Math.min(bp, HP_BP_CAP)
+const normalHpCache: bigint[] = []
+const bossHpCache: bigint[] = []
+/** from 탄의 bp 에서 탄마다 ×HP_GROWTH_AFTER_BP (내림). cache[k] = from+k 탄 */
+const grow = (cache: bigint[], bp: number, from: number, n: number) => {
+  if (!cache.length) cache.push(BigInt(bp))
+  while (cache.length <= n - from) cache.push((cache[cache.length - 1]! * BigInt(HP_GROWTH_AFTER_BP)) / 10_000n)
+  return cache[n - from]!
 }
 
 /**
@@ -322,10 +347,13 @@ const grow = (bp: number, from: number, n: number) => {
  * 무한은 마지막 보스 값에서 탄마다 × HP_GROWTH_AFTER_BP (잔몹과 같이)
  */
 export function bossHpBp(n: number): number {
+  return Number(bossHpBpBig(n))
+}
+export function bossHpBpBig(n: number): bigint {
   const k = Math.floor(n / 10)
-  if (k >= 1 && k <= BOSS_HP_BP.length) return BOSS_HP_BP[k - 1]!
-  if (!BOSS_HP_BP.length) return stageHpBp(n)
-  return grow(BOSS_HP_BP[BOSS_HP_BP.length - 1]!, BOSS_HP_BP.length * 10, n)
+  if (k >= 1 && k <= BOSS_HP_BP.length) return BigInt(BOSS_HP_BP[k - 1]!)
+  if (!BOSS_HP_BP.length) return stageHpBpBig(n)
+  return grow(bossHpCache, BOSS_HP_BP[BOSS_HP_BP.length - 1]!, BOSS_HP_BP.length * 10, n)
 }
 
 /** 탄이 오를수록 슬라임 기술이 더 자주 터짐 (2026-12-01 사용자 확정, 비례): 기본 확률 × (1 + 탄/200), 최대 100%. 예) 30% → 100탄 45% */
@@ -397,7 +425,7 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
 
 /** n 탄 구성 */
 export function stageDef(n: number): StageDef {
-  return stageDefWithHp(n, stageHpBp(n), n % 10 === 0 ? bossHpBp(n) : undefined)
+  return stageDefWithHp(n, stageHpBpBig(n), n % 10 === 0 ? bossHpBpBig(n) : undefined)
 }
 
 /** 맵 하나가 몇 탄씩 쓰이나 (알파벳 26개 × 4 = 104탄) */
@@ -417,7 +445,7 @@ export function stageMapId(n: number): string {
 }
 
 /** 체력 배율을 직접 주는 n 탄 구성 (보정 스크립트용). bossBp = 보스만 다른 배율 (없으면 hpBp) */
-export function stageDefWithHp(n: number, hpBp: number, bossBp = hpBp): StageDef {
+export function stageDefWithHp(n: number, hpBp: number | bigint, bossBp: number | bigint = hpBp): StageDef {
   if (!Number.isInteger(n) || n < 1) throw new Error(`잘못된 탄: ${n}`)
   const seed = seedFromString(`stage-${n}`)
   const rng = new Rng({ s: seed })
@@ -469,27 +497,42 @@ export function stageDefWithHp(n: number, hpBp: number, bossBp = hpBp): StageDef
   const inf = n > LAST_NORMAL_STAGE
   const baseArmorAdd = inf ? Math.floor(LAST_NORMAL_STAGE / 10) : armorAdd
   const baseAgiAdd = Math.floor((inf ? LAST_NORMAL_STAGE : n) / 25)
-  const scaledArmorUp = infScaleValue(4 + baseArmorAdd, n)
+  const bpBig = (v: number | bigint) => (typeof v === 'bigint' ? v : BigInt(Math.floor(v)))
+  // 실제 값(상한 없음)을 먼저 모두 구한 뒤, 가장 큰 값으로 중력을 정해 같이 나눔
+  const armorUpReal = infScaleBig(4 + baseArmorAdd, n)
+  const powerReal = infScaleBig(BASE_SKILL_POWER, n)
+  const real: { t: MonsterId; hp: bigint; armor: bigint; agility: bigint }[] = []
   for (const t of types) {
     const b = MONSTER_BASES[t]
     const bt = t === 'boss' ? bossTraits : []
     const has = (k: MonsterTrait) => bt.includes(k)
     const baseHp = has('hp') ? Math.floor((b.hp * BOSS_TRAIT_BONUS.hpBp) / 10_000) : b.hp
-    const baseSpeed = has('spd') ? Math.floor((b.speed * BOSS_TRAIT_BONUS.speedBp) / 10_000) : b.speed
     const armor160 = b.armor + (has('armor') ? BOSS_TRAIT_BONUS.armor : 0) + baseArmorAdd
+    // 민첩: 1~160탄은 25탄마다 +1, 161탄~ 무한은 160탄 기준에서 ×1.025 복리
     const agi160 = b.agility + (has('agi') ? BOSS_TRAIT_BONUS.agility : 0) + baseAgiAdd
+    real.push({ t, hp: (BigInt(baseHp) * bpBig(t === 'boss' ? bossBp : hpBp)) / 10_000n, armor: infScaleBig(armor160, n), agility: infScaleBig(agi160, n) })
+  }
+  let max = armorUpReal > powerReal ? armorUpReal : powerReal
+  for (const r of real) for (const v of [r.hp, r.armor, r.agility]) if (v > max) max = v
+  const gravity = gravityFor(max)
+  const div = pow10n(gravity)
+  const g = (v: bigint) => Number(v / div)
+  for (const { t, hp, armor, agility } of real) {
+    const b = MONSTER_BASES[t]
+    const bt = t === 'boss' ? bossTraits : []
+    const baseSpeed = bt.includes('spd') ? Math.floor((b.speed * BOSS_TRAIT_BONUS.speedBp) / 10_000) : b.speed
     monsters[t] = {
       id: t,
       name: t === 'boss' ? `보스 (${bt.map((k) => TRAIT_NAMES[k]).join('·')})` : b.name,
-      hp: Math.max(1, Math.floor((baseHp * (t === 'boss' ? bossBp : hpBp)) / 10_000)),
-      armor: infScaleValue(armor160, n),
-      // 민첩: 1~160탄은 25탄마다 +1, 161탄~ 무한은 160탄 기준에서 ×1.025 복리
-      agility: infScaleValue(agi160, n),
+      gravity,
+      hp: Math.max(1, g(hp)),
+      armor: g(armor),
+      agility: g(agility),
       speed: Math.floor((baseSpeed * speedMulBp) / 10_000),
       traits: t === 'boss' ? bt : [...b.traits],
       leak: b.leak,
       abilities: abilitiesFor(t),
-      armorUpAmount: scaledArmorUp,
+      armorUpAmount: g(armorUpReal),
       immunities: [],
       color: b.color,
       size: b.size,
@@ -511,7 +554,7 @@ export function stageDefWithHp(n: number, hpBp: number, bossBp = hpBp): StageDef
   if (n >= 145 && n % 10 === 5 && groups[0]) monsters[groups[0].monster]!.abilities.push('rescue')
   if (isBoss) groups.push({ monster: 'boss', count: n >= 50 ? 2 : 1, delayMs: Math.floor((count * interval) / 2), intervalMs: 4000 })
 
-  return { stage: n, mapId, seed, monsters, groups, isBoss }
+  return { stage: n, mapId, seed, monsters, groups, isBoss, gravity, skillPower: g(powerReal) }
 }
 
 /** 탄 정보 화면용: 종류별 마릿수 */

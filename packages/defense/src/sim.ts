@@ -52,7 +52,7 @@ import {
   REVIVE_HP_BP,
   BIG_REVIVE_HP_BP,
   SAFE_ZONE_MAX,
-  MAX_COMBAT_STAT,
+  pow10n,
   stageSkillPower,
   monsterSkillChanceBp,
   type MonsterAbilityKind,
@@ -270,6 +270,10 @@ export interface WaveSim {
   nextMonsterId: number
   /** 1초(ATTACK_WINDOW_MS)의 틱 수 */
   windowTicks: number
+  /** 중력 (2026-12-18): 이 판의 체력·공격·방어·회피·저항·위력은 실제 값 ÷ 10^gravity. 화면은 × 10^gravity 로 보여 줌 */
+  gravity: number
+  /** 이 판의 슬라임 기술 위력 (중력 적용) */
+  skillPower: number
   /** 이번 틱에 일어난 일 (화면 효과용) */
   events: SimEvent[]
   done: boolean
@@ -324,10 +328,14 @@ export function createWave(
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
     .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
+  const g = gravityOf(cfg, stage, units.map((u) => u.inst))
+  stage = g.stage
   return {
     cfg,
     map,
     stage,
+    gravity: g.gravity,
+    skillPower: g.skillPower,
     rng: new Rng({ s: playSeed ? seedFromString(`${stage.seed}:${playSeed >>> 0}`) : stage.seed }),
     playSeed: playSeed >>> 0,
     tick: 0,
@@ -372,7 +380,8 @@ export const isCommander = (cfg: DefenseConfig, u: UnitInstance) => !!u.rank || 
 /** 총사령관 레벨당 복리 계수 상한 (+30%, 30렙부터 레벨당 ×1.30 고정) */
 export const COMMANDER_MUL_STEP_CAP = 30
 const MORALE_MUL_UNIT = 1_000_000n
-const MORALE_MUL_BP_CAP = 1_000_000_000_000
+/** 레벨별 복리 배수 (×1e6 고정소수, 상한 없음 — 2026-12-18 중력). 레벨마다 한 번만 계산 */
+const moraleMulCache: bigint[] = [MORALE_MUL_UNIT]
 /** 이 병사가 주는 사기 충전 +수치: 총사령관 = max(2, Lv) (1렙 +2 · 2렙 +2 · 3렙 +3 · 4렙 +4…), 사령관/모범병사 = +1 */
 export const moraleOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) => {
   if (u.rank === 'legend') return Math.max(2, commanderLevelOf(u))
@@ -380,16 +389,54 @@ export const moraleOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) => {
 }
 /** 이 병사가 주는 사기 충전 복리 배율 (basis point, 10000 = ×1.00): 1렙 ×1.01 · 2렙 ×1.01×1.02 · … (레벨당 최대 ×1.30) */
 export function moraleMulBpOf(u: Pick<UnitInstance, 'rank' | 'commanderLevel'>): number {
-  if (u.rank !== 'legend') return 10_000
-  const lv = commanderLevelOf(u)
-  let m = MORALE_MUL_UNIT
-  const cap = BigInt(MORALE_MUL_BP_CAP) * 100n
-  for (let i = 1; i <= lv && m < cap; i++) {
-    m = (m * BigInt(100 + Math.min(COMMANDER_MUL_STEP_CAP, i)) + 50n) / 100n
-  }
-  const bp = (m + 50n) / 100n
-  return bp > BigInt(MORALE_MUL_BP_CAP) ? MORALE_MUL_BP_CAP : Number(bp)
+  return Number(moraleMulBigOf(u))
 }
+/** 사기 충전 복리 배율 정확한 값 (bigint basis point, 상한 없음). 판 계산은 이 값 */
+export function moraleMulBigOf(u: Pick<UnitInstance, 'rank' | 'commanderLevel'>): bigint {
+  if (u.rank !== 'legend') return 10_000n
+  const lv = Math.max(0, commanderLevelOf(u))
+  while (moraleMulCache.length <= lv) {
+    const i = moraleMulCache.length
+    moraleMulCache.push((moraleMulCache[i - 1]! * BigInt(100 + Math.min(COMMANDER_MUL_STEP_CAP, i)) + 50n) / 100n)
+  }
+  return (moraleMulCache[lv]! + 50n) / 100n
+}
+/** 병사 쪽 값이 이만큼(중력 적용 뒤)을 넘으면 중력을 더 올림 — 슬라임보다 1만 배 이상 세면 결과는 같고, 숫자가 무한대로 넘치는 것만 막음 */
+const SOLDIER_GRAVITY_LIMIT = 1_000_000_000_000_000n
+/**
+ * 판의 중력 (2026-12-18): 탄의 중력(슬라임 기준) + 병사가 아주 셀 때 더 올림.
+ * 더 올리면 슬라임 값도 같은 만큼 나눈 탄 정보를 돌려줌 (체력은 최소 1)
+ */
+export function gravityOf(cfg: DefenseConfig, stage: StageDef, roster: readonly UnitInstance[]): { stage: StageDef; gravity: number; skillPower: number } {
+  const base = stage.gravity ?? 0
+  const skillPower = stage.skillPower ?? stageSkillPower(stage.stage)
+  let plus = 0
+  let mulBp = 10_000n
+  for (const u of roster) {
+    if (!isCommander(cfg, u)) continue
+    plus = Math.max(plus, moraleOf(u))
+    const m = moraleMulBigOf(u)
+    if (m > mulBp) mulBp = m
+  }
+  // 셀 수 있는 가장 큰 값 (레벨업·광폭화 등은 빼도 1만 배 여유 안)
+  let top = 0n
+  if (mulBp > 10_000n) {
+    for (const u of roster) {
+      const b = baseStats(cfg, u)
+      for (const v of [b.atk, b.agility, b.resist]) { const r = (BigInt(v) * mulBp) / 10_000n + BigInt(plus); if (r > top) top = r }
+    }
+  }
+  top /= pow10n(base)
+  let extra = 0
+  while (top > SOLDIER_GRAVITY_LIMIT * pow10n(extra)) extra++
+  if (!extra) return { stage, gravity: base, skillPower }
+  const d = pow10n(extra)
+  const sc = (v: number) => Number(BigInt(v) / d)
+  const monsters: StageDef['monsters'] = {}
+  for (const [k, m] of Object.entries(stage.monsters)) if (m) monsters[k as MonsterId] = { ...m, gravity: base + extra, hp: Math.max(1, sc(m.hp)), armor: sc(m.armor), agility: sc(m.agility), armorUpAmount: sc(m.armorUpAmount) }
+  return { stage: { ...stage, monsters, gravity: base + extra, skillPower: sc(skillPower) }, gravity: base + extra, skillPower: sc(skillPower) }
+}
+
 /** 사기 충전 범위 (1 = 주변 3×3, 2 = 5×5, Lv.5+ = Infinity 판 전체) */
 export const moraleRadiusOf = (u: Pick<UnitInstance, 'rank' | 'commanderLevel'>) => commanderLevelOf(u) >= 5 ? Infinity : u.rank ? RANK_STATS[u.rank].radius : MORALE_RADIUS
 /** 이 칸에 선 아군이 지금 받는 사기 충전 +수치 (겹치면 가장 센 것 하나) */
@@ -400,39 +447,44 @@ export function moraleBonusAt(sim: WaveSim, cell: Cell): number {
 }
 /** 이 칸에 선 아군이 지금 받는 사기 충전 복리 배율 (겹치면 가장 센 것 하나) */
 export function moraleMulBpAt(sim: WaveSim, cell: Cell): number {
-  let m = 10_000
-  for (const c of sim.units) if (c.commander && sim.tick >= c.sealedUntil && inRange(c.cell, cell, moraleRadiusOf(c.inst), 'square')) m = Math.max(m, moraleMulBpOf(c.inst))
+  return Number(moraleMulBigAt(sim, cell))
+}
+export function moraleMulBigAt(sim: WaveSim, cell: Cell): bigint {
+  let m = 10_000n
+  for (const c of sim.units) {
+    if (!c.commander || sim.tick < c.sealedUntil || !inRange(c.cell, cell, moraleRadiusOf(c.inst), 'square')) continue
+    const v = moraleMulBigOf(c.inst)
+    if (v > m) m = v
+  }
   return m
 }
 /** 이 칸에 선 아군이 지금 사기 충전을 받는가 */
 export const moraleAt = (sim: WaveSim, cell: Cell): boolean => moraleBonusAt(sim, cell) > 0
 
-/** 사기 충전(복리 배수 먼저 반올림 → +수치 나중, 사거리는 배수 제외 및 +2칸 한도) 적용 */
+/**
+ * 사기 충전(복리 배수 먼저 반올림 → +수치 나중, 사거리는 배수 제외 및 +2칸 한도) 적용. 상한 없음.
+ * gravity: 판의 중력 — 공격·회피·저항만 실제 값을 다 구한 뒤 10^gravity 로 나눔 (공속·사거리는 그대로)
+ */
 export function applyMorale(
   s: { atk: number; range: number; attackSpeed: number; agility: number; resist: number },
   plus = 0,
-  mulBp = 10_000,
+  mulBp: number | bigint = 10_000,
+  gravity = 0,
 ) {
   let { atk, range, attackSpeed, agility, resist } = s
-  if (mulBp > 10_000) {
-    const cap = BigInt(MAX_COMBAT_STAT)
-    const mb = BigInt(mulBp)
-    const rnd = (v: number) => {
-      const r = (BigInt(v) * mb + 5000n) / 10_000n
-      return r > cap ? MAX_COMBAT_STAT : Number(r)
-    }
-    atk = rnd(atk)
-    attackSpeed = rnd(attackSpeed)
-    agility = rnd(agility)
-    resist = rnd(resist)
+  const p = Math.max(0, plus)
+  if (p > 0) range += Math.min(2, p)
+  const mb = typeof mulBp === 'bigint' ? mulBp : BigInt(Math.floor(mulBp))
+  if (mb <= 10_000n && gravity === 0) {
+    return { atk: atk + p, range, attackSpeed: attackSpeed + p, agility: agility + p, resist: resist + p }
   }
-  if (plus > 0) {
-    atk = Math.min(MAX_COMBAT_STAT, atk + plus)
-    range += Math.min(2, plus)
-    attackSpeed = Math.min(MAX_COMBAT_STAT, attackSpeed + plus)
-    agility = Math.min(MAX_COMBAT_STAT, agility + plus)
-    resist = Math.min(MAX_COMBAT_STAT, resist + plus)
-  }
+  const pb = BigInt(p)
+  const div = pow10n(gravity)
+  const real = (v: number) => (mb > 10_000n ? (BigInt(v) * mb + 5000n) / 10_000n : BigInt(v)) + pb
+  atk = Number(real(atk) / div)
+  attackSpeed = Number(real(attackSpeed))
+  agility = Number(real(agility) / div)
+  resist = Number(real(resist) / div)
   return { atk, range, attackSpeed, agility, resist }
 }
 
@@ -466,7 +518,7 @@ export function statsWithMorale(cfg: DefenseConfig, unit: UnitInstance, plus: nu
 }
 
 /** 레벨업 버프를 반영한 능력치. 아군 전체 레벨업은 중첩 금지(활성 중 가장 높은 단계만 적용) · 선계산 후 사기 충전(배수 먼저 → +수치 나중) 적용 */
-export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0, mulBp = 10_000) {
+export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus = 0, mulBp: number | bigint = 10_000) {
   // 강화 특수능력이면 올라간 능력치에서 시작 (봉인 중엔 원래 값)
   const base = { ...baseStats(sim.cfg, inst, sealed) }
   const heavyRange = !sealed && heavyStrikeOf(inst) ? base.range : undefined
@@ -489,7 +541,7 @@ export function unitStats(sim: WaveSim, inst: UnitInstance, sealed = false, plus
   if (lvSpeed) base.attackSpeed += levelBonus('speed', lvSpeed)
   if (lvAgi) base.agility += levelBonus('agility', lvAgi)
   if (lvResist) base.resist += levelBonus('resist', lvResist)
-  const { atk, range, attackSpeed, agility, resist } = applyMorale(base, plus, mulBp)
+  const { atk, range, attackSpeed, agility, resist } = applyMorale(base, plus, mulBp, sim.gravity)
   if (heavyRange !== undefined) return { atk, range: heavyRange, attackSpeed: 1, agility, resist }
   // 한 틱에 두 번 치지 않게 windowTicks 이하로도 묶음 (초당 20틱이면 20)
   // 사령관 · 총사령관은 공속 최대 10 (2026-12-01, 2026-12-08 재확정)
@@ -582,7 +634,7 @@ function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean
 /** 캐릭이 몬스터 기술을 민첩으로 피하나 */
 /** 판 위 캐릭의 지금 능력치: 봉인(강화 꺼짐) · 광폭화(공속·민첩 2배) 반영 */
 export function unitStatsNow(sim: WaveSim, u: SimUnit) {
-  const st = unitStats(sim, u.inst, sim.tick < u.sealedUntil, moraleBonusAt(sim, u.cell), moraleMulBpAt(sim, u.cell))
+  const st = unitStats(sim, u.inst, sim.tick < u.sealedUntil, moraleBonusAt(sim, u.cell), moraleMulBigAt(sim, u.cell))
   if (sim.tick < u.frenzyUntil) {
     // 광폭화 (2026-11-27): 공속 2배(한 틱 두 번은 안 치게 windowTicks 까지) · 민첩 2배
     if (sim.tick < u.sealedUntil || !heavyStrikeOf(u.inst)) st.attackSpeed = Math.min(sim.windowTicks, st.attackSpeed * 2)
@@ -595,9 +647,8 @@ export function unitStatsNow(sim: WaveSim, u: SimUnit) {
 }
 
 /** 저항이 슬라임 기술을 막는 확률 (basis point): 병사 저항 ÷ (병사 저항 + 탄 기술위력). 1~160탄 위력 20, 161탄~ 무한은 ×1.025 복리 (절대 100% 면역 없음) */
-export const resistCutBp = (resist: number, stage = 1) => {
+export const resistCutBp = (resist: number, stage = 1, power = stageSkillPower(stage)) => {
   if (resist <= 0) return 0
-  const power = stageSkillPower(stage)
   return Math.floor((resist * BP) / (resist + power))
 }
 
@@ -677,7 +728,7 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
     if (chance < BP && sim.rng.int(BP) >= chance) continue
     // 저항: 때린 병사의 저항 ÷ (저항 + 탄 기술위력)으로 발동을 한 번만 깎음 (슬라임 자기 기술 포함). 터지면 걸리는 병사는 100%
     // 늘 켜진 기술(헤드셋)은 여기 안 옴
-    if (sim.rng.int(BP) < resistCutBp(unitStatsNow(sim, u).resist, sim.stage.stage)) {
+    if (sim.rng.int(BP) < resistCutBp(unitStatsNow(sim, u).resist, sim.stage.stage, sim.skillPower)) {
       sim.events.push({ type: 'mresist', kind, monsterId: m.id, dist: m.dist, unitId: u.inst.id })
       continue
     }
@@ -903,7 +954,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
   const blocked = (k: AbilityKind) => target.spec.immunities.includes(k) || isInvincible(sim, target)
   // 저항: 걸릴 수 있는 상태일 때만 굴림 (마지막에 호출). 1~160탄 = 20 / (20 + 몬스터 민첩), 161탄~ 무한은 분자도 같은 탄 배수(stageSkillPower)
   const lands = (m: Monster = target) => {
-    if (sim.rng.int(BP) < agilityChanceBp(stageSkillPower(sim.stage.stage), monsterAgility(sim, m))) return true
+    if (sim.rng.int(BP) < agilityChanceBp(sim.skillPower, monsterAgility(sim, m))) return true
     sim.events.push({ type: 'resist', unitId: u.inst.id, monsterId: m.id, dist: m.dist, kind: proc.kind })
     return false
   }
@@ -1143,7 +1194,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
 function reflects(sim: WaveSim, u: SimUnit, m: Monster, kind: 'stun' | 'iceTile', ms: number): boolean {
   if (!m.spec.abilities.includes('reflect')) return false
   if (sim.rng.int(BP) >= monsterSkillChanceBp(MONSTER_ABILITIES.reflect.chanceBp, sim.stage.stage)) return false
-  const resisted = sim.rng.int(BP) < resistCutBp(unitStatsNow(sim, u).resist, sim.stage.stage)
+  const resisted = sim.rng.int(BP) < resistCutBp(unitStatsNow(sim, u).resist, sim.stage.stage, sim.skillPower)
   if (!resisted) u.frozenUntil = Math.max(u.frozenUntil, sim.tick + msToTicks(sim.cfg, ms))
   sim.events.push({ type: 'reflect', kind, unitId: u.inst.id, monsterId: m.id, dist: m.dist, resisted })
   return true
@@ -1258,7 +1309,7 @@ function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly W
   // SLOW 는 버티면 여기서 끝나므로 맨 뒤에
   if (words.includes('SLOW') && target.hp > 0 && !isInvincible(sim, target)) {
     // 저항(2026-12-11 사용자): 특수능력과 같은 식 — 탄 기술위력 ÷ (기술위력 + 슬라임 민첩) 로 걸림, 버티면 "버팀!"
-    if (sim.rng.int(BP) >= agilityChanceBp(stageSkillPower(sim.stage.stage), monsterAgility(sim, target))) {
+    if (sim.rng.int(BP) >= agilityChanceBp(sim.skillPower, monsterAgility(sim, target))) {
       sim.events.push({ type: 'resist', unitId: u.inst.id, monsterId: target.id, dist: target.dist, kind: 'chill' })
       return
     }

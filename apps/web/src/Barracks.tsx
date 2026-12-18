@@ -64,7 +64,7 @@ import { AbilityRolls } from './abilityRolls.tsx'
 /** 총사령관 레벨업 때 사기 충전이 어떻게 바뀌나 (2026-12-12 사용자: 배율은 소수 둘째 자리) */
 const mul2 = (bp: number) => {
   const m = bp / 10_000
-  return m < 100 ? `×${m.toFixed(2)}` : `×${fmtCompact(Math.round(m))}`
+  return m < 100 ? `×${m.toFixed(2)}` : fmtMul(bp)
 }
 function commanderLevelDiff(from: number): string[] {
   const a = { rank: 'legend' as const, commanderLevel: from }
