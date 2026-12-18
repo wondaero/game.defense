@@ -2616,7 +2616,7 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 }
 /* 결과 창 [다시 바꾸기] · [확인] 줄도 같은 폭 · 같은 높이 */
 .modal .redo-row { gap: 10px; }
-.modal .redo-row > button, .modal .redo-row > button.primary.inline { flex: 1 1 0; min-width: 0; min-height: var(--btn-h); margin: 0; }
+.modal .redo-row > button, .modal .redo-row > button.primary.inline { flex: 1 1 0; min-width: 0; min-height: var(--btn-h); margin: 0; padding-inline: 6px; }
 .modal .redo-row > button.primary.inline { font-size: 15px; }
 /* 배속 탭 = 입체 버튼 (2026-12-17 사용자: "입체로 할 거면 입체로, 기준은 아래끝")
    받침 2px 를 아래 여백 자리에 그림 → 받침 아래끝 = 배속 줄 안쪽 아래끝. 누르면 윗면만 받침만큼 내려앉고 아래끝은 그대로 */

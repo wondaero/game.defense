@@ -1306,7 +1306,11 @@ function BarracksPopup(props: {
               <Icon name="sparkle" /> {pp.note}
             </p>
           )}
+          {/* 버튼 자리 (2026-12-17 사용자): 앞 창(유지 고르기 · 특수능력 쓰기)에서 [바꾸기]가 오른쪽이라 [다시 바꾸기]도 오른쪽 — 같은 자리를 이어 누르면 계속 바뀜. 결과는 이미 들어가 있어 왼쪽은 [닫기](X 와 같음) */}
           <div className="redo-row">
+            <button className="redo-close" onClick={onClose}>
+              닫기
+            </button>
             {(buyable || left > 0) && (
             <button className={`act ${r.type === 'stat' ? 'stat' : 'ability'} ${left < 1 ? 'buy' : ''}`} disabled={short} onClick={redo}>
               <span>
@@ -1322,9 +1326,6 @@ function BarracksPopup(props: {
               {left > 0 && <b className="badge">{badgeText(left)}</b>}
             </button>
             )}
-            <button className="primary inline" onClick={onClose}>
-              확인
-            </button>
           </div>
         </Modal>
       )
