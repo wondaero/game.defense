@@ -2637,16 +2637,18 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 /* 받침 없는 납작한 버튼 · 탭은 눌러도 안 움직임 */
 .tabbar button, .seg button, .rare-text, .word-bar, button.link, .unit-detail-links button, .letter-ab .link { --depth: 0px; }
 
-/* 배치 화면 알파벳 칸 접기 (2026-12-17 사용자): 고정 머리라 알파벳이 늘어도 한 줄. 요약 줄을 누르면 펼침/접힘, ? 는 설명 창 */
-.word-bar.fold { padding: 0; }
-.word-bar.fold .wb-toggle { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; min-height: 26px; margin: 0; padding: 4px 30px 4px 8px; background: none; border: none; border-radius: inherit; box-shadow: none; color: inherit; font: inherit; text-align: left; --depth: 0px; }
-.word-bar.fold.open .wb-toggle { flex-direction: column; align-items: stretch; gap: 3px; }
+/* 배치 화면 알파벳 칸 접기 (2026-12-17 사용자, 2026-12-18 바꿈): 고정 머리라 알파벳이 늘어도 한 줄.
+   접힘 = 단어 수 + 완성 단어 이름 한 줄(넘치면 …) + 오른쪽 큰 ▾, 줄 전체가 펼치기. 펼침 = 알파벳 전부 · 완성 단어 + 맨 아래 [더보기] → 설명 창 (작은 ? 를 누르려다 펼쳐지던 문제) */
+.word-bar.fold { padding: 0; gap: 0; }
+.word-bar.fold .wb-toggle { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; min-height: 30px; margin: 0; padding: 4px 32px 4px 8px; background: none; border: none; border-radius: inherit; box-shadow: none; color: inherit; font: inherit; text-align: left; --depth: 0px; }
+.word-bar.fold.open .wb-toggle { flex-direction: column; align-items: stretch; gap: 3px; padding-top: 6px; padding-bottom: 6px; }
 .word-bar.fold .wb-count { flex: none; font-size: 12px; font-weight: 700; color: #3c8a93; white-space: nowrap; }
 .word-bar.fold .wb-count b { color: #00646f; font-weight: 900; }
-.word-bar.fold .wb-names { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 12px; }
-.word-bar.fold .wb-toggle { padding-right: 46px; }
-.word-bar.fold .wb-caret { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); font-size: 12px; line-height: 1; color: #00838f; }
-.word-bar.fold .wb-q { padding: 0; background: #fff; box-shadow: none; color: #00838f; font-weight: 900; --depth: 0px; }
+.word-bar.fold .wb-line { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 800; line-height: 17px; }
+.word-bar.fold .wb-line.none { font-weight: 600; color: #5f8f95; }
+.word-bar.fold .wb-caret { position: absolute; right: 8px; top: 15px; transform: translateY(-50%); font-size: 20px; line-height: 1; color: #00838f; pointer-events: none; }
+.word-bar.fold.open .wb-caret { top: 17px; }
+.word-bar.fold .wb-more { display: block; width: 100%; min-height: 30px; margin: 0; padding: 4px 8px; border: none; border-top: 1px solid #b2ebf2; border-radius: 0 0 9px 9px; background: none; box-shadow: none; color: #00838f; font: inherit; font-size: 12.5px; font-weight: 800; text-align: center; --depth: 0px; }
 /* 배치 머리 위아래 여백 (2026-12-17 사용자): [버튼 줄 받침 아래끝] ~ 알파벳 칸 ~ 보기 줄 = 위아래 같게 8px */
 .roster-head .word-bar { margin: 11px 0 8px; }
 /* 무지개로 알파벳 바꾸기 줄 (2026-12-17 사용자) */

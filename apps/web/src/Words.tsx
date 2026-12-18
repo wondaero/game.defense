@@ -173,28 +173,30 @@ export const WordBar = memo(function WordBar({ units, extraLetters, onOpen, fold
   const on = activeWords(letters)
   const guide = () => (onOpen ? onOpen(unitLetters, items) : void showWordGuide(unitLetters, 'deployed', undefined, items))
   if (foldable && !open) {
-    // 알파벳이 많아져도 고정 머리 높이가 늘지 않게 한 줄만 (단어 이름은 넘치면 … 으로)
+    // 알파벳이 많아져도 고정 머리 높이가 늘지 않게 한 줄만 (2026-12-18 사용자: 단어 수 + 완성 단어 이름, 넘치면 … · 오른쪽 큰 화살표 · 줄 전체가 펼치기)
     return (
       <div className="word-bar fold">
-        <button className="wb-toggle" aria-expanded={false} onClick={() => setOpen(true)}>
+        <button className="wb-toggle" aria-expanded={false} aria-label={`알파벳 ${letters.length}개 · 완성 단어 ${on.length}개 펼치기`} onClick={() => setOpen(true)}>
           <span className="wb-count">
-            알파벳 <b>{letters.length}</b> · 단어 <b>{on.length}</b>
+            단어 <b>{on.length}</b>
           </span>
-          <span className="wb-names">{on.join(' · ')}</span>
+          <span className={on.length ? 'wb-line' : 'wb-line none'}>{on.length ? on.join(' · ') : '완성 단어 없음'}</span>
           <span className="wb-caret" aria-hidden="true">▾</span>
         </button>
-        <button className="wb-q" onClick={guide} aria-label="사령관 단어 설명">?</button>
       </div>
     )
   }
   if (foldable) {
+    // 펼침: 알파벳 전부 · 완성 단어 + 맨 아래 [더보기] → 설명 창 (2026-12-18 사용자: 작은 ? 대신)
     return (
       <div className="word-bar fold open">
-        <button className="wb-toggle" aria-expanded onClick={() => setOpen(false)}>
+        <button className="wb-toggle" aria-expanded aria-label="알파벳 접기" onClick={() => setOpen(false)}>
           <WordRows unitLetters={unitLetters} items={items} on={on} />
           <span className="wb-caret" aria-hidden="true">▴</span>
         </button>
-        <button className="wb-q" onClick={guide} aria-label="사령관 단어 설명">?</button>
+        <button className="wb-more" onClick={guide}>
+          더보기 ›
+        </button>
       </div>
     )
   }
