@@ -3,6 +3,7 @@ import { inRange, type Cell, type GameMap } from './map.ts'
 import { baseStats, heavyStrikeOf, unitReaches, statScore, type UnitInstance } from './roster.ts'
 import { placedMorale, type Placements } from './sim.ts'
 import { deployCount } from './abilities.ts'
+import { WORDS } from './words.ts'
 
 /**
  * 출전할 병사 고르기 (2026-12-01 spec 24): 좋은 순 목록 앞에서부터 인원(left)만큼, 깍두기는 한 명까지 인원에 안 세고 덤으로.
@@ -124,5 +125,67 @@ export function smartPlace(cfg: DefenseConfig, map: GameMap, roster: readonly Un
     used.add(key(best))
     placed.push(u)
   }
+  return p
+}
+
+/**
+ * 자동 배치 알파벳 (2026-12-18 사용자): 병사를 놓은 뒤 남은 칸에, 단어 완성에 쓰이는 알파벳만.
+ * - 출전 사령관 글자 + 후보 알파벳으로 완성할 수 있는 단어 묶음 중 단어가 가장 많고(같으면 놓을 글자가 적은) 묶음을 고름 — 단어끼리 글자를 같이 씀
+ * - 완성에 안 쓰이는 글자(어떤 단어에도 없는 글자 · 필요보다 많은 같은 글자)는 안 놓음
+ * - 자리는 길이 가장 적게 닿는 빈칸부터 (병사에게 좋은 칸을 비워 둠). 칸이 모자라면 그 안에서 단어가 가장 많은 묶음
+ */
+export function placeLetters(map: GameMap, placements: Placements, unitLetters: readonly string[], candidates: readonly { id: string; letter: string }[]): Placements {
+  const key = (c: Cell) => `${c.x},${c.y}`
+  const used = new Set(Object.values(placements).map((c) => key(c!)))
+  const free: { cell: Cell; near: number }[] = []
+  map.tiles.forEach((row, y) =>
+    row.forEach((t, x) => {
+      if (t !== 'slot' || used.has(`${x},${y}`)) return
+      let near = 0
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (map.tiles[y + dy]?.[x + dx] === 'path') near++
+      free.push({ cell: { x, y }, near })
+    }),
+  )
+  free.sort((a, b) => a.near - b.near || a.cell.y - b.cell.y || a.cell.x - b.cell.x)
+  const count = (s: Iterable<string>) => {
+    const m = new Map<string, number>()
+    for (const c of s) m.set(c, (m.get(c) ?? 0) + 1)
+    return m
+  }
+  const fromUnits = count(unitLetters)
+  const pool = new Map<string, { id: string; letter: string }[]>()
+  for (const c of [...candidates].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if (placements[c.id]) continue
+    pool.set(c.letter, [...(pool.get(c.letter) ?? []), c])
+  }
+  let best: { words: number; need: Map<string, number>; total: number } | null = null
+  for (let mask = 1; mask < 1 << WORDS.length; mask++) {
+    const req = new Map<string, number>()
+    let words = 0
+    for (let i = 0; i < WORDS.length; i++) {
+      if (!(mask & (1 << i))) continue
+      words++
+      for (const [c, n] of count(WORDS[i]!)) req.set(c, Math.max(req.get(c) ?? 0, n))
+    }
+    const need = new Map<string, number>()
+    let total = 0
+    let ok = true
+    for (const [c, n] of req) {
+      const k = Math.max(0, n - (fromUnits.get(c) ?? 0))
+      if (!k) continue
+      if ((pool.get(c)?.length ?? 0) < k) {
+        ok = false
+        break
+      }
+      need.set(c, k)
+      total += k
+    }
+    if (!ok || total > free.length) continue
+    if (!best || words > best.words || (words === best.words && total < best.total)) best = { words, need, total }
+  }
+  const p: Placements = { ...placements }
+  if (!best) return p
+  let i = 0
+  for (const [c, k] of [...best.need].sort((a, b) => a[0].localeCompare(b[0]))) for (const st of pool.get(c)!.slice(0, k)) p[st.id] = free[i++]!.cell
   return p
 }

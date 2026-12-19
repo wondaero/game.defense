@@ -10,6 +10,8 @@ import {
   isBuffTicket,
   MORALE_BONUS,
   smartPlace,
+  placeLetters,
+  unitLetter,
   deployCount,
   commanderDeployCount,
   pierceLine,
@@ -1596,6 +1598,8 @@ export function App() {
     const na = placedMemberIds.length - nu
     return [nu ? `병사 ${nu}명` : '', na ? `알파벳 ${na}개` : ''].filter(Boolean).join(' · ')
   })()
+  /** 자동 배치 알파벳 후보 (2026-12-18 사용자: 보기 안에서만) — 그룹 = 그 그룹 알파벳 · 전체 = 가진 알파벳 전부 · 등급·능력 보기 = 없음 */
+  const autoLetterCandidates = activeGroup ? groupStructures : view.filter === 'all' ? structures : []
   const prepList = useMemo(() => (screen === 'prepare' ? viewRoster(cfg, groupRoster, activeGroup ? { ...view, filter: 'all' } : view) : []), [screen, cfg, groupRoster, view, activeGroup])
   const removeRef = useRef(removeUnit)
   removeRef.current = removeUnit
@@ -2297,15 +2301,19 @@ export function App() {
               </li>
               <li>능력치 점수가 높은 병사부터 골라요. 깍두기가 있으면 한 명 더 출전해요.</li>
               <li>병사마다 사거리 안에 들어오는 길 칸을 세고, 가장 많이 닿는 빈자리에 놓아요.</li>
+              {autoLetterCandidates.length > 0 && <li>남은 칸에는 완성되는 단어에 필요한 알파벳만 놓아요.</li>}
             </ul>
-            {placedMemberIds.length > 0 && <p className="warn-line">지금 배치({placedSummary})는 모두 빠지고 새로 배치돼요. 알파벳은 다시 놓지 않아요.</p>}
+            {placedMemberIds.length > 0 && <p className="warn-line">지금 배치({placedSummary})는 모두 빠지고 새로 배치돼요.</p>}
             <div className="row pause-row">
               <button onClick={() => setAskAuto(false)}>취소</button>
               <button
                 className="primary inline"
                 onClick={() => {
-                  // 2026-12-17 사용자: 지금 보기(그룹·등급·능력 …)에 보이는 병사로만, 알파벳은 모두 뺌
-                  setPlacements(smartPlace(cfg, map, prepList))
+                  // 2026-12-17 사용자: 지금 보기(그룹·등급·능력 …)에 보이는 병사로만
+                  // 2026-12-18 사용자: 병사 먼저 → 남은 칸에 단어 완성에 쓰이는 알파벳만 (보기 안의 알파벳: 그룹 = 그 그룹 알파벳 · 전체 = 가진 알파벳 전부 · 등급·능력 보기 = 없음)
+                  const placedUnits = smartPlace(cfg, map, prepList)
+                  const unitLetters = roster.filter((u) => placedUnits[u.id]).map(unitLetter).filter((l): l is string => !!l)
+                  setPlacements(placeLetters(map, placedUnits, unitLetters, autoLetterCandidates))
                   setSelectedId(null)
                   setAskAuto(false)
                 }}
