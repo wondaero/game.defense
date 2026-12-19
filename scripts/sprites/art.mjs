@@ -296,6 +296,16 @@ const constructionBarrier = () =>
   g('translate(-24 0)', constructionCone((color) => color)) +
   g('translate(24 0)', constructionCone((color) => color))
 
+// 지뢰 (2026-12-19): 납작한 국방색 원반 + 쇠 테두리 + 위 단추 + 빨간 불. 원점은 원반 바닥 가운데, r = 반지름
+const mineDisc = (T, r = 11) =>
+  ell(0, -r * 0.35, r, r * 0.42, T('#4b5a38')) +
+  path(`M${-r},${-r * 0.35} V${-r * 0.6} Q0,${-r * 1.25} ${r},${-r * 0.6} V${-r * 0.35}`, T('#6b7d4c')) +
+  ell(0, -r * 0.6, r, r * 0.42, T('#8a9b62')) +
+  ell(0, -r * 0.6, r * 0.62, r * 0.25, 'none', { stroke: T('#b9c48f'), 'stroke-width': 1.3 }) +
+  path(`M${-r * 0.22},${-r * 0.62} V${-r * 0.92} H${r * 0.22} V${-r * 0.62}`, T('#9aa3a8'), { 'stroke-width': 1.4 }) +
+  circ(0, -r * 0.98, r * 0.17, T('#ff4b3a'), { 'stroke-width': 1.2 }) +
+  circ(-r * 0.05, -r * 1.03, r * 0.06, T('#ffd9d2'), { 'stroke-width': 0 })
+
 // 검문 경광봉 (손 도구 및 투척). 원점은 손이 잡는 손잡이 부근.
 const checkpointBaton = (T) =>
   g('rotate(10)',
@@ -476,6 +486,15 @@ const TOOLS = {
   // 2026-12-08: 검문 = 경광봉, 공사중(구 늪 분리) = 라바콘, 위험지역 = 노란 삼각 표지판
   checkpoint: { name: '경광봉 — 검문', draw: (T) => checkpointBaton(T) },
   construction: { name: '라바콘 — 공사중', draw: (T) => g('translate(2 -1)', constructionCone(T)) },
+  // 2026-12-19 사용자: 무전기 비슷한 기폭 버튼 (국방색 몸통 · 빨간 구슬 안테나 · 가운데 빨간 동그라미 버저 버튼 · 위 줄무늬 스피커) — 길 위 지뢰와 같은 국방색·빨간 불로 짝
+  mine: { name: '기폭 무전기 — 지뢰', draw: (T) =>
+    path('M7,-25 L10,-38', 'none', { stroke: T('#3a3f33'), 'stroke-width': 2.4 }) +
+    circ(10.4,-39.5,2.8,T('#ff4b3a'), { 'stroke-width': 1.3 }) +
+    toolRect(-5,-26,17,29,4,T('#6b7d4c')) +
+    path('M-1,-22 H8 M-1,-19.5 H8', 'none', { stroke: T('#3f4c2f'), 'stroke-width': 1.3, 'stroke-linecap': 'round' }) +
+    circ(3.5,-9.5,6.6,T('#3a3f33'), { 'stroke-width': 1.4 }) +
+    circ(3.5,-10.2,5,T('#e8352a'), { 'stroke-width': 1.3 }) +
+    path('M0.6,-12.4 Q2.6,-14.4 5.4,-13.8', 'none', { stroke: T('#ffc2b8'), 'stroke-width': 1.5, 'stroke-linecap': 'round' }) },
   danger: { name: '위험 표지판 — 위험지역', draw: (T) => handle(T('#a36a40'), 'M0,7 L5,-17') + path('M6,-37 L21,-14 H-9 Z', T('#ffdb35'), { 'stroke-linejoin': 'round' }) + path('M6,-30 V-22', 'none', { 'stroke-width': 2.8 }) + circ(6,-18,1.6,OUT, { 'stroke-width': 0 }) },
   mark: { name: '과녁 깃발 — 표적', draw: (T) => handle(T('#9d6236'), 'M0,7 L6,-17') + circ(8,-25,11,T('#fff8ef')) + circ(8,-25,8,T('#e83133'), { 'stroke-width': 0 }) + circ(8,-25,5,T('#fff8ef'), { 'stroke-width': 0 }) + circ(8,-25,2.6,T('#e83133'), { 'stroke-width': 0 }) },
   // 2026-12-05 spec 26: 미니 눈사람 — 감속 (사용자: 손에 미니 눈사람)
@@ -1281,6 +1300,11 @@ export function entities() {
     id: 'map_obstacle', name: '윤형 철조망 구조물', kind: 'monster',
     motions: { idle: { fps: 1, loop: false, frames: [{}] } },
     draw: () => g('translate(48 88)', barbedWireBarrier()),
+  })
+  list.push({
+    id: 'map_mine', name: '길에 묻힌 지뢰', kind: 'monster',
+    motions: { idle: { fps: 1, loop: false, frames: [{}] } },
+    draw: () => g('translate(48 86)', ell(0, 2, 30, 6, '#513c14', { 'stroke-width': 0, opacity: 0.2 }) + mineDisc((color) => color, 27)),
   })
   list.push({
     id: 'map_construction', name: '공사중 가로대와 라바콘', kind: 'monster',

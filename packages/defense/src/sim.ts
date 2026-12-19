@@ -1,6 +1,7 @@
 import {
   ABILITY_COOLDOWN_MS,
   DANGER_MAX,
+  MINE_MAX,
   AGI_COPY_MS,
   FRENZY_MS,
   ICE_TILE_MS,
@@ -100,6 +101,8 @@ export interface Monster {
   poisonDmg: number
   /** 이미 밟은 가시 장애물 (길 칸 번호) — 가시는 몬스터마다 한 번만 */
   thornHit: number[]
+  /** 이미 밟은 지뢰 칸 (2026-12-19, 지뢰마다 마리당 한 번) */
+  mineHit: number[]
   /** 늪 칸마다 들어갈 때 굴린 결과 (길 칸 번호): 걸림 / 빗나감 */
   swampCaught: number[]
   swampMissed: number[]
@@ -164,6 +167,8 @@ export interface SimUnit {
   obstacleUsed: boolean
   /** 공사중은 판당 1회 (구 늪 분리) */
   constructionUsed: boolean
+  /** 지뢰는 판당 1회 (2026-12-19) */
+  mineUsed: boolean
   /** 위험지역을 이미 놓았나 (판당 1회) */
   dangerUsed: boolean
   checkpointUsed: boolean
@@ -202,6 +207,8 @@ export type SimEvent =
   /** 특수능력이 실제로 걸림 (2026-12-12 — 화면 표시용: 병사 위 노란 원 · 슬라임 위 이름) */
   | { type: 'procLand'; unitId: string; kind: AbilityKind; monsterId: number; dist: number }
   | { type: 'thorn'; monsterId: number; dist: number; amount: number }
+  /** 지뢰 터짐 (2026-12-19): 지뢰 칸 · 맞은 슬라임마다 피해 */
+  | { type: 'mine'; index: number; hits: { monsterId: number; dist: number; amount: number }[] }
   /** 검문에 걸림 (spec 25) */
   | { type: 'checkpoint'; monsterId: number; dist: number }
   | { type: 'chill'; monsterId: number; dist: number }
@@ -326,7 +333,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, mineUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   const g = gravityOf(cfg, stage, units.map((u) => u.inst))
   stage = g.stage
@@ -672,6 +679,7 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
     invincibleUntil: 0,
     poisonDmg: 0,
     thornHit: [],
+    mineHit: [],
     swampCaught: [],
     swampMissed: [],
     checkpointHit: [],
@@ -906,6 +914,17 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
   }
 }
 
+const isMineCell = (sim: WaveSim, i: number) => sim.obstacles.some((o) => o.index === i && o.kind === 'mine')
+/** 지뢰를 놓을 수 있는 길 칸: 출발·도착 칸 빼고, 철조망·공사중·지뢰·검문·위험지역·바나나·차원이동 통로 입구/출구가 없는 칸 (2026-12-19 사용자) */
+function mineFreeCells(sim: WaveSim): number[] {
+  const free: number[] = []
+  for (let i = 1; i < sim.map.path.length - 1; i++) {
+    if (sim.obstacles.some((o) => o.index === i) || sim.checkpoints.includes(i) || sim.dangers.includes(i) || sim.bananas.includes(i) || sim.portals.some((p) => p.from === i || p.to === i)) continue
+    free.push(i)
+  }
+  return free
+}
+
 /** 특수능력 발동 판정 (공격할 때, 빗나가도). 쿨타임·판당 1회 반영 (총사령관 10렙+ 2번 슬롯 독립 쿨타임) */
 function rollProc(sim: WaveSim, u: SimUnit, target: Monster, slot: 1 | 2 = 1): Ability | null {
   const a = slot === 2 ? u.inst.ability2 : u.inst.ability
@@ -917,6 +936,7 @@ function rollProc(sim: WaveSim, u: SimUnit, target: Monster, slot: 1 | 2 = 1): A
     const cap = a.obstacle === 'slow' ? SWAMP_MAX : SPIKE_MAX
     if (u.obstacleUsed || sim.obstacles.filter((o) => o.kind === a.obstacle).length >= cap) return null
   }
+  if (a.kind === 'mine' && (u.mineUsed || sim.obstacles.filter((o) => o.kind === 'mine').length >= MINE_MAX || !mineFreeCells(sim).length)) return null
   if (a.kind === 'construction' && (u.constructionUsed || sim.obstacles.filter((o) => o.kind === 'slow').length >= SWAMP_MAX)) return null
   if (a.kind === 'danger' && (u.dangerUsed || sim.dangers.length >= DANGER_MAX)) return null
   if (a.kind === 'checkpoint' && (u.checkpointUsed || sim.checkpoints.length >= CHECKPOINT_MAX)) return null
@@ -1023,10 +1043,21 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       u.constructionUsed = true
       break
     }
+    case 'mine': {
+      // 지뢰 (2026-12-19 사용자): count 개를 다른 길 구조물과 안 겹치는 빈칸에, 판 전체 최대 MINE_MAX — 자리가 모자라면 들어가는 만큼만
+      for (let c = 0; c < proc.count && sim.obstacles.filter((o) => o.kind === 'mine').length < MINE_MAX; c++) {
+        const free = mineFreeCells(sim)
+        if (!free.length) break
+        sim.obstacles.push({ index: free[sim.rng.int(free.length)]!, kind: 'mine', amountBp: proc.amountBp, ownerId: u.inst.id })
+        ok = true
+      }
+      u.mineUsed = true
+      break
+    }
     case 'danger': {
-      // 길 무작위 빈칸 1칸 (출발·도착 칸 제외, 위험지역끼리만 안 겹침 — 가시·늪·바나나와는 겹쳐도 됨)
+      // 길 무작위 빈칸 1칸 (출발·도착 칸 제외, 위험지역끼리만 안 겹침 — 가시·늪·바나나와는 겹쳐도 됨, 지뢰 칸은 피함 2026-12-19)
       const free: number[] = []
-      for (let i = 1; i < map.path.length - 1; i++) if (!sim.dangers.includes(i)) free.push(i)
+      for (let i = 1; i < map.path.length - 1; i++) if (!sim.dangers.includes(i) && !isMineCell(sim, i)) free.push(i)
       if (free.length && sim.dangers.length < DANGER_MAX) {
         sim.dangers.push(free[sim.rng.int(free.length)]!)
         ok = true
@@ -1038,7 +1069,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       // 검문 (spec 25): 길 무작위 빈칸 count 개 (출발·도착 칸 제외, 표지판끼리만 안 겹침), 판 전체 최대 CHECKPOINT_MAX
       for (let c = 0; c < proc.count && sim.checkpoints.length < CHECKPOINT_MAX; c++) {
         const free: number[] = []
-        for (let i = 1; i < map.path.length - 1; i++) if (!sim.checkpoints.includes(i)) free.push(i)
+        for (let i = 1; i < map.path.length - 1; i++) if (!sim.checkpoints.includes(i) && !isMineCell(sim, i)) free.push(i)
         if (!free.length) break
         sim.checkpoints.push(free[sim.rng.int(free.length)]!)
         ok = true
@@ -1424,6 +1455,26 @@ export function stepWave(sim: WaveSim) {
     if (sim.rng.int(10_000) >= SPIKE_HIT_BP) continue
     const dmg = Math.max(1, applyBp(m.maxHp, o.amountBp))
     if (hurt(sim, m, dmg)) sim.events.push({ type: 'thorn', monsterId: m.id, dist: m.dist, amount: dmg })
+  }
+
+  // 지뢰 (2026-12-19 사용자): 슬라임이 지뢰 칸을 처음 밟으면(지뢰마다 마리당 한 번 · 100%) 그 칸 둘레 3×3 슬라임 모두 최대 체력의 % (방어 무시 · 명중 없음 · 왕 포함 · 무적 제외).
+  //   지뢰는 안 없어짐 — 뭉친 슬라임이 차례로 밟으면 그만큼 여러 번 터짐. 안전공간 안에서 밟으면 안 터짐(철조망과 같게)
+  if (sim.obstacles.some((o) => o.kind === 'mine')) {
+    for (const m of sim.monsters) {
+      const o = obstacleAt(m)
+      if (o?.kind !== 'mine' || m.hp <= 0 || m.mineHit.includes(o.index) || inSafeZone(sim, m)) continue
+      m.mineHit.push(o.index)
+      const mc = map.path[o.index]!
+      const hits: { monsterId: number; dist: number; amount: number }[] = []
+      for (const x of sim.monsters) {
+        if (x.hp <= 0 || isInvincible(sim, x)) continue
+        const xc = cellOf(x)
+        if (Math.abs(xc.x - mc.x) > 1 || Math.abs(xc.y - mc.y) > 1) continue
+        const dmg = Math.max(1, applyBp(x.maxHp, o.amountBp))
+        if (hurt(sim, x, dmg)) hits.push({ monsterId: x.id, dist: x.dist, amount: dmg })
+      }
+      sim.events.push({ type: 'mine', index: o.index, hits })
+    }
   }
 
   // 검문 (spec 25): 표지판 칸을 처음 지나는 슬라임마다 CHECKPOINT_HIT_BP 확률로 CHECKPOINT_MS 멈춤 + 그동안 방어·민첩·속도 절반.

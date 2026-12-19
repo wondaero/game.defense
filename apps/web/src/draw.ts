@@ -979,10 +979,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
 
   for (const st of placedStructures) drawStructure(ctx, d.placements[st.id]!, st.letter, gres, !d.sim && st.id === d.selectedId)
 
-  // 장애물: 윤형 철조망(피해) · 공사중(감속)
+  // 장애물: 윤형 철조망(피해) · 공사중(감속) · 지뢰(2026-12-19)
   for (const o of d.sim?.obstacles ?? []) {
     const c = map.path[o.index]!
-    const spriteId = o.kind === 'damage' ? 'map_obstacle' : 'map_construction'
+    const spriteId = o.kind === 'damage' ? 'map_obstacle' : o.kind === 'mine' ? 'map_mine' : 'map_construction'
     drawSprite(ctx, spriteId, 'idle', 0, (c.x + 0.5) * CELL_PX, (c.y + 0.66) * CELL_PX, CELL_PX)
   }
 

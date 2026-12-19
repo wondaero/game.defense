@@ -87,7 +87,8 @@ export const TOP_TARGET_STAGE = 100
  */
 /** 보정 덱에 넣는 특수능력 종류: 금수저는 전투 효과가 없어 뺌 (넣으면 51~100탄 체력이 낮게 잡힘, 2026-11-30) */
 // 몰빵은 별도 고정 배치로 검증한다. 기준 덱의 순서와 기존 탄 난이도는 유지한다.
-const COMBAT_KINDS = ABILITY_KINDS.filter((k) => k !== 'goldSpoon' && k !== 'ghost' && k !== 'heavyStrike')
+// 지뢰(2026-12-19)도 기준 덱 순서를 안 바꾸려고 뺌
+const COMBAT_KINDS = ABILITY_KINDS.filter((k) => k !== 'goldSpoon' && k !== 'ghost' && k !== 'heavyStrike' && k !== 'mine')
 export function topAbility(kindIndex: number): Ability {
   return topAbilityOf(COMBAT_KINDS[((kindIndex % COMBAT_KINDS.length) + COMBAT_KINDS.length) % COMBAT_KINDS.length]!)
 }
@@ -104,6 +105,8 @@ export function topAbilityOf(kind: Ability['kind']): Ability {
       return { kind, chanceBp: max(t.stun.chanceBp), durationMs: max(t.stun.durationMs) }
     case 'obstacle':
       return { kind, chanceBp: max(t.obstacle.chanceBp), obstacle: 'damage', amountBp: max(t.obstacle.damageBp), count: max(t.obstacle.count) }
+    case 'mine':
+      return { kind, chanceBp: max(t.mine.chanceBp), amountBp: max(t.mine.amountBp), count: max(t.mine.count) }
     case 'construction':
       return { kind, chanceBp: max(t.construction.chanceBp), slowBp: max(t.construction.slowBp), count: max(t.construction.count) }
     case 'recall':

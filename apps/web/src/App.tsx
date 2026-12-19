@@ -982,6 +982,14 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now, life: 700, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '검문!', color: '#ef5350' })
         continue
       }
+      // 지뢰 (2026-12-19): 지뢰 칸 둘레 3×3 번쩍 + 작은 흔들림 + 맞은 슬라임마다 피해 숫자
+      if (ev.type === 'mine') {
+        const c = map.path[ev.index]!
+        fxRef.current.push({ kind: 'area', born: now, life: 450, to: { x: (c.x + 0.5) * CELL_PX, y: (c.y + 0.5) * CELL_PX }, radius: 1 })
+        anim.shakeUntil = Math.max(anim.shakeUntil ?? 0, now + 120)
+        for (const h of ev.hits) fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, h.dist, h.monsterId), text: fmtCompact(h.amount, sim.gravity, UNKNOWN_SHORT), color: '#ffab91' })
+        continue
+      }
       if (ev.type === 'thorn') {
         fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: fmtCompact(ev.amount, sim.gravity, UNKNOWN_SHORT), color: '#ef9a9a' })
         continue
@@ -1264,6 +1272,7 @@ export function App() {
       if (look.tool && freezes) ids.push(look.frozenBody)
     }
     if (units.some((u) => u.ability?.kind === 'checkpoint' || u.ability2?.kind === 'checkpoint')) ids.push('map_checkpoint')
+    if (units.some((u) => u.ability?.kind === 'mine' || u.ability2?.kind === 'mine')) ids.push('map_mine')
     if (units.some((u) => (u.ability?.kind === 'obstacle' && u.ability.obstacle === 'damage') || (u.ability2?.kind === 'obstacle' && u.ability2.obstacle === 'damage'))) ids.push('map_obstacle')
     if (units.some((u) => u.ability?.kind === 'construction' || u.ability2?.kind === 'construction' || (u.ability?.kind === 'obstacle' && u.ability.obstacle === 'slow') || (u.ability2?.kind === 'obstacle' && u.ability2.obstacle === 'slow'))) ids.push('map_construction')
     for (const { spec } of summary) {

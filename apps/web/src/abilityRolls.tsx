@@ -15,6 +15,7 @@ import {
   SPIKE_MAX,
   SWAMP_HIT_BP,
   SWAMP_MAX,
+  MINE_MAX,
   CHECKPOINT_HIT_BP,
   CHECKPOINT_MAX,
   CHECKPOINT_MS,
@@ -54,6 +55,11 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
         notes: a.obstacle === 'damage' ? [['슬라임이 처음 밟을 때 ', `${SPIKE_HIT_BP / 100}%`, ' 확률로 최대 체력의 ', amount], ['판 전체 최대 ', `${SPIKE_MAX}개`], ['판당 1회']] : [['공사중 칸에 들어갈 때 ', `${SWAMP_HIT_BP / 100}%`, ' 확률로 지나가는 동안 속도 −', amount], ['판 전체 최대 ', `${SWAMP_MAX}개`], ['판당 1회']],
       }
     }
+    case 'mine':
+      return {
+        main: [chance(t.mine.chanceBp), ' 확률로 길 무작위 칸에 지뢰 ', o(t.mine.count, a.count, String, '개')],
+        notes: [['슬라임이 처음 밟으면 그 자리 3×3 슬라임 모두 최대 체력의 ', o(t.mine.amountBp, a.amountBp, pct, '%')], ['방어 무시 · 지뢰마다 마리당 한 번 · 뭉칠수록 여러 번 터짐'], ['판 전체 최대 ', `${MINE_MAX}개`], ['판당 1회']],
+      }
     case 'construction':
       return {
         main: [chance(t.construction.chanceBp), ' 확률로 길 무작위 칸에 공사중 구역 ', o(t.construction.count, a.count, String, '개')],
@@ -198,6 +204,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: t.stun.chanceBp[0], durationMs: t.stun.durationMs[0] }
     case 'obstacle':
       return { kind, chanceBp: t.obstacle.chanceBp[0], obstacle: 'damage', amountBp: t.obstacle.damageBp[0], count: t.obstacle.count[0] }
+    case 'mine':
+      return { kind, chanceBp: t.mine.chanceBp[0], amountBp: t.mine.amountBp[0], count: t.mine.count[0] }
     case 'construction':
       return { kind, chanceBp: t.construction.chanceBp[0], slowBp: t.construction.slowBp[0], count: t.construction.count[0] }
     case 'recall':

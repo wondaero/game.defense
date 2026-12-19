@@ -10,9 +10,9 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock' | 'armorBreak' | 'curse' | 'heavyStrike'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock' | 'armorBreak' | 'curse' | 'heavyStrike' | 'mine'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
-export type ObstacleKind = 'damage' | 'slow'
+export type ObstacleKind = 'damage' | 'slow' | 'mine'
 
 export type Ability =
   | { kind: 'stun'; chanceBp: number; durationMs: number }
@@ -22,6 +22,8 @@ export type Ability =
   | { kind: 'obstacle'; chanceBp: number; obstacle: ObstacleKind; amountBp: number; count?: number }
   /** 공사중 (2026-12-08 사용자: 구 늪 분리, 라바콘+가로대). 들어갈 때 80% 확률로 지나가는 동안 속도 −40/50/60%, 판 전체 최대 4개 */
   | { kind: 'construction'; chanceBp: number; slowBp: number; count: number }
+  /** 지뢰 (2026-12-19 사용자): 10% · 길 무작위 칸에 1/2/3개 · 슬라임이 처음 밟으면 그 자리 3×3 슬라임 모두 최대 체력 1/2% (방어 무시 · 명중 없음 · 왕 포함 · 마리당 지뢰마다 한 번) · 판 전체 최대 MINE_MAX 개 · 판당 1회 */
+  | { kind: 'mine'; chanceBp: number; amountBp: number; count: number }
   /** 출발지로 보내기 (2026-12-09 개편): 확률 3~10% · 쿨타임 15~20초 뽑기 */
   | { kind: 'recall'; chanceBp: number; cooldownMs?: number }
   /** 아군 전체 레벨업 (2026-12-09 개편): 무조건 전체(all) · 레벨 +1/2/3 · 지속 5초 · 쿨타임 8/10/12/15초 · 중첩 금지 · 선계산 */
@@ -116,7 +118,7 @@ export type Ability =
   /** 몰빵: 사거리·공속 1, 명중한 평타의 공격력 × multiplier. */
   | { kind: 'heavyStrike'; chanceBp: 0; multiplier: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock', 'armorBreak', 'curse', 'heavyStrike']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock', 'armorBreak', 'curse', 'heavyStrike', 'mine']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -151,6 +153,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   armorBreak: '갑옷 부수기',
   curse: '약점 노출',
   heavyStrike: '몰빵',
+  mine: '지뢰',
 }
 
 /** 쿨타임 (0 = 없음 또는 개체별 cooldownMs). 장애물·공사중은 판당 1회라 따로 */
@@ -187,6 +190,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   armorBreak: 0,
   curse: 0,
   heavyStrike: 0,
+  mine: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -247,6 +251,8 @@ export const ROLL_TABLE = {
   /** 약점 노출 (2026-12-15 사용자): 5/8/10/12/15% · 받는 피해 ×1.1/1.2/1.3/1.4/1.5 · 3초 (원안 ×1.1~1.4 평균 39% 하위 → 사용자가 ×1.5 까지 넓힘) */
   curse: { chanceBp: [500, 800, 1000, 1200, 1500], mulBp: [11_000, 12_000, 13_000, 14_000, 15_000] },
   heavyStrike: { multiplier: [18, 19, 20, 21, 22, 23, 24, 25] },
+  /** 지뢰 (2026-12-19 사용자): 10% · 최대 체력 1/2% · 1/2/3개 (시뮬레이션: 1명만 가지면 평균 +6.7%p, 관통 최고 +3.1 · 철조망 최고 +25.9) */
+  mine: { chanceBp: [1000], amountBp: [100, 200], count: [1, 2, 3] },
 } as const
 /** 갑옷 부수기 · 약점 노출 지속 시간 */
 export const ARMOR_BREAK_MS = 3000
@@ -263,6 +269,8 @@ export const SWAMP_MAX = 4
 export const SWAMP_HIT_BP = 8000
 /** 위험지역: 판 전체 최대 칸 수 (*임시* 2, 2026-12-01) — 여럿이 가져도 길이 위험지역으로 덮이지 않게 */
 export const DANGER_MAX = 2
+/** 지뢰 (2026-12-19 사용자): 판 전체 최대 개수 — 다른 길 구조물(철조망·공사중·검문·위험지역·바나나·차원이동 통로)과 안 겹침, 판이 꽉 차면 발동 안 함 */
+export const MINE_MAX = 3
 
 /** 흉내내기가 고르는 능력: 쿨타임 없는 발동형만 (2026-11-30 사용자) */
 export const RANDOM_POOL = ['splash', 'crit', 'poison', 'hypnosis', 'instakill', 'pierce', 'multishot'] as const satisfies readonly AbilityKind[]
@@ -400,6 +408,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: pick(rng, t.curse.chanceBp), mulBp: pick(rng, t.curse.mulBp) }
     case 'heavyStrike':
       return { kind, chanceBp: 0, multiplier: pick(rng, t.heavyStrike.multiplier) }
+    case 'mine':
+      return { kind, chanceBp: pick(rng, t.mine.chanceBp), amountBp: pick(rng, t.mine.amountBp), count: pick(rng, t.mine.count) }
   }
 }
 
@@ -559,6 +569,8 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 ${
         a.obstacle === 'damage' ? `철조망 ${a.count ?? 1}개 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `공사중 구역 ${a.count ?? 1}개 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.amountBp)}, 판 전체 최대 ${SWAMP_MAX}개)`
       } · 판당 1회`
+    case 'mine':
+      return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 지뢰 ${a.count}개 (슬라임이 처음 밟으면 그 자리 3×3 슬라임 모두 최대 체력의 ${pct(a.amountBp)} — 방어 무시, 지뢰마다 마리당 한 번, 판 전체 최대 ${MINE_MAX}개) · 판당 1회`
     case 'construction':
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 공사중 구역 ${a.count}개 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.slowBp)}, 판 전체 최대 ${SWAMP_MAX}개) · 판당 1회`
     case 'recall':

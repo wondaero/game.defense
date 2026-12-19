@@ -50,7 +50,11 @@ describe('codexMeta: 7일 NEW 배지 & 정렬', () => {
     expect(isCodexNew(ABILITY_ADDED_AT.armorBreak, dec22)).toBe(false)
     expect(isCodexNew(ABILITY_ADDED_AT.heavyStrike, dec22)).toBe(true)
     expect(hasNewCodexEntry(dec22)).toBe(true)
-    expect(hasNewCodexEntry(new Date(2026, 11, 23))).toBe(false)
+    // 2026-12-23: 12-16(몰빵) 소멸, 12-19(지뢰)는 2026-12-25까지 유지 → 2026-12-26에 모두 소멸
+    const dec23 = new Date(2026, 11, 23)
+    expect(isCodexNew(ABILITY_ADDED_AT.heavyStrike, dec23)).toBe(false)
+    expect(isCodexNew(ABILITY_ADDED_AT.mine, new Date(2026, 11, 25))).toBe(true)
+    expect(hasNewCodexEntry(new Date(2026, 11, 26))).toBe(false)
   })
 
   it('기본 최신순(내림차순), 등록순(오름차순), 가나다순 정렬이 정확히 동작함', () => {

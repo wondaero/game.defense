@@ -35,6 +35,12 @@ function fieldsOf(kind: AbilityKind): Field[] {
         { label: '피해', key: 'amountBp', opts: t.obstacle!.damageBp!, fmt: pct },
         { label: '개수', key: 'count', opts: t.obstacle!.count!, fmt: (v) => `${v}개` },
       ]
+    case 'mine':
+      return [
+        ...chance('mine'),
+        { label: '피해', key: 'amountBp', opts: t.mine!.amountBp!, fmt: pct },
+        { label: '개수', key: 'count', opts: t.mine!.count!, fmt: (v) => `${v}개` },
+      ]
     case 'construction':
       return [
         ...chance('construction'),

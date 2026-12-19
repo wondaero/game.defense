@@ -21,9 +21,10 @@ const force = (st: StageDef, G: number): StageDef => {
 }
 
 describe('중력', () => {
-  it('881탄까지는 중력 0 (예전 값 그대로), 그 뒤는 가장 큰 슬라임 값이 1000억 이하가 되게', () => {
-    expect(stageDef(881).gravity).toBe(0)
-    for (const n of [882, 1000, 3000, 10_000]) {
+  // 2026-12-19 지뢰 추가 뒤 calibrate 로 80~100탄 체력이 조금 올라 881 → 880탄으로 한 탄 당겨짐
+  it('880탄까지는 중력 0 (예전 값 그대로), 그 뒤는 가장 큰 슬라임 값이 1000억 이하가 되게', () => {
+    expect(stageDef(880).gravity).toBe(0)
+    for (const n of [881, 1000, 3000, 10_000]) {
       const st = stageDef(n)
       expect(st.gravity).toBeGreaterThan(0)
       const max = Math.max(...Object.values(st.monsters).flatMap((m) => [m!.hp, m!.armor, m!.agility]))

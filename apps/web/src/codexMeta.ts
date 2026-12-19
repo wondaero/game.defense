@@ -23,6 +23,7 @@ export const ABILITY_ADDED_AT: Readonly<Partial<Record<AbilityKind, string>>> = 
   armorBreak: '2026-12-15',
   curse: '2026-12-15',
   heavyStrike: '2026-12-16',
+  mine: '2026-12-19',
 }
 
 /** 슬라임 능력 추가일 (YYYY-MM-DD, 새 능력 추가 시 여기에 한 줄 추가) */
