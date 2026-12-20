@@ -62,7 +62,7 @@ import {
   type StageDef,
 } from './stages.ts'
 import { placedStructureLetters, type Structure } from './structures.ts'
-import { deployedWords, REWARD_WORDS, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_COOLTIME_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, type WordKind } from './words.ts'
+import { deployedWords, REWARD_WORDS, WORD_CHANCE_BP, WORD_BUFF_BP, WORD_BUFF_MS, WORD_CLEAN_RADIUS, WORD_COOLTIME_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, type WordKind } from './words.ts'
 
 /**
  * 탄 하나의 진행. 고정 틱 + 정수 계산 + 탄 번호 시드 난수 → 같은 배치면 항상 같은 결과
@@ -178,6 +178,8 @@ export interface SimUnit {
   sealedUntil: number
   /** 이 틱까지 광폭화 (공속 2배 · 명중률 2배) */
   frenzyUntil: number
+  /** 단어 BUFF (2026-12-20): 이 틱 전까지 능력치 × 1.1 */
+  wordBuffUntil: number
   /** 민첩 복사: 이 틱까지 agiCopy 만큼 민첩 + */
   agiCopy: number
   agiCopyUntil: number
@@ -333,7 +335,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, mineUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, mineUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, wordBuffUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   const g = gravityOf(cfg, stage, units.map((u) => u.inst))
   stage = g.stage
@@ -646,6 +648,15 @@ export function unitStatsNow(sim: WaveSim, u: SimUnit) {
     // 광폭화 (2026-11-27): 공속 2배(한 틱 두 번은 안 치게 windowTicks 까지) · 민첩 2배
     if (sim.tick < u.sealedUntil || !heavyStrikeOf(u.inst)) st.attackSpeed = Math.min(sim.windowTicks, st.attackSpeed * 2)
     st.agility = st.agility * 2
+  }
+  if (sim.tick < u.wordBuffUntil) {
+    // 단어 BUFF (2026-12-20): 모든 능력치 × 1.1 반올림 (전체 강화 뒤라 곱해짐 · 봉인 중에도 · 공속은 한 틱 두 번 안 치게)
+    const rnd = (v: number) => Math.floor((v * WORD_BUFF_BP + 5000) / 10_000)
+    st.atk = rnd(st.atk)
+    st.range = rnd(st.range)
+    st.attackSpeed = Math.max(st.attackSpeed, Math.min(sim.windowTicks, rnd(st.attackSpeed)))
+    st.agility = rnd(st.agility)
+    st.resist = rnd(st.resist)
   }
   // 민첩 복사 (2026-11-28): 몬스터 민첩을 더함. 민첩 빼앗기에 걸리면 1 (가장 나중)
   if (sim.tick < u.agiCopyUntil) st.agility += u.agiCopy
@@ -1347,6 +1358,10 @@ function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly W
     }
     // 줄어든 병사가 있을 때만 표시 (허탕은 조용히)
     if (cut.length) sim.events.push({ type: 'word', word: 'COOLTIME', unitId: u.inst.id, monsterId: target.id, dist: target.dist, unitIds: cut })
+  }
+  if (words.includes('BUFF')) {
+    // 때린 병사만 1초 (다시 걸리면 시간만 새로)
+    u.wordBuffUntil = sim.tick + msToTicks(sim.cfg, WORD_BUFF_MS)
   }
   if (words.includes('COPY')) {
     // 회피 복사와 같은 칸: 맞힌 슬라임 회피를 3초 동안 명중률에 + (2026-12-11 사용자: 복사 중이면 수치가 같거나 높을 때만 덮어씀 — 값·3초 새로, 낮으면 그대로)

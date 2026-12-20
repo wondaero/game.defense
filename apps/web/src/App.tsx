@@ -934,6 +934,10 @@ export function App() {
           const su = sim.units.find((x) => x.inst.id === ev.unitId)
           if (su) fxRef.current.push({ kind: 'beam', born: now, life: 400, ...beamLine(map, sim, su.cell, ev.dist, ev.monsterId), lockMonsterId: ev.monsterId, color: WORD_COLOR })
         }
+        if (ev.word === 'BUFF') {
+          const p = unitPos(ev.unitId)
+          if (p) fxRef.current.push({ kind: 'skill', born: now, life: 500, to: p, color: WORD_COLOR })
+        }
         if (ev.word === 'CLEAN' || ev.word === 'COOLTIME') {
           for (const id of ev.unitIds ?? []) {
             const p = unitPos(id)

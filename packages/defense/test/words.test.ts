@@ -22,6 +22,7 @@ import {
   stageDef,
   stepWave,
   topAbilityOf,
+  unitStatsNow,
   unitLetter,
   type UnitInstance,
 } from '../src/index.ts'
@@ -244,6 +245,37 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
           } else if (b1 > 1) expect(r1).toBeGreaterThanOrEqual(b1 - 1)
         }
       }
+    }
+    expect(events).toBeGreaterThan(0)
+  })
+  it('BUFF: 때린 병사만 1초 모든 능력치 × 1.1 반올림 · 다시 걸리면 시간만 새로 (2026-12-20)', () => {
+    expect(activeWords([...'BUFF'])).toEqual(['BUFF'])
+    expect(activeWords([...'BUF'])).toEqual([])
+    const rnd = (v: number) => Math.floor((v * 11_000 + 5000) / 10_000)
+    let events = 0
+    for (let stageNo = 60; stageNo <= 100; stageNo += 10) {
+      const st = stageDef(stageNo)
+      const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
+      const units = [...'BUFFXZQJVK'].map((l, i) => sup(`b${i}`, l))
+      const sim = createWave(cfg, map, st, units, smartPlace(cfg, map, units), cfg.startLives, 9)
+      expect(sim.words).toEqual(['BUFF'])
+      while (!sim.done && sim.tick < cfg.tickRate * 200) {
+        stepWave(sim)
+        const buffed = new Set(sim.events.flatMap((e) => (e.type === 'word' && e.word === 'BUFF' ? [e.unitId] : [])))
+        events += buffed.size
+        for (const x of sim.units) if (buffed.has(x.inst.id)) expect(x.wordBuffUntil).toBe(sim.tick - 1 + cfg.tickRate) // 이벤트는 틱이 넘어가기 전
+      }
+      // 버프 중 능력치: 버프 없을 때 값 × 1.1 반올림
+      const x = sim.units[0]!
+      x.wordBuffUntil = 0
+      const base = unitStatsNow(sim, x)
+      x.wordBuffUntil = sim.tick + 10
+      const up = unitStatsNow(sim, x)
+      expect(up.atk).toBe(rnd(base.atk))
+      expect(up.range).toBe(rnd(base.range))
+      expect(up.agility).toBe(rnd(base.agility))
+      expect(up.resist).toBe(rnd(base.resist))
+      expect(up.attackSpeed).toBe(Math.max(base.attackSpeed, Math.min(sim.windowTicks, rnd(base.attackSpeed))))
     }
     expect(events).toBeGreaterThan(0)
   })

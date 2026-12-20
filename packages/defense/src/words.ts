@@ -12,9 +12,9 @@ import { statTier, type UnitInstance } from './roster.ts'
  */
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
-export type WordKind = 'CRITICAL' | 'SPLASH' | 'CLEAN' | 'SLOW' | 'SEAL' | 'COPY' | 'CANCEL' | 'MONEY' | 'THRU' | 'COOLTIME'
-/** 판정 순서도 이 순서 (같은 평타에서 여러 단어가 같이 터질 수 있음). 새 단어는 맨 뒤에 (2026-12-11 COPY · CANCEL, 2026-12-14 MONEY, 2026-12-15 THRU, 2026-12-20 COOLTIME) */
-export const WORDS: readonly WordKind[] = ['CRITICAL', 'SPLASH', 'CLEAN', 'SLOW', 'SEAL', 'COPY', 'CANCEL', 'MONEY', 'THRU', 'COOLTIME']
+export type WordKind = 'CRITICAL' | 'SPLASH' | 'CLEAN' | 'SLOW' | 'SEAL' | 'COPY' | 'CANCEL' | 'MONEY' | 'THRU' | 'COOLTIME' | 'BUFF'
+/** 판정 순서도 이 순서 (같은 평타에서 여러 단어가 같이 터질 수 있음). 새 단어는 맨 뒤에 (2026-12-11 COPY · CANCEL, 2026-12-14 MONEY, 2026-12-15 THRU, 2026-12-20 COOLTIME · BUFF) */
+export const WORDS: readonly WordKind[] = ['CRITICAL', 'SPLASH', 'CLEAN', 'SLOW', 'SEAL', 'COPY', 'CANCEL', 'MONEY', 'THRU', 'COOLTIME', 'BUFF']
 /** 보상 단어 (2026-12-14 MONEY): 전투 중엔 안 굴리고 탄 보상 때 한 번 */
 export const REWARD_WORDS: readonly WordKind[] = ['MONEY']
 /** MONEY: 탄 보상 때 이 확률로 탄 골드 2배 (행운 2배 · 금수저와 곱함, 보스 +100 제외) */
@@ -38,6 +38,9 @@ export const WORD_COPY_MS = 3000
 export const WORD_THRU_BP = 5000
 /** COOLTIME (2026-12-20 사용자): 때린 병사 둘레 3×3(반지름 1, 자기 포함) 아군의 남은 특수능력 쿨타임을 반으로 — 사령관 능력 2개 모두 · 봉인·빙결 중에도 */
 export const WORD_COOLTIME_RADIUS = 1
+/** BUFF (2026-12-20 사용자): 때린 병사만 1초 동안 공격력·사거리·공속·명중률·저항 × 1.1 (반올림, 다시 걸리면 시간만 새로 · 전체 강화와 곱함 · 봉인 중에도) */
+export const WORD_BUFF_BP = 11_000
+export const WORD_BUFF_MS = 1000
 /** CANCEL (2026-12-11 사용자): 맞힌 슬라임 자기 몸에 걸린 기술 버프를 모두 끝냄 (왕 포함) — 무적·흡수·거대화·질주·사이렌·단단해지기·민첩 빼앗기·바나나·미끼 */
 
 /** 단어 설명 (화면용) */
@@ -51,6 +54,7 @@ export const WORD_INFO: Readonly<Record<WordKind, { name: string; desc: string }
   MONEY: { name: '돈 2배', desc: '탄이 끝나면 10% 확률로 탄 골드 2배 (보상 단어 · 골드 2배 행운 · 금수저와 곱해짐 · 보스 +100 제외)' },
   THRU: { name: '관통', desc: '맞힌 슬라임 쪽으로 레이저 — 지나가는 칸의 다른 슬라임에 공격력 50% 피해 (슬라임마다 명중 판정)' },
   COOLTIME: { name: '쿨타임 절반', desc: '때린 병사 둘레 3×3 아군(자기 포함)의 남은 특수능력 쿨타임을 반으로 (쿨타임 있는 능력만 · 사령관 능력 2개 모두 · 봉인·빙결 중에도)' },
+  BUFF: { name: '강화', desc: '때린 병사의 공격력·사거리·공속·명중률·저항 ×1.1, 1초 (다시 걸리면 시간만 새로 · 전체 강화와 곱해짐 · 봉인 중에도)' },
   CANCEL: { name: '버프 지우기', desc: '맞은 슬라임의 버프(무적·흡수·거대화·질주·사이렌·단단해지기·민첩 빼앗기·바나나·미끼)를 모두 지움 · 왕도' },
 }
 
