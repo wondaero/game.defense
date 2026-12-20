@@ -2427,10 +2427,6 @@ export function App() {
           )}
           {screen === 'play' && (
             <div className="controls">
-              {/* 일시정지 = 일시정지 창 (계속하기 · 스테이지로). 기기 뒤로 가기·Esc 도 같은 창 (2026-11-28) */}
-              <button onClick={askToLeave}>
-                <Icon name="pause" /> 일시정지
-              </button>
               <div className={devOn ? "speed-controls dev-speeds" : "speed-controls"} role="group" aria-label="전투 배속">
                 {(devOn ? [0.25, 0.5, 1, 2, 4] : [1, 2, 4]).map((s) => (
                   <button key={s} className={speed === s ? 'on' : ''} aria-pressed={speed === s} disabled={showFinale} onClick={() => setSpeed(s)}>
@@ -2438,6 +2434,10 @@ export function App() {
                   </button>
                 ))}
               </div>
+              {/* 일시정지 = 일시정지 창 (계속하기 · 스테이지로). 기기 뒤로 가기·Esc 도 같은 창 (2026-11-28) · 2026-12-20 사용자: 배속 오른쪽으로 (×4 와 사이 띄움) */}
+              <button onClick={askToLeave}>
+                <Icon name="pause" /> 일시정지
+              </button>
             </div>
           )}
         </div>

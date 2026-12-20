@@ -2033,7 +2033,8 @@ header.space .stats > span { box-shadow: 0 1px 0 #120d38; }
 .app.play-view .controls {
   --pause-depth: 2px;
   align-items: stretch;
-  gap: 8px;
+  /* 일시정지가 ×4 바로 옆이라 잘못 누르지 않게 조금 띄움 (2026-12-20 사용자: 일시정지 오른쪽) */
+  gap: 14px;
 }
 .controls > button {
   position: relative;
