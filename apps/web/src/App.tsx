@@ -934,10 +934,10 @@ export function App() {
           const su = sim.units.find((x) => x.inst.id === ev.unitId)
           if (su) fxRef.current.push({ kind: 'beam', born: now, life: 400, ...beamLine(map, sim, su.cell, ev.dist, ev.monsterId), lockMonsterId: ev.monsterId, color: WORD_COLOR })
         }
-        if (ev.word === 'CLEAN') {
+        if (ev.word === 'CLEAN' || ev.word === 'COOLTIME') {
           for (const id of ev.unitIds ?? []) {
             const p = unitPos(id)
-            if (p) fxRef.current.push({ kind: 'skill', born: now, life: 600, to: p, color: WORD_COLOR }, { kind: 'text', born: now, life: 800, to: { x: p.x, y: p.y - 18 }, text: '정화', color: WORD_COLOR })
+            if (p) fxRef.current.push({ kind: 'skill', born: now, life: 600, to: p, color: WORD_COLOR }, { kind: 'text', born: now, life: 800, to: { x: p.x, y: p.y - 18 }, text: ev.word === 'CLEAN' ? '정화' : '쿨타임 ½', color: WORD_COLOR })
           }
         }
         continue

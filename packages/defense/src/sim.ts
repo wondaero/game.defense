@@ -62,7 +62,7 @@ import {
   type StageDef,
 } from './stages.ts'
 import { placedStructureLetters, type Structure } from './structures.ts'
-import { deployedWords, REWARD_WORDS, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, type WordKind } from './words.ts'
+import { deployedWords, REWARD_WORDS, WORD_CHANCE_BP, WORD_CLEAN_RADIUS, WORD_COOLTIME_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, type WordKind } from './words.ts'
 
 /**
  * 탄 하나의 진행. 고정 틱 + 정수 계산 + 탄 번호 시드 난수 → 같은 배치면 항상 같은 결과
@@ -233,7 +233,7 @@ export type SimEvent =
   | { type: 'mskill'; kind: MonsterAbilityKind; monsterId: number; dist: number; unitIds: string[]; dodgedIds: string[] }
   /** 슬라임 기술이 터지려다 때린 병사의 저항에 막힘 (2026-12-01) */
   | { type: 'mresist'; kind: MonsterAbilityKind; monsterId: number; dist: number; unitId: string }
-  /** 사령관 단어 버프 발동 (2026-12-11, words.ts). CLEAN 은 실제로 풀린 병사가 있을 때만 · unitIds = 풀린 병사 */
+  /** 사령관 단어 버프 발동 (2026-12-11, words.ts). CLEAN 은 실제로 풀린 병사가 있을 때만 · unitIds = 풀린 병사 (COOLTIME 은 쿨타임이 줄어든 병사) */
   | { type: 'word'; word: WordKind; unitId: string; monsterId: number; dist: number; unitIds?: string[] }
 
 export interface WaveSim {
@@ -1329,6 +1329,25 @@ function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly W
     // 풀린 병사가 있을 때만 표시 (허탕은 조용히)
     if (cleaned.length) sim.events.push({ type: 'word', word: 'CLEAN', unitId: u.inst.id, monsterId: target.id, dist: target.dist, unitIds: cleaned })
   }
+  if (words.includes('COOLTIME')) {
+    // 때린 병사 둘레 3×3 아군(자기 포함)의 남은 쿨타임 반으로 (2026-12-20 사용자). 사령관 2번 슬롯도 · 봉인·빙결 중에도
+    const cut: string[] = []
+    for (const x of sim.units) {
+      if (!inRange(u.cell, x.cell, WORD_COOLTIME_RADIUS, 'square')) continue
+      let any = false
+      if (x.abilityReadyAt > sim.tick) {
+        x.abilityReadyAt = sim.tick + Math.floor((x.abilityReadyAt - sim.tick) / 2)
+        any = true
+      }
+      if (x.ability2ReadyAt > sim.tick) {
+        x.ability2ReadyAt = sim.tick + Math.floor((x.ability2ReadyAt - sim.tick) / 2)
+        any = true
+      }
+      if (any) cut.push(x.inst.id)
+    }
+    // 줄어든 병사가 있을 때만 표시 (허탕은 조용히)
+    if (cut.length) sim.events.push({ type: 'word', word: 'COOLTIME', unitId: u.inst.id, monsterId: target.id, dist: target.dist, unitIds: cut })
+  }
   if (words.includes('COPY')) {
     // 회피 복사와 같은 칸: 맞힌 슬라임 회피를 3초 동안 명중률에 + (2026-12-11 사용자: 복사 중이면 수치가 같거나 높을 때만 덮어씀 — 값·3초 새로, 낮으면 그대로)
     const agi = Math.floor(monsterAgility(sim, target))
@@ -1565,8 +1584,8 @@ export function stepWave(sim: WaveSim) {
     const isCrit = procs.some((p) => p.kind === 'crit')
     // 사령관 단어 (2026-12-11): 명중한 평타마다 켜진 단어별로 따로 10% (단어가 없으면 난수를 안 써서 예전 판과 같음)
     const wordsHit = hit && sim.words.length ? sim.words.filter(() => sim.rng.int(BP) < WORD_CHANCE_BP) : []
-    // CLEAN(풀린 병사가 있을 때만) · CANCEL(지운 버프가 있을 때만) · SLOW(저항을 넘었을 때만)는 applyWords 에서 표시
-    for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW' && w !== 'CANCEL') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
+    // CLEAN(풀린 병사가 있을 때만) · COOLTIME(줄어든 병사가 있을 때만) · CANCEL(지운 버프가 있을 때만) · SLOW(저항을 넘었을 때만)는 applyWords 에서 표시
+    for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW' && w !== 'CANCEL' && w !== 'COOLTIME') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     const heavyMultiplier = sim.tick >= u.sealedUntil ? heavyStrikeOf(u.inst)?.multiplier ?? 1 : 1
     if (hit) damage(sim, u, target, targetAtk * heavyMultiplier, isCrit, false, undefined, scatter?.mainBp, wordsHit.includes('CRITICAL'))
     else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: target.id, dist: target.dist })

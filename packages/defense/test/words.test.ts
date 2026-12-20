@@ -21,6 +21,7 @@ import {
   smartPlace,
   stageDef,
   stepWave,
+  topAbilityOf,
   unitLetter,
   type UnitInstance,
 } from '../src/index.ts'
@@ -199,5 +200,51 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
     }
     expect(procs).toBeGreaterThan(0)
     expect(extra).toBeGreaterThan(0)
+  })
+  it('COOLTIME: 때린 병사 둘레 3×3(자기 포함) 남은 쿨타임 반으로 · 2번 슬롯도 (2026-12-20)', () => {
+    expect(activeWords([...'COOLTIME'])).toEqual(['COOLTIME'])
+    expect(activeWords([...'COLTIME'])).toEqual([])
+    const full = cfg.tickRate * 1000
+    let events = 0
+    for (let stageNo = 60; stageNo <= 100; stageNo += 8) {
+      const st = stageDef(stageNo)
+      const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
+      // 발동 0% 자장가를 1·2번 슬롯에 두고 쿨타임을 손으로 채움 → 쿨타임은 줄기만 함
+      const off = { ...topAbilityOf('lullaby'), chanceBp: 0 } as UnitInstance['ability']
+      const units = [...'COOLTIMEXZ'].map((l, i) => ({ ...sup(`c${i}`, l), ability: off, ability2: off }))
+      const sim = createWave(cfg, map, st, units, smartPlace(cfg, map, units), cfg.startLives, 5)
+      expect(sim.words).toEqual(['COOLTIME'])
+      for (const x of sim.units) {
+        x.abilityReadyAt = full
+        x.ability2ReadyAt = full
+      }
+      while (!sim.done && sim.tick < cfg.tickRate * 200) {
+        const before = new Map(sim.units.map((x) => [x.inst.id, [x.abilityReadyAt - sim.tick - 1, x.ability2ReadyAt - sim.tick - 1] as const]))
+        stepWave(sim)
+        const cut = new Set<string>()
+        for (const e of sim.events) {
+          if (e.type !== 'word' || e.word !== 'COOLTIME') continue
+          events++
+          const hitter = sim.units.find((x) => x.inst.id === e.unitId)!
+          expect(e.unitIds!.length).toBeGreaterThan(0)
+          for (const id of e.unitIds!) {
+            cut.add(id)
+            const x = sim.units.find((y) => y.inst.id === id)!
+            expect(Math.max(Math.abs(x.cell.x - hitter.cell.x), Math.abs(x.cell.y - hitter.cell.y))).toBeLessThanOrEqual(1)
+          }
+        }
+        for (const x of sim.units) {
+          const [b1, b2] = before.get(x.inst.id)!
+          const r1 = x.abilityReadyAt - sim.tick
+          const r2 = x.ability2ReadyAt - sim.tick
+          if (cut.has(x.inst.id)) {
+            // 1·2번 슬롯 모두 반 이하로
+            if (b1 > 1) expect(r1).toBeLessThanOrEqual(Math.ceil(b1 / 2) + 1)
+            if (b2 > 1) expect(r2).toBeLessThanOrEqual(Math.ceil(b2 / 2) + 1)
+          } else if (b1 > 1) expect(r1).toBeGreaterThanOrEqual(b1 - 1)
+        }
+      }
+    }
+    expect(events).toBeGreaterThan(0)
   })
 })
