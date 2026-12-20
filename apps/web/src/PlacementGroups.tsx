@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBackClose } from './backClose.ts'
 import './placementGroups.css'
@@ -17,8 +17,11 @@ export const PLACEMENT_GROUP_NAME_MAX = 6
 /** [그룹 저장] → 이름 입력 창 (최대 6글자) */
 export function GroupNameDialog({ summary, onClose, onSave }: { summary: string; onClose: () => void; onSave: (name: string) => void }) {
   const [name, setName] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
   useBackClose(true, onClose)
-  const clean = name.trim()
+  /** 휴대폰 한글 입력: 글자를 조합하는 동안엔 상태(name)가 아직 비어 있을 수 있음 (2026-12-20 사용자: 저장을 두 번 눌러야 됨)
+   *  → [저장]을 막아 두지 않고, 누를 때 입력 칸의 실제 글자를 읽음 */
+  const cut = (v: string) => Array.from(v).slice(0, PLACEMENT_GROUP_NAME_MAX).join('').trim()
   return createPortal(
     <div className="modal-backdrop placement-group-back" onClick={onClose}>
       <form
@@ -29,7 +32,9 @@ export function GroupNameDialog({ summary, onClose, onSave }: { summary: string;
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault()
-          if (clean) onSave(clean)
+          const v = cut(inputRef.current?.value ?? name)
+          if (v) onSave(v)
+          else inputRef.current?.focus()
         }}
       >
         <div className="modal-title" id="placement-group-title">
@@ -37,6 +42,7 @@ export function GroupNameDialog({ summary, onClose, onSave }: { summary: string;
         </div>
         <p className="pg-summary">{summary}</p>
         <input
+          ref={inputRef}
           className="pg-input"
           value={name}
           autoFocus
@@ -49,7 +55,7 @@ export function GroupNameDialog({ summary, onClose, onSave }: { summary: string;
           <button type="button" onClick={onClose}>
             취소
           </button>
-          <button type="submit" className="primary inline" disabled={!clean}>
+          <button type="submit" className="primary inline">
             저장
           </button>
         </div>
