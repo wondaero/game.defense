@@ -209,6 +209,8 @@ export function App() {
   const [view, setView] = useState<RosterView>({ filter: 'all', sort: 'score' })
   // 아래 고정 메뉴 (2026-11-27): 막사 · 스테이지 · 상점
   const [tab, setTab] = useState<Tab>('stages')
+  /** 지도 올라가는 연출 (2026-12-20 사용자): 아래 메뉴 [스테이지]를 누를 때만 하나 올림 — 그 밖(앱 켤 때 · 배치/결과에서 돌아올 때)은 연출 없이 바로 */
+  const [mapScrollAnim, setMapScrollAnim] = useState(0)
   const tabRef = useRef<Tab>('stages')
   tabRef.current = tab
   /** 타이틀 화면 (2026-11-29): 앱을 열면 먼저. [게임 시작]·[설정]으로 첫 화면, 첫 화면에서 뒤로 가기 = 타이틀 */
@@ -1659,6 +1661,7 @@ export function App() {
             hero={heroLook}
             claimed={account?.perfectBlocks ?? []}
             focus={save.lastStage ?? null}
+            scrollAnim={mapScrollAnim}
             lastPlayed={save.lastPlayedStage ?? null}
             onClaim={(block) =>
               void api
@@ -2091,7 +2094,14 @@ export function App() {
         )}
         <nav className="tabbar">
           {visibleTabs.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+            <button
+              key={t.id}
+              className={tab === t.id ? 'on' : ''}
+              onClick={() => {
+                if (t.id === 'stages') setMapScrollAnim((n) => n + 1)
+                setTab(t.id)
+              }}
+            >
               <span className="big">
                 <Icon name={t.icon} />
               </span>

@@ -80,6 +80,8 @@ const U_MAX = Math.max(...SWING_U)
 /** k번째 탄(1탄 = 0)의 가로 위치: 가운데에서 몇 px */
 const stageOffset = (k: number) => (SWING_U[((k % SWING_U.length) + SWING_U.length) % SWING_U.length]! - (U_MIN + U_MAX) / 2) * DX
 const nodeY = (i: number) => TOP + i * STEP
+/** 마지막으로 연출한 scrollAnim 번호 (2026-12-20) — 지도가 다시 그려져도(배치 → 스테이지) 같은 번호면 연출 안 함 */
+let lastScrollAnim = 0
 /** 길 양옆 풍경 칸 폭 (px) */
 const SIDE_COL = 78
 
@@ -93,8 +95,8 @@ const rand = (k: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null; /** 이미 연 10탄 묶음 선물 상자 */ claimed?: readonly number[]; onClaim?: (block: number) => void; /** 최근에 연 탄 — 지도를 열면 이 탄이 가운데 (없으면 다음 할 탄) */ focus?: number | null; lastPlayed?: number | null }) {
-  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero, claimed = [], onClaim, focus, lastPlayed } = props
+export function StageMap(props: { count: number; best: number; stars: Record<number, number>; maxOpen: number; onOpen: (n: number) => void; /** 아래 메뉴에 가리는 높이 — 1탄 아래로 길·풀밭이 이만큼 더 이어짐 */ bottomSpace?: number; /** 지금 탄 발판 위에 서는 병사 그림 (몸 · 도구, 2026-11-29) */ hero?: { body: string; tool: string | null } | null; /** 이미 연 10탄 묶음 선물 상자 */ claimed?: readonly number[]; onClaim?: (block: number) => void; /** 최근에 연 탄 — 지도를 열면 이 탄이 가운데 (없으면 다음 할 탄) */ focus?: number | null; lastPlayed?: number | null; /** 올라가는 연출 번호 (2026-12-20): 이 값이 지난번 연출 때보다 커졌을 때만 연출, 아니면 바로 그 자리 */ scrollAnim?: number }) {
+  const { count, best, stars, maxOpen, onOpen, bottomSpace = 0, hero, claimed = [], onClaim, focus, lastPlayed, scrollAnim = 0 } = props
   const boxRef = useRef<HTMLDivElement>(null)
   // 지도 폭 (2026-11-29): 넓은 화면일수록 길 양옆에 풍경을 더 많이 — 좁으면 덜 (가로 스크롤 없이)
   const [boxW, setBoxW] = useState(360)
@@ -129,11 +131,19 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
     if (!box) return
     // 2026-11-30 사용자: 지도를 열면 바닥(1탄)에서 그 탄까지 쭉 올라가는 연출. 화면을 만지면 바로 멈춤.
     // 스크롤 위치만 바꾸는 일이라 가벼움 (지도 화면 CPU 1% 안팎), 동작 줄이기 설정이면 바로 그 자리로
+    // 2026-12-20 사용자: 연출은 아래 메뉴 [스테이지]를 누를 때만 (scrollAnim 이 새로 올랐을 때). 출발점 = 일반 탄은 1탄 · 무한은 무한 1탄,
+    //   단 무한 1탄과 MAX_RUN 탄 넘게 떨어지면 목표 아래 화면 3장 (그보다 멀면 한 프레임에 화면 한 장 가까이 건너뛰어 끊겨 보임)
     box.style.scrollBehavior = 'auto'
-    const to = Math.max(0, nodeY(pos(target)) - box.clientHeight / 2)
-    const from = box.scrollHeight - box.clientHeight
+    const maxTop = box.scrollHeight - box.clientHeight
+    const centerOf = (n: number) => Math.min(maxTop, Math.max(0, nodeY(pos(n)) - box.clientHeight / 2))
+    const to = centerOf(target)
+    const animate = scrollAnim > lastScrollAnim
+    lastScrollAnim = Math.max(lastScrollAnim, scrollAnim)
+    const MAX_RUN = 300
+    const from =
+      target <= LAST_NORMAL_STAGE ? maxTop : target - (LAST_NORMAL_STAGE + 1) <= MAX_RUN ? centerOf(LAST_NORMAL_STAGE + 1) : Math.min(maxTop, to + box.clientHeight * 3)
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (reduce || from - to < 120) {
+    if (!animate || reduce || from - to < 120) {
       box.scrollTop = to
       box.style.scrollBehavior = ''
       return
@@ -162,7 +172,7 @@ export function StageMap(props: { count: number; best: number; stars: Record<num
     raf = requestAnimationFrame(step)
     return stop
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target])
+  }, [target, scrollAnim])
 
   // 꽃잎, 물결, 별은 화면 근처의 맵 구간에서만 움직인다.
   const chapterCount = Math.ceil(count / STAGES_PER_MAP)
