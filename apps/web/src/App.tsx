@@ -228,7 +228,7 @@ export function App() {
   // 개발자 모드 (메모리에만): [끄기]를 누르거나 새로고침·탭 닫기·앱 다시 열기로 꺼짐 (시간 제한 없음, 2026-11-29 사용자)
   const [devOn, setDevOn] = useState(false)
   const [devAsk, setDevAsk] = useState(false)
-  const [uiTheme, setUiTheme] = useState<string>(() => document.documentElement.dataset.uiTheme ?? '')
+  const [uiV2, setUiV2] = useState<string>(() => document.documentElement.dataset.uiV2 ?? '')
   const visibleTabs = TABS.filter((t) => t.id !== 'dev' || devOn)
   const [shopTab, setShopTab] = useState<'shop' | 'trade'>('shop')
   /** 설정 탭을 특정 페이지·자리로 열기 (병사 창 "자세히" 링크 → 능력 설명의 티켓 설명, 2026-11-30) */
@@ -1945,26 +1945,24 @@ export function App() {
               </button>
             </section>
             <section>
-              <h3>UI 테마 시안 (미리 보기)</h3>
+              <h3>UI 모드 (실험)</h3>
               <div className="row">
                 {(
                   [
-                    ['', '기본'],
-                    ['1', '1 · 우드&스톤'],
-                    ['2', '2 · 딥 네이비'],
-                    ['3', '3 · 토이 팝'],
+                    ['', '기존 UI'],
+                    ['arcade', '캐주얼 아케이드 (v2)'],
                   ] as const
                 ).map(([id, label]) => (
                   <button
-                    key={id || 'default'}
-                    className={uiTheme === id ? 'on' : ''}
+                    key={id || 'v1'}
+                    className={uiV2 === id ? 'on' : ''}
                     onClick={() => {
-                      setUiTheme(id)
-                      if (id) document.documentElement.dataset.uiTheme = id
-                      else delete document.documentElement.dataset.uiTheme
+                      setUiV2(id)
+                      if (id) document.documentElement.dataset.uiV2 = id
+                      else delete document.documentElement.dataset.uiV2
                       try {
-                        if (id) localStorage.setItem('defense.uiTheme.v1', id)
-                        else localStorage.removeItem('defense.uiTheme.v1')
+                        if (id) localStorage.setItem('defense.uiV2.v1', id)
+                        else localStorage.removeItem('defense.uiV2.v1')
                       } catch {
                         /* ignore storage errors */
                       }
@@ -1974,7 +1972,7 @@ export function App() {
                   </button>
                 ))}
               </div>
-              <p className="hint">일반 유저는 기본 테마 그대로 유지돼요. URL 뒤에 ?theme=1 / 2 / 3 을 붙여도 바로 볼 수 있어요.</p>
+              <p className="hint">일반 유저는 기존 UI 그대로 유지돼요. URL 뒤에 ?ui=v2 를 붙여도 바로 볼 수 있어요.</p>
             </section>
             <section>
               <h3>진행</h3>
