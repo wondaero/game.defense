@@ -7,21 +7,8 @@ import { SoundAsk } from './SoundAsk.tsx'
 // 글꼴 Pretendard (2026-11-28): 가변 굵기 · 필요한 글자만 나눠 받는 방식(dynamic subset) → 첫 화면에 쓰는 글자 조각만 받음
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './styles.css'
-import './ui-v2-arcade.css'
 import { setupPwa } from './pwa.ts'
 import { sfx } from './sound.ts'
-
-// 캐주얼 아케이드 UI v2 실험 모드 (?ui=v2 또는 개발자 탭 토글): 일반 유저는 영향 0%
-const rawUi = new URLSearchParams(location.search).get('ui')?.toLowerCase()
-const savedUi = (() => {
-  try {
-    return localStorage.getItem('defense.uiV2.v1') ?? ''
-  } catch {
-    return ''
-  }
-})()
-const uiV2 = rawUi === '0' || rawUi === 'v1' ? '' : rawUi === 'v2' || rawUi === 'arcade' ? 'arcade' : savedUi
-if (uiV2 === 'arcade') document.documentElement.dataset.uiV2 = 'arcade'
 
 setupPwa()
 
