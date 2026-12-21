@@ -1510,7 +1510,7 @@ export function App() {
     if (gold < spec.price) return void showAlert(`${spec.name}는 ${spec.price.toLocaleString()} 골드예요 (${(spec.price - gold).toLocaleString()} 모자라요).\n\n${odds}`, spec.name)
     const y = await showConfirm({
       title: spec.name,
-      message: `${spec.price.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - spec.price).toLocaleString()})\n\n${odds}\n\n티켓 세트 1세트 = ${GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장\n알파벳 = A~Z 중 한 글자가 적힌 팻말을 든 병사예요. 빈 배치 칸에 놓으면 팻말 글자를 단어 철자에 써요 (공격하지 않음 · 출전 인원 밖 · 막사에서 5개 이상 합치기 가능).`,
+      message: `${spec.price.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - spec.price).toLocaleString()})\n\n${odds}\n\n티켓 세트 1세트 = ${GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장\n알파벳 병사 = A~Z 중 한 글자가 적힌 팻말을 든 병사예요. 빈 배치 칸에 놓으면 팻말 글자를 단어 철자에 써요 (공격하지 않음 · 출전 인원 밖 · 막사에서 5개 이상 합치기 가능).`,
       ok: '열기',
     })
     if (!y) return
@@ -1521,7 +1521,7 @@ export function App() {
       const msg = isBuffTicket(outcome.prize)
         ? `${goldBoxPrizeName(box, outcome.prize)} 티켓을 받았어요!\n스테이지 화면의 버프 티켓에서 사용하세요.`
         : outcome.structure
-        ? `「${outcome.structure.letter}」 팻말을 든 병사를 얻었어요!\n배치 화면 보기에서 '알파벳'을 골라 판의 빈 배치 칸에 놓아 주세요.`
+        ? `「${outcome.structure.letter}」 팻말을 든 병사를 얻었어요!\n배치 화면 보기에서 '알파벳 병사'를 골라 판의 빈 배치 칸에 놓아 주세요.`
         : ['legend', 'supreme', 'commander', 'rainbow'].includes(outcome.prize)
           ? `${goldBoxPrizeName(box, outcome.prize)} 1장을 받았어요!\n막사에서 [${outcome.prize === 'rainbow' ? '뽑기' : '받기'}]를 누르면 병사가 들어와요 (막사에 빈칸이 있어야 해요)`
           : outcome.gold
@@ -1581,7 +1581,7 @@ export function App() {
   /** 알파벳 줄 목록 (알파벳 보기 · 그룹 보기에서 병사 아래) */
   const alphaList = (
               <ul className={`alpha-list${activeGroup ? ' group-alpha' : ''}`}>
-                {groupStructures.length === 0 && <li className="empty-note">{activeGroup ? '이 그룹에 알파벳이 없어요.' : '가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요.'}</li>}
+                {groupStructures.length === 0 && <li className="empty-note">{activeGroup ? '이 그룹에 알파벳 병사가 없어요.' : '가진 알파벳 병사가 없어요 · 상점 10만·5만 상자에서 나와요.'}</li>}
                 {[...groupStructures]
                   // 알파벳순 · 획득순(최근 먼저) — 보기 옆 정렬 (2026-12-15 사용자)
                   .sort((a, b) => (view.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
@@ -1590,7 +1590,7 @@ export function App() {
                       <AlphabetSoldier letter={st.letter} />
                       <span className="ar-name">
                         <span>
-                          알파벳 <b>{st.letter}</b>
+                          알파벳 병사 <b>{st.letter}</b>
                         </span>
                         <small>{placements[st.id] ? '판에 놓임' : '안 놓임'}</small>
                       </span>
@@ -1614,7 +1614,7 @@ export function App() {
   const placedSummary = (() => {
     const nu = placedMemberIds.filter((id) => roster.some((u) => u.id === id)).length
     const na = placedMemberIds.length - nu
-    return [nu ? `병사 ${nu}명` : '', na ? `알파벳 ${na}개` : ''].filter(Boolean).join(' · ')
+    return [nu ? `병사 ${nu}명` : '', na ? `알파벳 병사 ${na}명` : ''].filter(Boolean).join(' · ')
   })()
   /** 자동 배치 알파벳 후보 (2026-12-18 사용자: 보기 안에서만) — 그룹 = 그 그룹 알파벳 · 전체 = 가진 알파벳 전부 · 등급·능력 보기 = 없음 */
   const autoLetterCandidates = activeGroup ? groupStructures : view.filter === 'all' ? structures : []
@@ -1721,7 +1721,7 @@ export function App() {
                 </button>
               </div>
               <span className="gold-pill">
-                <Icon name="coin" /> {account?.gold ?? 0}
+                <Icon name="coin" /> {(account?.gold ?? 0).toLocaleString()}
               </span>
             </div>
             {shopTab === 'shop' ? (
@@ -1738,7 +1738,7 @@ export function App() {
                         </span>
                         <div className="shop-name">
                           <b>{spec.name}</b>
-                          <span className="have">알파벳 · 총사령관 · 골드 등</span>
+                          <span className="have">알파벳 병사 · 총사령관 · 골드 등</span>
                         </div>
                         <button
                           className="buy"
@@ -1778,7 +1778,7 @@ export function App() {
                               .catch((err: unknown) => void showAlert(err instanceof Error ? err.message : String(err)))
                           }}
                         >
-                          <Icon name="coin" /> {price}
+                          <Icon name="coin" /> {price.toLocaleString()}
                         </button>
                       </li>
                     )
@@ -1805,7 +1805,7 @@ export function App() {
                           ))}
                         </ul>
                         <p className="si-have">
-                          {have}장 보유 · <Icon name="coin" /> {gold} 골드
+                          {have}장 보유 · <Icon name="coin" /> {gold.toLocaleString()} 골드
                         </p>
                         <button
                           className="primary"
@@ -1817,7 +1817,7 @@ export function App() {
                               .catch((err: unknown) => void showAlert(err instanceof Error ? err.message : String(err)))
                           }
                         >
-                          <Icon name="coin" /> {price} 골드로 사기
+                          <Icon name="coin" /> {price.toLocaleString()} 골드로 사기
                         </button>
                         {/* 10장 사기 (2026-12-11 사용자): 골드 부족이면 흐림. 확인은 상세 창을 연 동안 처음 한 번만 — 창을 닫았다 열면 다시 물음 */}
                         <button
@@ -1843,7 +1843,7 @@ export function App() {
                         >
                           10장 사기
                           <small>
-                            <Icon name="coin" /> {price * 10}
+                            <Icon name="coin" /> {(price * 10).toLocaleString()}
                           </small>
                         </button>
                         {/* 최대로 사기 (2026-12-01 사용자): 가진 골드로 살 수 있는 만큼 한 번에 — 확인 창을 한 번 거침 */}
@@ -1867,7 +1867,7 @@ export function App() {
                           >
                             최대로 사기 · {Math.floor(gold / price)}장
                             <small>
-                              <Icon name="coin" /> {Math.floor(gold / price) * price}
+                              <Icon name="coin" /> {(Math.floor(gold / price) * price).toLocaleString()}
                             </small>
                           </button>
                         )}
@@ -1889,7 +1889,7 @@ export function App() {
                             >
                               1장 팔기
                               <small>
-                                +<Icon name="coin" /> {sellPrice(it.kind)}
+                                +<Icon name="coin" /> {sellPrice(it.kind).toLocaleString()}
                               </small>
                             </button>
                             {have >= 2 && (
@@ -1907,7 +1907,7 @@ export function App() {
                               >
                                 모두 팔기 · {have}장
                                 <small>
-                                  +<Icon name="coin" /> {sellPrice(it.kind) * have}
+                                  +<Icon name="coin" /> {(sellPrice(it.kind) * have).toLocaleString()}
                                 </small>
                               </button>
                             )}
@@ -2255,7 +2255,7 @@ export function App() {
                 {stageName(stageNo)} · {autoEnd.done}판 끝냄
               </li>
               <li>
-                <Icon name="coin" /> +{autoEnd.gold} 골드
+                <Icon name="coin" /> +{autoEnd.gold.toLocaleString()} 골드
               </li>
               {autoEnd.ticketCount > 0 && <li>티켓 {autoEnd.ticketCount}장</li>}
             </ul>
@@ -2303,7 +2303,7 @@ export function App() {
                 {auto.total ? ` / ${auto.total}` : ''}판째 · 이번 판 <span ref={autoTimeRef}>0초</span>
               </div>
               <div className="as-reward">
-                <Icon name="coin" /> +{auto.gold} 골드{auto.ticketCount > 0 ? ` · 티켓 ${auto.ticketCount}장` : ''}
+                <Icon name="coin" /> +{auto.gold.toLocaleString()} 골드{auto.ticketCount > 0 ? ` · 티켓 ${auto.ticketCount}장` : ''}
               </div>
               <div className="as-note">이번 판 {autoRoundSpeed}배속 · 실패하면 멈춰요.</div>
               <button className="as-cancel" onClick={() => stopAuto('cancel', auto)}>
@@ -2327,7 +2327,7 @@ export function App() {
               </li>
               <li>능력치 점수가 높은 병사부터 골라요. 깍두기가 있으면 한 명 더 출전해요.</li>
               <li>병사마다 사거리 안에 들어오는 길 칸을 세고, 가장 많이 닿는 빈자리에 놓아요.</li>
-              {autoLetterCandidates.length > 0 && <li>남은 칸에는 완성되는 단어에 필요한 알파벳만 놓아요.</li>}
+              {autoLetterCandidates.length > 0 && <li>남은 칸에는 완성되는 단어에 필요한 알파벳 병사만 놓아요.</li>}
             </ul>
             {placedMemberIds.length > 0 && <p className="warn-line">지금 배치({placedSummary})는 모두 빠지고 새로 배치돼요.</p>}
             <div className="row pause-row">
@@ -2520,7 +2520,7 @@ export function App() {
                   >
                     그룹 저장
                   </button>
-                  <button className="place-auto" disabled={prepList.length === 0} title={prepList.length === 0 ? '알파벳 보기에서는 자동 배치를 못 써요' : undefined} onClick={() => setAskAuto(true)}>
+                  <button className="place-auto" disabled={prepList.length === 0} title={prepList.length === 0 ? '알파벳 병사 보기에서는 자동 배치를 못 써요' : undefined} onClick={() => setAskAuto(true)}>
                     자동 배치
                   </button>
                   <button disabled={placedCount === 0} onClick={() => setAskClear(true)}>
@@ -2546,7 +2546,7 @@ export function App() {
                 }}
                 onGroupDelete={async () => {
                   if (!activeGroup) return
-                  if (!(await showConfirm({ title: '그룹 삭제', message: `‘${activeGroup.name}’ 그룹을 지울까요?\n병사와 알파벳은 그대로예요.`, ok: '삭제', danger: true }))) return
+                  if (!(await showConfirm({ title: '그룹 삭제', message: `‘${activeGroup.name}’ 그룹을 지울까요?\n병사와 알파벳 병사는 그대로예요.`, ok: '삭제', danger: true }))) return
                   setSave((prev) => ({ ...prev, placementGroups: prev.placementGroups?.filter((g) => g.id !== activeGroup.id) }))
                   setGroupId('')
                 }}
@@ -2890,7 +2890,7 @@ function DevSnapshots({ api }: { api: GameApi }) {
               <div className="snap-info">
                 <b>{fmt(s.at)}</b>
                 <small className="dim">
-                  병사 {s.summary.units} · {s.summary.best}탄 · 골드 {s.summary.gold} · 티켓 {s.summary.tickets}
+                  병사 {s.summary.units} · {s.summary.best}탄 · 골드 {s.summary.gold.toLocaleString()} · 티켓 {s.summary.tickets}
                 </small>
               </div>
               <button onClick={() => setAsk(s)}>불러오기</button>
@@ -2912,7 +2912,7 @@ function DevSnapshots({ api }: { api: GameApi }) {
               {fmt(fileAsk.info.at)} 에 저장한 파일
               <br />
               <small className="dim">
-                병사 {fileAsk.info.summary.units} · {fileAsk.info.summary.best}탄 · 골드 {fileAsk.info.summary.gold} · 티켓 {fileAsk.info.summary.tickets}
+                병사 {fileAsk.info.summary.units} · {fileAsk.info.summary.best}탄 · 골드 {fileAsk.info.summary.gold.toLocaleString()} · 티켓 {fileAsk.info.summary.tickets}
               </small>
               <br />
               <span className="dim">지금 상태는 사라져요 (먼저 저장해 두세요)</span>

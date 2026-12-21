@@ -497,10 +497,10 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
     case 'mergeStructures': {
       const ids = action.ids
       const own = acc.structures ?? []
-      if (ids.length < STRUCTURE_MERGE_COUNT || new Set(ids).size !== ids.length) return fail(`알파벳을 ${STRUCTURE_MERGE_COUNT}개 이상 골라 주세요.`)
+      if (ids.length < STRUCTURE_MERGE_COUNT || new Set(ids).size !== ids.length) return fail(`알파벳 병사를 ${STRUCTURE_MERGE_COUNT}명 이상 골라 주세요.`)
       const picked = ids.map((id) => own.find((st) => st.id === id))
-      if (picked.some((st) => !st)) return fail('없는 알파벳이 있어요.')
-      if (new Set(picked.map((st) => st!.letter)).size > STRUCTURE_MERGE_MAX_KINDS) return fail(`서로 다른 알파벳은 ${STRUCTURE_MERGE_MAX_KINDS}종까지 넣을 수 있어요.`)
+      if (picked.some((st) => !st)) return fail('없는 알파벳 병사가 있어요.')
+      if (new Set(picked.map((st) => st!.letter)).size > STRUCTURE_MERGE_MAX_KINDS) return fail(`서로 다른 글자의 알파벳 병사는 ${STRUCTURE_MERGE_MAX_KINDS}종까지 넣을 수 있어요.`)
       const letter = mergeStructureLetter(rng, picked.map((st) => st!.letter))
       const n = acc.nextStructureId ?? 1
       const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter }
@@ -513,7 +513,7 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
     case 'rerollStructure': {
       const own = acc.structures ?? []
       const st = own.find((x) => x.id === action.structureId)
-      if (!st) return fail('없는 알파벳이에요.')
+      if (!st) return fail('없는 알파벳 병사예요.')
       const ids = [...new Set(action.materialIds)]
       if (ids.length !== STRUCTURE_REROLL_RAINBOWS) return fail(`같은 점수 무지개 ${STRUCTURE_REROLL_RAINBOWS}명을 넣어 주세요.`)
       const mats = ids.map(unit)

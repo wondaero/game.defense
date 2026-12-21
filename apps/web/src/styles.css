@@ -227,7 +227,7 @@ button.link.back { font-size: 20px; }
 .barracks-actions .big, .shop-list .big { font-size: 22px; }
 .barracks-actions small { font-size: 10px; opacity: .7; }
 .seg { display: inline-flex; border: 1.5px solid var(--line-dark); border-radius: 10px; overflow: hidden; margin-bottom: 8px; }
-.seg button { border: none; border-radius: 0; box-shadow: none; padding: 5px 16px; background: transparent; }
+.seg button { border: none; border-radius: 0; box-shadow: none; padding: 5px 16px; background: transparent; white-space: nowrap; }
 .seg button.on { background: var(--gold); color: var(--text); }
 .shop-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .shop-list li { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1.5px solid var(--line); border-radius: 8px; }
@@ -343,7 +343,10 @@ button.danger:hover:not(:disabled) { background: #ef5350; }
 
 /* 상점: [상점 | 거래소] 오른쪽에 골드 (제목 줄 대신, 2026-11-28) */
 .shop-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.shop-top .seg { margin-bottom: 0; }
+.shop-top .seg { margin-bottom: 0; flex: none; }
+.shop-top .gold-pill { flex: none; white-space: nowrap; }
+/* 280px: 골드가 천만 단위여도 잘리지 않게 탭 여백만 줄임 (2026-12-21) */
+@media (max-width: 340px) { .shop-top .seg button { padding: 5px 9px; } .shop-top .gold-pill { padding: 3px 8px; } }
 .gold-pill { background: #fff7e0; border: 1.5px solid var(--line); border-radius: 14px; padding: 3px 10px; font-weight: 800; color: var(--gold-text); }
 /* 막사 위쪽 고정: 버튼 · 안내 띠 · 제목 · 보기/정렬 */
 .barracks-sticky { position: sticky; top: 0; z-index: 6; background: var(--card); margin: -10px -12px 4px; padding: 12px 12px 8px; border-radius: 14px 14px 0 0; box-shadow: 0 6px 8px -6px rgba(63,49,35,0.25); }
@@ -1304,6 +1307,8 @@ html, body { touch-action: manipulation; }
 .shop-list li.shop-row > .shop-name { display: contents; }
 .shop-list li.shop-row > .shop-name > b { grid-area: name; }
 .shop-list li.shop-row > .shop-name > .have { grid-area: have; padding-left: 2px; }
+/* 상자 설명은 280px 에서 구매 버튼 밑으로 숨지 않게 줄바꿈 (2026-12-21) */
+.shop-list li.gold-box > .shop-name > .have { white-space: normal; min-width: 0; }
 
 /* 뽑기 덤 알림 (2026-11-29) */
 .draw-bonus { margin: -2px 0 10px; padding: 6px 10px; border-radius: 10px; background: #fff3e0; border: 1px solid #f0c890; color: #8a4b22; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 5px; }

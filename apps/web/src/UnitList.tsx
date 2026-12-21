@@ -52,7 +52,7 @@ const FILTER_LABELS: [RosterView['filter'], string][] = [
 ]
 
 /** 보기 이름 (자동 배치 확인 창 등) */
-export const viewFilterLabel = (f: RosterView['filter']) => (f === 'alpha' ? '알파벳' : (FILTER_LABELS.find(([k]) => k === f) ?? GRADE_LABELS.find(([k]) => k === f))?.[1] ?? '전체')
+export const viewFilterLabel = (f: RosterView['filter']) => (f === 'alpha' ? '알파벳 병사' : (FILTER_LABELS.find(([k]) => k === f) ?? GRADE_LABELS.find(([k]) => k === f))?.[1] ?? '전체')
 
 export function viewRoster(cfg: DefenseConfig, roster: UnitInstance[], view: RosterView): UnitInstance[] {
   const list = roster.filter((u) => matchFilter(cfg, u, view.filter))
@@ -148,7 +148,7 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
             </option>
           ))}
           {/* 황금 상자 알파벳 (2026-12-15 사용자: 고정 줄 말고 보기에서) — 배치 화면에서만 */}
-          {props.alphaCount !== undefined && (props.alphaCount > 0 || view.filter === 'alpha') && <option value="alpha">알파벳 {props.alphaCount}</option>}
+          {props.alphaCount !== undefined && (props.alphaCount > 0 || view.filter === 'alpha') && <option value="alpha">알파벳 병사 {props.alphaCount}</option>}
           {/* 등급 (2026-12-02 사용자): 없는 등급은 숨김 — 지금 고른 것은 0명이어도 남김 */}
           <optgroup label="등급">
             {GRADE_LABELS.filter(([k]) => view.filter === k || count(k) > 0).map(([k, label]) => (

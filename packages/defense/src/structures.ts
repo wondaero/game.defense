@@ -122,7 +122,7 @@ export const GOLD_BOX_PRIZE_NAMES: Readonly<Record<Exclude<GoldBoxPrize, 'gold1'
   ...BUFF_TICKET_NAMES,
   legend: '총사령관 티켓',
   levelTicket: '총사령관 레벨업 티켓 1장',
-  structure: '알파벳 (A~Z 중 1개 팻말)',
+  structure: '알파벳 병사 (A~Z 중 1개 팻말)',
   supreme: '사령관 티켓',
   commander: '모범병사 티켓',
   rainbow: '무지개 티켓',

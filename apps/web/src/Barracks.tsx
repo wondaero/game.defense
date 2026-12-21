@@ -1007,7 +1007,7 @@ function BarracksPopup(props: {
       const buyLine = (k: ShopTicketKind) => (
         <span className="a-sub">
           {props.gold < SHOP_PRICES[k] ? '골드 부족 · ' : '구매 · '}
-          <Icon name="coin" /> {SHOP_PRICES[k]}
+          <Icon name="coin" /> {SHOP_PRICES[k].toLocaleString()}
         </span>
       )
       return (
@@ -1320,7 +1320,7 @@ function BarracksPopup(props: {
               {left < 1 && (
                 <small className="redo-buy">
                   {short ? '골드 부족 · ' : '티켓 구매 · '}
-                  <Icon name="coin" /> {price}
+                  <Icon name="coin" /> {price.toLocaleString()}
                 </small>
               )}
               {left > 0 && keepText && <small className="redo-keep">{keepText}</small>}
@@ -1611,15 +1611,15 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
     const ex = [...kinds].sort()
     const placedN = pick.filter((id) => props.placed?.has(id)).length
     const y = await showConfirm({
-      title: '알파벳 합치기',
-      message: `알파벳 ${pick.length}개 (${letters.sort().join(' · ')})를 새 알파벳 1개로 합칠까요?\n\n새 알파벳은 ${ex.join(' · ')} 를 뺀 ${26 - ex.length}개 중에서 같은 확률로 나와요.\n넣은 알파벳은 없어져요.${placedN ? `\n\n판에 놓인 알파벳 ${placedN}개는 배치에서도 빠져요.` : ''}`,
+      title: '알파벳 병사 합치기',
+      message: `알파벳 병사 ${pick.length}명 (${letters.sort().join(' · ')})을 새 알파벳 병사 1명으로 합칠까요?\n\n새 병사의 글자는 ${ex.join(' · ')} 를 뺀 ${26 - ex.length}개 중에서 같은 확률로 나와요.\n넣은 알파벳 병사는 없어져요.${placedN ? `\n\n판에 놓인 알파벳 병사 ${placedN}명은 배치에서도 빠져요.` : ''}`,
       ok: '합치기',
     })
     if (!y) return
     const o = await props.onMerge(pick)
     if (o?.type === 'structuresMerged') {
       setPick(null)
-      void showAlert(`새 알파벳 「${o.structure.letter}」 를 얻었어요!`, '알파벳 합치기')
+      void showAlert(`새 알파벳 병사 「${o.structure.letter}」 를 얻었어요!`, '알파벳 병사 합치기')
     }
   }
   const rrScore = rr ? (rr.score ?? rainbowGroups[0]?.[0] ?? null) : null
@@ -1636,8 +1636,8 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
     const withAb = mats.filter((u) => u.ability).length
     const placedU = mats.filter((u) => props.placed?.has(u.id)).length
     const y = await showConfirm({
-      title: '무지개로 알파벳 바꾸기',
-      message: `알파벳(${from})을 다른 알파벳으로 바꿀까요?\n\n새 알파벳은 지금 알파벳(${from})을 뺀 25개 중에서 같은 확률로 나와요.\n무지개 ${100 - rrScore}호(${rrScore}점) ${STRUCTURE_REROLL_RAINBOWS}명은 없어져요.${withAb ? `\n\n특수능력이 있는 무지개 ${withAb}명도 들어가요.` : ''}${placedU ? `\n판에 놓인 병사 ${placedU}명은 배치에서도 빠져요.` : ''}${props.placed?.has(rr.st) ? '\n\n판에 놓인 알파벳은 자리 그대로 글자만 바뀌어요.' : ''}`,
+      title: '무지개로 알파벳 병사 바꾸기',
+      message: `알파벳 병사(${from})의 글자를 다른 글자로 바꿀까요?\n\n새 글자는 지금 글자(${from})를 뺀 25개 중에서 같은 확률로 나와요.\n무지개 ${100 - rrScore}호(${rrScore}점) ${STRUCTURE_REROLL_RAINBOWS}명은 없어져요.${withAb ? `\n\n특수능력이 있는 무지개 ${withAb}명도 들어가요.` : ''}${placedU ? `\n판에 놓인 병사 ${placedU}명은 배치에서도 빠져요.` : ''}${props.placed?.has(rr.st) ? '\n\n판에 놓인 알파벳 병사는 자리 그대로 글자만 바뀌어요.' : ''}`,
       ok: '바꾸기',
       danger: withAb > 0,
     })
@@ -1645,7 +1645,7 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
     const o = await props.onReroll(rr.st, mats.map((u) => u.id))
     if (o?.type === 'structureRerolled') {
       setRr({ st: rr.st, score: rr.score })
-      void showAlert(`알파벳 ${o.from} → 「${o.to}」 로 바뀌었어요!`, '무지개로 알파벳 바꾸기')
+      void showAlert(`알파벳 병사 ${o.from} → 「${o.to}」 로 바뀌었어요!`, '무지개로 알파벳 병사 바꾸기')
     }
   }
   return (
@@ -1665,12 +1665,12 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
           단어 보기
         </button>
       </li>
-      {list.length === 0 && <li className="empty-note">가진 알파벳이 없어요 · 상점 10만·5만 상자에서 나와요.</li>}
+      {list.length === 0 && <li className="empty-note">가진 알파벳 병사가 없어요 · 상점 10만·5만 상자에서 나와요.</li>}
       {!rr && list.length >= STRUCTURE_MERGE_COUNT &&
         (pick ? (
           <li className="alpha-merge-bar">
             <span className="amb-text">
-              <b>{pick.length}</b>개 골랐어요 · 빠지는 알파벳 <b>{kinds.size}</b> · 남은 알파벳 <b>{26 - kinds.size}</b>
+              <b>{pick.length}</b>명 골랐어요 · 빠지는 글자 <b>{kinds.size}</b> · 남은 글자 <b>{26 - kinds.size}</b>
             </span>
             <span className="amb-btns">
               <button onClick={autoPick}>추천 고르기</button>
@@ -1683,7 +1683,7 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
         ) : (
           <li className="alpha-merge-bar">
             <span className="amb-text">
-              알파벳 {STRUCTURE_MERGE_COUNT}개 이상 → 새 알파벳 1개 <small>(넣은 알파벳은 안 나와요 · 많이 넣을수록 원하는 알파벳에 가까워져요)</small>
+              알파벳 병사 {STRUCTURE_MERGE_COUNT}명 이상 → 새 알파벳 병사 1명 <small>(넣은 글자는 안 나와요 · 많이 넣을수록 원하는 글자에 가까워져요)</small>
             </span>
             <span className="amb-btns">
               <button className="amb-go" onClick={() => setPick([])}>
@@ -1699,10 +1699,10 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
             <span className="amb-text">
               {rr.st ? (
                 <>
-                  알파벳 <b>{letterOf(rr.st)}</b> 골랐어요 · {letterOf(rr.st)} 뺀 25개 중 하나로
+                  알파벳 병사 <b>{letterOf(rr.st)}</b> 골랐어요 · {letterOf(rr.st)} 뺀 25개 중 하나로
                 </>
               ) : (
-                '바꿀 알파벳을 눌러 주세요.'
+                '바꿀 알파벳 병사를 눌러 주세요.'
               )}
             </span>
             <span className="amb-btns">
@@ -1722,7 +1722,7 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
         ) : (
           <li className="alpha-merge-bar">
             <span className="amb-text">
-              알파벳 1개 + 같은 점수 무지개 {STRUCTURE_REROLL_RAINBOWS}명 → 그 알파벳을 다른 알파벳으로 <small>{rainbowGroups.length ? '(알파벳은 줄지 않아요)' : `(같은 점수 무지개 ${STRUCTURE_REROLL_RAINBOWS}명이 없어요)`}</small>
+              알파벳 병사 1명 + 같은 점수 무지개 {STRUCTURE_REROLL_RAINBOWS}명 → 그 병사의 글자를 다른 글자로 <small>{rainbowGroups.length ? '(알파벳 병사는 줄지 않아요)' : `(같은 점수 무지개 ${STRUCTURE_REROLL_RAINBOWS}명이 없어요)`}</small>
             </span>
             <span className="amb-btns">
               <button className="amb-go" disabled={!rainbowGroups.length} onClick={() => setRr({ st: null, score: null })}>
@@ -1736,7 +1736,7 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
           <AlphabetSoldier letter={st.letter} />
           <span className="ar-name">
             <span>
-              알파벳 <b>{st.letter}</b>
+              알파벳 병사 <b>{st.letter}</b>
             </span>
             <small>
               <i className={`ar-tag ${tags.get(st.id) ?? 'none'}`}>{ALPHA_TAG_NAME[tags.get(st.id) ?? 'none']}</i> {props.placed?.has(st.id) ? '판에 놓임' : '안 놓임'}

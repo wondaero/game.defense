@@ -120,7 +120,7 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
     <div className="word-guide">
       <div className="wg-items">
         <div className="wg-items-head">
-          <span className="letter-tile sm sign">A</span> {mode === 'owned' ? '가진 알파벳' : '놓은 알파벳'} <small>(상점 상자 · 사령관 알파벳과 따로)</small>
+          <span className="letter-tile sm sign">A</span> {mode === 'owned' ? '가진 알파벳 병사' : '놓은 알파벳 병사'} <small>(상점 상자 · 사령관 알파벳과 따로)</small>
         </div>
         {sortedItems.length ? (
           <span className="wg-items-list">
@@ -149,7 +149,7 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
       <p className="wg-note">
         {mode === 'owned' && (
           <>
-            청록 네모 = 막사에 있는 사령관 알파벳 · 크림색 팻말 = 황금 상자에서 얻은 알파벳이에요.
+            청록 네모 = 막사에 있는 사령관 알파벳 · 크림색 팻말 = 상점 상자에서 얻은 알파벳 병사예요.
             <br />
           </>
         )}
