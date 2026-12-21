@@ -1,0 +1,370 @@
+/*
+ * UI 리디자인 시안 미리보기 전용 (?theme=1 / ?theme=2 / ?theme=3)
+ * - 일반 URL 접속 시 data-ui-theme 속성이 없어 0% 영향 (기존 styles.css 그대로)
+ * - 병사·슬라임 스프라이트와 전투판 내용은 그대로 두고 크롬(헤더·패널·버튼·카드·하단 바·모달)만 변경
+ */
+
+/* ============================================================================
+ * Theme 1 (A안): 아케이드 우드 & 스톤 (클래시 · 킹덤러시 계열)
+ * ============================================================================ */
+html[data-ui-theme="1"] {
+  --bg: #e7dbc0;
+  --bg2: #f3e8cc;
+  --card: #fff9e8;
+  --line: #c7a46b;
+  --line-dark: #7a5228;
+  --text: #3a2614;
+  --dim: #7a5c3a;
+  --primary: #45b32e;
+  --primary-dark: #216614;
+  --gold: #ffcf3f;
+  --gold-text: #8a4f00;
+}
+
+html[data-ui-theme="1"] body {
+  background: var(--bg);
+}
+
+html[data-ui-theme="1"] header {
+  background: linear-gradient(180deg, #744c28 0%, #4e3117 100%);
+  border-bottom: 3px solid #2e1b0b;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+html[data-ui-theme="1"] header h1 {
+  color: #ffea94;
+  text-shadow: 0 2px 0 #2e1b0b;
+}
+
+html[data-ui-theme="1"] .stats > span {
+  background: rgba(28, 16, 6, 0.72);
+  color: #fff7dc;
+  border: 1.5px solid #966638;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+
+html[data-ui-theme="1"] section {
+  background: var(--card);
+  border: 2.5px solid #9a7040;
+  border-radius: 15px;
+  box-shadow: inset 0 2px 0 #fff, 0 4px 0 #b89564;
+}
+
+html[data-ui-theme="1"] .board canvas {
+  border: 3px solid #4e3117;
+  box-shadow: 0 4px 0 #2e1b0b;
+}
+
+html[data-ui-theme="1"] button:not(.link):not(.node):not(.switch) {
+  background: linear-gradient(180deg, #fffdf5 0%, #f1e3c2 100%);
+  border: 2px solid #7a5228;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 3px 0 #6b4620;
+  font-weight: 800;
+}
+
+html[data-ui-theme="1"] button.on:not(.link):not(.node) {
+  background: linear-gradient(180deg, #ffe26b 0%, #eba415 100%);
+  color: #3a2205;
+  border-color: #6b4208;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65), 0 3px 0 #7a4b06;
+}
+
+html[data-ui-theme="1"] button.primary:not(.link) {
+  background: linear-gradient(180deg, #6bd44a 0%, #349c22 100%);
+  color: #fff;
+  border-color: #1f6314;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 4px 0 #1b5410;
+  text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+}
+
+html[data-ui-theme="1"] .roster li {
+  background: linear-gradient(180deg, #fffdf5, #f6ead0);
+  border: 1.5px solid #d4b582;
+  border-radius: 11px;
+  box-shadow: 0 2px 0 #d4b582;
+}
+
+html[data-ui-theme="1"] .tabbar,
+html[data-ui-theme="1"] .prep-bar {
+  background: linear-gradient(180deg, #5e3d1e 0%, #3e2510 100%);
+  border-top: 3px solid #291608;
+  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.32);
+}
+
+html[data-ui-theme="1"] .tabbar button {
+  color: #d8c09c;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-ui-theme="1"] .tabbar button.on {
+  background: linear-gradient(180deg, #8f5f30, #69421d);
+  color: #ffea94;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1.5px #b88446;
+}
+
+html[data-ui-theme="1"] .modal {
+  background: #fff9e8;
+  border: 3px solid #6b421c;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+/* ============================================================================
+ * Theme 2 (B안): 딥 네이비 & 골드 커맨드 (브롤 · 모바일 전략 RPG 계열)
+ * ============================================================================ */
+html[data-ui-theme="2"] {
+  --bg: #151b2c;
+  --bg2: #1d263d;
+  --card: #202942;
+  --line: #34436b;
+  --line-dark: #0e1322;
+  --text: #f1f5f9;
+  --dim: #94a3b8;
+  --primary: #10b981;
+  --primary-dark: #065f46;
+  --gold: #fbbf24;
+  --gold-text: #fde047;
+}
+
+html[data-ui-theme="2"] body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+html[data-ui-theme="2"] header {
+  background: linear-gradient(180deg, #263252 0%, #192238 100%);
+  border-bottom: 2px solid #0b101d;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+html[data-ui-theme="2"] header h1 {
+  color: #fde047;
+  text-shadow: 0 2px 0 #0b101d;
+}
+
+html[data-ui-theme="2"] .stats > span {
+  background: #0d1220;
+  color: #fde68a;
+  border: 1.5px solid #36456e;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+html[data-ui-theme="2"] section {
+  background: var(--card);
+  border: 2px solid #34436b;
+  border-radius: 15px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 0 #0d1220;
+}
+
+html[data-ui-theme="2"] .board {
+  background: var(--bg);
+}
+
+html[data-ui-theme="2"] .board canvas {
+  border: 3px solid #3c4d7a;
+  box-shadow: 0 4px 0 #0b101d;
+}
+
+html[data-ui-theme="2"] button:not(.link):not(.node):not(.switch) {
+  background: linear-gradient(180deg, #2e3b5e 0%, #222c47 100%);
+  color: #f8fafc;
+  border: 2px solid #0e1322;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.16), 0 3px 0 #0b101d;
+  font-weight: 800;
+}
+
+html[data-ui-theme="2"] button:hover:not(:disabled):not(.link):not(.node):not(.switch) {
+  background: linear-gradient(180deg, #374670 0%, #283454 100%);
+}
+
+html[data-ui-theme="2"] button.on:not(.link):not(.node) {
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+  color: #1c1002;
+  border-color: #451a03;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 3px 0 #78350f;
+}
+
+html[data-ui-theme="2"] button.primary:not(.link) {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+  color: #fff;
+  border-color: #064e3b;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 4px 0 #04382a;
+  text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.4);
+}
+
+html[data-ui-theme="2"] select,
+html[data-ui-theme="2"] input {
+  background: #13192b;
+  color: #f8fafc;
+  border-color: #3b4b75;
+}
+
+html[data-ui-theme="2"] .roster li {
+  background: linear-gradient(180deg, #283354, #1e2742);
+  border: 1.5px solid #3b4c78;
+  border-radius: 11px;
+  box-shadow: 0 2px 0 #0f1526;
+}
+
+@media (hover: hover) {
+  html[data-ui-theme="2"] .roster li:hover {
+    background: #303e66;
+  }
+}
+
+html[data-ui-theme="2"] .roster li.sel {
+  border-color: #34d399;
+  background: #1a3a3d;
+}
+
+html[data-ui-theme="2"] .ab,
+html[data-ui-theme="2"] .roster li .ab .ab-desc,
+html[data-ui-theme="2"] .unit-detail .ab.big .ab-desc,
+html[data-ui-theme="2"] .codex .ab-desc,
+html[data-ui-theme="2"] .codex .ab-name,
+html[data-ui-theme="2"] .ab2-box {
+  color: #fde047;
+}
+
+html[data-ui-theme="2"] .codex .codex-ab,
+html[data-ui-theme="2"] .ab2-box {
+  background: #182036;
+  border-color: #3b4c78;
+}
+
+html[data-ui-theme="2"] .tabbar,
+html[data-ui-theme="2"] .prep-bar {
+  background: rgba(15, 20, 34, 0.96);
+  border-top: 2px solid #2d3a5e;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.45);
+}
+
+html[data-ui-theme="2"] .tabbar button {
+  color: #7c8db0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-ui-theme="2"] .tabbar button.on {
+  background: linear-gradient(180deg, #2b3a63, #1e2947);
+  color: #fde047;
+  box-shadow: inset 0 0 0 1.5px #4f649c;
+}
+
+html[data-ui-theme="2"] .modal {
+  background: #1e2742;
+  color: #f8fafc;
+  border: 2.5px solid #475a8c;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+}
+
+/* ============================================================================
+ * Theme 3 (C안): 토이 팝 · 카툰 보드게임 (블룬스 TD · 닌텐도 계열)
+ * ============================================================================ */
+html[data-ui-theme="3"] {
+  --bg: #d9f0ff;
+  --bg2: #eef8ff;
+  --card: #ffffff;
+  --line: #9ccae8;
+  --line-dark: #243042;
+  --text: #1e293b;
+  --dim: #52657d;
+  --primary: #22c55e;
+  --primary-dark: #15803d;
+  --gold: #fde047;
+  --gold-text: #854d0e;
+}
+
+html[data-ui-theme="3"] body {
+  background: var(--bg);
+}
+
+html[data-ui-theme="3"] header {
+  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+  border-bottom: 3px solid #243042;
+  box-shadow: 0 3px 0 rgba(36, 48, 66, 0.2);
+}
+
+html[data-ui-theme="3"] header h1 {
+  color: #fff;
+  text-shadow: 0 2px 0 #0369a1;
+}
+
+html[data-ui-theme="3"] .stats > span {
+  background: #fff;
+  color: #1e293b;
+  border: 2px solid #243042;
+  box-shadow: 0 2px 0 #243042;
+  font-weight: 800;
+}
+
+html[data-ui-theme="3"] section {
+  background: #fff;
+  border: 2.5px solid #243042;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #9ccae8;
+}
+
+html[data-ui-theme="3"] .board canvas {
+  border: 3px solid #243042;
+  box-shadow: 0 4px 0 #243042;
+}
+
+html[data-ui-theme="3"] button:not(.link):not(.node):not(.switch) {
+  background: #fff;
+  color: #1e293b;
+  border: 2.5px solid #243042;
+  border-radius: 13px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 3px 0 #243042;
+  font-weight: 900;
+}
+
+html[data-ui-theme="3"] button.on:not(.link):not(.node) {
+  background: #fde047;
+  color: #1e293b;
+  border-color: #243042;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.6), 0 3px 0 #243042;
+}
+
+html[data-ui-theme="3"] button.primary:not(.link) {
+  background: #22c55e;
+  color: #fff;
+  border-color: #243042;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), 0 4px 0 #243042;
+  text-shadow: 0 1.5px 0 #14532d;
+}
+
+html[data-ui-theme="3"] .roster li {
+  background: #f8fafc;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 2px 0 #cbd5e1;
+}
+
+html[data-ui-theme="3"] .tabbar,
+html[data-ui-theme="3"] .prep-bar {
+  background: #fff;
+  border-top: 3px solid #243042;
+  box-shadow: 0 -4px 12px rgba(36, 48, 66, 0.14);
+}
+
+html[data-ui-theme="3"] .tabbar button {
+  color: #64748b;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-ui-theme="3"] .tabbar button.on {
+  background: #bae6fd;
+  color: #0369a1;
+  box-shadow: 0 0 0 2px #243042, 0 2px 0 #243042;
+}
+
+html[data-ui-theme="3"] .modal {
+  background: #fff;
+  border: 3px solid #243042;
+  box-shadow: 0 10px 0 rgba(36, 48, 66, 0.25);
+}
