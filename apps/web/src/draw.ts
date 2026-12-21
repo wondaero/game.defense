@@ -1,3 +1,4 @@
+import alphabetSoldierUrl from './assets/alphabet-soldier.webp'
 import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, usesBalloonThrow, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
@@ -855,31 +856,28 @@ export function monsterImpactPos(map: GameMap, dist: number, id: number, baseSiz
   return { x: p.x, y: monsterBodyY(p.y, monsterDrawSize(baseSize, dist, isClone)) }
 }
 
-/** 알파벳(구조물, 2026-12-15): 회색 동그란 판 + 청록 글자 (사용자: 비석 느낌 말고 그냥 동그란 원). 고르면 초록 테. 단순 path + 글자는 textGlyph(캐시) */
+let alphabetSoldier: HTMLImageElement | undefined
+
+/** 한 장의 공용 그림 위에 글자만 얹는다. */
 function drawStructure(ctx: CanvasRenderingContext2D, c: Cell, letter: string, gres: number, picked: boolean) {
+  if (!alphabetSoldier) {
+    alphabetSoldier = new Image()
+    alphabetSoldier.src = alphabetSoldierUrl
+  }
   const cx = (c.x + 0.5) * CELL_PX
-  const cy = (c.y + 0.5) * CELL_PX
-  const r = CELL_PX * 0.3
-  // 그림자
-  ctx.fillStyle = 'rgba(0,0,0,0.22)'
-  ctx.beginPath()
-  ctx.ellipse(cx, cy + r * 0.9, r * 0.9, CELL_PX * 0.07, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.beginPath()
-  ctx.arc(cx, cy, r, 0, Math.PI * 2)
-  ctx.fillStyle = '#cfd8dc'
-  ctx.fill()
-  ctx.lineWidth = picked ? 3.5 : 2.5
-  ctx.strokeStyle = picked ? '#2e7d32' : '#4e342e'
-  ctx.stroke()
-  // 위쪽 반짝
-  ctx.beginPath()
-  ctx.arc(cx, cy, r - 4, Math.PI * 1.1, Math.PI * 1.6)
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)'
-  ctx.lineWidth = 2
-  ctx.stroke()
-  ctx.lineWidth = 1
-  drawGlyph(ctx, textGlyph(letter, 'bold 20px ' + FONT, 20, '#4dd0e1', '#263238', 4, gres), cx, cy + 1)
+  const foot = (c.y + 0.5) * CELL_PX + UNIT_FOOT_OFFSET
+  const height = CELL_PX * 0.8
+  const width = height * 244 / 380
+  if (picked) {
+    ctx.fillStyle = '#a5d6a780'
+    ctx.fillRect(c.x * CELL_PX + 3, c.y * CELL_PX + 3, CELL_PX - 6, CELL_PX - 6)
+    ctx.strokeStyle = '#2e7d32'
+    ctx.lineWidth = 2
+    ctx.strokeRect(c.x * CELL_PX + 3, c.y * CELL_PX + 3, CELL_PX - 6, CELL_PX - 6)
+    ctx.lineWidth = 1
+  }
+  if (alphabetSoldier.complete && alphabetSoldier.naturalWidth) ctx.drawImage(alphabetSoldier, cx - width / 2, foot - height, width, height)
+  drawGlyph(ctx, textGlyph(letter, 'bold 14px ' + FONT, 14, '#3f3123', '#fff8e1', 1, gres), cx, foot - height * 0.29)
 }
 
 export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {

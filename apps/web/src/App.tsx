@@ -1,3 +1,4 @@
+import { AlphabetSoldier } from './AlphabetSoldier.tsx'
 import { rainbowBalloonThrow, unitThrow, usesBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { showAlert, showConfirm } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
@@ -1509,7 +1510,7 @@ export function App() {
     if (gold < spec.price) return void showAlert(`${spec.name}는 ${spec.price.toLocaleString()} 골드예요 (${(spec.price - gold).toLocaleString()} 모자라요).\n\n${odds}`, spec.name)
     const y = await showConfirm({
       title: spec.name,
-      message: `${spec.price.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - spec.price).toLocaleString()})\n\n${odds}\n\n티켓 세트 1세트 = ${GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장\n알파벳 = A~Z 중 1개 팻말. 배치 칸에 놓으면 단어 철자로 쓰여요 (사령관 알파벳과 따로 · 출전 인원 밖 · 막사에서 5개 이상 합치기 가능).`,
+      message: `${spec.price.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - spec.price).toLocaleString()})\n\n${odds}\n\n티켓 세트 1세트 = ${GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장\n알파벳 = A~Z 중 한 글자가 적힌 팻말을 든 병사예요. 빈 배치 칸에 놓으면 팻말 글자를 단어 철자에 써요 (공격하지 않음 · 출전 인원 밖 · 막사에서 5개 이상 합치기 가능).`,
       ok: '열기',
     })
     if (!y) return
@@ -1520,7 +1521,7 @@ export function App() {
       const msg = isBuffTicket(outcome.prize)
         ? `${goldBoxPrizeName(box, outcome.prize)} 티켓을 받았어요!\n스테이지 화면의 버프 티켓에서 사용하세요.`
         : outcome.structure
-        ? `알파벳 「${outcome.structure.letter}」 를 얻었어요!\n배치 화면 보기에서 '알파벳'을 골라 판의 빈 배치 칸에 놓아 주세요.`
+        ? `「${outcome.structure.letter}」 팻말을 든 병사를 얻었어요!\n배치 화면 보기에서 '알파벳'을 골라 판의 빈 배치 칸에 놓아 주세요.`
         : ['legend', 'supreme', 'commander', 'rainbow'].includes(outcome.prize)
           ? `${goldBoxPrizeName(box, outcome.prize)} 1장을 받았어요!\n막사에서 [${outcome.prize === 'rainbow' ? '뽑기' : '받기'}]를 누르면 병사가 들어와요 (막사에 빈칸이 있어야 해요)`
           : outcome.gold
@@ -1586,7 +1587,7 @@ export function App() {
                   .sort((a, b) => (view.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
                   .map((st) => (
                     <li key={st.id} className={`alpha-row${selectedId === st.id ? ' on' : ''}${placements[st.id] ? ' placed' : ''}`} onClick={() => toggleSel(st.id)}>
-                      <span className="letter-tile stone">{st.letter}</span>
+                      <AlphabetSoldier letter={st.letter} />
                       <span className="ar-name">
                         <span>
                           알파벳 <b>{st.letter}</b>

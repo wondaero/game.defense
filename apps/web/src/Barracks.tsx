@@ -1,3 +1,4 @@
+import { AlphabetSoldier } from './AlphabetSoldier.tsx'
 import { buffSources, type RealStatValues } from './RealStats.tsx'
 import { showAlert, showConfirm, showRichAlert } from './dialog.tsx'
 import { Icon, type IconName } from './Icon.tsx'
@@ -1732,7 +1733,7 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
         ))}
       {list.map((st) => (
         <li key={st.id} className={`alpha-row${pick?.includes(st.id) || rr?.st === st.id ? ' on' : ''}${props.placed?.has(st.id) ? ' placed' : ''}`} onClick={() => (rr ? setRr({ ...rr, st: st.id }) : toggle(st))}>
-          <span className="letter-tile stone">{st.letter}</span>
+          <AlphabetSoldier letter={st.letter} />
           <span className="ar-name">
             <span>
               알파벳 <b>{st.letter}</b>

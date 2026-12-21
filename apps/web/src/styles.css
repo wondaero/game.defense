@@ -2519,7 +2519,9 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .alpha-list .alpha-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; }
 .alpha-list .alpha-row.on { border-color: #2e7d32; box-shadow: 0 0 0 2px #a5d6a7 inset; }
 .alpha-list .alpha-row:not(.placed) .letter-tile { opacity: 0.6; }
-.alpha-list .alpha-row .letter-tile.stone { height: 30px; font-size: 17px; }
+.alphabet-soldier { position: relative; display: inline-grid; place-items: center; flex: none; width: 30px; height: 38px; }
+.alphabet-soldier img { display: block; }
+.alphabet-soldier b { position: absolute; left: 50%; top: 71%; transform: translate(-50%, -50%); font-size: 12px; line-height: 1; color: #3f3123; }
 .alpha-list .ar-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
 .alpha-list .ar-name small { color: var(--dim); font-size: 11.5px; }
 .alpha-list .ar-remove { flex: none; padding: 4px 10px; font-size: 12px; }
@@ -2542,10 +2544,11 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .alpha-list .ar-tag.none { background: #e0e0e0; color: #555; }
 .alpha-list .alpha-row.locked { opacity: 0.45; cursor: default; }
 .alpha-list .ar-check { flex: none; width: 22px; height: 22px; border: 1.5px solid var(--line); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #2e7d32; }
-/* 황금 상자 알파벳 (2026-12-15 사용자: 병사 알파벳과 구분) — 회색 동그라미 + 청록 글자 (판 위 알파벳과 같은 모양) */
-.letter-tile.stone { padding: 0; min-width: 0; aspect-ratio: 1 / 1; background: linear-gradient(#cfd8dc, #90a4ae); border-color: #4e342e; box-shadow: 0 2px 0 #4e342e; color: #006064; text-shadow: none; border-radius: 50%; }
-.word-bar .wb-letters b.item { width: 17px; height: 17px; background: #cfd8dc; color: #006064; border: 1px solid #4e342e; border-radius: 50%; }
-.word-guide .wg-spell b.on.item { width: 20px; height: 20px; border-color: #4e342e; background: #cfd8dc; color: #006064; border-radius: 50%; }
+/* 철자 목록에서는 팻말만 표시해 좁은 화면에서도 글자를 읽기 쉽게 한다. */
+.letter-tile.sign { background: #fff8e1; border-color: #654834; border-radius: 4px; color: #3f3123; text-shadow: none; box-shadow: none; }
+.word-bar .wb-letters b.item, .word-guide .wg-spell b.on.item {
+  background: #fff8e1; color: #3f3123; border: 1px solid #654834; border-radius: 4px;
+}
 .word-guide .wg-items { margin: 0 0 8px; padding: 6px 8px; border: 1.5px dashed #90a4ae; border-radius: 10px; background: #f4f7f8; font-size: 12.5px; }
 .word-guide .wg-items-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 700; color: #455a64; }
 .word-guide .wg-items-head small { font-weight: 500; color: #78909c; }

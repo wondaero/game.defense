@@ -87,7 +87,7 @@ export function LetterRanges({ count, have, haveLabel = '가진 글자' }: { /**
 }
 
 /** 단어 철자 칸: 모인 글자만 채움 — S·W 만 있으면 [S]LO[W] (같은 글자가 두 번이면 모인 수만큼만) */
-function WordSpell({ word, letters, items = [] }: { word: string; letters: readonly string[]; /** 황금 상자 알파벳 (2026-12-15) — 사령관 글자를 먼저 쓰고 모자란 칸을 회색 돌 칸으로 */ items?: readonly string[] }) {
+function WordSpell({ word, letters, items = [] }: { word: string; letters: readonly string[]; /** 황금 상자 알파벳 (2026-12-15) — 사령관 글자를 먼저 쓰고 모자란 칸을 팻말 칸으로 */ items?: readonly string[] }) {
   const have = new Map<string, number>()
   for (const l of letters) have.set(l, (have.get(l) ?? 0) + 1)
   const item = new Map<string, number>()
@@ -120,12 +120,12 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
     <div className="word-guide">
       <div className="wg-items">
         <div className="wg-items-head">
-          <span className="letter-tile sm stone">A</span> {mode === 'owned' ? '가진 알파벳' : '놓은 알파벳'} <small>(상점 상자 · 사령관 알파벳과 따로)</small>
+          <span className="letter-tile sm sign">A</span> {mode === 'owned' ? '가진 알파벳' : '놓은 알파벳'} <small>(상점 상자 · 사령관 알파벳과 따로)</small>
         </div>
         {sortedItems.length ? (
           <span className="wg-items-list">
             {sortedItems.map((l, i) => (
-              <span key={i} className="letter-tile sm stone">
+              <span key={i} className="letter-tile sm sign">
                 {l}
               </span>
             ))}
@@ -149,11 +149,11 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
       <p className="wg-note">
         {mode === 'owned' && (
           <>
-            청록 네모 = 막사에 있는 사령관 알파벳 · 회색 동그라미 = 가진 알파벳이에요.
+            청록 네모 = 막사에 있는 사령관 알파벳 · 크림색 팻말 = 황금 상자에서 얻은 알파벳이에요.
             <br />
           </>
         )}
-        출전한 사령관 알파벳 + 판에 놓은 알파벳으로 단어 철자가 모두 있으면(순서·자리 상관없음) 단어가 완성돼요. 알파벳은 배치 칸을 차지하지만 출전 인원에는 안 세요. 완성 단어는 출전 병사 모두의 공격이 맞을 때마다 단어별로 10% 확률로 터져요. 단어끼리는 같은 알파벳을 같이 써요.
+        출전한 사령관 알파벳과 판에 놓은 팻말의 글자로 단어 철자를 모두 모으면 단어가 완성돼요. 순서와 자리는 상관없어요. 팻말을 든 병사는 배치 칸을 써요. 공격하지 않고 출전 인원에도 안 세요. 완성 단어는 출전 병사 모두의 공격이 맞을 때마다 단어별로 10% 확률로 터져요. 단어끼리는 같은 알파벳을 같이 써요.
       </p>
       <p className="wg-note wg-swap">알파벳 바꾸기: 같은 색 병사 {LETTER_SWAP_COST}명 → 그 색 알파벳 중 하나 · 섞인 {LETTER_SWAP_COST}명 → A~Z 중 하나 (무작위)</p>
       <LetterRanges have={letters} haveLabel={mode === 'owned' ? '가진 알파벳' : '출전한 알파벳'} />
