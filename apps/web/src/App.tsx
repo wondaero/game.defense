@@ -197,6 +197,8 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   bigRevive: '#fff59d',
   reflect: '#e0f7fa',
   rescue: '#83ffc6',
+  bigScatter: '#e1bee7',
+  letterOff: '#80deea',
 }
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`

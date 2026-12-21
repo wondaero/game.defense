@@ -36,7 +36,7 @@ export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
 export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '회피', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
-export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant' | 'decoy' | 'revive' | 'bigRevive' | 'reflect' | 'rescue'
+export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant' | 'decoy' | 'revive' | 'bigRevive' | 'reflect' | 'rescue' | 'bigScatter' | 'letterOff'
 
 /** 몬스터 종류의 기본값 (1탄 기준) */
 export interface MonsterBase {
@@ -166,6 +166,13 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   //     병사 저항으로 막을 수 있음 · 왕도. 시뮬레이션: 스턴 덱 37→27%(능력 없는 덱 29% 수준), 다른 덱엔 영향 없음
   reflect: { name: '반사', icon: '◇', chanceBp: 3000, cooldownMs: 0, durationMs: 0, uses: 0 },
   rescue: { name: '응급처치', icon: '+', chanceBp: 2000, cooldownMs: 3000, durationMs: 1000, uses: 0 },
+  // 26. 더 날려 보내기 (2026-12-20 사용자): 날려 보내기와 같은 3% · 쿨 5초 — 때린 병사 둘레 3×3(자기 포함) 병사·알파벳 병사를 모두 무작위 빈칸으로.
+  //     저항은 때린 병사로 한 번(얼리기처럼 터지면 범위 안 모두) · 빈칸은 한 칸씩 꺼내 줘서 겹치지 않음, 모자라면 남은 병사는 제자리.
+  //     시뮬레이션(날려 보내기 붙은 28~100탄): 기술 없음 29.1% · 날려 보내기 24.2 · 더 날려 보내기 20.8 (판당 2.6번 · 한 번에 2.5명)
+  bigScatter: { name: '더 날려 보내기', icon: '⇈', chanceBp: 300, cooldownMs: 5000, durationMs: 0, uses: 0 },
+  // 27. 글자 끄기 (2026-12-20 사용자: 20% → 10%·5% 가능, 지속·쿨은 맡김): 맞으면 10% 확률로 때린 사령관의 알파벳을 2초 동안 끔 → 그 글자가 든 단어가 꺼짐 / 쿨 5초.
+  //     글자 없는 병사가 때리면 안 터짐(쿨 안 씀) · 저항으로 막음. 시뮬레이션(사령관 CRITICAL+BUFF 덱, 160~166탄, 모든 슬라임에 붙인 최악): 단어 40% → 10%·2초·쿨5 27.5% (단어 없음 6%)
+  letterOff: { name: '글자 끄기', icon: '⌫', chanceBp: 1000, cooldownMs: 5000, durationMs: 2000, uses: 0 },
 }
 /** 부활 체력 (최대 체력의 basis point): 부활 30% · 강한 부활 50% */
 export const REVIVE_HP_BP = 3000
@@ -205,9 +212,20 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
   'bigRevive',
   'reflect',
   'rescue',
+  'bigScatter',
+  'letterOff',
 ]
 /** 맞을 때 굴리지 않는 능력 (항상 켜져 있거나 다른 때 굴림: 부활 = 죽을 때, 반사 = 스턴·빙결이 걸릴 때) */
 export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset', 'revive', 'bigRevive', 'reflect', 'rescue']
+/**
+ * 차원이동 한 판 최대 개수 (2026-12-20 사용자): 무한 300탄(전체 460탄)부터 무한 100탄마다 +1, 최대 PORTAL_MAX_CAP.
+ * 무한 299탄까지 PORTAL_MAX(2) · 무한 300~399탄 3 · 400~499탄 4 · 500탄~ 5
+ */
+export const PORTAL_MAX_CAP = 5
+export function portalMaxAt(stage: number): number {
+  const inf = stage - LAST_NORMAL_STAGE
+  return inf >= 300 ? Math.min(PORTAL_MAX_CAP, Math.floor(inf / 100)) : PORTAL_MAX
+}
 /** 차원이동: 입구에서 출구까지 칸 수 (*임시* 3칸, 출구 칸 바로 앞까지만) */
 export const PORTAL_CELLS = 3
 /** 차원이동: 한 판에 생기는 통로 최대 개수 (2026-12-02 사용자: 예전엔 상한이 없어 한 판 2~5개 · 길 40~60% 를 건너뛰어 그 탄만 못 깸) */
@@ -224,6 +242,16 @@ export const SAFE_ZONE_MAX = 2
 /** 왕(보스)은 갖지 않는 능력 */
 /** 거대화(2026-12-04): 보스에 붙이면 보스 탄 깨는 비율이 20~25%p 떨어져서 뺌 */
 export const NOT_FOR_BOSS: readonly MonsterAbilityKind[] = ['split', 'giant']
+/**
+ * 슬라임 한 마리 기술 3개 (2026-12-21 사용자): 무한 1000탄(= 전체 1160탄)부터. 그 전엔 70탄부터 2개
+ * 3개째는 STRONG_MONSTER_ABILITIES 를 뺀 약한 기술에서만 뽑음 (센 기술 3개가 한 마리에 겹쳐 그 탄만 튀지 않게)
+ */
+export const THIRD_SKILL_STAGE = 1160 // LAST_NORMAL_STAGE(160) + 1000 — 아래에서 선언돼 숫자로
+/**
+ * 센 슬라임 기술 — npm run skill -- --rank (2026-12-21, 모든 슬라임에 붙였을 때 진행도 -10%p 이상 깎는 것)
+ * + 차원이동(모든 슬라임에 붙이면 상한 때문에 약해 보이지만 실제 붙은 탄에선 깨는 비율을 크게 깎음, 2026-12-02 시뮬)
+ */
+export const STRONG_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['groupHeal', 'bigScatter', 'absorb', 'armorUp', 'invincible', 'weaken', 'agiSteal', 'giant', 'scatter', 'siren', 'blink', 'portal']
 
 /** 얼었다 풀린 캐릭은 이 시간 동안 다시 얼지 않음 (계속 얼어 있는 것 방지, *임시*) */
 export const FREEZE_IMMUNE_MS = 3000
@@ -382,6 +410,10 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
       return `맞으면 ${pct} 확률로 ${sec(d.durationMs)} 동안 무적 (피해·스턴·출발지로 보내기 안 통함)${tail}`
     case 'scatter':
       return `맞으면 ${pct} 확률로 때린 병사를 무작위 빈 배치 칸으로 날려 보냄${tail}`
+    case 'bigScatter':
+      return `맞으면 ${pct} 확률로 때린 병사 둘레 3×3(자기 포함)의 병사·알파벳 병사를 모두 무작위 빈 배치 칸으로 날려 보냄 (빈칸이 모자라면 남은 병사는 제자리)${tail}`
+    case 'letterOff':
+      return `맞으면 ${pct} 확률로 때린 사령관의 알파벳을 ${sec(d.durationMs)} 동안 끔 — 그 글자가 든 단어도 꺼짐 (글자 없는 병사엔 안 통함)${tail}`
     case 'weaken':
       return `맞으면 ${pct} 확률로 때린 병사의 공속·명중률을 ${sec(d.durationMs)} 동안 절반으로${tail}`
     case 'armorUp':
@@ -419,7 +451,7 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
     case 'reflect':
       return `병사의 스턴·빙결이 걸릴 때 ${pct} 확률로 거울처럼 튕겨 냄: 그 병사가 대신 같은 시간 멈춤 (병사 저항으로 막을 수 있음, 왕도)`
     case 'portal':
-      return `맞으면 ${pct} 확률로 차원이동 통로: 지금 칸에 입구, ${PORTAL_CELLS}칸 앞에 출구 — 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로 (한 판 최대 ${PORTAL_MAX}개)${tail}`
+      return `맞으면 ${pct} 확률로 차원이동 통로: 지금 칸에 입구, ${PORTAL_CELLS}칸 앞에 출구 — 판이 끝날 때까지 모든 슬라임이 입구에 닿으면 바로 출구로 (한 판 최대 ${stage ? portalMaxAt(stage) : PORTAL_MAX}개${stage ? '' : ` · 무한 300탄부터 100탄마다 +1, 최대 ${PORTAL_MAX_CAP}개`})${tail}`
   }
 }
 
@@ -490,6 +522,11 @@ export function stageDefWithHp(n: number, hpBp: number | bigint, bossBp: number 
     const pool = abilityPool.filter((a) => t !== 'boss' || !NOT_FOR_BOSS.includes(a))
     const picked: MonsterAbilityKind[] = []
     for (let k = 0; k < (n >= 70 ? 2 : 1); k++) picked.push(pool.splice(rng.int(pool.length), 1)[0]!)
+    // 무한 1000탄부터 3개째 — 센 기술끼리 3개가 겹치지 않게 3개째는 약한 기술에서만 (2026-12-21)
+    if (n >= THIRD_SKILL_STAGE) {
+      const weak = pool.filter((a) => !STRONG_MONSTER_ABILITIES.includes(a))
+      if (weak.length) picked.push(weak[rng.int(weak.length)]!)
+    }
     return abilityPool.filter((a) => picked.includes(a))
   }
 

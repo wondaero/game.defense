@@ -23,6 +23,8 @@ import {
   stepWave,
   topAbilityOf,
   unitStatsNow,
+  wordsNow,
+  MONSTER_ABILITIES,
   unitLetter,
   type UnitInstance,
 } from '../src/index.ts'
@@ -210,6 +212,8 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
     for (let stageNo = 60; stageNo <= 100; stageNo += 8) {
       const st = stageDef(stageNo)
       const map = parseMap(MAP_DEFS.find((m) => m.id === st.mapId)!)
+      // 슬라임 기술은 빼고 (더 날려 보내기 등으로 자리가 바뀌면 3×3 확인이 어긋남)
+      for (const m of Object.values(st.monsters)) if (m) m.abilities = []
       // 발동 0% 자장가를 1·2번 슬롯에 두고 쿨타임을 손으로 채움 → 쿨타임은 줄기만 함
       const off = { ...topAbilityOf('lullaby'), chanceBp: 0 } as UnitInstance['ability']
       const units = [...'COOLTIMEXZ'].map((l, i) => ({ ...sup(`c${i}`, l), ability: off, ability2: off }))
@@ -278,5 +282,95 @@ describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
       expect(up.attackSpeed).toBe(Math.max(base.attackSpeed, Math.min(sim.windowTicks, rnd(base.attackSpeed))))
     }
     expect(events).toBeGreaterThan(0)
+  })
+  it('슬라임 기술 글자 끄기: 때린 사령관 글자를 2초 끄면 그 글자가 든 단어가 꺼짐 · 글자 없는 병사엔 안 터짐 (2026-12-20)', () => {
+    const def = MONSTER_ABILITIES.letterOff as { chanceBp: number }
+    const saved = def.chanceBp
+    def.chanceBp = 10_000
+    try {
+      const st0 = stageDef(60)
+      const map = parseMap(MAP_DEFS.find((m) => m.id === st0.mapId)!)
+      const st = { ...st0, monsters: Object.fromEntries(Object.entries(st0.monsters).map(([k, m]) => [k, { ...m!, abilities: ['letterOff' as const] }])) as typeof st0.monsters }
+      const units = [...'BUFFXZQJVK'].map((l, i) => sup(`lo${i}`, l))
+      const sim = createWave(cfg, map, st, units, smartPlace(cfg, map, units), cfg.startLives, 4)
+      expect(sim.words).toEqual(['BUFF'])
+      let fired = 0
+      let offSeen = false
+      while (!sim.done && sim.tick < cfg.tickRate * 120) {
+        stepWave(sim)
+        for (const e of sim.events) {
+          if (e.type !== 'mskill' || e.kind !== 'letterOff') continue
+          fired++
+          const u = sim.units.find((x) => x.inst.id === e.unitIds[0])!
+          expect(u.letterOffUntil).toBe(sim.tick - 1 + cfg.tickRate * 2)
+        }
+        const offBuff = sim.units.some((x) => sim.tick < x.letterOffUntil && 'BUF'.includes(x.inst.letter ?? '-'))
+        if (offBuff) {
+          offSeen = true
+          expect(wordsNow(sim)).toEqual([])
+        } else expect(wordsNow(sim)).toEqual(['BUFF'])
+      }
+      expect(fired).toBeGreaterThan(0)
+      expect(offSeen).toBe(true)
+      // 글자 없는 병사(일반 병사)만 있으면 안 터짐
+      const plain = rollRoster(cfg, createRngState('lo-plain')).units.slice(0, 6)
+      const sim2 = createWave(cfg, map, st, plain, smartPlace(cfg, map, plain), cfg.startLives, 4)
+      while (!sim2.done && sim2.tick < cfg.tickRate * 60) {
+        stepWave(sim2)
+        for (const e of sim2.events) expect(e.type === 'mskill' && e.kind === 'letterOff').toBe(false)
+      }
+    } finally {
+      def.chanceBp = saved
+    }
+  })
+  it('슬라임 기술 더 날려 보내기: 3×3 병사·알파벳이 빈칸으로, 겹치지 않음 (2026-12-20)', () => {
+    const def = MONSTER_ABILITIES.bigScatter as { chanceBp: number; cooldownMs: number }
+    const saved = [def.chanceBp, def.cooldownMs]
+    def.chanceBp = 10_000
+    def.cooldownMs = 0
+    try {
+      const st0 = stageDef(60)
+      const map = parseMap(MAP_DEFS.find((m) => m.id === st0.mapId)!)
+      const st = { ...st0, monsters: Object.fromEntries(Object.entries(st0.monsters).map(([k, m]) => [k, { ...m!, abilities: ['bigScatter' as const] }])) as typeof st0.monsters }
+      const units = rollRoster(cfg, createRngState('bs')).units.slice(0, 10)
+      const structures = [...'ABCDEF'].map((l, i) => ({ id: `st${i}`, letter: l }))
+      // 알파벳은 빈 배치 칸에 직접 (자동 배치는 단어를 못 만드는 글자는 안 놓음)
+      const p = { ...smartPlace(cfg, map, units) }
+      const used = new Set(Object.values(p).map((c) => `${c!.x},${c!.y}`))
+      const freeCells: { x: number; y: number }[] = []
+      map.tiles.forEach((row, y) => row.forEach((t, x) => t === 'slot' && !used.has(`${x},${y}`) && freeCells.push({ x, y })))
+      structures.forEach((st, i) => (p[st.id] = freeCells[i]!))
+      expect(Object.keys(p).length).toBe(16)
+      const sim = createWave(cfg, map, st, units, p, cfg.startLives, 2, structures)
+      let fired = 0
+      while (!sim.done && sim.tick < cfg.tickRate * 120) {
+        stepWave(sim)
+        for (const e of sim.events) if (e.type === 'mskill' && e.kind === 'bigScatter') fired++
+        const cells = [...sim.units.map((u) => u.cell), ...sim.structureCells].map((c) => `${c.x},${c.y}`)
+        expect(new Set(cells).size).toBe(cells.length)
+        for (const c of [...sim.units.map((u) => u.cell), ...sim.structureCells]) expect(map.tiles[c.y]![c.x]).toBe('slot')
+      }
+      expect(fired).toBeGreaterThan(0)
+      // 알파벳이 날아가도 단어는 자리와 상관없음
+      expect(sim.structureLetters.join('')).toBe('ABCDEF')
+    } finally {
+      ;[def.chanceBp, def.cooldownMs] = saved as [number, number]
+    }
+  })
+})
+
+describe('무한 1000탄부터 슬라임 기술 3개 (2026-12-21)', () => {
+  it('1159탄까지 2개 · 1160탄부터 3개(3개째는 약한 기술), 그 전 탄은 그대로', async () => {
+    const { stageDef, THIRD_SKILL_STAGE, STRONG_MONSTER_ABILITIES } = await import('../src/index.ts')
+    expect(THIRD_SKILL_STAGE).toBe(1160)
+    const counts = (n: number) => Object.entries(stageDef(n).monsters).filter(([id]) => id !== 'boss').map(([, m]) => m.abilities.filter((a) => a !== 'rescue').length)
+    for (const n of [1150, 1159]) expect(Math.max(...counts(n))).toBe(2)
+    for (const n of [1160, 1161, 1170, 1500]) {
+      expect(counts(n).every((c) => c === 3)).toBe(true)
+      for (const m of Object.values(stageDef(n).monsters)) {
+        const strong = m.abilities.filter((a) => STRONG_MONSTER_ABILITIES.includes(a)).length
+        expect(strong).toBeLessThanOrEqual(2)
+      }
+    }
   })
 })

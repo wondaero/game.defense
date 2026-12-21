@@ -665,6 +665,10 @@ export function SlimeGuide() {
               <td className="nowrap">70탄~</td>
               <td>모든 종류가 2개씩</td>
             </tr>
+            <tr>
+              <td className="nowrap">무한 1000탄~</td>
+              <td>모든 종류가 3개씩 (3개째는 약한 기술)</td>
+            </tr>
           </tbody>
         </table>
         <ul className="guide-bullets">

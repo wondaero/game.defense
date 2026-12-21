@@ -977,7 +977,12 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     ctx.lineWidth = 1
   }
 
-  for (const st of placedStructures) drawStructure(ctx, d.placements[st.id]!, st.letter, gres, !d.sim && st.id === d.selectedId)
+  // 진행 중엔 판 위 자리(더 날려 보내기로 바뀔 수 있음, 2026-12-20), 배치 화면은 배치 자리
+  const structureCell = (id: string) => {
+    const k = d.sim ? d.sim.structureIds.indexOf(id) : -1
+    return k >= 0 ? d.sim!.structureCells[k]! : d.placements[id]!
+  }
+  for (const st of placedStructures) drawStructure(ctx, structureCell(st.id), st.letter, gres, !d.sim && st.id === d.selectedId)
 
   // 장애물: 윤형 철조망(피해) · 공사중(감속) · 지뢰(2026-12-19)
   for (const o of d.sim?.obstacles ?? []) {

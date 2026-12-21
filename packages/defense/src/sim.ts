@@ -43,7 +43,7 @@ import {
   MONSTER_ABILITY_KINDS,
   PASSIVE_MONSTER_ABILITIES,
   PORTAL_CELLS,
-  PORTAL_MAX,
+  portalMaxAt,
   SIREN_SPEED_MUL,
   BANANA_CELLS,
   BANANA_SPEED_BP,
@@ -62,7 +62,7 @@ import {
   type StageDef,
 } from './stages.ts'
 import { placedStructureLetters, type Structure } from './structures.ts'
-import { deployedWords, REWARD_WORDS, WORD_CHANCE_BP, WORD_BUFF_BP, WORD_BUFF_MS, WORD_CLEAN_RADIUS, WORD_COOLTIME_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, type WordKind } from './words.ts'
+import { deployedWords, REWARD_WORDS, unitLetter, WORD_CHANCE_BP, WORD_BUFF_BP, WORD_BUFF_MS, WORD_CLEAN_RADIUS, WORD_COOLTIME_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, type WordKind } from './words.ts'
 
 /**
  * 탄 하나의 진행. 고정 틱 + 정수 계산 + 탄 번호 시드 난수 → 같은 배치면 항상 같은 결과
@@ -178,6 +178,8 @@ export interface SimUnit {
   sealedUntil: number
   /** 이 틱까지 광폭화 (공속 2배 · 명중률 2배) */
   frenzyUntil: number
+  /** 슬라임 기술 글자 끄기 (2026-12-20): 이 틱 전까지 이 사령관의 알파벳이 꺼짐 */
+  letterOffUntil: number
   /** 단어 BUFF (2026-12-20): 이 틱 전까지 능력치 × 1.1 */
   wordBuffUntil: number
   /** 민첩 복사: 이 틱까지 agiCopy 만큼 민첩 + */
@@ -261,6 +263,9 @@ export interface WaveSim {
   portals: { from: number; to: number }[]
   /** 알파벳(구조물)이 놓인 배치 칸 — 날려 보내기로 병사가 여기로 가지 않게 (2026-12-16 버그) */
   structureCells: Cell[]
+  /** structureCells 와 같은 순서의 알파벳 id · 글자 (2026-12-20: 더 날려 보내기로 자리가 바뀌면 화면이 이 자리로 그림 · 글자 끄기 뒤 단어 다시 셈) */
+  structureIds: string[]
+  structureLetters: string[]
   /** 바나나 껍질이 놓인 길 칸 (판 끝까지) */
   bananas: number[]
   /** 안전공간 칸 (길 칸 번호, 판 끝까지) */
@@ -335,7 +340,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, mineUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, wordBuffUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, mineUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, letterOffUntil: 0, wordBuffUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   const g = gravityOf(cfg, stage, units.map((u) => u.inst))
   stage = g.stage
@@ -357,6 +362,8 @@ export function createWave(
     checkpoints: [],
     portals: [],
     structureCells: structures.filter((st) => placements[st.id]).map((st) => ({ ...placements[st.id]! })),
+    structureIds: structures.filter((st) => placements[st.id]).map((st) => st.id),
+    structureLetters: placedStructureLetters(structures, placements),
     bananas: [],
     safeZones: [],
     decoyId: 0,
@@ -812,6 +819,34 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         }
         break
       }
+      case 'bigScatter': {
+        // 때린 병사 둘레 3×3(자기 포함) 병사 + 알파벳 병사를 빈칸으로 (2026-12-20). 빈칸은 한 칸씩 꺼내 줘서 겹치지 않음, 모자라면 남은 쪽은 제자리
+        const center = { ...u.cell }
+        const free = freeSlots(sim)
+        if (!free.length) {
+          fired = false
+          break
+        }
+        for (const x of sim.units) {
+          if (!free.length) break
+          if (!inRange(center, x.cell, 1, 'square')) continue
+          x.cell = free.splice(sim.rng.int(free.length), 1)[0]!
+          hitIds.push(x.inst.id)
+        }
+        sim.structureCells.forEach((c, i) => {
+          if (!free.length || !inRange(center, c, 1, 'square')) return
+          sim.structureCells[i] = free.splice(sim.rng.int(free.length), 1)[0]!
+        })
+        break
+      }
+      case 'letterOff':
+        // 때린 사령관의 알파벳 끄기 (2026-12-20). 글자 없는 병사면 안 터짐 (쿨 안 씀)
+        if (!unitLetter(u.inst)) fired = false
+        else {
+          u.letterOffUntil = sim.tick + msToTicks(cfg, d.durationMs)
+          hitIds.push(u.inst.id)
+        }
+        break
       case 'weaken':
         u.weakenedUntil = sim.tick + msToTicks(cfg, d.durationMs)
         hitIds.push(u.inst.id)
@@ -897,10 +932,10 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         break
       }
       case 'portal': {
-        // 지금 칸 → PORTAL_CELLS 칸 앞 (출구 칸 바로 앞까지만). 같은 입구가 이미 있거나 앞으로 못 가거나 한 판 PORTAL_MAX 개를 채웠으면 안 씀 (횟수도 안 씀)
+        // 지금 칸 → PORTAL_CELLS 칸 앞 (출구 칸 바로 앞까지만). 같은 입구가 이미 있거나 앞으로 못 가거나 한 판 portalMaxAt(탄) 개를 채웠으면 안 씀 (횟수도 안 씀)
         const from = pathIndexAt(map, m.dist)
         const to = Math.min(from + PORTAL_CELLS, map.path.length - 2)
-        if (to <= from || sim.portals.length >= PORTAL_MAX || sim.portals.some((p) => p.from === from)) fired = false
+        if (to <= from || sim.portals.length >= portalMaxAt(sim.stage.stage) || sim.portals.some((p) => p.from === from)) fired = false
         else sim.portals.push({ from, to })
         break
       }
@@ -934,6 +969,12 @@ function mineFreeCells(sim: WaveSim): number[] {
     free.push(i)
   }
   return free
+}
+
+/** 지금 켜진 단어: 글자 끄기(2026-12-20)에 걸린 사령관이 있으면 그 글자를 빼고 다시 셈, 없으면 판 시작 때 정한 그대로 */
+export function wordsNow(sim: WaveSim): WordKind[] {
+  if (!sim.words.length || !sim.units.some((x) => sim.tick < x.letterOffUntil)) return sim.words
+  return deployedWords(sim.units.filter((x) => sim.tick >= x.letterOffUntil).map((x) => x.inst), sim.structureLetters).filter((w) => !REWARD_WORDS.includes(w))
 }
 
 /** 특수능력 발동 판정 (공격할 때, 빗나가도). 쿨타임·판당 1회 반영 (총사령관 10렙+ 2번 슬롯 독립 쿨타임) */
@@ -1598,7 +1639,8 @@ export function stepWave(sim: WaveSim) {
     const targetAtk = isMarkedHit ? Number((BigInt(st.atk) * BigInt(markAb!.mulBp!) + 5000n) / 10_000n) : st.atk
     const isCrit = procs.some((p) => p.kind === 'crit')
     // 사령관 단어 (2026-12-11): 명중한 평타마다 켜진 단어별로 따로 10% (단어가 없으면 난수를 안 써서 예전 판과 같음)
-    const wordsHit = hit && sim.words.length ? sim.words.filter(() => sim.rng.int(BP) < WORD_CHANCE_BP) : []
+    const words = wordsNow(sim)
+    const wordsHit = hit && words.length ? words.filter(() => sim.rng.int(BP) < WORD_CHANCE_BP) : []
     // CLEAN(풀린 병사가 있을 때만) · COOLTIME(줄어든 병사가 있을 때만) · CANCEL(지운 버프가 있을 때만) · SLOW(저항을 넘었을 때만)는 applyWords 에서 표시
     for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW' && w !== 'CANCEL' && w !== 'COOLTIME') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     const heavyMultiplier = sim.tick >= u.sealedUntil ? heavyStrikeOf(u.inst)?.multiplier ?? 1 : 1

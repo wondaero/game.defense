@@ -41,6 +41,8 @@ export const MONSTER_ABILITY_ADDED_AT: Readonly<Partial<Record<MonsterAbilityKin
   bigRevive: '2026-12-15',
   reflect: '2026-12-15',
   rescue: '2026-12-16',
+  bigScatter: '2026-12-20',
+  letterOff: '2026-12-20',
 }
 
 export type CodexSort = 'newest' | 'oldest' | 'name'
