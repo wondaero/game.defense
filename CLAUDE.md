@@ -3,6 +3,7 @@
 ## 시작할 때
 0. 새 컴퓨터면: `git pull`(또는 clone) → `npm install` → `npm run dev` (http://localhost:5180). 자세한 건 worklog 의 "다른 컴퓨터에서 이어서 하기"
 1. **[docs/handoff.md](docs/handoff.md) 인수인계서를 가장 먼저 읽는다** (누가 무엇을 하나 · 바꾸면 안 되는 방향 · 답 대기 중인 일). 방향을 바꾸고 싶으면 먼저 사용자에게 묻는다. 현재 요청을 받은 AI가 메인 담당자로 진행한다.
+1-0. **서버(Supabase) 이전 작업이면 [docs/server-plan.md](docs/server-plan.md) 를 읽는다** (2026-12-22: 결정·설계·사용자 할 일·시험 목록)
 1-1. **[docs/worklog.md](docs/worklog.md) 를 먼저 읽는다.** 다른 컴퓨터에서 받은 요청·결정·남은 일이 모두 여기 있다.
 2. **현재 규칙: [docs/design.md](docs/design.md)** (확정/임시/미정 표시). 처음 방향: [docs/game.war/docs/defense-start.md](docs/game.war/docs/defense-start.md), 사용자 특수능력 원문: [docs/spec](docs/spec). 예전 프로젝트(동시 턴 전술 대전) 전체가 `docs/game.war/` 에 참고용으로 있음 (예전 규칙 `docs/game.war/docs/design.md`, 특수능력 원문 `docs/game.war/docs/spec`).
 

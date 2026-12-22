@@ -2426,3 +2426,16 @@
 - 사용자 "병사·슬라임 제외 전체 UI 리디자인 시안 + `?theme=1/2/3` 및 개발자 페이지에서 테마 고를 수 있게 해서 올려줘" →
   - [`apps/web/src/themes.css`](../apps/web/src/themes.css) 신설 + [`apps/web/src/main.tsx`](../apps/web/src/main.tsx) (`?theme=1`/`2`/`3`, 별칭 `a`/`b`/`c`, `?theme=0` 해제, `defense.uiTheme.v1` 저장) + [`apps/web/src/App.tsx`](../apps/web/src/App.tsx) 개발자 탭 `UI 테마 시안 (미리 보기)` 4버튼(`기본 / 1 · 우드&스톤 / 2 · 딥 네이비 / 3 · 토이 팝`) 추가.
   - 일반 유저는 `data-ui-theme` 미설정으로 기존 화면 영향 0% (`updates.json` 미변경). `npm run typecheck && npm run build` 통과 후 `origin/main` 푸시.
+- 사용자 Supabase 조직 만들기 화면 공유 → 안내만: 조직 이름에 이메일 대신 게임 이름(예: defenslime) · Free 플랜 · 프로젝트는 서울 지역 · DB 비밀번호·secret 키는 대화·저장소에 넣지 않기
+- 사용자 "Supabase 프로젝트 만들었어"(defenslime · 서울 · RLS 자동 켜기) → 이 세션에 연결된 Supabase 도구는 다른 계정(다른 조직 프로젝트 1개만 보임)이라 defenslime 은 안 보임 → URL·publishable 키는 사용자가 직접 알려 주기로. 서버 이전 계획은 의견만(답 대기)
+- 사용자 Supabase 값 전달: Project URL `https://rwmlqwfkkufamfjgwapd.supabase.co` · publishable 키 `sb_publishable_Ya7Y4Lz0Pl58QdsobpbOhg_jKo5rSS2` (둘 다 공개용 — 앱에 넣어도 됨). 프로젝트 defenslime · 서울 · RLS 자동 켜기 · 새 테이블 자동 공개 끔. 클라우드 세션 네트워크가 이 주소를 막고 있어 연결 확인은 못 함(만들기 시작할 때 허용 필요). 서버 이전 4단계 안(익명 로그인 → 계정 테이블 읽기만 RLS → Edge Function 이 account.ts 로 계정 고침 → 기존 브라우저 계정 한 번 올리기)은 사용자 "진행" 답 대기
+- 사용자 "서버는 한 번에 · 구글과 카카오 로그인 둘 다" → 의견·질문만(구현 안 함): 한 번에 공개는 찬성(안에선 단계별로 만들고 시험, 공개는 한 번). 사용자가 직접 할 일(구글·카카오 OAuth 앱 등록, Supabase 공급자 설정, 주소 허용) 안내 + 질문 5개(게스트 시작 · 기존 브라우저 계정 · 개발자 도구 · 호스팅 이전 같이 · Edge Function 올리는 방법) 답 대기
+- 사용자 안: 로그인 필수 → 로그인 순간 localStorage 기록 찾아 "이전할까요?" → 예 = 서버로 옮기고 로컬 지움 / 아니오 = 로컬에 그대로 → 의견: 찬성(1번 게스트 안 대신 이 안). 질문: 아니오 뒤 그 기기 플레이는 서버 새 계정인지 · 이미 서버 계정에 기록이 있으면(다른 기기) 덮어쓸지 · 배치·그룹(defense.save.v1)도 옮길지. 남은 질문 3·4·5(개발자 도구·Cloudflare 같이·Edge Function 올리는 법) 답 대기
+- 사용자 "로그인하면 묻지 말고 바로 이전 기록 옮기기" → 의견: 찬성, 조건 = 서버 계정이 새 계정일 때만 자동으로 옮기고 로컬 지움 + "옮겼어요" 알림 1번. 서버 계정에 이미 기록이 있으면 안 옮기고 로컬은 남김(덮어쓰기·합치기 안 함). 남은 질문(배치 서버 저장 · 개발자 도구 · Cloudflare 같이 · Edge Function 올리는 법) 답 대기
+- 사용자 "광고 붙일 거면 Vercel 안 되잖아? Cloudflare 로 하면 다시 계정 해야 하는 거 아니야?" → 답: 맞음(Vercel 무료는 광고=상업 사용 금지, 공식 문서 확인). Cloudflare 계정은 새로 1번(무료, GitHub 연결). 플레이어 계정은 Supabase 라 호스팅과 무관 — 정정: 구글·카카오 리디렉션 주소는 Supabase 주소라 이사해도 안 바뀜, 바꿀 건 Supabase 허용 주소 + 카카오 사이트 도메인 정도. 중요한 점: localStorage 는 주소(도메인)마다 따로 → 주소를 먼저 바꾸면 시험자 로컬 기록을 못 찾음 → 추천 순서 = 지금 Vercel 주소에서 서버+로그인 공개(기록이 서버로 옮겨짐) → 광고 붙이기 전에 Cloudflare 로 이사
+- 사용자 확인 "Vercel 에서 먼저 서버로 옮기고 그다음 Cloudflare 연결하면 되잖아?" → 맞음. 보완: 이사 뒤에도 Vercel 주소를 몇 주 살려 두기(광고 없이 · 늦게 온 시험자 기록 옮기기용 + "새 주소" 안내), 홈 화면에 PWA 설치한 사람은 옛 주소 앱이라 새 주소 안내 필요
+- 사용자 "오늘 안에 가능? 카카오·구글도 뚫고 Cloudflare 도 만들어야지?" → 답: Cloudflare 는 오늘 필요 없음(서버 공개 뒤 광고 전). 오늘 목표 = 코드 전부 + 구글·카카오 시험 로그인까지는 막힘만 빨리 풀리면 가능(중간 정도 확률), 공개는 하루 시험 뒤 추천. 막힘 = 세션 네트워크 허용 · Edge Function 올리는 방법 · 카카오 이메일(비즈 앱) · 구글·카카오 등록(사용자 몫 약 1시간)
+- 사용자 "세션 옮길까?" → 추천: 옮기기(가능하면 사용자 PC 의 로컬 세션 — supabase CLI 로그인·배포, Supabase 도구를 defenslime 계정으로, 네트워크 막힘 없음). 옮기기 전 handoff 66번에 서버 결정·답 대기 정리, 메모 커밋은 "올려줘" 대기
+
+## 2026-12-22
+- 사용자 "새 세션이 남은 거 진행할 수 있게 모든 것 다 남겨 줘 · 새 세션에서 필요한 건 내가 준비" → **docs/server-plan.md** 새로 씀(정해진 것 · 사용자 할 일(구글·카카오·Supabase 설정·CLI 로그인) · 설계 안(accounts/runs/admins 표 · RLS · Edge Function `game` · serverApi · 로컬 이전 흐름) · 시험 체크리스트 · 시작 전 질문 3개). handoff 맨 위·66·67번, CLAUDE.md 1-0 에 연결. v223 으로 올림

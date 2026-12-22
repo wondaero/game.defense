@@ -1,0 +1,77 @@
+# 서버(Supabase) 이전 계획서 — 새 세션이 이것만 보고 이어서 하기
+
+> 작성 2026-12-21~22 (클라우드 세션 "디펜슬5"). 구현은 **아직 0%** (코드 변경 없음). 이 문서 + [handoff.md](handoff.md) 66번이 전부.
+> 새 세션 시작 순서: ① CLAUDE.md 규칙 → ② handoff.md → ③ 이 문서 → ④ 아래 "0. 시작 전 사용자에게 받을 답" 을 사용자에게 확인 → 구현
+
+---
+
+## 0. 시작 전 사용자에게 받을 답 (3개 — 답 받기 전엔 구현 시작하지 말 것)
+
+| # | 질문 | 내 추천 | 이유 |
+|---|---|---|---|
+| ① | 맵별 배치·그룹(`defense.save.v1` 의 placementsByMap · placementGroups)을 서버에 둘까, 기기에 둘까 | **서버** (계정 행에 같이, 또는 별도 칸) | 기기를 바꿔도 배치가 따라옴. 크기 작음 |
+| ② | 개발자 도구(골드 주기 · 병사 편집 · 상태 저장/불러오기 · 모든 탄 열기 등) | **서버에선 관리자 계정만**(admin 표의 user id) · 지금 같은 브라우저 전용 모드는 `?local=1` 로 남김 | 일반 유저가 못 쓰게. 밸런스 시험은 `?local=1` 로 계속 |
+| ③ | Edge Function 올리는 방법 | 사용자 PC 세션에서 `npx supabase login` → `npx supabase link --project-ref rwmlqwfkkufamfjgwapd` → `npx supabase functions deploy` (또는 Supabase MCP 를 defenslime 계정으로 연결) | 클라우드 세션은 supabase.co 가 네트워크에서 막히고, 붙어 있던 Supabase 도구는 **다른 계정**이었음 |
+
+사용자가 "추천대로" 하면 위 추천으로 진행.
+
+## 1. 이미 정해진 것 (사용자 확정 — 바꾸려면 먼저 물을 것)
+
+- **프로젝트**: defenslime · 지역 서울(ap-northeast-2) · Free 플랜
+  - URL `https://rwmlqwfkkufamfjgwapd.supabase.co`
+  - publishable 키 `sb_publishable_Ya7Y4Lz0Pl58QdsobpbOhg_jKo5rSS2` (공개용 — 앱에 넣어도 됨)
+  - **secret / service_role 키는 대화·앱·커밋에 절대 넣지 않음** (CLAUDE.md 금지). Edge Function 안에서는 Supabase 가 주는 환경 변수(`SUPABASE_SERVICE_ROLE_KEY` 등)로만 씀
+  - 생성 때 설정: Data API 켬 · 새 테이블 자동 공개 **끔** · 새 테이블 RLS 자동 **켬**
+- **한 번에 공개**: 로그인만 먼저 / 저장만 먼저 같은 반쪽 공개 안 함. 안에서는 단계별로 만들고 시험, 플레이어에겐 한 번에
+- **로그인 필수 (게스트 없음)**: 구글 + 카카오 둘 다
+- **로컬 기록 옮기기**: 로그인하는 순간 묻지 않고 localStorage 기록(`defense.account.v1` + 배치)을 서버로 옮기고 로컬 지움 + "이 기기의 기록을 계정으로 옮겼어요" 알림 1번
+  - 조건(내 제안, 사용자 반대 없음): **서버 계정이 새 계정일 때만**. 이미 기록 있는 계정이면 옮기지 않고(덮어쓰기·합치기 안 함) 로컬도 지우지 않음
+  - 시험 기간 전용. 정식 출시 때 이전 기능 끄고 한 번 초기화(조작된 로컬 기록이 올라올 수 있으니)
+  - 서버에서 말이 안 되는 값(골드·병사 수 등 상한)은 거절하는 가벼운 검사
+- **호스팅 순서**: 지금 Vercel 주소에서 서버+로그인 공개 → 시험자 기록이 서버로 → **그 뒤** Cloudflare Pages 로 이사(광고 붙이기 전. Vercel 무료 = 광고는 상업 사용이라 금지) → 몇 주 두 주소 같이 운영 + 옛 주소에 "새 주소로 이사" 안내(로컬 기록은 주소마다 따로라 늦게 온 시험자용, PWA 설치자는 새 주소로 다시 설치 안내). Cloudflare 계정은 사용자가 새로 만듦(무료, GitHub 연결)
+- 이사 때 바꿀 것: Supabase Auth URL Configuration 에 새 주소 추가 · 카카오 "사이트 도메인" 추가. 구글·카카오 리디렉션 주소는 Supabase 콜백이라 안 바뀜
+
+## 2. 사용자가 직접 할 일 (키가 오가서 AI 가 대신 못 함)
+
+1. **구글**: Google Cloud Console → OAuth 동의 화면 → 사용자 인증 정보 → OAuth 클라이언트 ID(웹)
+   - 승인된 리디렉션 URI: `https://rwmlqwfkkufamfjgwapd.supabase.co/auth/v1/callback`
+   - Client ID · Secret → **Supabase 대시보드 → Authentication → Sign In / Providers → Google** 에 직접 입력 (AI 에게 보내지 말 것)
+2. **카카오**: Kakao Developers → 앱 만들기 → 카카오 로그인 켜기 → Redirect URI 위와 같음 → 플랫폼(Web) 사이트 도메인에 게임 주소 · `http://localhost:5180`
+   - REST API 키(=Client ID) · 보안 탭 Client Secret 생성·켜기 → Supabase Providers → **Kakao** 에 입력
+   - ⚠️ 이메일 동의 항목은 비즈 앱 전환이 필요할 수 있음. Supabase 에 "이메일 없는 사용자 허용" 류 옵션이 있는지 확인(2026-12 기준 미확인). 막히면 구글만 먼저 켜고 카카오는 다음 날
+3. **Supabase → Authentication → URL Configuration**: Site URL = 지금 Vercel 게임 주소, Redirect URLs 에 Vercel 주소 · `http://localhost:5180` (나중에 Cloudflare 주소 추가)
+4. (③ 답에 따라) PC 에서 `npx supabase login` 해 두기
+
+## 3. 설계 안 (새 세션이 구현 — 바꿔도 되지만 이유를 남길 것)
+
+### 지금 구조 (조사 결과)
+- 화면은 계정을 **`apps/web/src/api/api.ts` 의 `GameApi`** 로만 다룸: `loadAccount` · `barracks(action)` · `startStage(stageNo, mode)` · `finishStage({runId, stageNo, placements, finishedAt})` + `dev.*`(시험판 전용)
+- 지금 구현 = `apps/web/src/api/localApi.ts`: 브라우저에서 엔진 `applyBarracks` · `judgeStage`(packages/defense/src/account.ts) 를 돌리고 localStorage `defense.account.v1` 에 저장. 판 씨앗은 `startStage` 가 `crypto` 로 정해 runs Map 에 보관
+- 화면 저장(맵별 배치 · 그룹 · 보기 설정 등)은 `apps/web/src/App.tsx` 의 `SAVE_KEY = 'defense.save.v1'` (계정과 별개). 소리 설정 `defense.sound.v1`, UI 실험 `defense.uiV2.v1` 은 기기에 남겨도 됨
+- 엔진은 결정적(정수 · rng.ts) → 서버(Deno)에서 같은 코드를 돌리면 같은 판정
+
+### 서버
+- **테이블** `accounts(user_id uuid pk references auth.users, data jsonb, save jsonb, updated_at, migrated_from_local bool)` — RLS: 본인 행 **select 만** 허용. insert/update 는 Edge Function(서비스 키)만
+- **테이블** `runs(id uuid pk, user_id, stage_no, seed, mode, started_at, finished bool)` — 판 씨앗을 서버가 정하고 저장(조작 방지). RLS: 클라이언트 접근 없음
+- (②가 추천대로면) `admins(user_id)` — 개발자 도구 허용
+- **Edge Function** 하나(`game`)에 action 으로 나눔: `load` · `barracks` · `startStage` · `finishStage` · `migrateLocal` · `saveSettings`(배치) · `dev.*`(관리자만)
+  - 엔진 import: `packages/defense/src/index.ts`. ⚠️ Supabase CLI 가 functions 폴더 밖 상대 경로를 묶어 주는지 확인 필요 — 안 되면 빌드 단계에서 esbuild 로 `supabase/functions/_shared/engine.js` 한 파일로 묶기
+  - 동시 요청으로 같은 계정을 두 번 고치지 않게: `updated_at`(또는 버전 칸) 비교 후 저장, 어긋나면 다시 읽어 재시도
+  - 서버 시각 사용(주간 보상 KST 날짜 · 버프 티켓 · manualStartedAt 등 `Date.now()` 쓰는 곳은 서버 값으로)
+  - 판정 한 번 ≈ 10ms(실측, 무지개 덱 40~130탄) → Edge Function CPU 한도 안. 자동 진행 10판 묶음도 가능
+- **클라이언트**: `apps/web/src/api/serverApi.ts` 가 같은 `GameApi` 구현 → `supabase.functions.invoke('game', …)`. 화면 코드는 거의 그대로. `?local=1` 이면 localApi
+- **로그인 화면**: 첫 화면에 구글 · 카카오 버튼(`supabase.auth.signInWithOAuth({ provider: 'google' | 'kakao' })`). 280px · 360px 확인(CLAUDE.md). 버튼은 design.md "입체 버튼 이해하기" 규칙
+- **로컬 이전 흐름**: 로그인 직후 `load` → 서버 계정이 새 계정이고 localStorage 에 `defense.account.v1` 이 있으면 `migrateLocal(account, save)` → 성공하면 로컬 두 키 삭제 + 알림. 새 계정이 아니면 아무것도 안 함
+- 오프라인 플레이는 이번 범위 밖(인터넷 끊기면 안내)
+
+### 시험 체크리스트
+- [ ] 같은 배치·씨앗으로 서버 판정 = 브라우저 판정 (vitest 로 엔진 직접 + 실제 함수 호출 몇 판)
+- [ ] 다른 사람 계정 읽기/쓰기 불가 (RLS · 함수가 auth.uid() 로만 찾는지)
+- [ ] 시작 안 한 runId · 남의 runId · 같은 runId 두 번 finish 거절
+- [ ] 로컬 이전: 새 계정 → 옮김+로컬 삭제 / 기록 있는 계정 → 안 옮김+로컬 유지
+- [ ] 구글 · 카카오 각각 로그인 → 새로고침 → 로그아웃 → 다른 기기(다른 브라우저) 로그인 시 같은 기록
+- [ ] typecheck · vitest · build · 280/360px
+
+## 4. 공개 뒤 할 일 (이번 범위 밖)
+- Cloudflare Pages 이사 (위 순서) · 광고(보상형) · 결제 · Pro 플랜(무료는 1주 접속 없으면 정지, 공개 전 필요 — 가격은 그때 확인)
+- 정식 출시 때 로컬 이전 끄기 + 초기화
