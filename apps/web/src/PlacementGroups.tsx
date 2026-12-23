@@ -28,6 +28,14 @@ export function groupCounts(groups: readonly PlacementGroup[], units: readonly {
   return groups.map((g) => ({ id: g.id, name: g.name, count: g.members.filter((id) => have.has(id)).length }))
 }
 
+/** 없어질 병사 중 그룹에 든 병사 알림 (2026-12-23 사용자: 합성 경고). 없으면 빈 글. 그룹 이름은 3개까지 */
+export function groupWarn(ids: readonly string[], groupNames: ReadonlyMap<string, readonly string[]>, who = '병사'): string {
+  const inGroup = ids.filter((id) => groupNames.has(id))
+  if (!inGroup.length) return ''
+  const names = [...new Set(inGroup.flatMap((id) => groupNames.get(id)!))]
+  return `그룹에 든 ${who} ${inGroup.length}명이 들어 있어요.\n(${names.slice(0, 3).join(' · ')}${names.length > 3 ? ` 외 ${names.length - 3}개` : ''})`
+}
+
 /** 속한 그룹 꼬리표. max = 이만큼만 보이고 나머지는 +n (목록), 없으면 전부 (병사 창) */
 export function GroupTags({ names, max }: { names?: readonly string[]; max?: number }) {
   if (!names?.length) return null

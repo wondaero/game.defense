@@ -1,5 +1,5 @@
 import { AlphabetSoldier } from './AlphabetSoldier.tsx'
-import { GroupTags, groupCounts, type PlacementGroup } from './PlacementGroups.tsx'
+import { GroupTags, groupCounts, groupWarn, type PlacementGroup } from './PlacementGroups.tsx'
 import { buffSources, type RealStatValues } from './RealStats.tsx'
 import { showAlert, showConfirm, showRichAlert } from './dialog.tsx'
 import { Icon, type IconName } from './Icon.tsx'
@@ -354,13 +354,14 @@ export function Barracks(props: {
       ['사령관', special('supreme')],
       ['총사령관', special('legend')],
       ['출전 중인 병사', count((u) => !!props.usedStages?.(u.id))],
+      ['그룹에 든 병사', count((u) => props.groupNames.has(u.id))],
     ]
     const warn = parts.filter(([, n]) => n > 0)
     const ok = await showConfirm({
       title: '전체 선택',
       message:
         `지금 목록의 ${add.length}명을 모두 고를까요?\n\n` +
-        (warn.length ? warn.map(([k, n]) => `· ${k} ${n}명이 들어가요.`).join('\n') : '· 특수능력·무지개·계급 병사는 없어요.') +
+        (warn.length ? warn.map(([k, n]) => `· ${k} ${n}명이 들어가요.`).join('\n') : '· 특수능력·무지개·계급·출전 중·그룹 병사는 없어요.') +
         '\n\n합성하기를 눌러야 실제로 합성돼요.',
       ok: '모두 고르기',
       danger: warn.length > 0,
@@ -374,6 +375,7 @@ export function Barracks(props: {
     if (!u || letterTier === null) return
     const range = letterTier === 'mixed' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : LETTER_RANGES[letterTier]
     const withAb = ids.filter((id) => units.find((x) => x.id === id)?.ability).length
+    const grouped = groupWarn(ids, props.groupNames)
     const ok = await showConfirm({
       title: '알파벳 바꾸기',
       message:
@@ -381,7 +383,8 @@ export function Barracks(props: {
         `· ${range[0]}~${range.at(-1)}${letterTier === 'mixed' ? ' 전체' : ''} 중 하나가 무작위로 나와요${unitLetter(u) && range.includes(unitLetter(u)!) ? ` (지금 알파벳 ${unitLetter(u)} 는 빼고)` : ''}\n` +
         (letterTier === 'mixed' ? '· 같은 색 20명을 넣으면 그 색 알파벳 몇 개 중에서 나와서 원하는 알파벳을 노리기 쉬워요.\n' : '') +
         (withAb ? `· 넣는 병사 중 ${withAb}명은 특수능력이 있어요.\n` : '') +
-        '· 넣은 병사는 사라져요.',
+        '· 넣은 병사는 사라져요.' +
+        (grouped ? `\n\n${grouped}` : ''),
       ok: '바꾸기',
       danger: true,
     })
@@ -498,7 +501,8 @@ export function Barracks(props: {
     // 총사령관이 이미 있으면 먼저 알림 (2026-12-10 사용자: 한 판에 1명만 출전)
     const legends = to === 'legend' ? units.filter((u) => u.rank === 'legend').length : 0
     const warn = legends > 0 ? `총사령관이 이미 ${legends}명 있어요. 한 판에 1명만 출전할 수 있어요.\n(필요 없으면 분해해서 사령관 ${DISBAND_COUNT}명으로 돌릴 수 있어요)\n\n그래도 ` : ''
-    const ok = await showConfirm({ title: legends > 0 ? '총사령관이 이미 있어요' : `${p.name} 만들기`, message: `${warn}${p.from} ${p.count}명을 합쳐 ${p.name} 1명을 만들까요?\n넣은 병사와 그 특수능력은 사라지고, ${ab}`, ok: '만들기', danger: true })
+    const grouped = groupWarn(ids, props.groupNames)
+    const ok = await showConfirm({ title: legends > 0 ? '총사령관이 이미 있어요' : `${p.name} 만들기`, message: `${warn}${p.from} ${p.count}명을 합쳐 ${p.name} 1명을 만들까요?\n넣은 병사와 그 특수능력은 사라지고, ${ab}${grouped ? `\n\n${grouped}` : ''}`, ok: '만들기', danger: true })
     if (!ok) return
     const o = await send({ type: 'promote', unitIds: ids, to })
     if (o?.type === 'promoted') {
@@ -918,12 +922,13 @@ export function UnitDetail({ u, cfg, groups, keep, stages, ownedLetters, itemLet
 }
 
 /** 합성 확인 창: 넣는 병사 목록 · 누르면 그 위에 병사 자세히 창이 겹쳐 뜸 (2026-11-29) */
-function MergeConfirm({ units: list, target, cfg, onClose, onMerge }: { units: UnitInstance[]; target: ShopTicketKind; cfg: DefenseConfig; onClose: () => void; onMerge: () => void }) {
+function MergeConfirm({ units: list, groupNames, target, cfg, onClose, onMerge }: { units: UnitInstance[]; groupNames: ReadonlyMap<string, readonly string[]>; target: ShopTicketKind; cfg: DefenseConfig; onClose: () => void; onMerge: () => void }) {
   const [pick, setPick] = useState<UnitInstance | null>(null)
   useBackClose(!!pick, () => setPick(null))
   // 아까운 병사(파랑 이상 · 특수능력 있음)가 섞였으면 한 번 더 알려 줌
   const precious = list.filter((u) => statTier(cfg, u).tier >= 4 || u.ability)
   const n = list.length / MERGE_COST[target]
+  const grouped = groupWarn(list.map((u) => u.id), groupNames)
   return (
     <>
       <Modal title={`${list.length}명 합성`} onClose={onClose}>
@@ -942,10 +947,15 @@ function MergeConfirm({ units: list, target, cfg, onClose, onMerge }: { units: U
             합성하면 사라져요.
           </p>
         )}
+        {grouped && (
+          <p className="warn pre">
+            <Icon name="warn" /> {grouped}
+          </p>
+        )}
         {/* 창 안 병사 목록 = 모두 뽑기와 같은 모양(얼굴·이름 / 능력치 / 특수능력, 병사마다 구분선), 누르면 자세히 */}
         <ul className="roster drawn-list">
           {list.map((u) => (
-            <UnitRow key={u.id} u={u} cfg={cfg} stacked onClick={() => setPick(u)} />
+            <UnitRow key={u.id} u={u} cfg={cfg} groups={groupNames.get(u.id)} stacked onClick={() => setPick(u)} />
           ))}
         </ul>
         <div className="row end">
@@ -1500,7 +1510,7 @@ function BarracksPopup(props: {
         </Modal>
       )
     case 'mergeConfirm':
-      return <MergeConfirm units={props.units.filter((u) => pp.ids.includes(u.id))} target={pp.target} cfg={cfg} onClose={onClose} onMerge={() => void props.onMerge(pp.target, pp.ids)} />
+      return <MergeConfirm groupNames={props.groupNames} units={props.units.filter((u) => pp.ids.includes(u.id))} target={pp.target} cfg={cfg} onClose={onClose} onMerge={() => void props.onMerge(pp.target, pp.ids)} />
     case 'merged': {
       // 받은 권 모아 세기 (보통 합성은 행운으로 상급·최상급이 섞일 수 있음)
       const got = new Map<TicketKind, number>()
@@ -1762,9 +1772,10 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
     const letters = pick.map(letterOf)
     const ex = [...kinds].sort()
     const placedN = pick.filter((id) => props.placed?.has(id)).length
+    const grouped = groupWarn(pick, props.groupNames, '알파벳 병사')
     const y = await showConfirm({
       title: '알파벳 병사 합치기',
-      message: `알파벳 병사 ${pick.length}명 (${letters.sort().join(' · ')})을 새 알파벳 병사 1명으로 합칠까요?\n\n새 병사의 글자는 ${ex.join(' · ')} 를 뺀 ${26 - ex.length}개 중에서 같은 확률로 나와요.\n넣은 알파벳 병사는 없어져요.${placedN ? `\n\n판에 놓인 알파벳 병사 ${placedN}명은 배치에서도 빠져요.` : ''}`,
+      message: `알파벳 병사 ${pick.length}명 (${letters.sort().join(' · ')})을 새 알파벳 병사 1명으로 합칠까요?\n\n새 병사의 글자는 ${ex.join(' · ')} 를 뺀 ${26 - ex.length}개 중에서 같은 확률로 나와요.\n넣은 알파벳 병사는 없어져요.${placedN ? `\n\n판에 놓인 알파벳 병사 ${placedN}명은 배치에서도 빠져요.` : ''}${grouped ? `\n\n${grouped}` : ''}`,
       ok: '합치기',
     })
     if (!y) return
@@ -1787,11 +1798,12 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
     const from = letterOf(rr.st)
     const withAb = mats.filter((u) => u.ability).length
     const placedU = mats.filter((u) => props.placed?.has(u.id)).length
+    const grouped = groupWarn(mats.map((u) => u.id), props.groupNames, '무지개')
     const y = await showConfirm({
       title: '무지개로 알파벳 병사 바꾸기',
-      message: `알파벳 병사(${from})의 글자를 다른 글자로 바꿀까요?\n\n새 글자는 지금 글자(${from})를 뺀 25개 중에서 같은 확률로 나와요.\n무지개 ${100 - rrScore}호(${rrScore}점) ${STRUCTURE_REROLL_RAINBOWS}명은 없어져요.${withAb ? `\n\n특수능력이 있는 무지개 ${withAb}명도 들어가요.` : ''}${placedU ? `\n판에 놓인 병사 ${placedU}명은 배치에서도 빠져요.` : ''}${props.placed?.has(rr.st) ? '\n\n판에 놓인 알파벳 병사는 자리 그대로 글자만 바뀌어요.' : ''}`,
+      message: `알파벳 병사(${from})의 글자를 다른 글자로 바꿀까요?\n\n새 글자는 지금 글자(${from})를 뺀 25개 중에서 같은 확률로 나와요.\n무지개 ${100 - rrScore}호(${rrScore}점) ${STRUCTURE_REROLL_RAINBOWS}명은 없어져요.${withAb ? `\n\n특수능력이 있는 무지개 ${withAb}명도 들어가요.` : ''}${placedU ? `\n판에 놓인 병사 ${placedU}명은 배치에서도 빠져요.` : ''}${grouped ? `\n\n${grouped}` : ''}${props.placed?.has(rr.st) ? '\n\n판에 놓인 알파벳 병사는 자리 그대로 글자만 바뀌어요.' : ''}`,
       ok: '바꾸기',
-      danger: withAb > 0,
+      danger: withAb > 0 || !!grouped,
     })
     if (!y) return
     const o = await props.onReroll(rr.st, mats.map((u) => u.id))
