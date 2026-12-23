@@ -12,3 +12,11 @@
 .placement-group-editor .pg-summary { margin: 0 0 10px; color: var(--dim); font-size: 13px; }
 .placement-group-editor .pg-input { width: 100%; padding: 10px 12px; font-size: 16px; border-radius: 10px; text-align: center; }
 .alpha-list.group-alpha { margin-top: 8px; }
+/* 속한 그룹 꼬리표 (2026-12-23 사용자): 막사 · 배치 목록, 병사 창 */
+.group-tags { display: inline-flex; flex-wrap: wrap; gap: 3px 4px; min-width: 0; }
+.group-tags i { flex: none; padding: 0 6px; border: 1px solid #9fa8da; border-radius: 6px; background: #e8eaf6; color: #303f9f; font-size: 11px; font-style: normal; font-weight: 700; line-height: 16px; white-space: nowrap; }
+.group-tags i.more { border-color: transparent; background: none; padding: 0; }
+.roster li.split .unit-name { flex-wrap: wrap; }
+.alpha-list .ar-name .group-tags { margin-top: 2px; }
+.unit-detail .ud-groups { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 12.5px; }
+.unit-detail .ud-groups > b { flex: none; }

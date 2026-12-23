@@ -1,4 +1,5 @@
 import { referenceUnitTool, unitThrowTool, usesRainbowReference } from '../../../scripts/sprites/sheet.mjs'
+import { GroupTags } from './PlacementGroups.tsx'
 import { Icon } from './Icon.tsx'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ABILITY_NAMES, baseStats, statsWithMorale, commanderLevelOf, statScore, unitLetter, unitResist, type DefenseConfig, type UnitInstance } from '@def/defense'
@@ -100,14 +101,16 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
   const { view, roster } = props
   const box = useRef<HTMLDivElement>(null)
   // 보기·정렬을 바꾸면 목록 맨 위로 (2026-12-01 사용자): 목록을 담은 스크롤 상자(없으면 페이지)를 맨 위로
-  const change = (v: RosterView) => {
-    props.onChange(v)
+  const toTop = () =>
     requestAnimationFrame(() => {
       let el = box.current?.parentElement ?? null
       while (el && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement
       if (el) el.scrollTo({ top: 0 })
       else window.scrollTo({ top: 0 })
     })
+  const change = (v: RosterView) => {
+    props.onChange(v)
+    toTop()
   }
   // 2026-11-28: 한 줄 — 왼쪽 보기, 오른쪽 정렬 (280px 에서도 한 줄). 인원수는 보기 목록 안에
   // 보기별 인원 (한 번에 세어 둠 — 병사 100명 × 보기 12개를 매번 다시 세지 않게)
@@ -133,6 +136,7 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
           onChange={(e) => {
             if (e.target.value.startsWith('g:')) {
               props.onGroup?.(e.target.value.slice(2))
+              toTop()
               return
             }
             if (props.groupId) props.onGroup?.('')
@@ -278,6 +282,8 @@ export const UnitRow = memo(function UnitRow(props: {
   plus?: number
   /** 배치 자리에서 받는 사기 충전 10렙 단위 파티 배율 (basis point) */
   mulBp?: number
+  /** 속한 배치 그룹 이름 (2026-12-23) */
+  groups?: readonly string[]
   /** 능력치 줄 아래 덧붙임 (배치 화면 실전 값 등, 2026-12-11) */
   footer?: ReactNode
 }) {
@@ -302,6 +308,7 @@ export const UnitRow = memo(function UnitRow(props: {
       <b className={`tier-pill t${look.tier} ${look.special ?? ''}`}>{look.title}</b>
       <CommanderLevelBadge u={u} />
       {props.note && <span className="tag note">{props.note}</span>}
+      <GroupTags names={props.groups} max={2} />
     </div>
   )
   const tags = statTags(props.cfg, u, props.plus ?? 0, props.mulBp ?? 10_000)

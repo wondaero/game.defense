@@ -82,7 +82,7 @@ import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
 import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
-import { GroupNameDialog, PLACEMENT_GROUP_MAX, type PlacementGroup } from './PlacementGroups.tsx'
+import { GroupNameDialog, GroupTags, groupCounts, groupNamesById, PLACEMENT_GROUP_MAX, type PlacementGroup } from './PlacementGroups.tsx'
 import { BuffTicketBar } from './BuffTicketBar.tsx'
 import { WEEKLY_REWARDS_FROM } from '@def/defense'
 import { WeeklyRewardPreview, useWeeklyRewardClock } from './WeeklyRewardPreview.tsx'
@@ -250,6 +250,14 @@ export function App() {
   const [namingGroup, setNamingGroup] = useState(false)
   const placementGroups = save.placementGroups ?? []
   const activeGroup = placementGroups.find(group => group.id === groupId)
+  /** 병사 · 알파벳 id → 그룹 이름들 (목록 꼬리표, 2026-12-23) */
+  const groupNames = useMemo(() => groupNamesById(save.placementGroups ?? []), [save.placementGroups])
+  /** 보기에서 그룹 고르기 (막사 · 배치 화면 공통) */
+  const pickGroup = (id: string) => {
+    setGroupId(id)
+    // 그룹 보기는 병사 + 알파벳을 함께 → 보기는 전체, 알파벳순 정렬은 점수순으로
+    if (id && (view.sort === 'letter' || view.sort === 'acquired')) setView({ filter: 'all', sort: 'score' })
+  }
   // 계정 창구: 지금은 브라우저 안(localApi), 서버를 붙이면 serverApi 로 바꿈 (화면 코드는 그대로)
   const cfgRef = useRef(cfg)
   cfgRef.current = cfg
@@ -1620,6 +1628,7 @@ export function App() {
                           알파벳 병사 <b>{st.letter}</b>
                         </span>
                         <small>{placements[st.id] ? '판에 놓임' : '안 놓임'}</small>
+                        <GroupTags names={groupNames.get(st.id)} max={2} />
                       </span>
                       {placements[st.id] && (
                         <button
@@ -1733,6 +1742,10 @@ export function App() {
             view={view}
             onView={setView}
             placedIds={placedAnywhere}
+            groups={placementGroups}
+            groupId={activeGroup?.id}
+            onGroup={pickGroup}
+            groupNames={groupNames}
           />
         )}
 
@@ -2593,13 +2606,11 @@ export function App() {
                 onChange={setView}
                 roster={roster}
                 alphaCount={structures.length}
-                groups={placementGroups.map((g) => ({ id: g.id, name: g.name, count: g.members.filter((id) => roster.some((u) => u.id === id) || structures.some((st) => st.id === id)).length }))}
+                groups={groupCounts(placementGroups, roster, structures)}
                 groupId={activeGroup?.id}
                 onGroup={(id) => {
-                  setGroupId(id)
+                  pickGroup(id)
                   setSelectedId(null)
-                  // 그룹 보기는 병사 + 알파벳을 함께 → 보기는 전체, 알파벳순 정렬은 점수순으로
-                  if (id && (view.sort === 'letter' || view.sort === 'acquired')) setView({ filter: 'all', sort: 'score' })
                 }}
                 onGroupDelete={async () => {
                   if (!activeGroup) return
@@ -2639,7 +2650,7 @@ export function App() {
             {view.filter === 'alpha' && !activeGroup && alphaList}
             <ul className="roster">
               {prepList.map((u) => (
-                <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} moraleMulBp={placements[u.id] ? prepMoraleMulBp(cfg, roster, placements, u, placements[u.id]!) : 10_000} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
+                <PrepRow key={u.id} groups={groupNames.get(u.id)} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} moraleMulBp={placements[u.id] ? prepMoraleMulBp(cfg, roster, placements, u, placements[u.id]!) : 10_000} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
               ))}
             </ul>
             {activeGroup && groupStructures.length > 0 && alphaList}
@@ -3450,12 +3461,13 @@ function Settings({ cfg, onChange }: { cfg: DefenseConfig; onChange: (p: Partial
 }
 
 /** 배치 화면 목록 한 줄 (2026-11-30 성능: memo — 바뀐 줄만 다시 그림) */
-const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, moraleMulBp, selected, onToggle, onRemove }: { u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; /** 이 자리에서 사기 충전을 받나 */ morale: number; /** 10렙 단위 파티 배율 */ moraleMulBp: number; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
+const PrepRow = memo(function PrepRow({ u, groups, cfg, map, place, morale, moraleMulBp, selected, onToggle, onRemove }: { u: UnitInstance; /** 속한 그룹 이름 */ groups?: readonly string[]; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; /** 이 자리에서 사기 충전을 받나 */ morale: number; /** 10렙 단위 파티 배율 */ moraleMulBp: number; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
   return (
     <UnitRow
       u={u}
       cfg={cfg}
       stacked
+      groups={groups}
       // 배치한 캐릭: 사거리 안에 들어오는 길 칸 수 (자리 고를 때 참고, 2026-11-28)
       note={place ? `닿는 길 ${attackCellCount(cfg, map, place, u, morale)}칸` : undefined}
       // 사기 충전을 받는 자리면 능력치 숫자도 버프 값으로 (2026-12-02 사용자)

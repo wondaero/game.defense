@@ -1,4 +1,5 @@
 import { AlphabetSoldier } from './AlphabetSoldier.tsx'
+import { GroupTags, groupCounts, type PlacementGroup } from './PlacementGroups.tsx'
 import { buffSources, type RealStatValues } from './RealStats.tsx'
 import { showAlert, showConfirm, showRichAlert } from './dialog.tsx'
 import { Icon, type IconName } from './Icon.tsx'
@@ -153,6 +154,12 @@ export function Barracks(props: {
   usedStages?: (unitId: string) => string
   /** 어느 맵에든 놓인 id (알파벳 바꾸기에서 "판에 놓임", 2026-12-16) */
   placedIds?: ReadonlySet<string>
+  /** 배치 그룹 (2026-12-23 사용자: 막사 보기에도) — 고른 그룹은 배치 화면과 같이 씀 */
+  groups: readonly PlacementGroup[]
+  groupId?: string
+  onGroup: (id: string) => void
+  /** 병사 · 알파벳 id → 그룹 이름들 */
+  groupNames: ReadonlyMap<string, readonly string[]>
 }) {
   const { cfg, account } = props
   const { units, tickets } = account
@@ -175,7 +182,12 @@ export function Barracks(props: {
   )
   const [busy, setBusy] = useState(false)
   // 2026-11-30 성능: 창·바쁨 상태가 바뀔 때마다 100명을 다시 정렬하지 않게
-  const shown = useMemo(() => viewRoster(cfg, units, props.view), [cfg, units, props.view])
+  const group = props.groups.find((g) => g.id === props.groupId)
+  const members = useMemo(() => (group ? new Set(group.members) : null), [group])
+  const shown = useMemo(() => (members ? viewRoster(cfg, units.filter((u) => members.has(u.id)), { ...props.view, filter: 'all' }) : viewRoster(cfg, units, props.view)), [cfg, units, props.view, members])
+  /** 알파벳 병사 보기 (그룹을 고르면 그룹이 먼저) */
+  const alphaView = !members && props.view.filter === 'alpha'
+  const groupOptions = useMemo(() => groupCounts(props.groups, units, account.structures ?? []), [props.groups, units, account.structures])
 
   /** 요청 보내기 → 새 계정 받기. 안 되면 이유를 알림 */
   const send = async (action: BarracksAction): Promise<BarracksOutcome | null> => {
@@ -651,20 +663,22 @@ export function Barracks(props: {
         )}
 
         {/* 인원 · 보기 · 정렬 한 줄 (2026-11-28, "막사 (n/100명)" 제목 줄 대신) */}
-        <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} alphaCount={(account.structures ?? []).length} lead={<><b>{units.length}</b> / {rosterCap(cfg, account)}</>} />
+        <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} alphaCount={(account.structures ?? []).length} groups={groupOptions} groupId={group?.id} onGroup={props.onGroup} lead={<><b>{units.length}</b> / {rosterCap(cfg, account)}</>} />
       </div>
-      {props.view.filter === 'alpha' && <AlphaMerge structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={(ids) => send({ type: 'mergeStructures', ids })} cfg={cfg} units={units} onReroll={(structureId, materialIds) => send({ type: 'rerollStructure', structureId, materialIds })} />}
-      {props.view.filter !== 'alpha' && units.length === 0 && <p className="empty-note">
+      {alphaView && <AlphaMerge groupNames={props.groupNames} structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={(ids) => send({ type: 'mergeStructures', ids })} cfg={cfg} units={units} onReroll={(structureId, materialIds) => send({ type: 'rerollStructure', structureId, materialIds })} />}
+      {!alphaView && units.length === 0 && <p className="empty-note">
           아직 병사가 없어요.
           <br />위 <b>병사 뽑기</b>로 첫 병사를 뽑아 보세요!
         </p>}
       <ul className="roster picking">
-        {props.view.filter !== 'alpha' && shown.map((u) => (
-          <UnitRow key={u.id} u={u} cfg={cfg} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={(mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)) || (mode?.kind === 'letter' && !letterPickable(u))} onPick={onPick} />
+        {!alphaView && shown.map((u) => (
+          <UnitRow key={u.id} u={u} cfg={cfg} groups={props.groupNames.get(u.id)} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={(mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)) || (mode?.kind === 'letter' && !letterPickable(u))} onPick={onPick} />
         ))}
       </ul>
+      {members && !mode && groupOptions.find((g) => g.id === group?.id)?.count === 0 && <p className="empty-note">이 그룹에 남은 병사가 없어요.</p>}
+      {members && !mode && (account.structures ?? []).some((st) => members.has(st.id)) && <AlphaMerge only={members} groupNames={props.groupNames} structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={async () => null} cfg={cfg} units={units} onReroll={async () => null} />}
 
-      {popup && <BarracksPopup topTickets={account.topTickets} onTopTicket={doTopTicket} onSellTop={sellTopTicket} onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} itemLetters={(account.structures ?? []).map((st) => st.letter)} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
+      {popup && <BarracksPopup groupNames={props.groupNames} topTickets={account.topTickets} onTopTicket={doTopTicket} onSellTop={sellTopTicket} onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} itemLetters={(account.structures ?? []).map((st) => st.letter)} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
             setMode({ kind: 'letter', unitId: u.id, ids: [] })
             setPopup(null)
           }} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
@@ -697,7 +711,7 @@ function Modal({ title, children, onClose, sheet }: { title: string; children: R
 
 /** 캐릭 자세히 (창 위쪽): 큰 얼굴 · 이름 · 등급·점수 · 능력치 5개(뜻 포함) · 특수능력 전체 설명 */
 /** keep: 능력치 변경(상급·최상급)에서 유지할 능력치를 능력치 줄 체크로 고를 때 (2026-11-28) */
-export function UnitDetail({ u, cfg, keep, stages, ownedLetters, itemLetters, liveStats }: { /** 황금 상자 알파벳 글자 (2026-12-15, 알파벳 상세 창에서 따로) */ itemLetters?: readonly string[]; u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string; /** 막사에 있는 사령관 글자 전부 (단어 목록 창에 불 켜기, 2026-12-11 사용자). 없으면 이 병사 글자만 */ ownedLetters?: readonly string[]; liveStats?: { stats: RealStatValues; title: string; note?: string } }) {
+export function UnitDetail({ u, cfg, groups, keep, stages, ownedLetters, itemLetters, liveStats }: { /** 속한 배치 그룹 이름 (2026-12-23) */ groups?: readonly string[]; /** 황금 상자 알파벳 글자 (2026-12-15, 알파벳 상세 창에서 따로) */ itemLetters?: readonly string[]; u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string; /** 막사에 있는 사령관 글자 전부 (단어 목록 창에 불 켜기, 2026-12-11 사용자). 없으면 이 병사 글자만 */ ownedLetters?: readonly string[]; liveStats?: { stats: RealStatValues; title: string; note?: string } }) {
   const look = unitLook(cfg, u)
   const b = baseStats(cfg, u)
   const ab = abilityText(u)
@@ -875,6 +889,12 @@ export function UnitDetail({ u, cfg, keep, stages, ownedLetters, itemLetters, li
           특수능력 2: Lv.{COMMANDER_ABILITY2_LEVEL}이 되면 최상급 특수능력 1개가 더 열려요 (같은 능력은 안 나와요).
         </p>
       ) : null}
+      {!!groups?.length && (
+        <div className="ud-groups">
+          <b>그룹</b>
+          <GroupTags names={groups} />
+        </div>
+      )}
       {stages !== undefined && (
         <p className={`ud-used ${stages ? '' : 'none'}`}>
           <Icon name="swords" />
@@ -1029,6 +1049,7 @@ function BarracksPopup(props: {
   dev?: boolean
   onDevSave: (u: UnitInstance) => Promise<void>
   usedStages?: (unitId: string) => string
+  groupNames: ReadonlyMap<string, readonly string[]>
 }) {
   const { popup: pp, cfg, onClose } = props
   const one = (u: UnitInstance) => (
@@ -1058,7 +1079,7 @@ function BarracksPopup(props: {
           <button className="sheet-close" aria-label="닫기" onClick={onClose}>
             <Icon name="close" />
           </button>
-          <UnitDetail u={u} cfg={cfg} stages={props.usedStages?.(u.id)} ownedLetters={props.units.map(unitLetter).filter((l): l is string => !!l)} itemLetters={props.itemLetters} />
+          <UnitDetail u={u} cfg={cfg} groups={props.groupNames.get(u.id)} stages={props.usedStages?.(u.id)} ownedLetters={props.units.map(unitLetter).filter((l): l is string => !!l)} itemLetters={props.itemLetters} />
           {u.rank === 'legend' && (() => {
             const lv = commanderLevelOf(u)
             const fails = commanderFailsOf(u)
@@ -1694,7 +1715,7 @@ function alphaTags(structures: readonly Structure[], unitLetters: readonly strin
  * 막사 알파벳 보기 · 알파벳 바꾸기 (2026-12-16 사용자): 5개 이상 → 새 알파벳 1개, 넣은 글자는 새 글자에서 빠짐.
  * 판에 놓인 알파벳도 고를 수 있음 (바꾸면 모든 맵 배치에서 빠짐 — 확인 창에서 알림)
  */
-function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: readonly string[]; placed?: ReadonlySet<string>; sort: RosterView['sort']; busy: boolean; onMerge: (ids: string[]) => Promise<BarracksOutcome | null>; cfg: DefenseConfig; units: readonly UnitInstance[]; onReroll: (structureId: string, materialIds: string[]) => Promise<BarracksOutcome | null> }) {
+function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파벳 병사 줄만, 합치기 · 바꾸기 줄은 숨김 */ only?: ReadonlySet<string>; structures: readonly Structure[]; groupNames: ReadonlyMap<string, readonly string[]>; unitLetters: readonly string[]; placed?: ReadonlySet<string>; sort: RosterView['sort']; busy: boolean; onMerge: (ids: string[]) => Promise<BarracksOutcome | null>; cfg: DefenseConfig; units: readonly UnitInstance[]; onReroll: (structureId: string, materialIds: string[]) => Promise<BarracksOutcome | null> }) {
   const [pick, setPick] = useState<string[] | null>(null)
   /** 무지개로 바꾸기 (2026-12-17 사용자): null = 안 하는 중 · { st } = 바꿀 알파벳 (아직 안 골랐으면 null) */
   const [rr, setRr] = useState<{ st: string | null; score: number | null } | null>(null)
@@ -1708,7 +1729,8 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
     }
     return [...m.entries()].filter(([, us]) => us.length >= STRUCTURE_REROLL_RAINBOWS).sort((a, b) => b[0] - a[0])
   }, [props.units, props.cfg])
-  const list = [...props.structures].sort((a, b) => (props.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
+  const only = props.only
+  const list = props.structures.filter((st) => !only || only.has(st.id)).sort((a, b) => (props.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
   const letterOf = (id: string) => props.structures.find((st) => st.id === id)?.letter ?? '?'
   const tags = useMemo(() => alphaTags(props.structures, props.unitLetters), [props.structures, props.unitLetters])
   const allLetters = useMemo(() => [...props.unitLetters, ...props.structures.map((st) => st.letter)], [props.unitLetters, props.structures])
@@ -1779,9 +1801,9 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
     }
   }
   return (
-    <ul className="alpha-list">
+    <ul className={`alpha-list${only ? ' group-alpha' : ''}`}>
       {/* 모자란 글자 + 단어 보기 (2026-12-16 사용자) */}
-      <li className="alpha-guide">
+      {!only && <li className="alpha-guide">
         <span className="ag-text">
           {missing.length ? (
             <>
@@ -1794,9 +1816,9 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
         <button className="ag-btn" onClick={() => void showWordGuide(props.unitLetters, 'owned', undefined, props.structures.map((st) => st.letter))}>
           단어 보기
         </button>
-      </li>
-      {list.length === 0 && <li className="empty-note">가진 알파벳 병사가 없어요 · 상점 10만·5만 상자에서 나와요.</li>}
-      {!rr && list.length >= STRUCTURE_MERGE_COUNT &&
+      </li>}
+      {!only && list.length === 0 && <li className="empty-note">가진 알파벳 병사가 없어요 · 상점 10만·5만 상자에서 나와요.</li>}
+      {!only && !rr && list.length >= STRUCTURE_MERGE_COUNT &&
         (pick ? (
           <li className="alpha-merge-bar">
             <span className="amb-text">
@@ -1822,7 +1844,7 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
             </span>
           </li>
         ))}
-      {list.length > 0 &&
+      {!only && list.length > 0 &&
         !pick &&
         (rr ? (
           <li className="alpha-merge-bar rr">
@@ -1871,6 +1893,7 @@ function AlphaMerge(props: { structures: readonly Structure[]; unitLetters: read
             <small>
               <i className={`ar-tag ${tags.get(st.id) ?? 'none'}`}>{ALPHA_TAG_NAME[tags.get(st.id) ?? 'none']}</i> {props.placed?.has(st.id) ? '판에 놓임' : '안 놓임'}
             </small>
+            <GroupTags names={props.groupNames.get(st.id)} max={2} />
           </span>
           {(pick || rr) && <span className="ar-check">{pick?.includes(st.id) || rr?.st === st.id ? '✓' : ''}</span>}
         </li>
