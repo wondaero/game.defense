@@ -142,7 +142,8 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
             if (props.groupId) props.onGroup?.('')
             const filter = e.target.value as RosterView['filter']
             // 알파벳순 · 획득순은 사령관 · 알파벳 보기에서만 — 다른 보기로 가면 점수순, 알파벳 보기는 능력치 정렬이 없어 알파벳순
-            const sort = filter === 'alpha' && !letterSortable(view.filter) ? 'letter' : !letterSortable(filter) && (view.sort === 'letter' || view.sort === 'acquired') ? 'score' : view.sort
+            // 2026-12-23 사용자: 사령관 보기로 들어오면 알파벳순이 기본
+            const sort = (filter === 'alpha' || filter === 'supreme') && !letterSortable(view.filter) ? 'letter' : !letterSortable(filter) && (view.sort === 'letter' || view.sort === 'acquired') ? 'score' : view.sort
             change({ filter, sort })
           }}
         >
