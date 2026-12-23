@@ -2698,3 +2698,24 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 .gb-result li span { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .gb-result li b { flex: none; }
 .gb-result .gb-big { margin: 0 0 8px; padding: 8px; border-radius: 10px; background: #fff3c4; color: #6b4a00; font-weight: 800; }
+/* 성공 · 실패 결과 창 (2026-12-23, Outcome.tsx) */
+.outcome { text-align: center; color: var(--ink, #3f3123); }
+.outcome .oc-top { padding: 12px 10px 14px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; white-space: normal; }
+.outcome.win .oc-top { background: #fff3c4; }
+.outcome.lose .oc-top { background: #e9e7e4; }
+.outcome .oc-top small { font-size: 13px; font-weight: 700; opacity: 0.75; }
+.outcome .oc-mark { width: 72px; height: 72px; margin: 8px 0 4px; }
+.outcome .oc-mark path { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.outcome.win .oc-mark { animation: oc-pop 0.3s ease-out; }
+.outcome.win .oc-mark circle { fill: #43a047; }
+.outcome.lose .oc-mark { animation: oc-shake 0.3s linear; }
+.outcome.lose .oc-mark circle { fill: #d32f2f; }
+.outcome .oc-top strong { font-size: 26px; font-weight: 800; line-height: 1.25; }
+.outcome.win .oc-top strong { color: #256b29; }
+.outcome.lose .oc-top strong { color: #b71c1c; }
+.outcome .oc-main { margin-top: 2px; font-size: 16px; font-weight: 700; word-break: keep-all; }
+.outcome .oc-note { margin: 10px 0 0; font-size: 15px; font-weight: 800; color: #1259a8; white-space: normal; word-break: keep-all; }
+.outcome ul { list-style: none; margin: 10px 0 0; padding: 0; font-size: 14px; white-space: normal; word-break: keep-all; }
+@keyframes oc-pop { 0% { transform: scale(0.4); } 65% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes oc-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+@media (prefers-reduced-motion: reduce) { .outcome .oc-mark { animation: none !important; } }

@@ -82,6 +82,7 @@ function commanderLevelDiff(from: number): string[] {
   if (moraleRadiusOf(b) !== moraleRadiusOf(a)) out.push('범위 주변 5×5 → 판 전체')
   return out
 }
+import { showOutcome } from './Outcome.tsx'
 import { DevUnitEditor } from './DevUnitEditor.tsx'
 
 /**
@@ -210,16 +211,22 @@ export function Barracks(props: {
   const levelCommander = async (u: UnitInstance) => {
     const o = await send({ type: 'levelCommander', unitId: u.id })
     if (o?.type === 'commanderLeveled') {
-      const msg = o.unlockedAbility2
-        ? `Lv.${o.level} 달성!\n\n사기 충전\n${commanderLevelDiff(o.level - 1).map((x) => `· ${x}`).join('\n')}\n\n두 번째 특수능력(최상급) 해금: ${ABILITY_NAMES[o.unlockedAbility2.kind]}`
-        : o.success
-          ? `Lv.${o.level} 달성!\n\n사기 충전\n${commanderLevelDiff(o.level - 1).map((x) => `· ${x}`).join('\n')}`
-          : o.nextCost === 0
-            ? `레벨업에 실패했어요. Lv.${o.level} 유지\n다음 도전은 무료(100% 확정)예요!`
-            : typeof o.nextCost === 'number'
-              ? `레벨업에 실패했어요. Lv.${o.level} 유지\n다음 도전 비용이 ${o.nextCost}장으로 할인됐어요!`
-              : `레벨업에 실패했어요. Lv.${o.level} 유지`
-      void showAlert(msg, '총사령관 레벨업')
+      const title = '총사령관 레벨업'
+      if (o.success)
+        void showOutcome({
+          ok: true,
+          title,
+          main: `Lv.${o.level - 1} → Lv.${o.level}`,
+          note: o.unlockedAbility2 ? `두 번째 특수능력(최상급) 해금: ${ABILITY_NAMES[o.unlockedAbility2.kind]}` : undefined,
+          lines: commanderLevelDiff(o.level - 1).map((x) => `사기 충전 ${x}`),
+        })
+      else
+        void showOutcome({
+          ok: false,
+          title,
+          main: `Lv.${o.level} 그대로`,
+          note: o.nextCost === 0 ? '다음 도전은 무료 · 100% 성공!' : typeof o.nextCost === 'number' ? `다음 도전 티켓 ${o.nextCost}장으로 할인` : undefined,
+        })
     }
   }
 
@@ -1733,8 +1740,7 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
     const o = await props.onBind(bind)
     if (o?.type !== 'structuresBound') return
     setBind(null)
-    if (o.structure) void showAlert(`성공! 「${o.structure.letter}」 병사가 생겼어요.`, '글자 묶기')
-    else void showAlert(`실패했어요.\n넣은 알파벳 병사 ${o.removed.length}명이 사라졌어요.`, '글자 묶기')
+    void showOutcome({ ok: !!o.structure, title: '글자 묶기', main: o.structure ? `「${o.structure.letter}」 병사가 생겼어요` : `넣은 병사 ${o.removed.length}명이 사라졌어요` })
   }
   /** 지금 고르는 중인 일에 이 병사를 못 넣나 (묶은 병사는 어디에도 못 넣음) */
   const locked = (st: Structure) => isBoundStructure(st) && !!(rr || bind)
