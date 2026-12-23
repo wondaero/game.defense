@@ -2682,3 +2682,8 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 .top-pick small { display: block; margin: 2px 0 8px; font-size: 12.5px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
 .top-btns { display: flex; gap: 8px; }
 .top-btns button { flex: 1; min-width: 0; padding: 8px 6px; font-size: 14px; white-space: nowrap; }
+
+.gold-box-letter { display: inline-flex; align-items: center; gap: 5px; white-space: pre-line; }
+.gold-box-letter .alphabet-soldier { width: 22px; height: 30px; }
+.gold-box-letter .alphabet-soldier img { width: auto; height: 30px; }
+.gold-box-letter .alphabet-soldier b { font-size: 9px; }

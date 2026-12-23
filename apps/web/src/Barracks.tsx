@@ -1,5 +1,5 @@
 import { AlphabetSoldier } from './AlphabetSoldier.tsx'
-import { GroupTags, groupCounts, groupWarn, type PlacementGroup } from './PlacementGroups.tsx'
+import { GroupTags, groupCounts, groupNamesById, groupWarn, type PlacementGroup } from './PlacementGroups.tsx'
 import { buffSources, type RealStatValues } from './RealStats.tsx'
 import { showAlert, showConfirm, showRichAlert } from './dialog.tsx'
 import { Icon, type IconName } from './Icon.tsx'
@@ -183,6 +183,10 @@ export function Barracks(props: {
   const [busy, setBusy] = useState(false)
   // 2026-11-30 성능: 창·바쁨 상태가 바뀔 때마다 100명을 다시 정렬하지 않게
   const group = props.groups.find((g) => g.id === props.groupId)
+  const rowGroupNames = useMemo(
+    () => group ? groupNamesById(props.groups, group.id) : props.groupNames,
+    [group, props.groups, props.groupNames],
+  )
   const members = useMemo(() => (group ? new Set(group.members) : null), [group])
   const shown = useMemo(() => (members ? viewRoster(cfg, units.filter((u) => members.has(u.id)), { ...props.view, filter: 'all' }) : viewRoster(cfg, units, props.view)), [cfg, units, props.view, members])
   /** 알파벳 병사 보기 (그룹을 고르면 그룹이 먼저) */
@@ -676,11 +680,11 @@ export function Barracks(props: {
         </p>}
       <ul className="roster picking">
         {!alphaView && shown.map((u) => (
-          <UnitRow key={u.id} u={u} cfg={cfg} groups={props.groupNames.get(u.id)} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={(mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)) || (mode?.kind === 'letter' && !letterPickable(u))} onPick={onPick} />
+          <UnitRow key={u.id} u={u} cfg={cfg} groups={rowGroupNames.get(u.id)} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={(mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)) || (mode?.kind === 'letter' && !letterPickable(u))} onPick={onPick} />
         ))}
       </ul>
       {members && !mode && groupOptions.find((g) => g.id === group?.id)?.count === 0 && <p className="empty-note">이 그룹에 남은 병사가 없어요.</p>}
-      {members && !mode && (account.structures ?? []).some((st) => members.has(st.id)) && <AlphaMerge only={members} groupNames={props.groupNames} structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={async () => null} cfg={cfg} units={units} onReroll={async () => null} />}
+      {members && !mode && (account.structures ?? []).some((st) => members.has(st.id)) && <AlphaMerge only={members} groupNames={rowGroupNames} structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={async () => null} cfg={cfg} units={units} onReroll={async () => null} />}
 
       {popup && <BarracksPopup groupNames={props.groupNames} topTickets={account.topTickets} onTopTicket={doTopTicket} onSellTop={sellTopTicket} onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} itemLetters={(account.structures ?? []).map((st) => st.letter)} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
             setMode({ kind: 'letter', unitId: u.id, ids: [] })

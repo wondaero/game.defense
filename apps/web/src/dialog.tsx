@@ -33,8 +33,8 @@ export const showAlert = (message: string, title?: string) => open({ message, ti
 export const showRichAlert = (message: ReactNode, title?: string, scrollBody?: Req['scrollBody']) => open({ message, title, scrollBody, ok: '확인' }).then(() => undefined)
 
 /** 확인 (취소 / 동작). danger 면 동작 버튼이 빨강 */
-export const showConfirm = (o: { title?: string; message: string; ok?: string; cancel?: string; danger?: boolean }) =>
-  open({ title: o.title, message: o.message, ok: o.ok ?? '확인', cancel: o.cancel ?? '취소', danger: o.danger })
+export const showConfirm = (o: { title?: string; message: ReactNode; ok?: string; cancel?: string; danger?: boolean; scrollBody?: Req['scrollBody'] }) =>
+  open({ title: o.title, message: o.message, ok: o.ok ?? '확인', cancel: o.cancel ?? '취소', danger: o.danger, scrollBody: o.scrollBody })
 
 export function DialogHost() {
   const [list, setList] = useState<Req[]>([])
