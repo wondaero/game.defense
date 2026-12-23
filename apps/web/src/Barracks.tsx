@@ -4,6 +4,7 @@ import { showAlert, showConfirm, showRichAlert } from './dialog.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
+import { faceUrl } from './sprites.ts'
 import {
   ABILITY_NAMES,
   abilityDesc,
@@ -1379,48 +1380,8 @@ function BarracksPopup(props: {
         </Modal>
       )
     }
-    case 'topTickets': {
-      const u = pp.unitId ? props.units.find((x) => x.id === pp.unitId) : undefined
-      const kinds = TOP_TICKET_KINDS.filter((k) => (props.topTickets?.[k] ?? 0) > 0)
-      return (
-        <Modal title="" onClose={u ? () => props.setPopup({ kind: 'unit', unitId: u.id }) : onClose} sheet>
-          <button className="sheet-close" aria-label="닫기" onClick={onClose}>
-            <Icon name="close" />
-          </button>
-          <h4 className="sheet-title">최상급 특수능력 티켓</h4>
-          <p className="dim top-note">{u ? `${unitLook(cfg, u).title}에게 쓸 티켓을 골라 주세요.` : '병사를 누르면 쓸 수 있어요. 안 쓰는 티켓은 팔 수 있어요.'}</p>
-          {kinds.length === 0 && <p className="dim">가진 티켓이 없어요.</p>}
-          <ul className="top-list">
-            {kinds.map((k) => (
-              <li key={k}>
-                <div className="top-info">
-                  <b>
-                    {ABILITY_NAMES[k]} <em>{props.topTickets![k]}장</em>
-                  </b>
-                  <small>{abilityDesc(topAbilityOf(k))}</small>
-                </div>
-                <div className="top-btns">
-                  {!u ? (
-                    <button onClick={() => void props.onSellTop(k)}>팔기</button>
-                  ) : (
-                    (u.ability2 ? ([1, 2] as const) : ([1] as const)).map((slot) => {
-                      const cur = slot === 2 ? u.ability2 : u.ability
-                      const other = slot === 2 ? u.ability : u.ability2
-                      const already = !!cur && sameAbility(cur, topAbilityOf(k))
-                      return (
-                        <button key={slot} className="primary inline" disabled={already || other?.kind === k} onClick={() => void props.onTopTicket(u, k, slot)}>
-                          {u.ability2 ? `${slot}번에` : already ? '이미 최상급' : '쓰기'}
-                        </button>
-                      )
-                    })
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Modal>
-      )
-    }
+    case 'topTickets':
+      return <TopTicketSheet unit={pp.unitId ? props.units.find((x) => x.id === pp.unitId) : undefined} cfg={cfg} have={props.topTickets} onClose={onClose} onBack={(id) => props.setPopup({ kind: 'unit', unitId: id })} onUse={props.onTopTicket} onSell={props.onSellTop} />
     case 'topDone':
       return (
         <Modal title="" onClose={onClose} sheet>
@@ -1548,6 +1509,70 @@ function BarracksPopup(props: {
  * 변경 결과 (2026-11-28): 전/후를 통째로 두 번 보여 주지 않고 바뀐 것만 — 주식처럼 오르면 빨강 ▲ · 내리면 파랑 ▼ · 그대로 회색 –
  * 능력치 변경 창에서는 특수능력(boostAll·호크아이 등) 보정을 뺀 순수 능력치만 보여 주고, 만땅(최고값)에는 금색 테두리 + MAX 표시 (2026-12-07)
  */
+/** 최상급 특수능력 티켓 (2026-12-23 사용자): 능력마다 소지품 그림 카드 한 장(겹치면 숫자), 고른 티켓의 설명 · 버튼은 아래에 고정 */
+function TopTicketSheet({ unit: u, cfg, have, onClose, onBack, onUse, onSell }: {
+  unit?: UnitInstance
+  cfg: DefenseConfig
+  have: Account['topTickets']
+  onClose: () => void
+  onBack: (unitId: string) => void
+  onUse: (u: UnitInstance, kind: AbilityKind, slot: 1 | 2) => Promise<void>
+  onSell: (kind: AbilityKind) => Promise<void>
+}) {
+  const [picked, setPicked] = useState<AbilityKind | null>(null)
+  const kinds = TOP_TICKET_KINDS.filter((k) => (have?.[k] ?? 0) > 0)
+  // 고른 티켓을 다 쓰거나 팔면 첫 티켓으로
+  const sel = picked && kinds.includes(picked) ? picked : kinds[0]
+  const top = sel && topAbilityOf(sel)
+  return (
+    <Modal title="" onClose={u ? () => onBack(u.id) : onClose} sheet>
+      <button className="sheet-close" aria-label="닫기" onClick={onClose}>
+        <Icon name="close" />
+      </button>
+      <h4 className="sheet-title">최상급 특수능력 티켓</h4>
+      <p className="dim top-note">{u ? `${unitLook(cfg, u).title}에게 쓸 티켓을 골라 주세요.` : '병사를 누르면 쓸 수 있어요. 안 쓰는 티켓은 팔 수 있어요.'}</p>
+      {!sel && <p className="dim">가진 티켓이 없어요.</p>}
+      <div className="top-grid">
+        {kinds.map((k) => (
+          <button key={k} className={`top-card ${k === sel ? 'on' : ''}`} aria-pressed={k === sel} onClick={() => setPicked(k)}>
+            <span className="top-art" aria-hidden>
+              <i style={{ backgroundImage: `url(${faceUrl(`tool_${k}`)})` }} />
+            </span>
+            <span className="top-name">{ABILITY_NAMES[k]}</span>
+            {have![k]! > 1 && <b className="badge">{badgeText(have![k]!)}</b>}
+          </button>
+        ))}
+      </div>
+      {sel && top && (
+        <div className="top-pick">
+          <b>
+            {ABILITY_NAMES[sel]} 최상급 <em>{have![sel]}장</em>
+          </b>
+          <small>{abilityDesc(top)}</small>
+          <div className="top-btns">
+            {!u ? (
+              <button onClick={() => void onSell(sel)}>
+                팔기 <Icon name="coin" /> {TOP_TICKET_SELL.toLocaleString()}
+              </button>
+            ) : (
+              (u.ability2 ? ([1, 2] as const) : ([1] as const)).map((slot) => {
+                const cur = slot === 2 ? u.ability2 : u.ability
+                const other = slot === 2 ? u.ability : u.ability2
+                const already = !!cur && sameAbility(cur, top)
+                return (
+                  <button key={slot} className="primary inline" disabled={already || other?.kind === sel} onClick={() => void onUse(u, sel, slot)}>
+                    {already ? '이미 최상급' : other?.kind === sel ? `${slot === 1 ? 2 : 1}번에 있음` : u.ability2 ? `${slot}번에 쓰기` : '쓰기'}
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
 function ChangeDiff({ before, after, cfg, statReroll, slot = 1 }: { before: UnitInstance; after: UnitInstance; cfg: DefenseConfig; statReroll?: boolean; slot?: 1 | 2 }) {
   const lb = unitLook(cfg, before)
   const la = unitLook(cfg, after)

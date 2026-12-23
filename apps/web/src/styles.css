@@ -2666,13 +2666,19 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 /* 받침 없는 선택 상자 = 입체 버튼 전체 높이(윗면 + 받침 3px) → 아래끝이 맞음 */
 .alpha-list .alpha-merge-bar select { height: calc(var(--btn-s) + 3px); min-width: 0; max-width: 150px; padding: 0 6px; font-size: 12.5px; border-radius: 10px; }
 
-/* 최상급 특수능력 티켓 목록 (2026-12-23) */
+/* 최상급 특수능력 티켓 카드 (2026-12-23 사용자): 소지품 그림 카드 격자 + 고른 티켓 설명은 아래 고정 */
 .top-note { margin: 0 0 8px; }
-.top-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.top-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px 11px; border-radius: 12px; border: 2px solid #3f3123; background: #fffaf0; }
-.top-info { flex: 1; min-width: 0; }
-.top-info b { font-size: 14px; }
-.top-info em { font-style: normal; color: #6a1b9a; }
-.top-info small { display: block; font-size: 12px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
-.top-btns { flex: none; display: flex; flex-direction: column; gap: 9px; }
-.top-btns button { padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+.top-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 12px 8px; padding: 6px 4px 14px 0; }
+.top-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-width: 0; padding: 6px 3px; border: 2px solid #3f3123; border-radius: 12px; background: #fff3d6; }
+.top-card.on, .top-card.on:hover:not(:disabled) { background: #e9d3ff; border-color: #6a1b9a; box-shadow: 0 3px 0 #6a1b9a; }
+.top-card .badge { position: absolute; top: -8px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 2px solid #fff; background: #e53935; color: #fff; font-size: 11.5px; line-height: 1; }
+.top-art { position: relative; width: 48px; height: 48px; border-radius: 10px; background: #fffdf6; overflow: hidden; }
+/* 프레임(128칸)에서 손에 든 소지품 자리만 크게 */
+.top-art i { position: absolute; width: 96px; height: 96px; left: -43px; top: -29px; background-size: 100% 100%; background-repeat: no-repeat; }
+.top-name { display: flex; align-items: center; justify-content: center; min-height: 28px; font-size: 12px; font-weight: 700; line-height: 1.15; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+/* 뒤로 지나가는 카드가 위아래로 비치지 않게 창 바탕색 띠를 두름 */
+.top-pick { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px #fffdf6, 0 22px 0 8px #fffdf6; padding: 10px 12px 13px; border: 2px solid #6a1b9a; border-radius: 12px; background: #fffaf0; }
+.top-pick em { font-style: normal; color: #6a1b9a; }
+.top-pick small { display: block; margin: 2px 0 8px; font-size: 12.5px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.top-btns { display: flex; gap: 8px; }
+.top-btns button { flex: 1; min-width: 0; padding: 8px 6px; font-size: 14px; white-space: nowrap; }
