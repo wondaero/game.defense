@@ -138,7 +138,8 @@ export function RosterTools(props: { cfg: DefenseConfig; view: RosterView; onCha
             if (props.groupId) props.onGroup?.('')
             const filter = e.target.value as RosterView['filter']
             // 알파벳순 · 획득순은 사령관 · 알파벳 보기에서만 — 다른 보기로 가면 점수순, 알파벳 보기는 능력치 정렬이 없어 알파벳순
-            const sort = filter === 'alpha' && !letterSortable(view.filter) ? 'letter' : !letterSortable(filter) && (view.sort === 'letter' || view.sort === 'acquired') ? 'score' : view.sort
+            // 2026-12-23 사용자: 사령관 보기로 들어오면 알파벳순이 기본
+            const sort = (filter === 'alpha' || filter === 'supreme') && !letterSortable(view.filter) ? 'letter' : !letterSortable(filter) && (view.sort === 'letter' || view.sort === 'acquired') ? 'score' : view.sort
             change({ filter, sort })
           }}
         >
@@ -280,6 +281,8 @@ export const UnitRow = memo(function UnitRow(props: {
   mulBp?: number
   /** 능력치 줄 아래 덧붙임 (배치 화면 실전 값 등, 2026-12-11) */
   footer?: ReactNode
+  /** 이 병사가 든 배치 그룹 이름들 (2026-12-23 사용자: 어느 그룹 병사인지 표시) — 늘 같은 배열을 넘길 것(memo) */
+  groups?: readonly string[]
 }) {
   const { u } = props
   const look = unitLook(props.cfg, u)
@@ -302,6 +305,11 @@ export const UnitRow = memo(function UnitRow(props: {
       <b className={`tier-pill t${look.tier} ${look.special ?? ''}`}>{look.title}</b>
       <CommanderLevelBadge u={u} />
       {props.note && <span className="tag note">{props.note}</span>}
+      {props.groups?.map((g) => (
+        <span key={g} className="tag grp" title={`그룹: ${g}`}>
+          {g}
+        </span>
+      ))}
     </div>
   )
   const tags = statTags(props.cfg, u, props.plus ?? 0, props.mulBp ?? 10_000)

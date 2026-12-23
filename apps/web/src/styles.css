@@ -870,6 +870,9 @@ input.vol:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(76,17
 /* 배치 목록: 줄 안쪽 좌우 여백 넉넉히 (고른 줄 테두리에 얼굴이 붙어 보이지 않게, 2026-11-28) */
 .roster li.stacked { padding: 8px 10px; }
 .unit-name .tag.note { background: #e3f2fd; color: #1565c0; border-color: #90caf9; }
+/* 그룹 꼬리표 (2026-12-23 사용자): 어느 그룹 병사인지. 이름 줄이 모자라면 다음 줄로 */
+.unit-name { flex-wrap: wrap; }
+.unit-name .tag.grp { background: #f3e5f5; color: #7b1fa2; border-color: #ce93d8; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 /* 좁은 화면: 이름·꼬리표는 글자 안에서 안 끊기고, 자리가 모자라면 꼬리표가 다음 줄로 */
 .roster li.stacked .unit-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; }
 .roster li.stacked .unit-name .tier-pill, .roster li.stacked .unit-name .tag { white-space: nowrap; flex: none; }

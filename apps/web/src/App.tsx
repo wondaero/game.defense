@@ -243,6 +243,12 @@ export function App() {
   const [namingGroup, setNamingGroup] = useState(false)
   const placementGroups = save.placementGroups ?? []
   const activeGroup = placementGroups.find(group => group.id === groupId)
+  /** 병사 id → 든 그룹 이름들 (2026-12-23 사용자: 목록 줄에 어느 그룹 병사인지 표시). 그룹이 바뀔 때만 새로 만듦(줄 memo 유지) */
+  const groupNamesById = useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const g of placementGroups) for (const id of g.members) m.set(id, [...(m.get(id) ?? []), g.name])
+    return m
+  }, [placementGroups])
   // 계정 창구: 지금은 브라우저 안(localApi), 서버를 붙이면 serverApi 로 바꿈 (화면 코드는 그대로)
   const cfgRef = useRef(cfg)
   cfgRef.current = cfg
@@ -1706,6 +1712,7 @@ export function App() {
             }}
             view={view}
             onView={setView}
+            groupNames={groupNamesById}
             placedIds={placedAnywhere}
           />
         )}
@@ -2613,7 +2620,7 @@ export function App() {
             {view.filter === 'alpha' && !activeGroup && alphaList}
             <ul className="roster">
               {prepList.map((u) => (
-                <PrepRow key={u.id} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} moraleMulBp={placements[u.id] ? prepMoraleMulBp(cfg, roster, placements, u, placements[u.id]!) : 10_000} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
+                <PrepRow key={u.id} groups={groupNamesById.get(u.id)} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} moraleMulBp={placements[u.id] ? prepMoraleMulBp(cfg, roster, placements, u, placements[u.id]!) : 10_000} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
               ))}
             </ul>
             {activeGroup && groupStructures.length > 0 && alphaList}
@@ -3423,7 +3430,7 @@ function Settings({ cfg, onChange }: { cfg: DefenseConfig; onChange: (p: Partial
 }
 
 /** 배치 화면 목록 한 줄 (2026-11-30 성능: memo — 바뀐 줄만 다시 그림) */
-const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, moraleMulBp, selected, onToggle, onRemove }: { u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; /** 이 자리에서 사기 충전을 받나 */ morale: number; /** 10렙 단위 파티 배율 */ moraleMulBp: number; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
+const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, moraleMulBp, selected, onToggle, onRemove, groups }: { groups?: readonly string[]; u: UnitInstance; cfg: DefenseConfig; map: GameMap; place: Cell | undefined; /** 이 자리에서 사기 충전을 받나 */ morale: number; /** 10렙 단위 파티 배율 */ moraleMulBp: number; selected: boolean; onToggle: (id: string) => void; onRemove: (id: string) => void }) {
   return (
     <UnitRow
       u={u}
@@ -3438,6 +3445,7 @@ const PrepRow = memo(function PrepRow({ u, cfg, map, place, morale, moraleMulBp,
       footer={place ? <RealStatLine u={u} s={statsWithMorale(cfg, u, morale, moraleMulBp)} /> : undefined}
       selected={selected}
       placed={!!place}
+      groups={groups}
       onClick={() => onToggle(u.id)}
     >
       {place && (

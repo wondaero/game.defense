@@ -141,6 +141,8 @@ export function Barracks(props: {
   usedStages?: (unitId: string) => string
   /** 어느 맵에든 놓인 id (알파벳 바꾸기에서 "판에 놓임", 2026-12-16) */
   placedIds?: ReadonlySet<string>
+  /** 병사 id → 든 배치 그룹 이름들 (2026-12-23 사용자) */
+  groupNames?: ReadonlyMap<string, readonly string[]>
 }) {
   const { cfg, account } = props
   const { units, tickets } = account
@@ -620,7 +622,7 @@ export function Barracks(props: {
         </p>}
       <ul className="roster picking">
         {props.view.filter !== 'alpha' && shown.map((u) => (
-          <UnitRow key={u.id} u={u} cfg={cfg} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={(mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)) || (mode?.kind === 'letter' && !letterPickable(u))} onPick={onPick} />
+          <UnitRow key={u.id} u={u} cfg={cfg} groups={props.groupNames?.get(u.id)} selected={mode ? mergeIds.includes(u.id) : u.id === lastId} dim={(mode?.kind === 'promote' && !promoteInput(cfg, mode.to, u)) || (mode?.kind === 'letter' && !letterPickable(u))} onPick={onPick} />
         ))}
       </ul>
 
