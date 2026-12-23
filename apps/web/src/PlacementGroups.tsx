@@ -11,14 +11,16 @@ export interface PlacementGroup {
 }
 
 /** 병사 · 알파벳 id → 들어 있는 그룹 이름들 (2026-12-23 사용자: 목록에 그룹 표시). 그룹이 바뀔 때만 새로 만들어 목록 줄 memo 를 살림 */
-export function groupNamesById(groups: readonly PlacementGroup[]): Map<string, readonly string[]> {
+export function groupNamesById(groups: readonly PlacementGroup[], excludeId?: string): Map<string, readonly string[]> {
   const m = new Map<string, string[]>()
-  for (const g of groups)
+  for (const g of groups) {
+    if (g.id === excludeId) continue
     for (const id of new Set(g.members)) {
       const names = m.get(id)
       if (names) names.push(g.name)
       else m.set(id, [g.name])
     }
+  }
   return m
 }
 

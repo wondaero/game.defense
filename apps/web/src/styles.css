@@ -2546,9 +2546,7 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .alpha-list .alpha-guide .ag-text b { color: #00695c; letter-spacing: 0.5px; }
 .alpha-list .alpha-guide .ag-btn { flex: none; height: 30px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }
 .alpha-list .ar-tag { font-style: normal; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 6px; margin-right: 3px; }
-.alpha-list .ar-tag.need { background: #c8e6c9; color: #1b5e20; }
-.alpha-list .ar-tag.spare { background: #fff3c4; color: #8a6d00; }
-.alpha-list .ar-tag.none { background: #e0e0e0; color: #555; }
+.alpha-list .ar-tag.unused { background: #d32f2f; color: #fff; }
 .alpha-list .alpha-row.locked { opacity: 0.45; cursor: default; }
 .alpha-list .ar-check { flex: none; width: 22px; height: 22px; border: 1.5px solid var(--line); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #2e7d32; }
 /* 철자 목록에서는 팻말만 표시해 좁은 화면에서도 글자를 읽기 쉽게 한다. */
@@ -2684,3 +2682,8 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 .top-pick small { display: block; margin: 2px 0 8px; font-size: 12.5px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
 .top-btns { display: flex; gap: 8px; }
 .top-btns button { flex: 1; min-width: 0; padding: 8px 6px; font-size: 14px; white-space: nowrap; }
+
+.gold-box-letter { display: inline-flex; align-items: center; gap: 5px; white-space: pre-line; }
+.gold-box-letter .alphabet-soldier { width: 22px; height: 30px; }
+.gold-box-letter .alphabet-soldier img { width: auto; height: 30px; }
+.gold-box-letter .alphabet-soldier b { font-size: 9px; }

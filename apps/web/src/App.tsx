@@ -1,6 +1,6 @@
 import { AlphabetSoldier } from './AlphabetSoldier.tsx'
 import { rainbowBalloonThrow, unitThrow, usesBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
-import { showAlert, showConfirm } from './dialog.tsx'
+import { showAlert, showConfirm, showRichAlert } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
 import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
 import { createPortal } from 'react-dom'
@@ -252,6 +252,10 @@ export function App() {
   const activeGroup = placementGroups.find(group => group.id === groupId)
   /** 병사 · 알파벳 id → 그룹 이름들 (목록 꼬리표, 2026-12-23) */
   const groupNames = useMemo(() => groupNamesById(save.placementGroups ?? []), [save.placementGroups])
+  const prepGroupNames = useMemo(
+    () => activeGroup ? groupNamesById(placementGroups, activeGroup.id) : groupNames,
+    [activeGroup, placementGroups, groupNames],
+  )
   /** 보기에서 그룹 고르기 (막사 · 배치 화면 공통) */
   const pickGroup = (id: string) => {
     setGroupId(id)
@@ -1009,13 +1013,13 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now, life: 700, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '검문!', color: '#ef5350' })
         continue
       }
-      // 확인사살 · 단어 EXPLODE (2026-12-23 사용자): 죽은 칸에서 동그라미 + ' 선이 범위만큼 퍼짐. 동시에 BLAST_FX_MAX 개까지만 그림
+      // 확인사살 · 단어 EXPLODE (2026-12-23 사용자): 죽은 칸에서 긴 표시가 범위만큼 퍼짐. 동시에 BLAST_FX_MAX 개까지만 그림
       if (ev.type === 'blast') {
         const c = map.path[pathIndexAt(map, ev.dist)]!
         const to = { x: (c.x + 0.5) * CELL_PX, y: (c.y + 0.5) * CELL_PX }
         const word = ev.via === 'word'
         const color = word ? WORD_COLOR : '#ff5a36'
-        if (fxRef.current.filter((f) => f.kind === 'blast' && now < f.born + f.life).length < BLAST_FX_MAX) fxRef.current.push({ kind: 'blast', born: now, life: 480, to, radius: ev.radius, color })
+        if (fxRef.current.filter((f) => f.kind === 'blast' && now < f.born + f.life).length < BLAST_FX_MAX) fxRef.current.push({ kind: 'blast', born: now, life: 300, to, radius: ev.radius, color })
         const text = word ? 'EXPLODE!' : `${ABILITY_NAMES.blast}!`
         if (!fxRef.current.some((f) => f.text === text && now < f.born + f.life)) fxRef.current.push({ kind: 'text', born: now, life: 800, to: { x: to.x, y: to.y - (word ? 30 : 14) }, text, color: word ? WORD_COLOR : '#ffeb3b' })
         for (const h of ev.hits) blastSum.set(h.monsterId, { dist: h.dist, amount: (blastSum.get(h.monsterId)?.amount ?? 0) + h.amount })
@@ -1539,11 +1543,32 @@ export function App() {
   const openGoldBox = async (box: GoldBoxKind) => {
     const spec = GOLD_BOXES[box]
     const gold = account?.gold ?? 0
-    const odds = spec.table.map(([k, w]) => `· ${goldBoxPrizeName(box, k)} ${w / 100}%`).join('\n')
-    if (gold < spec.price) return void showAlert(`${spec.name}는 ${spec.price.toLocaleString()} 골드예요 (${(spec.price - gold).toLocaleString()} 모자라요).\n\n${odds}`, spec.name)
+    const odds = (
+      <table className="prob-table prob-table-compact">
+        <thead><tr><th scope="col">보상</th><th scope="col" className="num">확률</th></tr></thead>
+        <tbody>{spec.table.map(([prize, weight]) => <tr key={prize}>
+          <td>{prize === 'structure'
+            ? <span className="gold-box-letter"><AlphabetSoldier letter="A" /><span>{goldBoxPrizeName(box, prize).replace(' (', '\n(')}</span></span>
+            : goldBoxPrizeName(box, prize)}</td>
+          <td className="num">{weight / 100}%</td>
+        </tr>)}</tbody>
+      </table>
+    )
+    if (gold < spec.price) {
+      return void showRichAlert(
+        <><p>{spec.price.toLocaleString()} 골드가 필요해요. {(spec.price - gold).toLocaleString()} 골드 모자라요.</p>{odds}</>,
+        spec.name, {},
+      )
+    }
     const y = await showConfirm({
       title: spec.name,
-      message: `${spec.price.toLocaleString()} 골드로 열까요? (남는 골드 ${(gold - spec.price).toLocaleString()})\n\n${odds}\n\n티켓 세트 1세트 = ${GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장\n알파벳 병사 = A~Z 중 한 글자가 적힌 팻말을 든 병사예요. 빈 배치 칸에 놓으면 팻말 글자를 단어 철자에 써요 (공격하지 않음 · 출전 인원 밖 · 막사에서 5개 이상 합치기 가능).`,
+      message: <>
+        <p>{spec.price.toLocaleString()} 골드로 열까요? (남는 골드 {(gold - spec.price).toLocaleString()})</p>
+        {odds}
+        <p>티켓 세트 1세트 = {GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장</p>
+        <p>알파벳 병사의 팻말에는 A~Z 중 한 글자가 적혀 있어요. 빈 배치 칸에 놓으면 단어 철자에 쓰여요. 공격하지 않고 출전 인원에도 안 세요. 막사에서 5명 이상 합칠 수 있어요.</p>
+      </>,
+      scrollBody: {},
       ok: '열기',
     })
     if (!y) return
@@ -1628,7 +1653,7 @@ export function App() {
                           알파벳 병사 <b>{st.letter}</b>
                         </span>
                         <small>{placements[st.id] ? '판에 놓임' : '안 놓임'}</small>
-                        <GroupTags names={groupNames.get(st.id)} max={2} />
+                        <GroupTags names={prepGroupNames.get(st.id)} max={2} />
                       </span>
                       {placements[st.id] && (
                         <button
@@ -2650,7 +2675,7 @@ export function App() {
             {view.filter === 'alpha' && !activeGroup && alphaList}
             <ul className="roster">
               {prepList.map((u) => (
-                <PrepRow key={u.id} groups={groupNames.get(u.id)} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} moraleMulBp={placements[u.id] ? prepMoraleMulBp(cfg, roster, placements, u, placements[u.id]!) : 10_000} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
+                <PrepRow key={u.id} groups={prepGroupNames.get(u.id)} u={u} cfg={cfg} map={map} place={placements[u.id]} morale={placements[u.id] ? prepMorale(cfg, roster, placements, u, placements[u.id]!) : 0} moraleMulBp={placements[u.id] ? prepMoraleMulBp(cfg, roster, placements, u, placements[u.id]!) : 10_000} selected={selectedId === u.id} onToggle={toggleSel} onRemove={onRemove} />
               ))}
             </ul>
             {activeGroup && groupStructures.length > 0 && alphaList}

@@ -8,7 +8,7 @@ import { unitLook } from './format.ts'
 import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
 import { drawSprite, drawSpriteTinted, motionDuration, spriteMissing, type SpriteTint, spriteWaitMs } from './sprites.ts'
-import { blastRingGlyph, drawGlyph, glyphRes, textGlyph, warmText, badgeGlyph, glowGlyph } from './glyphs.ts'
+import { blastMarksGlyph, drawGlyph, glyphRes, textGlyph, warmText, badgeGlyph, glowGlyph } from './glyphs.ts'
 import { drawBlackHole, drawFinishFlag, groundImage, type GroundMode } from './ground.ts'
 import type { StageTheme } from './format.ts'
 
@@ -1661,10 +1661,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.stroke()
       ctx.lineWidth = 1
     } else if (f.kind === 'blast') {
-      // 확인사살 · 단어 EXPLODE (2026-12-23 사용자): 동그라미 + 둘레 ' 선이 실제 범위(3×3 · 5×5)까지 퍼짐
+      // 확인사살 · EXPLODE: 긴 표시가 실제 범위까지 퍼지며 사라짐
       const half = ((f.radius ?? 1) + 0.5) * CELL_PX
-      ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4
-      drawGlyph(ctx, blastRingGlyph(f.color ?? '#ff5a36', gres), to.x, to.y, (half * (0.35 + 0.65 * (1 - (1 - k) ** 2))) / 50)
+      ctx.globalAlpha = (1 - k) ** 1.3
+      drawGlyph(ctx, blastMarksGlyph(f.color ?? '#ff5a36', gres), to.x, to.y, (half * (0.35 + 0.65 * (1 - (1 - k) ** 2))) / 50)
     } else if (f.kind === 'area') {
       // 광역공격 (2026-11-28): 맞힌 칸 중심 (2r+1)×(2r+1) 범위가 주황으로 번쩍 + 가운데서 퍼지는 충격파
       const r = f.radius ?? 2
