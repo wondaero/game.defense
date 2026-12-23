@@ -153,12 +153,51 @@ export function placeLetters(map: GameMap, placements: Placements, unitLetters: 
     return m
   }
   const fromUnits = count(unitLetters)
-  const pool = new Map<string, { id: string; letter: string }[]>()
+  type Item = { id: string; letter: string }
+  const pool = new Map<string, Item[]>()
+  /** 글자를 묶은 병사 (2026-12-23): 필요한 글자를 2개 이상 채우면 한 글자 병사보다 먼저 */
+  const bound: Item[] = []
   for (const c of [...candidates].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     if (placements[c.id]) continue
-    pool.set(c.letter, [...(pool.get(c.letter) ?? []), c])
+    if (c.letter.length > 1) bound.push(c)
+    else pool.set(c.letter, [...(pool.get(c.letter) ?? []), c])
   }
-  let best: { words: number; need: Map<string, number>; total: number } | null = null
+  const covers = (it: Item, need: ReadonlyMap<string, number>) => {
+    let k = 0
+    for (const [c, n] of count(it.letter)) k += Math.min(n, need.get(c) ?? 0)
+    return k
+  }
+  /** need 를 채울 병사 고르기 (못 채우면 null) */
+  const pick = (need: Map<string, number>): Item[] | null => {
+    const out: Item[] = []
+    const left = [...bound]
+    const takeBound = (min: number) => {
+      for (;;) {
+        let bi = -1
+        let bk = min - 1
+        left.forEach((it, i) => {
+          const k = covers(it, need)
+          if (k > bk) {
+            bk = k
+            bi = i
+          }
+        })
+        if (bi < 0) return
+        const it = left.splice(bi, 1)[0]!
+        for (const c of it.letter) if ((need.get(c) ?? 0) > 0) need.set(c, need.get(c)! - 1)
+        out.push(it)
+      }
+    }
+    if (left.length) takeBound(2)
+    for (const [c, n] of need) {
+      const singles = (pool.get(c) ?? []).slice(0, n)
+      out.push(...singles)
+      need.set(c, n - singles.length)
+    }
+    if (left.length) takeBound(1)
+    return [...need.values()].some((n) => n > 0) ? null : out
+  }
+  let best: { words: number; items: Item[] } | null = null
   for (let mask = 1; mask < 1 << WORDS.length; mask++) {
     const req = new Map<string, number>()
     let words = 0
@@ -167,25 +206,18 @@ export function placeLetters(map: GameMap, placements: Placements, unitLetters: 
       words++
       for (const [c, n] of count(WORDS[i]!)) req.set(c, Math.max(req.get(c) ?? 0, n))
     }
+    if (best && words < best.words) continue
     const need = new Map<string, number>()
-    let total = 0
-    let ok = true
     for (const [c, n] of req) {
       const k = Math.max(0, n - (fromUnits.get(c) ?? 0))
-      if (!k) continue
-      if ((pool.get(c)?.length ?? 0) < k) {
-        ok = false
-        break
-      }
-      need.set(c, k)
-      total += k
+      if (k) need.set(c, k)
     }
-    if (!ok || total > free.length) continue
-    if (!best || words > best.words || (words === best.words && total < best.total)) best = { words, need, total }
+    const items = pick(need)
+    if (!items || items.length > free.length) continue
+    if (!best || words > best.words || items.length < best.items.length) best = { words, items }
   }
   const p: Placements = { ...placements }
   if (!best) return p
-  let i = 0
-  for (const [c, k] of [...best.need].sort((a, b) => a[0].localeCompare(b[0]))) for (const st of pool.get(c)!.slice(0, k)) p[st.id] = free[i++]!.cell
+  best.items.sort((a, b) => a.letter.localeCompare(b.letter)).forEach((st, i) => (p[st.id] = free[i]!.cell))
   return p
 }

@@ -34,7 +34,7 @@ import type { Rng } from './rng.ts'
 import { commanderDeployCount, statScore, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
-import { GOLD_BOXES, GOLD_BOX_TICKET_SET, isGoldPrize, isStructureId, mergeStructureLetter, placedStructureLetters, rerollStructureLetter, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, STRUCTURE_MERGE_COUNT, STRUCTURE_MERGE_MAX_KINDS, STRUCTURE_REROLL_RAINBOWS, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
+import { boundLetters, GOLD_BOXES, GOLD_BOX_TICKET_SET, isBoundStructure, STRUCTURE_BIND_BP, STRUCTURE_BIND_MAX, isGoldPrize, isStructureId, mergeStructureLetter, placedStructureLetters, rerollStructureLetter, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, STRUCTURE_MERGE_COUNT, STRUCTURE_MERGE_MAX_KINDS, STRUCTURE_REROLL_RAINBOWS, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
 import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
 
 /**
@@ -238,6 +238,8 @@ export type BarracksAction =
   | { type: 'sellTopTicket'; kind: AbilityKind }
   /** 알파벳 바꾸기 (2026-12-16 사용자): 알파벳 5개 이상 → 새 알파벳 1개 (넣은 글자 제외) */
   | { type: 'mergeStructures'; ids: string[] }
+  /** 글자 묶기 (2026-12-23 사용자): 한 글자 병사 2~3명 → 1명, 실패하면 모두 사라짐 */
+  | { type: 'bindStructures'; ids: string[] }
   /** 무지개로 알파벳 바꾸기 (2026-12-17 사용자): 알파벳 1개 + 같은 점수 무지개 5명 → 그 알파벳 글자만 새로 (A~Z 중 지금 글자 빼고) */
   | { type: 'rerollStructure'; structureId: string; materialIds: string[] }
 
@@ -277,6 +279,8 @@ export type BarracksOutcome =
   /** 황금 상자 결과: unit = 병사 상품 · structure = 구조물 · tickets = 받은 티켓 */
   /** 알파벳 바꾸기 결과: removed = 없어진 알파벳 id (배치에서도 빼야 함) */
   | { type: 'structuresMerged'; removed: string[]; structure: Structure }
+  /** structure null = 실패 (넣은 병사는 모두 사라짐) */
+  | { type: 'structuresBound'; removed: string[]; structure: Structure | null }
   /** 무지개로 알파벳 바꾸기 결과 (자리 · id 그대로, 글자만 from → to) */
   | { type: 'structureRerolled'; structure: Structure; from: string; to: string }
   | { type: 'weeklyRewardClaimed' }
@@ -540,6 +544,7 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       if (ids.length < STRUCTURE_MERGE_COUNT || new Set(ids).size !== ids.length) return fail(`알파벳 병사를 ${STRUCTURE_MERGE_COUNT}명 이상 골라 주세요.`)
       const picked = ids.map((id) => own.find((st) => st.id === id))
       if (picked.some((st) => !st)) return fail('없는 알파벳 병사가 있어요.')
+      if (picked.some((st) => isBoundStructure(st!))) return fail('글자를 묶은 병사는 합칠 수 없어요.')
       if (new Set(picked.map((st) => st!.letter)).size > STRUCTURE_MERGE_MAX_KINDS) return fail(`서로 다른 글자의 알파벳 병사는 ${STRUCTURE_MERGE_MAX_KINDS}종까지 넣을 수 있어요.`)
       const letter = mergeStructureLetter(rng, picked.map((st) => st!.letter))
       const n = acc.nextStructureId ?? 1
@@ -550,10 +555,25 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         value: { type: 'structuresMerged', removed: [...ids], structure: st },
       }
     }
+    case 'bindStructures': {
+      const ids = action.ids
+      const own = acc.structures ?? []
+      const chance = STRUCTURE_BIND_BP[ids.length]
+      if (!chance || new Set(ids).size !== ids.length) return fail(`알파벳 병사를 2~${STRUCTURE_BIND_MAX}명 골라 주세요.`)
+      const picked = ids.map((id) => own.find((st) => st.id === id))
+      if (picked.some((st) => !st)) return fail('없는 알파벳 병사가 있어요.')
+      if (picked.some((st) => isBoundStructure(st!))) return fail('이미 글자를 묶은 병사는 다시 묶을 수 없어요.')
+      const rest = own.filter((x) => !ids.includes(x.id))
+      if (rng.int(10_000) >= chance) return { ok: true, account: { ...acc, structures: rest }, value: { type: 'structuresBound', removed: [...ids], structure: null } }
+      const n = acc.nextStructureId ?? 1
+      const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter: boundLetters(picked.map((x) => x!.letter)) }
+      return { ok: true, account: { ...acc, structures: [...rest, st], nextStructureId: n + 1 }, value: { type: 'structuresBound', removed: [...ids], structure: st } }
+    }
     case 'rerollStructure': {
       const own = acc.structures ?? []
       const st = own.find((x) => x.id === action.structureId)
       if (!st) return fail('없는 알파벳 병사예요.')
+      if (isBoundStructure(st)) return fail('글자를 묶은 병사는 바꿀 수 없어요.')
       const ids = [...new Set(action.materialIds)]
       if (ids.length !== STRUCTURE_REROLL_RAINBOWS) return fail(`같은 점수 무지개 ${STRUCTURE_REROLL_RAINBOWS}명을 넣어 주세요.`)
       const mats = ids.map(unit)

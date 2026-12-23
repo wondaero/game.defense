@@ -1,4 +1,5 @@
 import alphabetSoldierUrl from './assets/alphabet-soldier.webp'
+import { signFont } from './signFont.ts'
 import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, usesBalloonThrow, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
@@ -877,7 +878,8 @@ function drawStructure(ctx: CanvasRenderingContext2D, c: Cell, letter: string, g
     ctx.lineWidth = 1
   }
   if (alphabetSoldier.complete && alphabetSoldier.naturalWidth) ctx.drawImage(alphabetSoldier, cx - width / 2, foot - height, width, height)
-  drawGlyph(ctx, textGlyph(letter, 'bold 14px ' + FONT, 14, '#3f3123', '#fff8e1', 1, gres), cx, foot - height * 0.29)
+  const size = signFont(letter, 14, 20)
+  drawGlyph(ctx, textGlyph(letter, `bold ${size}px ` + FONT, size, '#3f3123', '#fff8e1', 1, gres), cx, foot - height * 0.29)
 }
 
 export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {

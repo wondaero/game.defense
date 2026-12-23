@@ -12,8 +12,12 @@ import { LETTERS } from './words.ts'
  */
 export interface Structure {
   id: string
+  /** 보통 1자. 글자 묶기(2026-12-23)로 만든 병사는 2~3자, 알파벳순 (예: 'LOS') */
   letter: string
 }
+
+/** 글자 묶기로 만든 병사인가 (다시 묶기 · 합치기 · 무지개로 바꾸기 불가) */
+export const isBoundStructure = (s: Structure) => s.letter.length > 1
 
 /** 구조물 id 머리 ("st1", "st2" …) — 병사 id("u1")와 겹치지 않게 */
 export const STRUCTURE_ID_PREFIX = 'st'
@@ -164,6 +168,18 @@ export function rerollStructureLetter(rng: Rng, from: string): string {
 /** 새 구조물 글자: A~Z 무작위 */
 export const rollStructureLetter = (rng: Rng) => LETTERS[rng.int(LETTERS.length)]!
 
+/**
+ * 글자 묶기 (2026-12-23 사용자): 한 글자 알파벳 병사 2~3명 → 그 글자를 모두 든 병사 1명 (배치 칸 1개).
+ * 실패하면 넣은 병사 모두 사라짐. 팻말 글자는 알파벳순
+ */
+export const STRUCTURE_BIND_BP: Readonly<Record<number, number>> = { 2: 5000, 3: 2500 }
+export const STRUCTURE_BIND_MAX = 3
+export const boundLetters = (letters: readonly string[]) => [...letters].sort().join('')
+
+/** 알파벳 병사들이 든 글자를 한 글자씩 (묶은 병사는 여러 글자) */
+export const structureLetters = (structures: readonly Structure[]): string[] =>
+  structures.filter((s) => s.letter.length <= STRUCTURE_BIND_MAX).flatMap((s) => [...s.letter].filter((l) => LETTERS.includes(l)))
+
 /** 배치에 놓인 구조물 글자 */
 export const placedStructureLetters = (structures: readonly Structure[], placements: Readonly<Record<string, unknown>>) =>
-  structures.filter((s) => placements[s.id] && LETTERS.includes(s.letter) && s.letter.length === 1).map((s) => s.letter)
+  structureLetters(structures.filter((s) => placements[s.id]))

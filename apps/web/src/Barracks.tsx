@@ -44,7 +44,7 @@ import {
   type Account,
   STRUCTURE_MERGE_COUNT,
   STRUCTURE_MERGE_MAX_KINDS,
-  STRUCTURE_REROLL_RAINBOWS,
+  STRUCTURE_BIND_BP, STRUCTURE_BIND_MAX, boundLetters, isBoundStructure, structureLetters, STRUCTURE_REROLL_RAINBOWS,
   type Structure,
   type BarracksAction,
   type BarracksOutcome,
@@ -195,7 +195,7 @@ export function Barracks(props: {
     setBusy(true)
     try {
       const { account: next, outcome } = await props.api.barracks(action)
-      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : action.type === 'mergeStructures' ? action.ids : action.type === 'swapLetter' || action.type === 'rerollStructure' ? action.materialIds : action.type === 'disband' ? [action.unitId] : undefined)
+      props.onAccount(next, action.type === 'merge' || action.type === 'promote' ? action.unitIds : action.type === 'mergeStructures' || action.type === 'bindStructures' ? action.ids : action.type === 'swapLetter' || action.type === 'rerollStructure' ? action.materialIds : action.type === 'disband' ? [action.unitId] : undefined)
       return outcome
     } catch (e) {
       void showAlert(e instanceof Error ? e.message : String(e))
@@ -669,7 +669,7 @@ export function Barracks(props: {
         {/* 인원 · 보기 · 정렬 한 줄 (2026-11-28, "막사 (n/100명)" 제목 줄 대신) */}
         <RosterTools cfg={cfg} view={props.view} onChange={props.onView} roster={units} alphaCount={(account.structures ?? []).length} groups={groupOptions} groupId={group?.id} onGroup={props.onGroup} lead={<><b>{units.length}</b> / {rosterCap(cfg, account)}</>} />
       </div>
-      {alphaView && <AlphaMerge groupNames={props.groupNames} structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={(ids) => send({ type: 'mergeStructures', ids })} cfg={cfg} units={units} onReroll={(structureId, materialIds) => send({ type: 'rerollStructure', structureId, materialIds })} />}
+      {alphaView && <AlphaMerge groupNames={props.groupNames} structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={(ids) => send({ type: 'mergeStructures', ids })} onBind={(ids) => send({ type: 'bindStructures', ids })} cfg={cfg} units={units} onReroll={(structureId, materialIds) => send({ type: 'rerollStructure', structureId, materialIds })} />}
       {!alphaView && units.length === 0 && <p className="empty-note">
           아직 병사가 없어요.
           <br />위 <b>병사 뽑기</b>로 첫 병사를 뽑아 보세요!
@@ -680,9 +680,9 @@ export function Barracks(props: {
         ))}
       </ul>
       {members && !mode && groupOptions.find((g) => g.id === group?.id)?.count === 0 && <p className="empty-note">이 그룹에 남은 병사가 없어요.</p>}
-      {members && !mode && (account.structures ?? []).some((st) => members.has(st.id)) && <AlphaMerge only={members} groupNames={props.groupNames} structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={async () => null} cfg={cfg} units={units} onReroll={async () => null} />}
+      {members && !mode && (account.structures ?? []).some((st) => members.has(st.id)) && <AlphaMerge only={members} groupNames={props.groupNames} structures={account.structures ?? []} unitLetters={units.map(unitLetter).filter((l): l is string => !!l)} placed={props.placedIds} sort={props.view.sort} busy={busy} onMerge={async () => null} onBind={async () => null} cfg={cfg} units={units} onReroll={async () => null} />}
 
-      {popup && <BarracksPopup groupNames={props.groupNames} topTickets={account.topTickets} onTopTicket={doTopTicket} onSellTop={sellTopTicket} onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} itemLetters={(account.structures ?? []).map((st) => st.letter)} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
+      {popup && <BarracksPopup groupNames={props.groupNames} topTickets={account.topTickets} onTopTicket={doTopTicket} onSellTop={sellTopTicket} onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} itemLetters={structureLetters(account.structures ?? [])} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
             setMode({ kind: 'letter', unitId: u.id, ids: [] })
             setPopup(null)
           }} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
@@ -1706,10 +1706,24 @@ const ALPHA_TAG_NAME: Record<AlphaTag, string> = { need: '필요', spare: '남�
 function alphaTags(structures: readonly Structure[], unitLetters: readonly string[]): Map<string, AlphaTag> {
   const out = new Map<string, AlphaTag>()
   const byLetter = new Map<string, Structure[]>()
-  for (const st of [...structures].sort((a, b) => idNumber(a.id) - idNumber(b.id))) byLetter.set(st.letter, [...(byLetter.get(st.letter) ?? []), st])
+  /** 글자를 묶은 병사 (2026-12-23): 한 글자라도 필요하면 '필요' — 칸을 아끼니 한 글자 병사보다 먼저 필요 수를 채움 */
+  const boundHas = new Map<string, number>()
+  for (const st of structures.filter(isBoundStructure).sort((a, b) => idNumber(a.id) - idNumber(b.id))) {
+    let tag: AlphaTag = 'none'
+    for (const l of st.letter) {
+      const need = LETTER_NEED.get(l) ?? 0
+      if (!need) continue
+      const had = boundHas.get(l) ?? 0
+      if (need - unitLetters.filter((x) => x === l).length > had) tag = 'need'
+      else if (tag === 'none') tag = 'spare'
+      boundHas.set(l, had + 1)
+    }
+    out.set(st.id, tag)
+  }
+  for (const st of structures.filter((x) => !isBoundStructure(x)).sort((a, b) => idNumber(a.id) - idNumber(b.id))) byLetter.set(st.letter, [...(byLetter.get(st.letter) ?? []), st])
   for (const [l, sts] of byLetter) {
     const need = LETTER_NEED.get(l) ?? 0
-    let left = Math.max(0, need - unitLetters.filter((x) => x === l).length)
+    let left = Math.max(0, need - unitLetters.filter((x) => x === l).length - (boundHas.get(l) ?? 0))
     for (const st of sts) {
       if (!need) out.set(st.id, 'none')
       else if (left > 0) {
@@ -1725,8 +1739,10 @@ function alphaTags(structures: readonly Structure[], unitLetters: readonly strin
  * 막사 알파벳 보기 · 알파벳 바꾸기 (2026-12-16 사용자): 5개 이상 → 새 알파벳 1개, 넣은 글자는 새 글자에서 빠짐.
  * 판에 놓인 알파벳도 고를 수 있음 (바꾸면 모든 맵 배치에서 빠짐 — 확인 창에서 알림)
  */
-function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파벳 병사 줄만, 합치기 · 바꾸기 줄은 숨김 */ only?: ReadonlySet<string>; structures: readonly Structure[]; groupNames: ReadonlyMap<string, readonly string[]>; unitLetters: readonly string[]; placed?: ReadonlySet<string>; sort: RosterView['sort']; busy: boolean; onMerge: (ids: string[]) => Promise<BarracksOutcome | null>; cfg: DefenseConfig; units: readonly UnitInstance[]; onReroll: (structureId: string, materialIds: string[]) => Promise<BarracksOutcome | null> }) {
+function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파벳 병사 줄만, 합치기 · 바꾸기 줄은 숨김 */ only?: ReadonlySet<string>; structures: readonly Structure[]; groupNames: ReadonlyMap<string, readonly string[]>; unitLetters: readonly string[]; placed?: ReadonlySet<string>; sort: RosterView['sort']; busy: boolean; onMerge: (ids: string[]) => Promise<BarracksOutcome | null>; onBind: (ids: string[]) => Promise<BarracksOutcome | null>; cfg: DefenseConfig; units: readonly UnitInstance[]; onReroll: (structureId: string, materialIds: string[]) => Promise<BarracksOutcome | null> }) {
   const [pick, setPick] = useState<string[] | null>(null)
+  /** 글자 묶기 (2026-12-23 사용자): null = 안 하는 중 · 고른 병사 2~3명 */
+  const [bind, setBind] = useState<string[] | null>(null)
   /** 무지개로 바꾸기 (2026-12-17 사용자): null = 안 하는 중 · { st } = 바꿀 알파벳 (아직 안 골랐으면 null) */
   const [rr, setRr] = useState<{ st: string | null; score: number | null } | null>(null)
   /** 같은 점수 무지개 묶음 (5명 이상만, 점수 높은 순) */
@@ -1743,12 +1759,12 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
   const list = props.structures.filter((st) => !only || only.has(st.id)).sort((a, b) => (props.sort === 'acquired' ? idNumber(b.id) - idNumber(a.id) : a.letter.localeCompare(b.letter) || idNumber(a.id) - idNumber(b.id)))
   const letterOf = (id: string) => props.structures.find((st) => st.id === id)?.letter ?? '?'
   const tags = useMemo(() => alphaTags(props.structures, props.unitLetters), [props.structures, props.unitLetters])
-  const allLetters = useMemo(() => [...props.unitLetters, ...props.structures.map((st) => st.letter)], [props.unitLetters, props.structures])
+  const allLetters = useMemo(() => [...props.unitLetters, ...structureLetters(props.structures)], [props.unitLetters, props.structures])
   /** 아직 못 켠 단어에 모자란 글자 (중복 없이, 알파벳순) */
   const missing = useMemo(() => [...new Set(WORDS.flatMap((w) => missingLetters(w, allLetters)))].sort(), [allLetters])
   /** 추천 고르기: 단어에 없음 → 남음 (필요 · 판에 놓인 건 안 고름 · 서로 다른 글자 25종까지) */
   const autoPick = () => {
-    const order = [...list].filter((st) => tags.get(st.id) !== 'need' && !props.placed?.has(st.id)).sort((a, b) => (tags.get(a.id) === 'none' ? 0 : 1) - (tags.get(b.id) === 'none' ? 0 : 1))
+    const order = [...list].filter((st) => !isBoundStructure(st) && tags.get(st.id) !== 'need' && !props.placed?.has(st.id)).sort((a, b) => (tags.get(a.id) === 'none' ? 0 : 1) - (tags.get(b.id) === 'none' ? 0 : 1))
     const out: string[] = []
     const ks = new Set<string>()
     for (const st of order) {
@@ -1784,6 +1800,36 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
       setPick(null)
       void showAlert(`새 알파벳 병사 「${o.structure.letter}」 를 얻었어요!`, '알파벳 병사 합치기')
     }
+  }
+  const singles = props.structures.filter((st) => !isBoundStructure(st)).length
+  const bindPct = bind ? (STRUCTURE_BIND_BP[bind.length] ?? 0) / 100 : 0
+  const goBind = async () => {
+    if (!bind || !bindPct) return
+    const word = boundLetters(bind.map(letterOf))
+    const placedN = bind.filter((id) => props.placed?.has(id)).length
+    const needN = bind.filter((id) => tags.get(id) === 'need').length
+    const grouped = groupWarn(bind, props.groupNames, '알파벳 병사')
+    const y = await showConfirm({
+      title: '글자 묶기',
+      message: `알파벳 병사 ${bind.length}명을 「${word}」 병사 1명으로 묶을까요?\n\n성공 확률은 ${bindPct}%예요.\n실패하면 넣은 병사 ${bind.length}명이 모두 사라져요.\n묶은 병사는 다시 묶거나 합치거나 바꿀 수 없어요.${needN ? `\n\n단어에 필요한 병사 ${needN}명이 들어 있어요.` : ''}${placedN ? `\n\n판에 놓인 병사 ${placedN}명은 배치에서도 빠져요.` : ''}${grouped ? `\n\n${grouped}` : ''}`,
+      ok: '묶기',
+      danger: true,
+    })
+    if (!y) return
+    const o = await props.onBind(bind)
+    if (o?.type !== 'structuresBound') return
+    setBind(null)
+    if (o.structure) void showAlert(`성공! 「${o.structure.letter}」 병사가 생겼어요.`, '글자 묶기')
+    else void showAlert(`실패했어요.\n넣은 알파벳 병사 ${o.removed.length}명이 사라졌어요.`, '글자 묶기')
+  }
+  /** 지금 고르는 중인 일에 이 병사를 못 넣나 (묶은 병사는 어디에도 못 넣음) */
+  const locked = (st: Structure) => isBoundStructure(st) && !!(pick || rr || bind)
+  const isOn = (id: string) => !!(pick?.includes(id) || bind?.includes(id) || rr?.st === id)
+  const onRow = (st: Structure) => {
+    if (locked(st)) return
+    if (rr) return setRr({ ...rr, st: st.id })
+    if (bind) return setBind(bind.includes(st.id) ? bind.filter((x) => x !== st.id) : bind.length < STRUCTURE_BIND_MAX ? [...bind, st.id] : bind)
+    toggle(st)
   }
   const rrScore = rr ? (rr.score ?? rainbowGroups[0]?.[0] ?? null) : null
   /** 재료: 그 점수 무지개 중 안 놓인 · 특수능력 없는 병사부터 */
@@ -1825,12 +1871,12 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
             '모든 단어를 켤 알파벳이 있어요.'
           )}
         </span>
-        <button className="ag-btn" onClick={() => void showWordGuide(props.unitLetters, 'owned', undefined, props.structures.map((st) => st.letter))}>
+        <button className="ag-btn" onClick={() => void showWordGuide(props.unitLetters, 'owned', undefined, structureLetters(props.structures))}>
           단어 보기
         </button>
       </li>}
       {!only && list.length === 0 && <li className="empty-note">가진 알파벳 병사가 없어요 · 상점 10만·5만 상자에서 나와요.</li>}
-      {!only && !rr && list.length >= STRUCTURE_MERGE_COUNT &&
+      {!only && !rr && !bind && singles >= STRUCTURE_MERGE_COUNT &&
         (pick ? (
           <li className="alpha-merge-bar">
             <span className="amb-text">
@@ -1856,8 +1902,40 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
             </span>
           </li>
         ))}
-      {!only && list.length > 0 &&
+      {!only && !rr && !pick && singles >= 2 &&
+        (bind ? (
+          <li className="alpha-merge-bar">
+            <span className="amb-text">
+              {bindPct ? (
+                <>
+                  「<b>{boundLetters(bind.map(letterOf))}</b>」 성공 <b>{bindPct}%</b> <small>(실패하면 모두 사라져요)</small>
+                </>
+              ) : (
+                `묶을 알파벳 병사를 2~${STRUCTURE_BIND_MAX}명 눌러 주세요.`
+              )}
+            </span>
+            <span className="amb-btns">
+              <button className="amb-go" disabled={!bindPct || props.busy} onClick={() => void goBind()}>
+                묶기
+              </button>
+              <button onClick={() => setBind(null)}>취소</button>
+            </span>
+          </li>
+        ) : (
+          <li className="alpha-merge-bar">
+            <span className="amb-text">
+              알파벳 병사 2~{STRUCTURE_BIND_MAX}명 → 글자를 모두 든 병사 1명 <small>(배치 칸을 아껴요 · 성공 2명 {STRUCTURE_BIND_BP[2]! / 100}% · 3명 {STRUCTURE_BIND_BP[3]! / 100}% · 실패하면 모두 사라져요)</small>
+            </span>
+            <span className="amb-btns">
+              <button className="amb-go" onClick={() => setBind([])}>
+                글자 묶기
+              </button>
+            </span>
+          </li>
+        ))}
+      {!only && singles > 0 &&
         !pick &&
+        !bind &&
         (rr ? (
           <li className="alpha-merge-bar rr">
             <span className="amb-text">
@@ -1896,7 +1974,7 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
           </li>
         ))}
       {list.map((st) => (
-        <li key={st.id} className={`alpha-row${pick?.includes(st.id) || rr?.st === st.id ? ' on' : ''}${props.placed?.has(st.id) ? ' placed' : ''}`} onClick={() => (rr ? setRr({ ...rr, st: st.id }) : toggle(st))}>
+        <li key={st.id} className={`alpha-row${isOn(st.id) ? ' on' : ''}${locked(st) ? ' locked' : ''}${props.placed?.has(st.id) ? ' placed' : ''}`} onClick={() => onRow(st)}>
           <AlphabetSoldier letter={st.letter} />
           <span className="ar-name">
             <span>
@@ -1907,7 +1985,7 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
             </small>
             <GroupTags names={props.groupNames.get(st.id)} max={2} />
           </span>
-          {(pick || rr) && <span className="ar-check">{pick?.includes(st.id) || rr?.st === st.id ? '✓' : ''}</span>}
+          {(pick || rr || bind) && !locked(st) && <span className="ar-check">{isOn(st.id) ? '✓' : ''}</span>}
         </li>
       ))}
     </ul>

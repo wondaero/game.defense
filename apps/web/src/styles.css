@@ -2528,7 +2528,7 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .alpha-list .alpha-row:not(.placed) .letter-tile { opacity: 0.6; }
 .alphabet-soldier { position: relative; display: inline-grid; place-items: center; flex: none; width: 30px; height: 38px; }
 .alphabet-soldier img { display: block; }
-.alphabet-soldier b { position: absolute; left: 50%; top: 71%; transform: translate(-50%, -50%); font-size: 12px; line-height: 1; color: #3f3123; }
+.alphabet-soldier b { position: absolute; white-space: nowrap; left: 50%; top: 71%; transform: translate(-50%, -50%); font-size: 12px; line-height: 1; color: #3f3123; }
 .alpha-list .ar-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
 .alpha-list .ar-name small { color: var(--dim); font-size: 11.5px; }
 .alpha-list .ar-remove { flex: none; padding: 4px 10px; font-size: 12px; }
