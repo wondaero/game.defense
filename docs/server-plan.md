@@ -11,6 +11,7 @@
 |---|---|---|---|
 | ① | 맵별 배치·그룹(`defense.save.v1` 의 placementsByMap · placementGroups)을 서버에 둘까, 기기에 둘까 | **서버** (계정 행에 같이, 또는 별도 칸) | 기기를 바꿔도 배치가 따라옴. 크기 작음 |
 | ② | 개발자 도구(골드 주기 · 병사 편집 · 상태 저장/불러오기 · 모든 탄 열기 등) | **서버에선 관리자 계정만**(admin 표의 user id) · 지금 같은 브라우저 전용 모드는 `?local=1` 로 남김 | 일반 유저가 못 쓰게. 밸런스 시험은 `?local=1` 로 계속 |
+| ②✔ | **확정 (2026-12-23 사용자):** 개발자 페이지는 서버를 만드는 순간 **사용자 본인 계정만** 쓰게 | — | 화면에서 숨기기 + 서버 함수에서도 본인 계정이 아니면 거절 (둘 다) |
 | ③ | Edge Function 올리는 방법 | 사용자 PC 세션에서 `npx supabase login` → `npx supabase link --project-ref rwmlqwfkkufamfjgwapd` → `npx supabase functions deploy` (또는 Supabase MCP 를 defenslime 계정으로 연결) | 클라우드 세션은 supabase.co 가 네트워크에서 막히고, 붙어 있던 Supabase 도구는 **다른 계정**이었음 |
 
 사용자가 "추천대로" 하면 위 추천으로 진행.
