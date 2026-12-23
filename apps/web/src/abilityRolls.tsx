@@ -1,6 +1,7 @@
 import {
   ABILITY_COOLDOWN_MS,
   AGI_COPY_MS,
+  BLAST_WINDOW_MS,
   DANGER_MAX,
   FRENZY_MS,
   HYPNOSIS_CELLS,
@@ -59,6 +60,11 @@ function parts(a: Ability): { main: Part[]; notes: Part[][] } {
       return {
         main: [chance(t.mine.chanceBp), ' 확률로 길 무작위 칸에 지뢰 ', o(t.mine.count, a.count, String, '개')],
         notes: [['슬라임이 처음 밟으면 그 자리 3×3 슬라임 모두 최대 체력의 ', o(t.mine.amountBp, a.amountBp, pct, '%')], ['방어 무시 · 지뢰마다 마리당 한 번 · 뭉칠수록 여러 번 터짐'], ['판 전체 최대 ', `${MINE_MAX}개`], ['판당 1회']],
+      }
+    case 'blast':
+      return {
+        main: ['맞힌 슬라임이 ', `${BLAST_WINDOW_MS / 1000}초`, ' 안에 죽으면 그 자리가 폭발 — ', o(t.blast.radius, a.radius, (v) => `${v * 2 + 1}×${v * 2 + 1}`, ''), ' 안 슬라임 모두 최대 체력의 ', o(t.blast.pctBp, a.pctBp, pct, '%')],
+        notes: [['누가 잡아도 발동 · 방어 무시 · 왕도'], ['폭발로 죽은 슬라임은 다시 안 터짐']],
       }
     case 'construction':
       return {
@@ -206,6 +212,8 @@ export function sampleAbility(kind: Ability['kind']): Ability {
       return { kind, chanceBp: t.obstacle.chanceBp[0], obstacle: 'damage', amountBp: t.obstacle.damageBp[0], count: t.obstacle.count[0] }
     case 'mine':
       return { kind, chanceBp: t.mine.chanceBp[0], amountBp: t.mine.amountBp[0], count: t.mine.count[0] }
+    case 'blast':
+      return { kind, chanceBp: 0, pctBp: t.blast.pctBp[0], radius: t.blast.radius[0] }
     case 'construction':
       return { kind, chanceBp: t.construction.chanceBp[0], slowBp: t.construction.slowBp[0], count: t.construction.count[0] }
     case 'recall':

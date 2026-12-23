@@ -154,6 +154,9 @@ export const MON_AB_COLOR: Readonly<Record<MonsterAbilityKind, string>> = {
   rescue: '#218657',
   bigScatter: '#6d4c41',
   letterOff: '#00838f',
+  whiten: '#8d99a6',
+  campZone: '#558b2f',
+  groupBlink: '#ab47bc',
 }
 
 /** 판(canvas) 위 글자 글꼴 (2026-11-28 Pretendard) — HTML 은 body 글꼴을 따름 */

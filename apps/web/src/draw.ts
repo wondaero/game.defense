@@ -7,7 +7,7 @@ import { unitLook } from './format.ts'
 import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
 import { drawSprite, drawSpriteTinted, motionDuration, spriteMissing, type SpriteTint, spriteWaitMs } from './sprites.ts'
-import { drawGlyph, glyphRes, textGlyph, warmText, badgeGlyph, glowGlyph } from './glyphs.ts'
+import { blastRingGlyph, drawGlyph, glyphRes, textGlyph, warmText, badgeGlyph, glowGlyph } from './glyphs.ts'
 import { drawBlackHole, drawFinishFlag, groundImage, type GroundMode } from './ground.ts'
 import type { StageTheme } from './format.ts'
 
@@ -206,7 +206,7 @@ const withAlpha = (hex: string, a: number) => {
 
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'rescuePulse' | 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap' | 'skillLand' | 'mirror'
+  kind: 'blast' | 'rescuePulse' | 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap' | 'skillLand' | 'mirror'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
   /** 크기 배율 (2배 데미지는 크게) */
@@ -1218,7 +1218,9 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     }
     const toolBehindIce = frozen && !reference && !look.tool.startsWith('tool_water_') && look.tool !== 'tool_ghost'
     if (toolBehindIce && look.tool) drawHeldTool(ctx, look.tool, motion, t, cx, foot, size, reference)
-    const bodySprite = frozen ? look.frozenBody : look.body
+    // 하얗게 만들기 (2026-12-23): 걸린 동안 하얀 병사 몸으로 (물풍선 던지는 동작은 그 몸에만 있어 던질 때만 원래 몸)
+    const whitened = !!(su && d.sim && d.sim.tick < su.whiteUntil)
+    const bodySprite = frozen ? look.frozenBody : whitened && !bakedBalloon ? 'unit_t1' : look.body
     // 깍두기(spec 24): 몸만 반투명 (소품 유리 가면은 그대로, 얼었을 땐 얼음이 보이게 그대로) — 불투명도 0.6 은 GPT 시안 추천값
     const ghost = (u.ability?.kind === 'ghost' || u.ability2?.kind === 'ghost') && !frozen
     if (ghost) ctx.globalAlpha = GHOST_BODY_ALPHA
@@ -1261,6 +1263,9 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
     if (agiStolen) {
       // 몬스터에게 민첩을 빼앗김: 민첩 1
       drawGlyph(ctx, textGlyph('명중 1', 'bold 11px ' + FONT, 11, '#80cbc4', '#000', 3, gres), cx, cy + CELL_PX * 0.5)
+    }
+    if (whitened) {
+      drawGlyph(ctx, textGlyph('하얘짐', 'bold 11px ' + FONT, 11, '#ffffff', '#455a64', 3, gres), cx, cy - CELL_PX * 0.52)
     }
     if (weakened) {
       // 약화: 보라 아래 화살표
@@ -1653,6 +1658,11 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.arc(to.x, to.y, 8 + k * reach, 0, Math.PI * 2)
       ctx.stroke()
       ctx.lineWidth = 1
+    } else if (f.kind === 'blast') {
+      // 확인사살 · 단어 EXPLODE (2026-12-23 사용자): 동그라미 + 둘레 ' 선이 실제 범위(3×3 · 5×5)까지 퍼짐
+      const half = ((f.radius ?? 1) + 0.5) * CELL_PX
+      ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4
+      drawGlyph(ctx, blastRingGlyph(f.color ?? '#ff5a36', gres), to.x, to.y, (half * (0.35 + 0.65 * (1 - (1 - k) ** 2))) / 50)
     } else if (f.kind === 'area') {
       // 광역공격 (2026-11-28): 맞힌 칸 중심 (2r+1)×(2r+1) 범위가 주황으로 번쩍 + 가운데서 퍼지는 충격파
       const r = f.radius ?? 2

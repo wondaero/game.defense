@@ -1,4 +1,4 @@
-import { ABILITY_KINDS, rollAbility, type Ability, type AbilityKind } from './abilities.ts'
+import { ABILITY_KINDS, ABILITY_NAMES, rollAbility, type Ability, type AbilityKind } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
 import type { Rng } from './rng.ts'
 import { IMAGES, rollUnit, statScore, unitResist, type UnitInstance } from './roster.ts'
@@ -109,6 +109,13 @@ export function rollTopAbilityExcluding(rng: Rng, excludeKind?: AbilityKind): Ab
   const pool = excludeKind ? ABILITY_KINDS.filter((k) => k !== excludeKind) : ABILITY_KINDS
   return topAbilityOf(pool[rng.int(pool.length)]!)
 }
+
+/** 최상급 특수능력 티켓으로 나오는 능력 (2026-12-23 사용자): 값이 한 가지뿐이라 최상급이 따로 없는 깍두기 · 네모 사거리 · 위험지역은 뺌 */
+export const TOP_TICKET_KINDS: readonly AbilityKind[] = ABILITY_KINDS.filter((k) => k !== 'ghost' && k !== 'squareRange' && k !== 'danger')
+/** 티켓 이름 — "호크아이 최상급 티켓" */
+export const topTicketName = (kind: AbilityKind) => `${ABILITY_NAMES[kind]} 최상급 티켓`
+/** 안 쓰는 최상급 특수능력 티켓 1장을 팔 때 받는 골드 (*임시*) */
+export const TOP_TICKET_SELL = 30_000
 
 /** 특수능력 변경권: 지정 슬롯(기본 1, 총사령관 10렙+는 1 또는 2)의 특수능력만 다시 뽑음 (종류·수치 새로).
  * 종류·수치가 전과 완전히 같거나 상대 슬롯과 종류가 겹치면 바뀔 때까지 다시 뽑음. */

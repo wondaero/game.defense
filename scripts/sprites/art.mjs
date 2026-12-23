@@ -540,6 +540,12 @@ const TOOLS = {
     toolRect(-15,-9,7,18,3,T('#e97758')) +
     toolRect(8,-9,7,18,3,T('#e97758')) +
     path('M-12,-5 V-2 M11,-5 V-2', 'none', { stroke: T('#ffc39a'), 'stroke-width': 1.7, 'stroke-linecap': 'round' })) },
+  // 2026-12-23 사용자: 확인사살 = 빨간 체크 표시 판
+  blast: { name: '체크 표시 판 — 확인사살', draw: (T) => g('rotate(8)',
+    toolRect(-5,-34,25,32,3,T('#a36a40')) +
+    toolRect(-1.8,-29.5,18.6,24.5,1.2,T('#fffaf0')) +
+    toolRect(2.5,-37,10,6.5,2,T('#b9bbc7')) +
+    path('M2.2,-17 L6,-12 L13.4,-23.5', 'none', { stroke: T('#e8352a'), 'stroke-width': 3.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) },
   curse: { name: '별빛 돋보기 — 약점 노출', draw: (T) =>
     handle(T('#9562bd'), 'M-2,3 L4,-10') +
     circ(8,-17,10,T('#a878cf')) +

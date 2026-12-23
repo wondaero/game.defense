@@ -36,7 +36,7 @@ export type MonsterTrait = 'hp' | 'armor' | 'agi' | 'spd'
 export const MONSTER_TRAITS: readonly MonsterTrait[] = ['hp', 'armor', 'agi', 'spd']
 export const TRAIT_NAMES: Readonly<Record<MonsterTrait, string>> = { hp: '체력', armor: '방어', agi: '회피', spd: '속도' }
 /** 몬스터 특수능력 (사용자 작성 docs/spec 1~8번 + 예전 단단해지기) */
-export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant' | 'decoy' | 'revive' | 'bigRevive' | 'reflect' | 'rescue' | 'bigScatter' | 'letterOff'
+export type MonsterAbilityKind = 'freeze' | 'fullHeal' | 'groupHeal' | 'haste' | 'blink' | 'invincible' | 'scatter' | 'weaken' | 'armorUp' | 'seal' | 'agiSteal' | 'absorb' | 'split' | 'headset' | 'siren' | 'portal' | 'safeZone' | 'cleanse' | 'selfCleanse' | 'banana' | 'giant' | 'decoy' | 'revive' | 'bigRevive' | 'reflect' | 'rescue' | 'bigScatter' | 'letterOff' | 'whiten' | 'campZone' | 'groupBlink'
 
 /** 몬스터 종류의 기본값 (1탄 기준) */
 export interface MonsterBase {
@@ -173,7 +173,20 @@ export const MONSTER_ABILITIES: Readonly<Record<MonsterAbilityKind, MonsterAbili
   // 27. 글자 끄기 (2026-12-20 사용자: 20% → 10%·5% 가능, 지속·쿨은 맡김): 맞으면 10% 확률로 때린 사령관의 알파벳을 2초 동안 끔 → 그 글자가 든 단어가 꺼짐 / 쿨 5초.
   //     글자 없는 병사가 때리면 안 터짐(쿨 안 씀) · 저항으로 막음. 시뮬레이션(사령관 CRITICAL+BUFF 덱, 160~166탄, 모든 슬라임에 붙인 최악): 단어 40% → 10%·2초·쿨5 27.5% (단어 없음 6%)
   letterOff: { name: '글자 끄기', icon: '⌫', chanceBp: 1000, cooldownMs: 5000, durationMs: 2000, uses: 0 },
+  // 28. 하얗게 만들기 (2026-12-23 사용자): 때린 병사 능력치를 하얀 병사 수준(WHITE_STATS)으로, 원래 더 낮은 값은 그대로 · 특수능력은 그대로 · 저항으로 막음
+  whiten: { name: '하얗게 만들기', icon: '○', chanceBp: 1000, cooldownMs: 10_000, durationMs: 2000, uses: 0 },
+  // 29. 구조물 점거 (2026-12-23 사용자): 길 위 구조물 칸에 들어서면 확률로 그 칸이 안전지대 — 기존 안전공간과 따로 한 판 CAMP_ZONE_MAX 칸 · 마리당 1회
+  campZone: { name: '구조물 점거', icon: '⚑', chanceBp: 2000, cooldownMs: 0, durationMs: 0, uses: 1 },
+  // 30. 단체 순간이동 (2026-12-23 사용자): 순간이동과 같은데 같은 칸과 앞뒤 1칸의 슬라임 모두 앞으로 BLINK_CELLS 칸 (10% · 마리당 2회, 순간이동보다 조금 세게 — 시뮬 54→25%, 순간이동 31%)
+  groupBlink: { name: '단체 순간이동', icon: '⇶', chanceBp: 1000, cooldownMs: 0, durationMs: 0, uses: 2 },
 }
+/** 단체 순간이동: 맞은 슬라임 칸 앞뒤 몇 칸까지 · 같이 옮겨진 슬라임이 이 기술을 못 쓰는 시간 (2026-12-23 사용자) */
+export const GROUP_BLINK_REACH = 1
+export const GROUP_BLINK_LOCK_MS = 10_000
+/** 하얗게 만들기: 보통 하얀 병사 (reference.ts 와 같은 값) */
+export const WHITE_STATS = { atk: 15, range: 1, attackSpeed: 2, agility: 7, resist: 4 } as const
+/** 구조물 점거로 생기는 안전지대 한 판 최대 (기존 안전공간 SAFE_ZONE_MAX 와 따로) */
+export const CAMP_ZONE_MAX = 2
 /** 부활 체력 (최대 체력의 basis point): 부활 30% · 강한 부활 50% */
 export const REVIVE_HP_BP = 3000
 export const BIG_REVIVE_HP_BP = 5000
@@ -214,9 +227,12 @@ export const MONSTER_ABILITY_KINDS: readonly MonsterAbilityKind[] = [
   'rescue',
   'bigScatter',
   'letterOff',
+  'whiten',
+  'campZone',
+  'groupBlink',
 ]
 /** 맞을 때 굴리지 않는 능력 (항상 켜져 있거나 다른 때 굴림: 부활 = 죽을 때, 반사 = 스턴·빙결이 걸릴 때) */
-export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset', 'revive', 'bigRevive', 'reflect', 'rescue']
+export const PASSIVE_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['headset', 'revive', 'bigRevive', 'reflect', 'rescue', 'campZone']
 /**
  * 차원이동 한 판 최대 개수 (2026-12-20 사용자): 무한 300탄(전체 460탄)부터 무한 100탄마다 +1, 최대 PORTAL_MAX_CAP.
  * 무한 299탄까지 PORTAL_MAX(2) · 무한 300~399탄 3 · 400~499탄 4 · 500탄~ 5
@@ -251,7 +267,7 @@ export const THIRD_SKILL_STAGE = 1160 // LAST_NORMAL_STAGE(160) + 1000 — 아�
  * 센 슬라임 기술 — npm run skill -- --rank (2026-12-21, 모든 슬라임에 붙였을 때 진행도 -10%p 이상 깎는 것)
  * + 차원이동(모든 슬라임에 붙이면 상한 때문에 약해 보이지만 실제 붙은 탄에선 깨는 비율을 크게 깎음, 2026-12-02 시뮬)
  */
-export const STRONG_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['groupHeal', 'bigScatter', 'absorb', 'armorUp', 'invincible', 'weaken', 'agiSteal', 'giant', 'scatter', 'siren', 'blink', 'portal']
+export const STRONG_MONSTER_ABILITIES: readonly MonsterAbilityKind[] = ['groupHeal', 'bigScatter', 'absorb', 'armorUp', 'invincible', 'weaken', 'agiSteal', 'giant', 'scatter', 'siren', 'blink', 'portal', 'groupBlink', 'whiten']
 
 /** 얼었다 풀린 캐릭은 이 시간 동안 다시 얼지 않음 (계속 얼어 있는 것 방지, *임시*) */
 export const FREEZE_IMMUNE_MS = 3000
@@ -406,6 +422,8 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
       return `맞으면 ${pct} 확률로 ${sec(d.durationMs)} 동안 이동속도 2배${tail}`
     case 'blink':
       return `맞으면 ${pct} 확률로 앞으로 ${BLINK_CELLS}칸 순간이동${tail}`
+    case 'groupBlink':
+      return `맞으면 ${pct} 확률로 같은 칸과 앞뒤 ${GROUP_BLINK_REACH}칸의 슬라임 모두 앞으로 ${BLINK_CELLS}칸 순간이동 (같이 옮겨진 슬라임은 ${sec(GROUP_BLINK_LOCK_MS)} 동안 이 기술을 못 씀)${tail}`
     case 'invincible':
       return `맞으면 ${pct} 확률로 ${sec(d.durationMs)} 동안 무적 (피해·스턴·출발지로 보내기 안 통함)${tail}`
     case 'scatter':
@@ -414,6 +432,10 @@ export function monsterAbilityDesc(kind: MonsterAbilityKind, spec: MonsterSpec, 
       return `맞으면 ${pct} 확률로 때린 병사 둘레 3×3(자기 포함)의 병사·알파벳 병사를 모두 무작위 빈 배치 칸으로 날려 보냄 (빈칸이 모자라면 남은 병사는 제자리)${tail}`
     case 'letterOff':
       return `맞으면 ${pct} 확률로 때린 사령관의 알파벳을 ${sec(d.durationMs)} 동안 끔 — 그 글자가 든 단어도 꺼짐 (글자 없는 병사엔 안 통함)${tail}`
+    case 'whiten':
+      return `맞으면 ${pct} 확률로 때린 병사의 능력치를 ${sec(d.durationMs)} 동안 하얀 병사 수준으로 (공격 ${WHITE_STATS.atk} · 사거리 ${WHITE_STATS.range} · 공속 ${WHITE_STATS.attackSpeed} · 명중률 ${WHITE_STATS.agility} · 저항 ${WHITE_STATS.resist}, 특수능력은 그대로)${tail}`
+    case 'campZone':
+      return `길 위 구조물(철조망·공사중·지뢰·검문·위험지역)에 닿으면 ${pct} 확률로 그 칸을 안전지대로 (한 판 최대 ${CAMP_ZONE_MAX}칸, 안전공간과 따로)${tail}`
     case 'weaken':
       return `맞으면 ${pct} 확률로 때린 병사의 공속·명중률을 ${sec(d.durationMs)} 동안 절반으로${tail}`
     case 'armorUp':

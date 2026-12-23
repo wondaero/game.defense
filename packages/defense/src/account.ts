@@ -6,6 +6,9 @@ import {
   rerollAbility,
   rerollStats,
   rollTopAbilityExcluding,
+  sameAbility,
+  TOP_TICKET_KINDS,
+  TOP_TICKET_SELL,
   START_TICKETS,
   STAT_TICKET_KEEP,
   TICKET_NAMES,
@@ -22,8 +25,9 @@ import {
   promoteUnit,
   type PromoteTo,
 } from './barracks.ts'
-import { deployCount, migrateAbilityV1, migrateAbilityV2, normalizeAbility, rollAbility, type Ability } from './abilities.ts'
+import { deployCount, migrateAbilityV1, migrateAbilityV2, normalizeAbility, rollAbility, type Ability, type AbilityKind } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
+import { topAbilityOf } from './reference.ts'
 import { parseMap } from './map.ts'
 import { MAP_DEFS } from './maps.ts'
 import type { Rng } from './rng.ts'
@@ -65,6 +69,8 @@ export interface Account {
   gift100?: boolean
   /** 구조물 (2026-12-15, structures.ts): 황금 상자에서만 나옴 · 알파벳 1자 · 글자 못 바꿈 */
   structures?: Structure[]
+  /** 최상급 특수능력 티켓 (2026-12-23): 능력 종류별 장 수 */
+  topTickets?: Partial<Record<AbilityKind, number>>
   /** 다음 구조물 번호 (st1, st2, …) */
   nextStructureId?: number
   /** 계정 데이터 1회성 마이그레이션 버전 (1 = 버팀 6종 개편, 2 = 나머지 12종 능력표 개편) */
@@ -226,6 +232,10 @@ export type BarracksAction =
   | { type: 'swapLetter'; unitId: string; materialIds: string[] }
   /** 10만 · 5만 상자 (2026-12-15 사용자, structures.ts GOLD_BOXES): 골드로 바로 열기 — 총사령관 · 레벨업 티켓 · 알파벳 · 사령관 · 모범병사 · 무지개 · 골드 · 티켓 세트 */
   | { type: 'goldBox'; /** 없으면 10만 상자 (v183) */ box?: GoldBoxKind }
+  /** 최상급 특수능력 티켓 쓰기 (2026-12-23 사용자): 적힌 능력을 최상급으로. 특수능력이 없는 병사도 됨 · 2슬롯 총사령관은 slot */
+  | { type: 'useTopTicket'; kind: AbilityKind; unitId: string; slot?: 1 | 2 }
+  /** 최상급 특수능력 티켓 1장 팔기 */
+  | { type: 'sellTopTicket'; kind: AbilityKind }
   /** 알파벳 바꾸기 (2026-12-16 사용자): 알파벳 5개 이상 → 새 알파벳 1개 (넣은 글자 제외) */
   | { type: 'mergeStructures'; ids: string[] }
   /** 무지개로 알파벳 바꾸기 (2026-12-17 사용자): 알파벳 1개 + 같은 점수 무지개 5명 → 그 알파벳 글자만 새로 (A~Z 중 지금 글자 빼고) */
@@ -271,7 +281,9 @@ export type BarracksOutcome =
   | { type: 'structureRerolled'; structure: Structure; from: string; to: string }
   | { type: 'weeklyRewardClaimed' }
   | { type: 'buffTicketsChanged' }
-  | { type: 'goldBox'; box: GoldBoxKind; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[]; /** 골드 결과로 받은 골드 */ gold?: number }
+  | { type: 'topAbilitySet'; kind: AbilityKind; before: UnitInstance; after: UnitInstance; slot: 1 | 2 }
+  | { type: 'topTicketSold'; kind: AbilityKind; gold: number }
+  | { type: 'goldBox'; box: GoldBoxKind; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[]; /** 골드 결과로 받은 골드 */ gold?: number; /** 최상급 특수능력 티켓에 적힌 능력 */ topKind?: AbilityKind }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
 
@@ -494,6 +506,34 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         value: { type: 'changed', before: u, after, used: 'abilityGrant', gainedAbility: true },
       }
     }
+    case 'useTopTicket': {
+      const { kind } = action
+      const u = unit(action.unitId)
+      if (!u) return fail('없는 병사예요.')
+      if (!TOP_TICKET_KINDS.includes(kind) || (acc.topTickets?.[kind] ?? 0) < 1) return fail('최상급 특수능력 티켓이 없어요.')
+      const slot = action.slot ?? 1
+      if (slot === 2 && !u.ability2) return fail('두 번째 특수능력이 아직 없어요.')
+      const cur = slot === 2 ? u.ability2 : u.ability
+      const other = slot === 2 ? u.ability : u.ability2
+      const top = topAbilityOf(kind)
+      if (other?.kind === kind) return fail('다른 칸에 같은 특수능력이 있어요.')
+      if (cur && sameAbility(cur, top)) return fail('이미 그 특수능력의 최상급이에요.')
+      const after: UnitInstance = slot === 2 ? { ...u, ability2: top } : { ...u, ability: top }
+      return {
+        ok: true,
+        account: { ...acc, units: acc.units.map((x) => (x.id === u.id ? after : x)), topTickets: { ...acc.topTickets, [kind]: acc.topTickets![kind]! - 1 } },
+        value: { type: 'topAbilitySet', kind, before: u, after, slot },
+      }
+    }
+    case 'sellTopTicket': {
+      const have = acc.topTickets?.[action.kind] ?? 0
+      if (have < 1) return fail('최상급 특수능력 티켓이 없어요.')
+      return {
+        ok: true,
+        account: { ...acc, gold: (acc.gold ?? 0) + TOP_TICKET_SELL, topTickets: { ...acc.topTickets, [action.kind]: have - 1 } },
+        value: { type: 'topTicketSold', kind: action.kind, gold: TOP_TICKET_SELL },
+      }
+    }
     case 'mergeStructures': {
       const ids = action.ids
       const own = acc.structures ?? []
@@ -544,6 +584,10 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const unitTicket: Partial<Record<GoldBoxPrize, TicketKind>> = { legend: 'unitLegend', supreme: 'unitSupreme', commander: 'unitCommander', rainbow: 'rainbow' }
       const ut = unitTicket[prize]
       if (ut) return { ok: true, account: { ...paid, tickets: addTickets(acc.tickets, [ut]) }, value: { type: 'goldBox', box, prize, tickets: [ut] } }
+      if (prize === 'topAbility') {
+        const topKind = TOP_TICKET_KINDS[rng.int(TOP_TICKET_KINDS.length)]!
+        return { ok: true, account: { ...paid, topTickets: { ...acc.topTickets, [topKind]: (acc.topTickets?.[topKind] ?? 0) + 1 } }, value: { type: 'goldBox', box, prize, topKind, tickets: [] } }
+      }
       if (prize === 'structure') {
         const n = acc.nextStructureId ?? 1
         const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter: rollStructureLetter(rng) }

@@ -30,6 +30,7 @@ import {
   CHECKPOINT_HIT_BP,
   CHECKPOINT_MAX,
   CHECKPOINT_MS,
+  BLAST_WINDOW_MS,
 } from './abilities.ts'
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
@@ -53,6 +54,10 @@ import {
   REVIVE_HP_BP,
   BIG_REVIVE_HP_BP,
   SAFE_ZONE_MAX,
+  CAMP_ZONE_MAX,
+  GROUP_BLINK_REACH,
+  GROUP_BLINK_LOCK_MS,
+  WHITE_STATS,
   pow10n,
   stageSkillPower,
   monsterSkillChanceBp,
@@ -62,7 +67,7 @@ import {
   type StageDef,
 } from './stages.ts'
 import { placedStructureLetters, type Structure } from './structures.ts'
-import { deployedWords, REWARD_WORDS, unitLetter, WORD_CHANCE_BP, WORD_BUFF_BP, WORD_BUFF_MS, WORD_CLEAN_RADIUS, WORD_COOLTIME_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, type WordKind } from './words.ts'
+import { deployedWords, REWARD_WORDS, unitLetter, WORD_CHANCE_BP, WORD_BUFF_BP, WORD_BUFF_MS, WORD_CLEAN_RADIUS, WORD_COOLTIME_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, KILL_WORDS, WORD_EXPLODE_BP, WORD_EXPLODE_RADIUS, type WordKind } from './words.ts'
 
 /**
  * 탄 하나의 진행. 고정 틱 + 정수 계산 + 탄 번호 시드 난수 → 같은 배치면 항상 같은 결과
@@ -103,6 +108,12 @@ export interface Monster {
   thornHit: number[]
   /** 이미 밟은 지뢰 칸 (2026-12-19, 지뢰마다 마리당 한 번) */
   mineHit: number[]
+  /** 구조물 점거를 이미 굴린 구조물 칸 (2026-12-23) */
+  campRolled: number[]
+  /** 확인사살 병사가 마지막으로 맞힌 틱 (병사 id → 틱, 2026-12-23) */
+  blastHitAt: Record<string, number>
+  /** 막타를 친 병사 id ('' = 병사가 직접 친 게 아님) */
+  killerId: string
   /** 늪 칸마다 들어갈 때 굴린 결과 (길 칸 번호): 걸림 / 빗나감 */
   swampCaught: number[]
   swampMissed: number[]
@@ -180,6 +191,8 @@ export interface SimUnit {
   frenzyUntil: number
   /** 슬라임 기술 글자 끄기 (2026-12-20): 이 틱 전까지 이 사령관의 알파벳이 꺼짐 */
   letterOffUntil: number
+  /** 하얗게 만들기 (2026-12-23): 이 틱 전까지 능력치가 하얀 병사 수준 */
+  whiteUntil: number
   /** 단어 BUFF (2026-12-20): 이 틱 전까지 능력치 × 1.1 */
   wordBuffUntil: number
   /** 민첩 복사: 이 틱까지 agiCopy 만큼 민첩 + */
@@ -213,6 +226,8 @@ export type SimEvent =
   | { type: 'thorn'; monsterId: number; dist: number; amount: number }
   /** 지뢰 터짐 (2026-12-19): 지뢰 칸 · 맞은 슬라임마다 피해 */
   | { type: 'mine'; index: number; hits: { monsterId: number; dist: number; amount: number }[] }
+  /** 확인사살 · 단어 EXPLODE (2026-12-23): 죽은 자리 · 맞은 슬라임마다 피해 */
+  | { type: 'blast'; via: 'ability' | 'word'; unitId: string; monsterId: number; dist: number; radius: number; hits: { monsterId: number; dist: number; amount: number }[] }
   /** 검문에 걸림 (spec 25) */
   | { type: 'checkpoint'; monsterId: number; dist: number }
   | { type: 'chill'; monsterId: number; dist: number }
@@ -270,6 +285,8 @@ export interface WaveSim {
   bananas: number[]
   /** 안전공간 칸 (길 칸 번호, 판 끝까지) */
   safeZones: number[]
+  /** safeZones 중 구조물 점거로 생긴 칸 (따로 셈, 2026-12-23) */
+  campZones: number[]
   /** 미끼 슬라임 id (0 = 없음, 2026-12-11). 그 슬라임이 죽거나 빠져나가면 currentDecoy 가 null */
   decoyId: number
   /** 켜진 사령관 단어 (출전한 사령관 글자로 정해짐, 판 내내 그대로) */
@@ -340,7 +357,7 @@ export function createWave(
   const units: SimUnit[] = roster
     .filter((u) => placements[u.id])
     // 게이지가 찬 채로 시작 → 첫 몬스터가 들어오면 바로 공격
-    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, mineUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, letterOffUntil: 0, wordBuffUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
+    .map((inst) => ({ inst, cell: { ...placements[inst.id]! }, atkGauge: windowTicks * 2, weakenedUntil: 0, whiteUntil: 0, abilityReadyAt: 0, ability2ReadyAt: 0, obstacleUsed: false, constructionUsed: false, mineUsed: false, dangerUsed: false, checkpointUsed: false, frozenUntil: -1_000_000, sealedUntil: 0, frenzyUntil: 0, letterOffUntil: 0, wordBuffUntil: 0, agiCopy: 0, agiCopyUntil: 0, agiStolenUntil: 0, commander: isCommander(cfg, inst), markId: 0 }))
     .sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x)
   const g = gravityOf(cfg, stage, units.map((u) => u.inst))
   stage = g.stage
@@ -366,6 +383,7 @@ export function createWave(
     structureLetters: placedStructureLetters(structures, placements),
     bananas: [],
     safeZones: [],
+    campZones: [],
     decoyId: 0,
     // 보상 단어(MONEY)는 전투 중 안 굴림 → 난수 순서도 예전 그대로
     words: deployedWords(units.map((u) => u.inst), placedStructureLetters(structures, placements)).filter((w) => !REWARD_WORDS.includes(w)),
@@ -616,6 +634,12 @@ function hurt(sim: WaveSim, m: Monster, dmg: number): boolean {
   return true
 }
 
+/** 병사가 직접 준 피해 기록: 확인사살(맞힌 틱, 봉인 중이면 안 셈) · 막타 (2026-12-23) */
+function noteHit(sim: WaveSim, u: SimUnit, m: Monster) {
+  if (sim.tick >= u.sealedUntil && unitAbilities(u.inst).some((a) => a.kind === 'blast')) m.blastHitAt[u.inst.id] = sim.tick
+  if (m.hp <= 0 && !m.killerId) m.killerId = u.inst.id
+}
+
 /** 피해 주기. crit = 공격력×2 − 방어력, pctBp = 공격력×% − 방어력(조삼모사). 무적이면 안 들어감. 잠든 몬스터는 LULLABY_WAKE_HITS 대 맞으면 깸 */
 function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean, splash: boolean, lightning?: true, pctBp?: number, wordCrit = false) {
   if (inSafeZone(sim, m)) return
@@ -636,6 +660,7 @@ function damage(sim: WaveSim, u: SimUnit, m: Monster, atk: number, crit: boolean
     return
   }
   if (hurt(sim, m, dmg)) {
+    noteHit(sim, u, m)
     sim.events.push({ type: 'hit', unitId: u.inst.id, monsterId: m.id, dist: m.dist, amount: dmg, crit: crit || wordCrit, splash, ...(lightning ? { lightning } : {}) })
     const rescue = MONSTER_ABILITIES.rescue
     if (m.hp > 0 && m.type !== 'boss' && sim.tick >= (sim.rescueReadyAt ?? 0) && m.spec.abilities.includes('rescue') && sim.rng.int(10_000) < rescue.chanceBp) {
@@ -668,6 +693,14 @@ export function unitStatsNow(sim: WaveSim, u: SimUnit) {
   // 민첩 복사 (2026-11-28): 몬스터 민첩을 더함. 민첩 빼앗기에 걸리면 1 (가장 나중)
   if (sim.tick < u.agiCopyUntil) st.agility += u.agiCopy
   if (sim.tick < u.agiStolenUntil) st.agility = 1
+  // 하얗게 만들기 (2026-12-23): 모두 계산한 뒤 하얀 병사보다 높은 값만 내림 (공격력은 중력에 맞춤)
+  if (sim.tick < u.whiteUntil) {
+    st.atk = Math.min(st.atk, sim.gravity ? Math.max(1, Math.floor(WHITE_STATS.atk / 10 ** Math.min(15, sim.gravity))) : WHITE_STATS.atk)
+    st.range = Math.min(st.range, WHITE_STATS.range)
+    st.attackSpeed = Math.min(st.attackSpeed, WHITE_STATS.attackSpeed)
+    st.agility = Math.min(st.agility, WHITE_STATS.agility)
+    st.resist = Math.min(st.resist, WHITE_STATS.resist)
+  }
   return st
 }
 
@@ -698,6 +731,9 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
     poisonDmg: 0,
     thornHit: [],
     mineHit: [],
+    campRolled: [],
+    blastHitAt: {},
+    killerId: '',
     swampCaught: [],
     swampMissed: [],
     checkpointHit: [],
@@ -796,6 +832,21 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         else m.dist = m.prevDist = to
         break
       }
+      case 'groupBlink': {
+        // 맞은 슬라임 칸 앞뒤 GROUP_BLINK_REACH 칸의 슬라임 모두 (2026-12-23). 같이 옮겨진 슬라임은 GROUP_BLINK_LOCK_MS 동안 이 기술을 못 씀.
+        // 출구 바로 앞 칸 가운데까지만, 한 마리도 못 나아가면 안 씀
+        const at = pathIndexAt(map, m.dist)
+        fired = false
+        for (const o of sim.monsters) {
+          if (o.hp <= 0 || Math.abs(pathIndexAt(map, o.dist) - at) > GROUP_BLINK_REACH) continue
+          const to = Math.min(o.dist + BLINK_CELLS * CELL, map.length - CELL)
+          if (to <= o.dist) continue
+          o.dist = o.prevDist = to
+          if (o !== m) o.abilityReadyAt.groupBlink = Math.max(o.abilityReadyAt.groupBlink ?? 0, sim.tick + msToTicks(cfg, GROUP_BLINK_LOCK_MS))
+          fired = true
+        }
+        break
+      }
       case 'freeze': {
         const mc = map.path[pathIndexAt(map, m.dist)]!
         const immune = msToTicks(cfg, FREEZE_IMMUNE_MS)
@@ -847,6 +898,10 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
           hitIds.push(u.inst.id)
         }
         break
+      case 'whiten':
+        u.whiteUntil = sim.tick + msToTicks(cfg, d.durationMs)
+        hitIds.push(u.inst.id)
+        break
       case 'weaken':
         u.weakenedUntil = sim.tick + msToTicks(cfg, d.durationMs)
         hitIds.push(u.inst.id)
@@ -875,7 +930,7 @@ function monsterReact(sim: WaveSim, u: SimUnit, m: Monster) {
         break
       case 'safeZone': {
         const at = pathIndexAt(map, m.dist)
-        if (at <= 0 || at >= map.path.length - 1 || sim.safeZones.length >= SAFE_ZONE_MAX || sim.safeZones.includes(at)) fired = false
+        if (at <= 0 || at >= map.path.length - 1 || sim.safeZones.length - sim.campZones.length >= SAFE_ZONE_MAX || sim.safeZones.includes(at)) fired = false
         else sim.safeZones.push(at)
         break
       }
@@ -1153,7 +1208,10 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       // 감전 (2026-12-11 사용자): 평타와 따로 지금 체력의 % (방어 무시 · 저항 굴림 없음 · 왕도). 무적·안전공간이면 안 들어감
       if (target.hp > 0 && !blocked('shock') && !inSafeZone(sim, target)) {
         const amount = Math.max(1, Math.floor((target.hp * proc.pctBp) / 10_000))
-        if (hurt(sim, target, amount)) sim.events.push({ type: 'shock', unitId: u.inst.id, monsterId: target.id, dist: target.dist, amount })
+        if (hurt(sim, target, amount)) {
+          noteHit(sim, u, target)
+          sim.events.push({ type: 'shock', unitId: u.inst.id, monsterId: target.id, dist: target.dist, amount })
+        }
         ok = true
       }
       break
@@ -1170,6 +1228,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       if (target.spec.id === 'boss') sim.events.push({ type: 'immune', unitId: u.inst.id, monsterId: target.id, dist: target.dist, kind: 'instakill' })
       else if (!blocked('instakill') && lands()) {
         target.hp = 0
+        noteHit(sim, u, target)
         sim.events.push({ type: 'instakill', monsterId: target.id, dist: target.dist })
         ok = true
       }
@@ -1294,9 +1353,39 @@ function tryRevive(sim: WaveSim, m: Monster) {
     m.hp = Math.max(1, Math.floor((m.maxHp * (kind === 'bigRevive' ? BIG_REVIVE_HP_BP : REVIVE_HP_BP)) / 10_000))
     m.stunnedUntil = m.iceUntil = m.sleepUntil = m.chillUntil = m.brokenUntil = m.cursedUntil = 0
     m.chillBp = m.poisonDmg = m.hypnoLeft = 0
+    m.killerId = ''
+    m.blastHitAt = {}
     sim.events.push({ type: 'revive', kind, monsterId: m.id, dist: m.dist })
     return
   }
+}
+
+/** 확인사살 · 단어 EXPLODE (2026-12-23). 이번 틱에 죽은 슬라임만 터지고, 그 폭발로 죽은 슬라임은 다시 안 터짐 */
+function explodeDead(sim: WaveSim) {
+  const dead = sim.monsters.filter((m) => m.hp <= 0)
+  if (!dead.length) return
+  const window = msToTicks(sim.cfg, BLAST_WINDOW_MS)
+  const words = wordsNow(sim)
+  const boom = (m: Monster, unitId: string, via: 'ability' | 'word', radius: number, pctBp: number) => {
+    const c = cellOfMonster(sim, m)
+    const hits: { monsterId: number; dist: number; amount: number }[] = []
+    for (const x of sim.monsters) {
+      if (x.hp <= 0 || isInvincible(sim, x) || inSafeZone(sim, x) || !inRange(c, cellOfMonster(sim, x), radius, 'square')) continue
+      const dmg = Math.max(1, applyBp(x.maxHp, pctBp))
+      if (hurt(sim, x, dmg)) hits.push({ monsterId: x.id, dist: x.dist, amount: dmg })
+    }
+    sim.events.push({ type: 'blast', via, unitId, monsterId: m.id, dist: m.dist, radius, hits })
+  }
+  for (const m of dead) {
+    for (const u of sim.units) {
+      const at = m.blastHitAt[u.inst.id]
+      if (at === undefined || sim.tick - at > window) continue
+      for (const a of unitAbilities(u.inst)) if (a.kind === 'blast') boom(m, u.inst.id, 'ability', a.radius, a.pctBp)
+    }
+    if (m.killerId && words.includes('EXPLODE')) boom(m, m.killerId, 'word', WORD_EXPLODE_RADIUS, WORD_EXPLODE_BP)
+  }
+  // 폭발로 죽은 슬라임도 부활은 굴림
+  for (const m of sim.monsters) if (m.hp <= 0 && !dead.includes(m)) tryRevive(sim, m)
 }
 
 /** 거대화 끝: 남은 체력 ÷ 배율, 최대 체력은 원래대로 */
@@ -1374,6 +1463,10 @@ function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly W
       }
       if (sim.tick < x.agiStolenUntil) {
         x.agiStolenUntil = sim.tick
+        any = true
+      }
+      if (sim.tick < x.whiteUntil) {
+        x.whiteUntil = sim.tick
         any = true
       }
       if (any) cleaned.push(x.inst.id)
@@ -1520,6 +1613,22 @@ export function stepWave(sim: WaveSim) {
   }
   sim.monsters = sim.monsters.filter((m) => m.dist < map.length)
 
+  // 구조물 점거 (2026-12-23 사용자): 길 위 구조물 칸에 처음 들어설 때마다 한 번 굴려 그 칸을 안전지대로 (구조물 효과보다 먼저 — 만든 슬라임도 보호됨)
+  for (const m of sim.monsters) {
+    if (!m.spec.abilities.includes('campZone') || sim.campZones.length >= CAMP_ZONE_MAX) continue
+    const d = MONSTER_ABILITIES.campZone
+    if (d.uses && (m.abilityUsed.campZone ?? 0) >= d.uses) continue
+    const i = pathIndexAt(map, m.dist)
+    if (m.campRolled.includes(i) || i <= 0 || i >= map.path.length - 1 || sim.safeZones.includes(i)) continue
+    if (!sim.obstacles.some((o) => o.index === i) && !sim.checkpoints.includes(i) && !sim.dangers.includes(i)) continue
+    m.campRolled.push(i)
+    if (sim.rng.int(BP) >= monsterSkillChanceBp(d.chanceBp, sim.stage.stage)) continue
+    sim.safeZones.push(i)
+    sim.campZones.push(i)
+    m.abilityUsed.campZone = (m.abilityUsed.campZone ?? 0) + 1
+    sim.events.push({ type: 'mskill', kind: 'campZone', monsterId: m.id, dist: m.dist, unitIds: [], dodgedIds: [] })
+  }
+
   // 가시 장애물: 처음 밟는 순간 한 번만 최대 체력의 % (방어 무시). 그 몬스터는 다시 밟아도 안 깎임 (2026-11-27)
   //   2026-12-02: 밟을 때 SPIKE_HIT_BP(80%) 확률로만 — 빗나가도 그 가시는 다시 안 굴림
   for (const m of sim.monsters) {
@@ -1640,7 +1749,7 @@ export function stepWave(sim: WaveSim) {
     const isCrit = procs.some((p) => p.kind === 'crit')
     // 사령관 단어 (2026-12-11): 명중한 평타마다 켜진 단어별로 따로 10% (단어가 없으면 난수를 안 써서 예전 판과 같음)
     const words = wordsNow(sim)
-    const wordsHit = hit && words.length ? words.filter(() => sim.rng.int(BP) < WORD_CHANCE_BP) : []
+    const wordsHit = hit && words.length ? words.filter((w) => !KILL_WORDS.includes(w) && sim.rng.int(BP) < WORD_CHANCE_BP) : []
     // CLEAN(풀린 병사가 있을 때만) · COOLTIME(줄어든 병사가 있을 때만) · CANCEL(지운 버프가 있을 때만) · SLOW(저항을 넘었을 때만)는 applyWords 에서 표시
     for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW' && w !== 'CANCEL' && w !== 'COOLTIME') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     const heavyMultiplier = sim.tick >= u.sealedUntil ? heavyStrikeOf(u.inst)?.multiplier ?? 1 : 1
@@ -1665,6 +1774,7 @@ export function stepWave(sim: WaveSim) {
 
   // 부활 (2026-12-15): 사망 정리 전에 한 번만 굴림
   for (const m of sim.monsters) if (m.hp <= 0) tryRevive(sim, m)
+  explodeDead(sim)
   // 사망 정리
   for (const m of sim.monsters) {
     if (m.hp <= 0) {

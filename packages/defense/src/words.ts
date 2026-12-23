@@ -12,11 +12,16 @@ import { statTier, type UnitInstance } from './roster.ts'
  */
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
-export type WordKind = 'CRITICAL' | 'SPLASH' | 'CLEAN' | 'SLOW' | 'SEAL' | 'COPY' | 'CANCEL' | 'MONEY' | 'THRU' | 'COOLTIME' | 'BUFF'
+export type WordKind = 'CRITICAL' | 'SPLASH' | 'CLEAN' | 'SLOW' | 'SEAL' | 'COPY' | 'CANCEL' | 'MONEY' | 'THRU' | 'COOLTIME' | 'BUFF' | 'EXPLODE'
 /** 판정 순서도 이 순서 (같은 평타에서 여러 단어가 같이 터질 수 있음). 새 단어는 맨 뒤에 (2026-12-11 COPY · CANCEL, 2026-12-14 MONEY, 2026-12-15 THRU, 2026-12-20 COOLTIME · BUFF) */
-export const WORDS: readonly WordKind[] = ['CRITICAL', 'SPLASH', 'CLEAN', 'SLOW', 'SEAL', 'COPY', 'CANCEL', 'MONEY', 'THRU', 'COOLTIME', 'BUFF']
+export const WORDS: readonly WordKind[] = ['CRITICAL', 'SPLASH', 'CLEAN', 'SLOW', 'SEAL', 'COPY', 'CANCEL', 'MONEY', 'THRU', 'COOLTIME', 'BUFF', 'EXPLODE']
 /** 보상 단어 (2026-12-14 MONEY): 전투 중엔 안 굴리고 탄 보상 때 한 번 */
 export const REWARD_WORDS: readonly WordKind[] = ['MONEY']
+/** 처치 단어 (2026-12-23 EXPLODE): 명중 때가 아니라 병사가 막타를 쳤을 때 늘 터짐 */
+export const KILL_WORDS: readonly WordKind[] = ['EXPLODE']
+/** EXPLODE (2026-12-23 사용자): 막타를 칠 때마다(100%) 죽은 자리 3×3 의 다른 슬라임 모두 최대 체력의 3% (확인사살과 따로 터짐) — 원안 10%·5% 는 시뮬에서 효과 없음 */
+export const WORD_EXPLODE_BP = 300
+export const WORD_EXPLODE_RADIUS = 1
 /** MONEY: 탄 보상 때 이 확률로 탄 골드 2배 (행운 2배 · 금수저와 곱함, 보스 +100 제외) */
 export const WORD_MONEY_BP = 1000
 
@@ -55,6 +60,7 @@ export const WORD_INFO: Readonly<Record<WordKind, { name: string; desc: string }
   THRU: { name: '관통', desc: '맞힌 슬라임 쪽으로 레이저 — 지나가는 칸의 다른 슬라임에 공격력 50% 피해 (슬라임마다 명중 판정)' },
   COOLTIME: { name: '쿨타임 절반', desc: '때린 병사 둘레 3×3 아군(자기 포함)의 남은 특수능력 쿨타임을 반으로 (쿨타임 있는 능력만 · 사령관 능력 2개 모두 · 봉인·빙결 중에도)' },
   BUFF: { name: '강화', desc: '때린 병사의 공격력·사거리·공속·명중률·저항 ×1.1, 1초 (다시 걸리면 시간만 새로 · 전체 강화와 곱해짐 · 봉인 중에도)' },
+  EXPLODE: { name: '폭발', desc: '막타를 치면 그 자리 3×3 의 다른 슬라임 모두 최대 체력의 3% 피해 (늘 터짐 · 방어 무시 · 왕도 · 확인사살과 따로)' },
   CANCEL: { name: '버프 지우기', desc: '맞은 슬라임의 버프(무적·흡수·거대화·질주·사이렌·단단해지기·민첩 빼앗기·바나나·미끼)를 모두 지움 · 왕도' },
 }
 

@@ -2665,3 +2665,14 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 .alpha-list .alpha-merge-bar .amb-btns:has(select) { align-items: flex-start; }
 /* 받침 없는 선택 상자 = 입체 버튼 전체 높이(윗면 + 받침 3px) → 아래끝이 맞음 */
 .alpha-list .alpha-merge-bar select { height: calc(var(--btn-s) + 3px); min-width: 0; max-width: 150px; padding: 0 6px; font-size: 12.5px; border-radius: 10px; }
+
+/* 최상급 특수능력 티켓 목록 (2026-12-23) */
+.top-note { margin: 0 0 8px; }
+.top-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.top-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px 11px; border-radius: 12px; border: 2px solid #3f3123; background: #fffaf0; }
+.top-info { flex: 1; min-width: 0; }
+.top-info b { font-size: 14px; }
+.top-info em { font-style: normal; color: #6a1b9a; }
+.top-info small { display: block; font-size: 12px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.top-btns { flex: none; display: flex; flex-direction: column; gap: 9px; }
+.top-btns button { padding: 6px 10px; font-size: 13px; white-space: nowrap; }

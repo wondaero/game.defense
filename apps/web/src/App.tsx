@@ -64,6 +64,7 @@ import {
   GOLD_BOX_KINDS,
   GOLD_BOX_TICKET_SET,
   goldBoxPrizeName,
+  topTicketName,
   type GoldBoxKind,
   type UnitInstance,
   type WaveSim,
@@ -200,7 +201,13 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
   rescue: '#83ffc6',
   bigScatter: '#e1bee7',
   letterOff: '#80deea',
+  whiten: '#ffffff',
+  campZone: '#a5d6a7',
+  groupBlink: '#ce93d8',
 }
+
+/** 폭발 고리를 한꺼번에 그리는 최대 개수 (휴대폰 성능) */
+const BLAST_FX_MAX = 12
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
 /** 뽑기 공속은 1~5 */
@@ -865,6 +872,8 @@ export function App() {
       return Math.max(THROW_MIN_MS, Math.min(throwTravel(hand, to) / as, intervalReal * THROW_FIT)) * speedMul
     }
     const wordStack = new Map<number, number>()
+    /** 이번 틱 폭발 피해: 여러 폭발에 맞은 슬라임도 숫자는 하나로 합쳐서 */
+    const blastSum = new Map<number, { dist: number; amount: number }>()
     const procVia = new Map<string, AbilityKind>()
     for (const ev of sim.events) {
       // 효과음 (2026-11-28): 맞을 때만(때리는 순간·빗나감은 소리 없음) + 처치·특수능력·통과
@@ -990,6 +999,18 @@ export function App() {
       }
       if (ev.type === 'checkpoint') {
         fxRef.current.push({ kind: 'text', born: now, life: 700, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '검문!', color: '#ef5350' })
+        continue
+      }
+      // 확인사살 · 단어 EXPLODE (2026-12-23 사용자): 죽은 칸에서 동그라미 + ' 선이 범위만큼 퍼짐. 동시에 BLAST_FX_MAX 개까지만 그림
+      if (ev.type === 'blast') {
+        const c = map.path[pathIndexAt(map, ev.dist)]!
+        const to = { x: (c.x + 0.5) * CELL_PX, y: (c.y + 0.5) * CELL_PX }
+        const word = ev.via === 'word'
+        const color = word ? WORD_COLOR : '#ff5a36'
+        if (fxRef.current.filter((f) => f.kind === 'blast' && now < f.born + f.life).length < BLAST_FX_MAX) fxRef.current.push({ kind: 'blast', born: now, life: 480, to, radius: ev.radius, color })
+        const text = word ? 'EXPLODE!' : `${ABILITY_NAMES.blast}!`
+        if (!fxRef.current.some((f) => f.text === text && now < f.born + f.life)) fxRef.current.push({ kind: 'text', born: now, life: 800, to: { x: to.x, y: to.y - (word ? 30 : 14) }, text, color: word ? WORD_COLOR : '#ffeb3b' })
+        for (const h of ev.hits) blastSum.set(h.monsterId, { dist: h.dist, amount: (blastSum.get(h.monsterId)?.amount ?? 0) + h.amount })
         continue
       }
       // 지뢰 (2026-12-19): 지뢰 칸 둘레 3×3 번쩍 + 작은 흔들림 + 맞은 슬라임마다 피해 숫자
@@ -1118,6 +1139,7 @@ export function App() {
         if (p) fxRef.current.push({ kind: 'text', born: now, life: 800, to: { x: p.x, y: p.y - 18 }, text: '저항!', color: '#81d4fa' })
       }
     }
+    for (const [id, h] of blastSum) fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, h.dist, id), text: fmtCompact(h.amount, sim.gravity, UNKNOWN_SHORT), color: '#ffab91' })
     // 효과가 너무 많이 쌓이면 오래된 것부터 버림
     const over = fxRef.current.length - FX_MAX
     if (over > 0) fxRef.current.splice(0, over)
@@ -1275,6 +1297,8 @@ export function App() {
     const summary = stageSummary(st)
     // 얼음 그림은 병사를 얼리는 슬라임(freeze)이 나오는 탄에서만 (2026-12-02 성능: 물풍선 이후 모든 병사가 소품을 들어서 막사 전원의 얼음 그림까지 준비하느라 배치 화면 그림 메모리 43 → 54MB)
     const freezes = summary.some(({ spec }) => spec.abilities.includes('freeze'))
+    // 하얗게 만들기에 걸리면 하얀 병사 몸으로 그림
+    if (units.length && summary.some(({ spec }) => spec.abilities.includes('whiten'))) ids.push('unit_t1')
     for (const u of units) {
       const look = unitLook(cfg, u)
       ids.push(look.body)
@@ -1521,6 +1545,8 @@ export function App() {
       if (outcome.type !== 'goldBox') return
       const msg = isBuffTicket(outcome.prize)
         ? `${goldBoxPrizeName(box, outcome.prize)} 티켓을 받았어요!\n스테이지 화면의 버프 티켓에서 사용하세요.`
+        : outcome.topKind
+        ? `${topTicketName(outcome.topKind)}이 나왔어요!\n막사에서 병사를 누르면 쓸 수 있어요.`
         : outcome.structure
         ? `「${outcome.structure.letter}」 팻말을 든 병사를 얻었어요!\n배치 화면 보기에서 '알파벳 병사'를 골라 판의 빈 배치 칸에 놓아 주세요.`
         : ['legend', 'supreme', 'commander', 'rainbow'].includes(outcome.prize)
@@ -1530,7 +1556,7 @@ export function App() {
             : Object.entries(outcome.tickets.reduce<Record<string, number>>((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {}))
                 .map(([k, n]) => `${TICKET_NAMES[k as TicketKind].replace(/\u00a0/g, ' ')} +${n}`)
                 .join('\n')
-      const big = outcome.prize === 'legend' ? '🎉 대박! 총사령관 티켓' : outcome.prize === 'gold4' ? '🎉 골드 두 배!' : spec.name
+      const big = outcome.prize === 'legend' ? '🎉 대박! 총사령관 티켓' : outcome.topKind ? '🎉 최상급 특수능력 티켓' : outcome.prize === 'gold4' ? '🎉 골드 두 배!' : spec.name
       void showAlert(msg, big)
     } catch (err) {
       void showAlert(err instanceof Error ? err.message : String(err), '열 수 없어요')
@@ -2711,6 +2737,7 @@ export function App() {
                     now < su.weakenedUntil && '약화 중(공속·명중 절반)',
                     now < su.frozenUntil && '얼어서 못 때림',
                     now < su.agiStolenUntil && '민첩 뺏김',
+                    now < su.whiteUntil && '하얘짐(능력치가 하얀 병사 수준)',
                   ].filter(Boolean) as string[]
                   return <UnitDetail u={unitInfo} cfg={cfg} liveStats={{ stats: { ...st, atk: realValue(st.atk, sim.gravity), agility: realValue(st.agility, sim.gravity), resist: realValue(st.resist, sim.gravity), plus: moraleBonusAt(sim, su.cell), mulBp: moraleMulBpAt(sim, su.cell) }, title: '현재 능력치', note: notes.join(' · ') || undefined }} />
                 }

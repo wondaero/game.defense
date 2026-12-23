@@ -24,6 +24,7 @@ export const ABILITY_ADDED_AT: Readonly<Partial<Record<AbilityKind, string>>> = 
   curse: '2026-12-15',
   heavyStrike: '2026-12-16',
   mine: '2026-12-19',
+  blast: '2026-12-23',
 }
 
 /** 슬라임 능력 추가일 (YYYY-MM-DD, 새 능력 추가 시 여기에 한 줄 추가) */
@@ -43,6 +44,9 @@ export const MONSTER_ABILITY_ADDED_AT: Readonly<Partial<Record<MonsterAbilityKin
   rescue: '2026-12-16',
   bigScatter: '2026-12-20',
   letterOff: '2026-12-20',
+  whiten: '2026-12-23',
+  campZone: '2026-12-23',
+  groupBlink: '2026-12-23',
 }
 
 export type CodexSort = 'newest' | 'oldest' | 'name'

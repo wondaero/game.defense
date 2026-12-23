@@ -6,6 +6,13 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBackClose } from './backClose.ts'
 import {
   ABILITY_NAMES,
+  abilityDesc,
+  sameAbility,
+  topAbilityOf,
+  topTicketName,
+  TOP_TICKET_KINDS,
+  TOP_TICKET_SELL,
+  type AbilityKind,
   COMMANDER_ABILITY2_LEVEL,
   MERGE_COST,
   PROMOTE,
@@ -106,6 +113,9 @@ type Popup =
   | { kind: 'changed'; title: string; before: UnitInstance; after: UnitInstance; note?: string; redo: Redo; slot?: 1 | 2 }
   /** 합성: 만들 권 고르기 */
   | { kind: 'mergePick' }
+  /** 최상급 특수능력 티켓 (2026-12-23): unitId 가 있으면 그 병사에게 쓰기, 없으면 목록 · 팔기 */
+  | { kind: 'topTickets'; unitId?: string }
+  | { kind: 'topDone'; ability: AbilityKind; before: UnitInstance; after: UnitInstance; slot: 1 | 2 }
   | { kind: 'mergeConfirm'; target: ShopTicketKind; ids: string[] }
   | { kind: 'merged'; count: number; target: ShopTicketKind; rewards: TicketKind[] }
   | { kind: 'promoted'; to: PromoteTo; unit: UnitInstance; expandedTo?: number }
@@ -113,6 +123,7 @@ type Popup =
 
 /** 특수조합 재료 문구 (barracks.ts promoteInput 과 같은 기준) */
 const PROMOTE_INPUT_TEXT: Record<PromoteTo, string> = { commander: '무지개', supreme: '모범병사', legend: '사령관' }
+const topTicketCount = (t: Account['topTickets']) => Object.values(t ?? {}).reduce((a, n) => a + (n ?? 0), 0)
 type Redo = { type: 'stat'; grade: StatGrade; keep: StatKey[] } | { type: 'ability'; slot?: 1 | 2 }
 const STAT_GRADES = ['statNormal', 'statHigh', 'statTop'] as const satisfies readonly StatGrade[]
 /** 탄 보상으로만 받는 능력치 변경 티켓 (2026-12-07 사용자): 희귀급 3개 유지 · 전설급 4개 유지. 살 수 없어 가진 장 수가 있을 때만 보여 줌 */
@@ -154,6 +165,7 @@ export function Barracks(props: {
   useBackClose(popupBackKey, () =>
     setPopup((p) => {
       if (!p) return null
+      if (p.kind === 'topTickets' && p.unitId) return { kind: 'unit', unitId: p.unitId }
       if (p.kind === 'gradePick') return { kind: 'unit', unitId: p.unitId }
       if (p.kind === 'statPick' || p.kind === 'abilityPick' || p.kind === 'devEdit') return { kind: 'unit', unitId: p.unit.id }
       if (p.kind === 'unit' && p.rare) return { kind: 'unit', unitId: p.unitId }
@@ -430,6 +442,23 @@ export function Barracks(props: {
     if (o?.type === 'changed') setPopup({ kind: 'changed', title: '특수능력 부여 티켓 사용', before: o.before, after: o.after, note: '특수능력이 생겼어요!', redo: { type: 'ability' } })
     else setPopup(null)
   }
+  /** 최상급 특수능력 티켓 (2026-12-23 사용자): 적힌 능력의 최상급으로 바꿈 (없던 병사면 생김) */
+  const doTopTicket = async (unit: UnitInstance, kind: AbilityKind, slot: 1 | 2) => {
+    const cur = slot === 2 ? unit.ability2 : unit.ability
+    const ok = await showConfirm({
+      title: topTicketName(kind),
+      message: `${cur ? `${unit.ability2 ? `${slot}번 ` : ''}특수능력 「${ABILITY_NAMES[cur.kind]}」이 사라지고\n` : ''}최상급 「${ABILITY_NAMES[kind]}」이 붙어요.\n${abilityDesc(topAbilityOf(kind))}\n\n티켓 1장을 써요.`,
+      ok: '쓰기',
+      danger: !!cur,
+    })
+    if (!ok) return
+    const o = await send({ type: 'useTopTicket', kind, unitId: unit.id, slot })
+    if (o?.type === 'topAbilitySet') setPopup({ kind: 'topDone', ability: o.kind, before: o.before, after: o.after, slot: o.slot })
+  }
+  const sellTopTicket = async (kind: AbilityKind) => {
+    if (!(await showConfirm({ title: '티켓 팔기', message: `${topTicketName(kind)} 1장을 ${TOP_TICKET_SELL.toLocaleString()} 골드에 팔까요?\n판 티켓은 되돌릴 수 없어요.`, ok: '팔기', danger: true }))) return
+    await send({ type: 'sellTopTicket', kind })
+  }
   /** 상세 창에서 바로 티켓 사기 (2026-12-01 사용자): 티켓이 없으면 버튼이 [골드로 사기] → 사면 배지 1, 한 번 더 누르면 사용. 창은 그대로 */
   const doBuy = async (kind: ShopTicketKind) => {
     await send({ type: 'buy', kind })
@@ -526,6 +555,16 @@ export function Barracks(props: {
             ) : null,
           )}
 
+        {!mode && topTicketCount(account.topTickets) > 0 && (
+          <div className="rainbow-strip tk-top">
+            <span className="rs-text">
+              <Icon name="sparkle" /> 최상급 특수능력 티켓 <b>{topTicketCount(account.topTickets)}장</b>
+            </span>
+            <button className="rs-btn" onClick={() => setPopup({ kind: 'topTickets' })}>
+              보기
+            </button>
+          </div>
+        )}
         {mode?.kind === 'promote' && (
           <div className="mode-bar">
             <div className="merge-calc">
@@ -624,7 +663,7 @@ export function Barracks(props: {
         ))}
       </ul>
 
-      {popup && <BarracksPopup onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} itemLetters={(account.structures ?? []).map((st) => st.letter)} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
+      {popup && <BarracksPopup topTickets={account.topTickets} onTopTicket={doTopTicket} onSellTop={sellTopTicket} onOpenGuide={() => { setPopup(null); props.onOpenGuide?.() }} popup={popup} cfg={cfg} units={units} itemLetters={(account.structures ?? []).map((st) => st.letter)} tickets={tickets} rosterMax={rosterCap(cfg, account)} gold={account.gold ?? 0} onBuy={doBuy} onClose={() => setPopup(null)} onStat={doStat} onAbility={doAbility} onGrant={doGrant} onDrawAll={drawAll} onDrawRainbow={drawRainbow} onLevelCommander={levelCommander} onDisband={disband} onLetterStart={(u) => {
             setMode({ kind: 'letter', unitId: u.id, ids: [] })
             setPopup(null)
           }} dev={props.dev} onDevSave={devSave} onMerge={doMerge} onMergeTarget={(target) => {
@@ -983,6 +1022,9 @@ function BarracksPopup(props: {
   onMergeTarget: (target: ShopTicketKind) => void
   onPromoteTarget: (to: PromoteTo) => void
   setPopup: (p: Popup) => void
+  topTickets: Account['topTickets']
+  onTopTicket: (u: UnitInstance, kind: AbilityKind, slot: 1 | 2) => Promise<void>
+  onSellTop: (kind: AbilityKind) => Promise<void>
   dev?: boolean
   onDevSave: (u: UnitInstance) => Promise<void>
   usedStages?: (unitId: string) => string
@@ -1125,6 +1167,12 @@ function BarracksPopup(props: {
                   <Icon name="sparkle" /> 특별 티켓이 있네요! <u>보기 ›</u>
                 </>
               )}
+            </button>
+          )}
+          {/* 최상급 특수능력 티켓 (2026-12-23): 가진 게 있을 때만 */}
+          {topTicketCount(props.topTickets) > 0 && (
+            <button className="rare-text" onClick={() => props.setPopup({ kind: 'topTickets', unitId: u.id })}>
+              <Icon name="sparkle" /> 최상급 특수능력 티켓 {topTicketCount(props.topTickets)}장 <u>쓰기 ›</u>
             </button>
           )}
           {/* 안내 한 줄 (2026-11-30 사용자): 한 번 물어본 뒤 적용(2026-12-16) + 자세한 설명 링크 (설정 > 능력 설명 > 티켓) */}
@@ -1331,6 +1379,63 @@ function BarracksPopup(props: {
         </Modal>
       )
     }
+    case 'topTickets': {
+      const u = pp.unitId ? props.units.find((x) => x.id === pp.unitId) : undefined
+      const kinds = TOP_TICKET_KINDS.filter((k) => (props.topTickets?.[k] ?? 0) > 0)
+      return (
+        <Modal title="" onClose={u ? () => props.setPopup({ kind: 'unit', unitId: u.id }) : onClose} sheet>
+          <button className="sheet-close" aria-label="닫기" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+          <h4 className="sheet-title">최상급 특수능력 티켓</h4>
+          <p className="dim top-note">{u ? `${unitLook(cfg, u).title}에게 쓸 티켓을 골라 주세요.` : '병사를 누르면 쓸 수 있어요. 안 쓰는 티켓은 팔 수 있어요.'}</p>
+          {kinds.length === 0 && <p className="dim">가진 티켓이 없어요.</p>}
+          <ul className="top-list">
+            {kinds.map((k) => (
+              <li key={k}>
+                <div className="top-info">
+                  <b>
+                    {ABILITY_NAMES[k]} <em>{props.topTickets![k]}장</em>
+                  </b>
+                  <small>{abilityDesc(topAbilityOf(k))}</small>
+                </div>
+                <div className="top-btns">
+                  {!u ? (
+                    <button onClick={() => void props.onSellTop(k)}>팔기</button>
+                  ) : (
+                    (u.ability2 ? ([1, 2] as const) : ([1] as const)).map((slot) => {
+                      const cur = slot === 2 ? u.ability2 : u.ability
+                      const other = slot === 2 ? u.ability : u.ability2
+                      const already = !!cur && sameAbility(cur, topAbilityOf(k))
+                      return (
+                        <button key={slot} className="primary inline" disabled={already || other?.kind === k} onClick={() => void props.onTopTicket(u, k, slot)}>
+                          {u.ability2 ? `${slot}번에` : already ? '이미 최상급' : '쓰기'}
+                        </button>
+                      )
+                    })
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )
+    }
+    case 'topDone':
+      return (
+        <Modal title="" onClose={onClose} sheet>
+          <button className="sheet-close" aria-label="닫기" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+          <h4 className="sheet-title">{topTicketName(pp.ability)} 사용</h4>
+          <ChangeDiff before={pp.before} after={pp.after} cfg={cfg} slot={pp.slot} />
+          <div className="redo-row">
+            <button className="redo-close" onClick={onClose}>
+              닫기
+            </button>
+          </div>
+        </Modal>
+      )
     case 'mergePick':
       // 합성: 만들 권 먼저 고르기 (2026-11-28) — 이어서 캐릭을 고르는 작업이라 아래 창
       return (

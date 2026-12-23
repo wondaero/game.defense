@@ -25,6 +25,8 @@ export type GoldBoxPrize =
   | 'levelTicket'
   | 'structure'
   | 'supreme'
+  /** 최상급 특수능력 티켓 (2026-12-23 사용자): 능력 이름이 적혀 나옴 */
+  | 'topAbility'
   | 'commander'
   | 'rainbow'
   | 'gold1'
@@ -53,6 +55,7 @@ export interface GoldBoxSpec {
  * 10만: 총사령관 0.5 · 레벨업 티켓 5 · 알파벳 5 · 사령관 1 · 모범 10 · 무지개 30 · 골드 3만/5만/10만/20만 5/3/2/1 · 티켓 세트 2세트 37.5
  * 5만: 총사령관 0.2 · 레벨업 티켓 2 · 알파벳 2 · 사령관 0.5 · 모범 5 · 무지개 12 · 골드 1만/3만/5만/10만 5/3/2/1 · 티켓 세트 1세트 67.3
  * 원칙: 같은 골드면 10만 상자가 더 좋음 (평균 가치 무지개 2.53명 대 2.30명 / 10만 골드, 사령관·모범은 같음)
+ * 2026-12-23: 최상급 특수능력 티켓 10만 1% · 5만 0.4% (티켓 세트 몫에서 뺌 → 25.5% · 62.9%)
  */
 export const GOLD_BOXES: Readonly<Record<GoldBoxKind, GoldBoxSpec>> = {
   b100k: {
@@ -63,6 +66,7 @@ export const GOLD_BOXES: Readonly<Record<GoldBoxKind, GoldBoxSpec>> = {
       ['levelTicket', 500],
       ['structure', 500],
       ['supreme', 100],
+      ['topAbility', 100],
       ['commander', 1000],
       ['rainbow', 3000],
       ['gold1', 500],
@@ -72,7 +76,7 @@ export const GOLD_BOXES: Readonly<Record<GoldBoxKind, GoldBoxSpec>> = {
       ['rewardBoost', 300],
       ['autoSpeed2', 500],
       ['autoSpeed4', 300],
-      ['ticketSet', 2650],
+      ['ticketSet', 2550],
     ],
     gold: { gold1: 30_000, gold2: 50_000, gold3: 100_000, gold4: 200_000 },
     ticketSets: 2,
@@ -85,6 +89,7 @@ export const GOLD_BOXES: Readonly<Record<GoldBoxKind, GoldBoxSpec>> = {
       ['levelTicket', 200],
       ['structure', 200],
       ['supreme', 50],
+      ['topAbility', 40],
       ['commander', 500],
       ['rainbow', 1200],
       ['gold1', 500],
@@ -94,7 +99,7 @@ export const GOLD_BOXES: Readonly<Record<GoldBoxKind, GoldBoxSpec>> = {
       ['rewardBoost', 100],
       ['autoSpeed2', 200],
       ['autoSpeed4', 100],
-      ['ticketSet', 6330],
+      ['ticketSet', 6290],
     ],
     gold: { gold1: 10_000, gold2: 30_000, gold3: 50_000, gold4: 100_000 },
     ticketSets: 1,
@@ -124,6 +129,7 @@ export const GOLD_BOX_PRIZE_NAMES: Readonly<Record<Exclude<GoldBoxPrize, 'gold1'
   levelTicket: '총사령관 레벨업 티켓 1장',
   structure: '알파벳 병사 (A~Z 중 1개 팻말)',
   supreme: '사령관 티켓',
+  topAbility: '최상급 특수능력 티켓',
   commander: '모범병사 티켓',
   rainbow: '무지개 티켓',
 }

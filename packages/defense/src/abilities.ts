@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock' | 'armorBreak' | 'curse' | 'heavyStrike' | 'mine'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock' | 'armorBreak' | 'curse' | 'heavyStrike' | 'mine' | 'blast'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow' | 'mine'
 
@@ -117,8 +117,13 @@ export type Ability =
 
   /** 몰빵: 사거리·공속 1, 명중한 평타의 공격력 × multiplier. */
   | { kind: 'heavyStrike'; chanceBp: 0; multiplier: number }
+  /**
+   * 확인사살 (2026-12-23 사용자, 처음 이름 처치 폭발): 이 병사가 맞힌 슬라임이 BLAST_WINDOW_MS 안에 죽으면(누가 잡았든) 그 자리 둘레 (2 × radius + 1) 칸 정사각형의
+   * 다른 슬라임 모두 자기 최대 체력의 pctBp — 방어 무시 · 명중 없음 · 왕 포함 · 무적·안전공간 제외. 여러 명이면 각자 터짐, 폭발로 죽은 슬라임은 다시 안 터짐
+   */
+  | { kind: 'blast'; chanceBp: 0; pctBp: number; radius: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock', 'armorBreak', 'curse', 'heavyStrike', 'mine']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock', 'armorBreak', 'curse', 'heavyStrike', 'mine', 'blast']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -154,6 +159,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   curse: '약점 노출',
   heavyStrike: '몰빵',
   mine: '지뢰',
+  blast: '확인사살',
 }
 
 /** 쿨타임 (0 = 없음 또는 개체별 cooldownMs). 장애물·공사중은 판당 1회라 따로 */
@@ -191,6 +197,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   curse: 0,
   heavyStrike: 0,
   mine: 0,
+  blast: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -253,9 +260,13 @@ export const ROLL_TABLE = {
   heavyStrike: { multiplier: [18, 19, 20, 21, 22, 23, 24, 25] },
   /** 지뢰 (2026-12-19 사용자): 10% · 최대 체력 1/2% · 1/2/3개 (시뮬레이션: 1명만 가지면 평균 +6.7%p, 관통 최고 +3.1 · 철조망 최고 +25.9) */
   mine: { chanceBp: [1000], amountBp: [100, 200], count: [1, 2, 3] },
+  /** 확인사살 (2026-12-23 사용자): 최대 체력 3~8% · 3×3 / 5×5 따로 뽑음 */
+  blast: { pctBp: [300, 400, 500, 600, 700, 800], radius: [1, 2] },
 } as const
 /** 갑옷 부수기 · 약점 노출 지속 시간 */
 export const ARMOR_BREAK_MS = 3000
+/** 확인사살: 맞힌 뒤 이 시간 안에 죽으면 터짐 (2026-12-23 사용자) */
+export const BLAST_WINDOW_MS = 500
 export const CURSE_MS = 3000
 /** 검문 (2026-12-02 spec 25): 판 전체 최대 차단기 수 · 지나갈 때 걸릴 확률 · 멈춤(과 능력치 절반) 시간 */
 export const CHECKPOINT_MAX = 2
@@ -410,6 +421,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: 0, multiplier: pick(rng, t.heavyStrike.multiplier) }
     case 'mine':
       return { kind, chanceBp: pick(rng, t.mine.chanceBp), amountBp: pick(rng, t.mine.amountBp), count: pick(rng, t.mine.count) }
+    case 'blast':
+      return { kind, chanceBp: 0, pctBp: pick(rng, t.blast.pctBp), radius: pick(rng, t.blast.radius) }
   }
 }
 
@@ -569,6 +582,8 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 ${
         a.obstacle === 'damage' ? `철조망 ${a.count ?? 1}개 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `공사중 구역 ${a.count ?? 1}개 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.amountBp)}, 판 전체 최대 ${SWAMP_MAX}개)`
       } · 판당 1회`
+    case 'blast':
+      return `맞힌 슬라임이 ${sec(BLAST_WINDOW_MS)} 안에 죽으면 그 자리 ${a.radius * 2 + 1}×${a.radius * 2 + 1} 의 다른 슬라임 모두 최대 체력의 ${pct(a.pctBp)} 피해 (방어 무시 · 왕도 · 폭발로 죽은 슬라임은 다시 안 터짐)`
     case 'mine':
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 지뢰 ${a.count}개 (슬라임이 처음 밟으면 그 자리 3×3 슬라임 모두 최대 체력의 ${pct(a.amountBp)} — 방어 무시, 지뢰마다 마리당 한 번, 판 전체 최대 ${MINE_MAX}개) · 판당 1회`
     case 'construction':

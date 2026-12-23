@@ -54,9 +54,12 @@ describe('codexMeta: 7일 NEW 배지 & 정렬', () => {
     const dec23 = new Date(2026, 11, 23)
     expect(isCodexNew(ABILITY_ADDED_AT.heavyStrike, dec23)).toBe(false)
     expect(isCodexNew(ABILITY_ADDED_AT.mine, new Date(2026, 11, 25))).toBe(true)
-    // 2026-12-20 더 날려 보내기 · 글자 끄기 → 2026-12-26 까지 NEW, 2026-12-27 에 모두 소멸
+    // 2026-12-20 더 날려 보내기 · 글자 끄기 → 2026-12-26 까지 NEW
     expect(isCodexNew(MONSTER_ABILITY_ADDED_AT.letterOff, new Date(2026, 11, 26))).toBe(true)
-    expect(hasNewCodexEntry(new Date(2026, 11, 27))).toBe(false)
+    expect(isCodexNew(MONSTER_ABILITY_ADDED_AT.letterOff, new Date(2026, 11, 27))).toBe(false)
+    // 2026-12-23 확인사살 · 하얗게 만들기 · 구조물 점거 · 단체 순간이동 → 2026-12-29 까지 NEW, 2026-12-30 에 모두 소멸
+    expect(isCodexNew(ABILITY_ADDED_AT.blast, new Date(2026, 11, 29))).toBe(true)
+    expect(hasNewCodexEntry(new Date(2026, 11, 30))).toBe(false)
   })
 
   it('기본 최신순(내림차순), 등록순(오름차순), 가나다순 정렬이 정확히 동작함', () => {
@@ -74,6 +77,6 @@ describe('codexMeta: 7일 NEW 배지 & 정렬', () => {
 
     const monsterNames = Object.fromEntries(MONSTER_ABILITY_KINDS.map((k) => [k, MONSTER_ABILITIES[k].name])) as Record<(typeof MONSTER_ABILITY_KINDS)[number], string>
     const monsterNewest = sortCodexKinds(MONSTER_ABILITY_KINDS, monsterNames, 'newest')
-    expect(monsterNewest[0]).toBe('letterOff')
+    expect(monsterNewest[0]).toBe('groupBlink')
   })
 })
