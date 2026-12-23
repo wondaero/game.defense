@@ -28,7 +28,6 @@ describe('글자 묶기 (2026-12-23)', () => {
   it('1명 · 4명 · 같은 병사 · 없는 병사 · 묶은 병사는 못 묶음', () => {
     const base = acc(['A', 'B', 'C', 'D', 'LO', 'E', 'F'])
     for (const ids of [['st1'], ['st1', 'st2', 'st3', 'st4'], ['st1', 'st1'], ['st1', 'st99'], ['st1', 'st5']]) expect(bind(base, ids).ok).toBe(false)
-    expect(applyBarracks(cfg, base, { type: 'mergeStructures', ids: ['st1', 'st2', 'st3', 'st4', 'st5'] }, rng('m')).ok).toBe(false)
     expect(applyBarracks(cfg, base, { type: 'rerollStructure', structureId: 'st5', materialIds: [] }, rng('r')).ok).toBe(false)
   })
   it('묶은 글자도 단어를 켜고, 자동 배치는 칸이 적게 드는 묶은 병사를 먼저', () => {

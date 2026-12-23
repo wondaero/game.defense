@@ -190,7 +190,7 @@ export function ProbabilityGuide({ cfg }: { cfg: DefenseConfig }) {
         <h3>10만 · 5만 상자</h3>
         <ul className="guide-list">
           <li>상점에서 골드로 사면 바로 열려요. 병사는 티켓으로 나와서, 막사가 꽉 차도 열 수 있어요 (막사에서 티켓을 쓸 때 빈칸이 있어야 해요).</li>
-          <li>알파벳 병사 = A~Z 중 한 글자가 적힌 팻말을 든 병사(글자별 확률 동일). 배치 칸에 놓으면 팻말 글자를 단어 철자에 써요 (출전 인원 밖 · 막사에서 5개 이상 합치기 가능).</li>
+          <li>알파벳 병사 = A~Z 중 한 글자가 적힌 팻말을 든 병사(글자별 확률 동일). 배치 칸에 놓으면 팻말 글자를 단어 철자에 써요 (출전 인원 밖).</li>
           <li>글자 묶기 (막사 알파벳 병사 보기) = 한 글자 병사 2명이면 {pct(STRUCTURE_BIND_BP[2]!)}, 3명이면 {pct(STRUCTURE_BIND_BP[3]!)} 확률로 글자를 모두 든 병사 1명. 실패하면 넣은 병사가 모두 사라져요.</li>
           <li>티켓 세트 1세트 = {GOLD_BOX_TICKET_SET.map((k) => plain(TICKET_NAMES[k])).join(' · ')} 각 1장</li>
         </ul>

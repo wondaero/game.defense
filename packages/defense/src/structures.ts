@@ -16,7 +16,7 @@ export interface Structure {
   letter: string
 }
 
-/** 글자 묶기로 만든 병사인가 (다시 묶기 · 합치기 · 무지개로 바꾸기 불가) */
+/** 글자 묶기로 만든 병사인가 (다시 묶기 · 무지개로 바꾸기 불가) */
 export const isBoundStructure = (s: Structure) => s.letter.length > 1
 
 /** 구조물 id 머리 ("st1", "st2" …) — 병사 id("u1")와 겹치지 않게 */
@@ -110,6 +110,9 @@ export const GOLD_BOXES: Readonly<Record<GoldBoxKind, GoldBoxSpec>> = {
   },
 }
 
+/** 한 번에 여는 상자 수 상한 (2026-12-23 사용자) */
+export const GOLD_BOX_MAX_COUNT = 100
+
 /** 10만 상자 값 · 표 (예전 이름 유지) */
 export const GOLD_BOX_PRICE = GOLD_BOXES.b100k.price
 export const GOLD_BOX_TABLE = GOLD_BOXES.b100k.table
@@ -147,17 +150,8 @@ export function rollGoldBoxPrize(rng: Rng, box: GoldBoxKind = 'b100k'): GoldBoxP
   return 'ticketSet'
 }
 
-/** 알파벳 바꾸기 (2026-12-16 사용자): 알파벳 STRUCTURE_MERGE_COUNT 개 이상 → 새 알파벳 1개. 넣은 글자들은 새 글자에서 빠짐 (남은 글자 중 같은 확률) · 서로 다른 글자는 25종까지 (26종이면 나올 글자가 없음) */
-export const STRUCTURE_MERGE_COUNT = 5
-export const STRUCTURE_MERGE_MAX_KINDS = 25
-export function mergeStructureLetter(rng: Rng, used: readonly string[]): string {
-  const pool = [...LETTERS].filter((l) => !used.includes(l))
-  return pool[rng.int(pool.length)]!
-}
-
 /**
- * 무지개로 알파벳 바꾸기 (2026-12-17 사용자): 합치기는 5개 → 1개라 4개가 사라짐 → 그 손해 없이
- * 알파벳 1개 + **같은 점수** 무지개(88~99점, 계급 없음) STRUCTURE_REROLL_RAINBOWS 명 → 그 알파벳 글자만 A~Z 중 지금 글자 빼고 무작위 (자리 · id 그대로)
+ * 무지개로 알파벳 바꾸기 (2026-12-17 사용자): 알파벳 1개 + **같은 점수** 무지개(88~99점, 계급 없음) STRUCTURE_REROLL_RAINBOWS 명 → 그 알파벳 글자만 A~Z 중 지금 글자 빼고 무작위 (자리 · id 그대로)
  */
 export const STRUCTURE_REROLL_RAINBOWS = 5
 export function rerollStructureLetter(rng: Rng, from: string): string {

@@ -13,6 +13,7 @@ import {
   newAccount,
   parseMap,
   promoteUnit,
+  rosterCap,
   Rng,
   smartPlace,
   stageDef,
@@ -77,33 +78,6 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
       expect(r.account.units.length).toBe(withT.units.length + 1)
       expect(!!r.account.barracksExpanded).toBe(rank === 'legend')
     }
-  })
-
-  it('알파벳 바꾸기 (2026-12-16): 5개 이상 → 1개 · 넣은 글자는 안 나옴 · 개수·없는 id 는 거절', () => {
-    const base: Account = { ...newAccount(), structures: [...'ABCDEQ'].map((l, i) => ({ id: `st${i + 1}`, letter: l })), nextStructureId: 7 }
-    const ids = ['st1', 'st2', 'st3', 'st4', 'st5']
-    expect(applyBarracks(cfg, base, { type: 'mergeStructures', ids: ids.slice(0, 4) }, rng('m')).ok).toBe(false)
-    expect(applyBarracks(cfg, base, { type: 'mergeStructures', ids: [...ids.slice(0, 4), 'st1'] }, rng('m')).ok).toBe(false)
-    expect(applyBarracks(cfg, base, { type: 'mergeStructures', ids: [...ids.slice(0, 4), 'st99'] }, rng('m')).ok).toBe(false)
-    const got = new Set<string>()
-    for (let i = 0; i < 300; i++) {
-      const r = applyBarracks(cfg, base, { type: 'mergeStructures', ids }, rng(`m${i}`))
-      if (!r.ok || r.value.type !== 'structuresMerged') throw new Error('fail')
-      expect(r.account.structures!.length).toBe(2)
-      expect(r.account.structures!.map((s) => s.id)).toEqual(['st6', 'st7'])
-      expect(r.account.nextStructureId).toBe(8)
-      got.add(r.value.structure.letter)
-    }
-    for (const l of 'ABCDE') expect(got.has(l)).toBe(false)
-    expect(got.size).toBe(21)
-    // 5개 이상 (2026-12-16): 6개 넣으면 6글자 빠짐 · 서로 다른 글자 26종은 거절 · 25종이면 남은 1글자 확정
-    const six = applyBarracks(cfg, base, { type: 'mergeStructures', ids: [...ids, 'st6'] }, rng('six'))
-    expect(six.ok && six.value.type === 'structuresMerged' && !'ABCDEQ'.includes(six.value.structure.letter)).toBe(true)
-    const all: Account = { ...newAccount(), structures: [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((l, i) => ({ id: `st${i + 1}`, letter: l })), nextStructureId: 27 }
-    const allIds = all.structures!.map((s) => s.id)
-    expect(applyBarracks(cfg, all, { type: 'mergeStructures', ids: allIds }, rng('a')).ok).toBe(false)
-    const r25 = applyBarracks(cfg, all, { type: 'mergeStructures', ids: allIds.filter((id) => id !== 'st26') }, rng('a'))
-    expect(r25.ok && r25.value.type === 'structuresMerged' && r25.value.structure.letter).toBe('Z')
   })
 
   it('무지개로 알파벳 바꾸기 (2026-12-17): 같은 점수 무지개 5명 → 그 알파벳 글자만 바뀜 (지금 글자 빼고 25개) · 잘못된 재료는 거절', () => {
@@ -199,5 +173,39 @@ describe('황금 상자 · 구조물 (2026-12-15)', () => {
     const acc: Account = { ...newAccount(), units, structures, best: 200 }
     expect(judgeStage(cfg, acc, { stageNo: 120, placements: p0, seed: 1 }, rng('r')).ok).toBe(true)
     expect(judgeStage(cfg, { ...acc, structures: [] }, { stageNo: 120, placements: p0, seed: 1 }, rng('r')).ok).toBe(false)
+  })
+
+  it('상자 여러 개 (2026-12-23): 하나씩 연 것과 같은 결과 · 골드 부족과 100개 넘게는 거절', () => {
+    const base: Account = { ...newAccount(), gold: 5_000_000 }
+    const many = applyBarracks(cfg, base, { type: 'goldBox', box: 'b50k', count: 100 }, rng('many'))
+    if (!many.ok || many.value.type !== 'goldBoxes') throw new Error('fail')
+    expect(many.value.results.length).toBe(100)
+    const one = rng('many')
+    let cur = base
+    for (let i = 0; i < 100; i++) {
+      const r = applyBarracks(cfg, cur, { type: 'goldBox', box: 'b50k' }, one)
+      if (!r.ok) throw new Error('fail')
+      cur = r.account
+    }
+    expect(many.account).toEqual(cur)
+    expect(many.account.gold).toBe(many.value.results.reduce((n, r) => n + (r.gold ?? 0), 0))
+    for (const [gold, count] of [[499_999, 10], [99_999_999, 101], [99_999_999, 0], [99_999_999, 1.5]] as const) expect(applyBarracks(cfg, { ...base, gold }, { type: 'goldBox', box: 'b50k', count }, rng('x')).ok).toBe(false)
+  })
+
+  it('무지개 · 모범병사 티켓 모두 쓰기 (2026-12-23): 막사 빈칸만큼만, 남는 티켓은 그대로', () => {
+    for (const kind of ['rainbow', 'unitCommander'] as const) {
+      const base: Account = { ...newAccount(), tickets: { ...newAccount().tickets, [kind]: 7 } }
+      const all = applyBarracks(cfg, base, { type: 'drawTickets', kind }, rng(kind))
+      if (!all.ok || all.value.type !== 'drawnMany') throw new Error('fail')
+      expect(all.value.units.length).toBe(7)
+      expect(all.account.tickets[kind]).toBe(0)
+      expect(new Set(all.account.units.map((u) => u.id)).size).toBe(all.account.units.length)
+      const u0 = all.value.units[0]!
+      const fill = (n: number): Account => ({ ...base, units: Array.from({ length: rosterCap(cfg, base) - n }, (_, i) => ({ ...u0, id: `x${i}` })) })
+      const part = applyBarracks(cfg, fill(3), { type: 'drawTickets', kind }, rng(kind))
+      expect(part.ok && part.account.tickets[kind]).toBe(4)
+      expect(applyBarracks(cfg, fill(0), { type: 'drawTickets', kind }, rng(kind)).ok).toBe(false)
+      expect(applyBarracks(cfg, newAccount(), { type: 'drawTickets', kind }, rng(kind)).ok).toBe(false)
+    }
   })
 })

@@ -34,7 +34,7 @@ import type { Rng } from './rng.ts'
 import { commanderDeployCount, statScore, commanderFailsOf, commanderLevelOf, unitAbilities, type UnitInstance } from './roster.ts'
 import { createWave, runWave, type Placements, type WaveResult } from './sim.ts'
 import { LAST_NORMAL_STAGE, stageDef } from './stages.ts'
-import { boundLetters, GOLD_BOXES, GOLD_BOX_TICKET_SET, isBoundStructure, STRUCTURE_BIND_BP, STRUCTURE_BIND_MAX, isGoldPrize, isStructureId, mergeStructureLetter, placedStructureLetters, rerollStructureLetter, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, STRUCTURE_MERGE_COUNT, STRUCTURE_MERGE_MAX_KINDS, STRUCTURE_REROLL_RAINBOWS, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
+import { boundLetters, GOLD_BOXES, GOLD_BOX_MAX_COUNT, GOLD_BOX_TICKET_SET, isBoundStructure, STRUCTURE_BIND_BP, STRUCTURE_BIND_MAX, isGoldPrize, isStructureId, placedStructureLetters, rerollStructureLetter, rollGoldBoxPrize, rollStructureLetter, STRUCTURE_ID_PREFIX, STRUCTURE_REROLL_RAINBOWS, type GoldBoxKind, type GoldBoxPrize, type Structure } from './structures.ts'
 import { deployedWords, LETTER_SWAP_COST, WORD_MONEY_BP, legacyLetter, letterMaterialTier, rollSwapLetter, unitLetter } from './words.ts'
 
 /**
@@ -219,6 +219,8 @@ export type BarracksAction =
   | { type: 'claimPerfect'; block: number }
   /** 무지개 티켓으로 뽑기 (2026-12-04 사용자): 능력치 점수 88 이상이 나올 때까지 다시 굴림 */
   | { type: 'drawRainbow' }
+  /** 무지개 · 모범병사 티켓 모두 쓰기 (2026-12-23 사용자): 막사 빈칸만큼, 남는 티켓은 그대로 */
+  | { type: 'drawTickets'; kind: 'rainbow' | 'unitCommander' }
   /** 병사 티켓 쓰기 (2026-12-15 사용자, v184): 모범병사 · 사령관 · 총사령관 1명 */
   | { type: 'useUnitTicket'; kind: UnitTicketKind }
   /** 40탄 돌파 선물 받기 — 선물이 생기기 전에 이미 40탄을 넘은 계정용 (새로 넘으면 judgeStage 가 바로 줌) */
@@ -231,13 +233,12 @@ export type BarracksAction =
   /** 사령관 글자 바꾸기 (2026-12-11 사용자): 같은 색 병사 LETTER_SWAP_COST 명 → 그 색 구간 안 무작위 글자 */
   | { type: 'swapLetter'; unitId: string; materialIds: string[] }
   /** 10만 · 5만 상자 (2026-12-15 사용자, structures.ts GOLD_BOXES): 골드로 바로 열기 — 총사령관 · 레벨업 티켓 · 알파벳 · 사령관 · 모범병사 · 무지개 · 골드 · 티켓 세트 */
-  | { type: 'goldBox'; /** 없으면 10만 상자 (v183) */ box?: GoldBoxKind }
+  | { type: 'goldBox'; /** 없으면 10만 상자 (v183) */ box?: GoldBoxKind; /** 한 번에 여러 개 (1~GOLD_BOX_MAX_COUNT, 2026-12-23 사용자) — 2개부터 goldBoxes 로 답 */ count?: number }
   /** 최상급 특수능력 티켓 쓰기 (2026-12-23 사용자): 적힌 능력을 최상급으로. 특수능력이 없는 병사도 됨 · 2슬롯 총사령관은 slot */
   | { type: 'useTopTicket'; kind: AbilityKind; unitId: string; slot?: 1 | 2 }
   /** 최상급 특수능력 티켓 1장 팔기 */
   | { type: 'sellTopTicket'; kind: AbilityKind }
   /** 알파벳 바꾸기 (2026-12-16 사용자): 알파벳 5개 이상 → 새 알파벳 1개 (넣은 글자 제외) */
-  | { type: 'mergeStructures'; ids: string[] }
   /** 글자 묶기 (2026-12-23 사용자): 한 글자 병사 2~3명 → 1명, 실패하면 모두 사라짐 */
   | { type: 'bindStructures'; ids: string[] }
   /** 무지개로 알파벳 바꾸기 (2026-12-17 사용자): 알파벳 1개 + 같은 점수 무지개 5명 → 그 알파벳 글자만 새로 (A~Z 중 지금 글자 빼고) */
@@ -278,7 +279,6 @@ export type BarracksOutcome =
   | { type: 'perfectClaimed'; ticket: TicketKind; from: number; to: number }
   /** 황금 상자 결과: unit = 병사 상품 · structure = 구조물 · tickets = 받은 티켓 */
   /** 알파벳 바꾸기 결과: removed = 없어진 알파벳 id (배치에서도 빼야 함) */
-  | { type: 'structuresMerged'; removed: string[]; structure: Structure }
   /** structure null = 실패 (넣은 병사는 모두 사라짐) */
   | { type: 'structuresBound'; removed: string[]; structure: Structure | null }
   /** 무지개로 알파벳 바꾸기 결과 (자리 · id 그대로, 글자만 from → to) */
@@ -287,6 +287,7 @@ export type BarracksOutcome =
   | { type: 'buffTicketsChanged' }
   | { type: 'topAbilitySet'; kind: AbilityKind; before: UnitInstance; after: UnitInstance; slot: 1 | 2 }
   | { type: 'topTicketSold'; kind: AbilityKind; gold: number }
+  | { type: 'goldBoxes'; box: GoldBoxKind; results: Extract<BarracksOutcome, { type: 'goldBox' }>[] }
   | { type: 'goldBox'; box: GoldBoxKind; prize: GoldBoxPrize; unit?: UnitInstance; structure?: Structure; tickets: TicketKind[]; /** 골드 결과로 받은 골드 */ gold?: number; /** 최상급 특수능력 티켓에 적힌 능력 */ topKind?: AbilityKind }
 
 export type Answer<T> = { ok: true; account: Account; value: T } | { ok: false; error: string }
@@ -431,6 +432,21 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const u = drawRainbowUnit(cfg, rng, `u${acc.nextUnitId}`)
       return { ok: true, account: { ...acc, units: [...acc.units, u], tickets: spend('rainbow'), nextUnitId: acc.nextUnitId + 1 }, value: { type: 'drawn', unit: u, bonus: 0 } }
     }
+    case 'drawTickets': {
+      const { kind } = action
+      if (kind !== 'rainbow' && kind !== 'unitCommander') return fail('한 번에 쓸 수 없는 티켓이에요.')
+      const n = Math.max(1, Math.min(acc.tickets[kind] ?? 0, rosterCap(cfg, acc) - acc.units.length))
+      let cur = acc
+      const units: UnitInstance[] = []
+      for (let i = 0; i < n; i++) {
+        // 티켓 없음 · 막사 꽉 참은 첫 장에서 1장 쓰기와 같은 말로 거절
+        const r = applyBarracks(cfg, cur, kind === 'rainbow' ? { type: 'drawRainbow' } : { type: 'useUnitTicket', kind }, rng, now)
+        if (!r.ok) return r
+        cur = r.account
+        if (r.value.type === 'drawn') units.push(r.value.unit)
+      }
+      return { ok: true, account: cur, value: { type: 'drawnMany', units, bonus: 0 } }
+    }
     case 'useUnitTicket': {
       const kind = action.kind
       const rank = UNIT_TICKET_RANK[kind]
@@ -538,23 +554,6 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
         value: { type: 'topTicketSold', kind: action.kind, gold: TOP_TICKET_SELL },
       }
     }
-    case 'mergeStructures': {
-      const ids = action.ids
-      const own = acc.structures ?? []
-      if (ids.length < STRUCTURE_MERGE_COUNT || new Set(ids).size !== ids.length) return fail(`알파벳 병사를 ${STRUCTURE_MERGE_COUNT}명 이상 골라 주세요.`)
-      const picked = ids.map((id) => own.find((st) => st.id === id))
-      if (picked.some((st) => !st)) return fail('없는 알파벳 병사가 있어요.')
-      if (picked.some((st) => isBoundStructure(st!))) return fail('글자를 묶은 병사는 합칠 수 없어요.')
-      if (new Set(picked.map((st) => st!.letter)).size > STRUCTURE_MERGE_MAX_KINDS) return fail(`서로 다른 글자의 알파벳 병사는 ${STRUCTURE_MERGE_MAX_KINDS}종까지 넣을 수 있어요.`)
-      const letter = mergeStructureLetter(rng, picked.map((st) => st!.letter))
-      const n = acc.nextStructureId ?? 1
-      const st: Structure = { id: `${STRUCTURE_ID_PREFIX}${n}`, letter }
-      return {
-        ok: true,
-        account: { ...acc, structures: [...own.filter((x) => !ids.includes(x.id)), st], nextStructureId: n + 1 },
-        value: { type: 'structuresMerged', removed: [...ids], structure: st },
-      }
-    }
     case 'bindStructures': {
       const ids = action.ids
       const own = acc.structures ?? []
@@ -592,6 +591,21 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const box: GoldBoxKind = action.box ?? 'b100k'
       const spec = GOLD_BOXES[box]
       if (!spec) return fail('없는 상자예요.')
+      const count = action.count ?? 1
+      if (!Number.isInteger(count) || count < 1 || count > GOLD_BOX_MAX_COUNT) return fail(`상자는 한 번에 ${GOLD_BOX_MAX_COUNT}개까지 열 수 있어요.`)
+      if (count > 1) {
+        // 값은 처음 가진 골드로 모두 낼 수 있어야 함 (상자에서 나온 골드로 이어 사지 않음)
+        if ((acc.gold ?? 0) < spec.price * count) return fail(`골드가 모자라요 (${spec.price * count} 골드 필요).`)
+        let cur = acc
+        const results: Extract<BarracksOutcome, { type: 'goldBox' }>[] = []
+        for (let i = 0; i < count; i++) {
+          const r = applyBarracks(cfg, cur, { type: 'goldBox', box }, rng, now)
+          if (!r.ok) return r
+          cur = r.account
+          if (r.value.type === 'goldBox') results.push(r.value)
+        }
+        return { ok: true, account: cur, value: { type: 'goldBoxes', box, results } }
+      }
       if ((acc.gold ?? 0) < spec.price) return fail(`골드가 모자라요 (${spec.price} 골드 필요).`)
       // 병사 결과는 늘 티켓으로 (2026-12-15 사용자, v184) → 막사가 꽉 차도 열 수 있음
       const prize = rollGoldBoxPrize(rng, box)

@@ -2687,3 +2687,14 @@ button.link:active:not(:disabled), .unit-detail-links button:active:not(:disable
 .gold-box-letter .alphabet-soldier { width: 22px; height: 30px; }
 .gold-box-letter .alphabet-soldier img { width: auto; height: 30px; }
 .gold-box-letter .alphabet-soldier b { font-size: 9px; }
+/* 10만 · 5만 상자 창 (2026-12-23) */
+.gb-rewards { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 5px 8px; text-align: left; font-size: 13px; font-weight: 600; }
+.gb-rewards li { display: flex; align-items: center; gap: 5px; min-height: 26px; line-height: 1.2; word-break: keep-all; }
+.gb-rewards li > svg, .gb-rewards li > .gold-box-letter { flex: 0 0 22px; width: 22px; height: 22px; justify-content: center; }
+.shop-info button.gb-odds { width: auto; min-height: 32px; padding: 2px 12px; font-size: 13px; background: none; border: 0; box-shadow: none; text-decoration: underline; color: var(--dim); }
+.gold-box-sheet button.primary small { margin-left: 6px; font-size: 13px; }
+.gb-result ul { list-style: none; margin: 0; padding: 0; text-align: left; }
+.gb-result li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 2px; border-bottom: 1px dashed var(--line); }
+.gb-result li span { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.gb-result li b { flex: none; }
+.gb-result .gb-big { margin: 0 0 8px; padding: 8px; border-radius: 10px; background: #fff3c4; color: #6b4a00; font-weight: 800; }

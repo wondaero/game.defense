@@ -1,3 +1,4 @@
+import { GoldBoxSheet } from './GoldBoxSheet.tsx'
 import { AlphabetSoldier } from './AlphabetSoldier.tsx'
 import { rainbowBalloonThrow, unitThrow, usesBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { showAlert, showConfirm, showRichAlert } from './dialog.tsx'
@@ -62,7 +63,6 @@ import {
   placedStructureLetters,
   GOLD_BOXES,
   GOLD_BOX_KINDS,
-  GOLD_BOX_TICKET_SET,
   goldBoxPrizeName,
   topTicketName,
   type GoldBoxKind,
@@ -241,6 +241,7 @@ export function App() {
   /** 설정 탭을 특정 페이지·자리로 열기 (병사 창 "자세히" 링크 → 능력 설명의 티켓 설명, 2026-11-30) */
   const [settingsOpen, setSettingsOpen] = useState<{ view: 'guide'; anchor?: string } | null>(null)
   /** 상점 줄 자세히 창 (누른 티켓) */
+  const [boxInfo, setBoxInfo] = useState<GoldBoxKind | null>(null)
   const [shopInfo, setShopInfo] = useState<ShopTicketKind | null>(null)
   /** 개발자 탭: 스프라이트 모아 보기 펼침 */
   const [showSprites, setShowSprites] = useState(false)
@@ -419,6 +420,7 @@ export function App() {
   useBackClose(!!monsterInfo, closeInfo)
   useBackClose(!!unitInfo, closeInfo)
   useBackClose(!!shopInfo, () => setShopInfo(null))
+  useBackClose(!!boxInfo, () => setBoxInfo(null))
   // 상점 상세 창 10장 사기 확인을 이미 받은 티켓 (창을 닫거나 다른 티켓을 열면 다시 물음, 2026-12-11 사용자)
   const shopTenOk = useRef<ShopTicketKind | null>(null)
   useEffect(() => {
@@ -437,6 +439,7 @@ export function App() {
   const closeAllPopups = () => {
     closeInfo()
     setShopInfo(null)
+    setBoxInfo(null)
     setAskAuto(false)
     setAskAutoMode(false)
     setAskClear(false)
@@ -1539,43 +1542,13 @@ export function App() {
     setSelectedId(null)
   }
 
-  /** 10만 · 5만 상자 열기 (2026-12-15, v183): 확률 안내 + 확인 → 열기 → 결과 알림 */
-  const openGoldBox = async (box: GoldBoxKind) => {
+  /** 10만 · 5만 상자 열기 (2026-12-15, v183): 창은 GoldBoxSheet, 1개면 여기서 결과 알림 · 여러 개는 창이 모아서 보여 줌 */
+  const openGoldBox = async (box: GoldBoxKind, count: number) => {
     const spec = GOLD_BOXES[box]
-    const gold = account?.gold ?? 0
-    const odds = (
-      <table className="prob-table prob-table-compact">
-        <thead><tr><th scope="col">보상</th><th scope="col" className="num">확률</th></tr></thead>
-        <tbody>{spec.table.map(([prize, weight]) => <tr key={prize}>
-          <td>{prize === 'structure'
-            ? <span className="gold-box-letter"><AlphabetSoldier letter="A" /><span>{goldBoxPrizeName(box, prize).replace(' (', '\n(')}</span></span>
-            : goldBoxPrizeName(box, prize)}</td>
-          <td className="num">{weight / 100}%</td>
-        </tr>)}</tbody>
-      </table>
-    )
-    if (gold < spec.price) {
-      return void showRichAlert(
-        <><p>{spec.price.toLocaleString()} 골드가 필요해요. {(spec.price - gold).toLocaleString()} 골드 모자라요.</p>{odds}</>,
-        spec.name, {},
-      )
-    }
-    const y = await showConfirm({
-      title: spec.name,
-      message: <>
-        <p>{spec.price.toLocaleString()} 골드로 열까요? (남는 골드 {(gold - spec.price).toLocaleString()})</p>
-        {odds}
-        <p>티켓 세트 1세트 = {GOLD_BOX_TICKET_SET.map((k) => TICKET_NAMES[k].replace(/\u00a0/g, ' ').replace(/ 티켓$/, '')).join(' · ')} 각 1장</p>
-        <p>알파벳 병사의 팻말에는 A~Z 중 한 글자가 적혀 있어요. 빈 배치 칸에 놓으면 단어 철자에 쓰여요. 공격하지 않고 출전 인원에도 안 세요. 막사에서 5명 이상 합칠 수 있어요.</p>
-      </>,
-      scrollBody: {},
-      ok: '열기',
-    })
-    if (!y) return
     try {
-      const { account: a, outcome } = await api.barracks({ type: 'goldBox', box })
+      const { account: a, outcome } = await api.barracks({ type: 'goldBox', box, count })
       setAccount(a)
-      if (outcome.type !== 'goldBox') return
+      if (outcome.type !== 'goldBox') return outcome
       const msg = isBuffTicket(outcome.prize)
         ? `${goldBoxPrizeName(box, outcome.prize)} 티켓을 받았어요!\n스테이지 화면의 버프 티켓에서 사용하세요.`
         : outcome.topKind
@@ -1591,8 +1564,10 @@ export function App() {
                 .join('\n')
       const big = outcome.prize === 'legend' ? '🎉 대박! 총사령관 티켓' : outcome.topKind ? '🎉 최상급 특수능력 티켓' : outcome.prize === 'gold4' ? '🎉 골드 두 배!' : spec.name
       void showAlert(msg, big)
+      return outcome
     } catch (err) {
       void showAlert(err instanceof Error ? err.message : String(err), '열 수 없어요')
+      return null
     }
   }
 
@@ -1797,7 +1772,7 @@ export function App() {
                   {GOLD_BOX_KINDS.map((box) => {
                     const spec = GOLD_BOXES[box]
                     return (
-                      <li key={box} className="shop-row gold-box" onClick={() => void openGoldBox(box)}>
+                      <li key={box} className="shop-row gold-box" onClick={() => setBoxInfo(box)}>
                         <span className="big">
                           <Icon name="gift" />
                         </span>
@@ -1807,10 +1782,9 @@ export function App() {
                         </div>
                         <button
                           className="buy"
-                          disabled={(account?.gold ?? 0) < spec.price}
                           onClick={(e) => {
                             e.stopPropagation()
-                            void openGoldBox(box)
+                            setBoxInfo(box)
                           }}
                         >
                           <Icon name="coin" /> {spec.price.toLocaleString()}
@@ -1849,6 +1823,7 @@ export function App() {
                     )
                   })}
                 </ul>
+                {boxInfo && <GoldBoxSheet box={boxInfo} gold={account?.gold ?? 0} onOpen={(n) => openGoldBox(boxInfo, n)} onClose={() => setBoxInfo(null)} />}
                 {shopInfo && (() => {
                   const it = SHOP_ITEMS.find((x) => x.kind === shopInfo)!
                   const price = SHOP_PRICES[it.kind]
