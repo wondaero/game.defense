@@ -1013,13 +1013,13 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now, life: 700, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '검문!', color: '#ef5350' })
         continue
       }
-      // 확인사살 · 단어 EXPLODE (2026-12-23 사용자): 죽은 칸에서 동그라미 + ' 선이 범위만큼 퍼짐. 동시에 BLAST_FX_MAX 개까지만 그림
+      // 확인사살 · 단어 EXPLODE (2026-12-23 사용자): 죽은 칸에서 긴 표시가 범위만큼 퍼짐. 동시에 BLAST_FX_MAX 개까지만 그림
       if (ev.type === 'blast') {
         const c = map.path[pathIndexAt(map, ev.dist)]!
         const to = { x: (c.x + 0.5) * CELL_PX, y: (c.y + 0.5) * CELL_PX }
         const word = ev.via === 'word'
         const color = word ? WORD_COLOR : '#ff5a36'
-        if (fxRef.current.filter((f) => f.kind === 'blast' && now < f.born + f.life).length < BLAST_FX_MAX) fxRef.current.push({ kind: 'blast', born: now, life: 480, to, radius: ev.radius, color })
+        if (fxRef.current.filter((f) => f.kind === 'blast' && now < f.born + f.life).length < BLAST_FX_MAX) fxRef.current.push({ kind: 'blast', born: now, life: 300, to, radius: ev.radius, color })
         const text = word ? 'EXPLODE!' : `${ABILITY_NAMES.blast}!`
         if (!fxRef.current.some((f) => f.text === text && now < f.born + f.life)) fxRef.current.push({ kind: 'text', born: now, life: 800, to: { x: to.x, y: to.y - (word ? 30 : 14) }, text, color: word ? WORD_COLOR : '#ffeb3b' })
         for (const h of ev.hits) blastSum.set(h.monsterId, { dist: h.dist, amount: (blastSum.get(h.monsterId)?.amount ?? 0) + h.amount })

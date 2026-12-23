@@ -140,38 +140,22 @@ export function glowGlyph(color: string, r: number, res: number): Glyph {
   })
 }
 
-/**
- * 폭발 고리 (2026-12-23 사용자, 확인사살 · 단어 EXPLODE): 동그라미 둘레에 ' 모양 짧은 선 12개가 360도로 바깥을 향함.
- * 한 번만 그려 두고 크기만 바꿔 복사. 바깥 끝 반지름 = 50
- */
-export function blastRingGlyph(color: string, res: number): Glyph {
+/** 폭발 표시 20개를 한 번 그려 두고 범위에 맞게 확대한다. 바깥 반지름 기준은 50. */
+export function blastMarksGlyph(color: string, res: number): Glyph {
   const key = `b|${color}|${res}`
   const hit = touch(key)
   if (hit) return hit
   return make(key, 104, 104, res, (c) => {
     c.translate(52, 52)
-    c.fillStyle = 'rgba(255,213,74,0.25)'
     c.strokeStyle = color
-    c.lineWidth = 3
-    c.beginPath()
-    c.arc(0, 0, 34, 0, Math.PI * 2)
-    c.fill()
-    c.stroke()
-    c.lineWidth = 1.4
-    c.lineJoin = 'round'
-    c.strokeStyle = '#2a2230'
-    c.fillStyle = color
-    for (let i = 0; i < 12; i++) {
-      // ' 표시: 바깥쪽이 굵고 안쪽이 뾰족
+    c.lineWidth = 3.5
+    c.lineCap = 'round'
+    for (let i = 0; i < 20; i++) {
       c.beginPath()
-      c.moveTo(-3.4, -47)
-      c.quadraticCurveTo(0, -51, 3.4, -47)
-      c.lineTo(1.2, -38)
-      c.lineTo(-1.2, -38)
-      c.closePath()
-      c.fill()
+      c.moveTo(0, i % 2 ? -37 : -33.5)
+      c.lineTo(0, -48)
       c.stroke()
-      c.rotate(Math.PI / 6)
+      c.rotate(Math.PI / 10)
     }
   })
 }
