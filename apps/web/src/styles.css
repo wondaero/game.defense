@@ -1088,7 +1088,9 @@ svg.icon { display: inline-block; vertical-align: -0.2em; flex: none; overflow: 
 /* 슬라임 능력 색 동그라미 (2026-11-28) */
 .mon-ab-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; color: #fff; font-weight: 900; line-height: 1; font-style: normal; border: 1.5px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.3); vertical-align: -0.2em; font-family: inherit; }
 .codex-icon { background: #f6efdc; }
-.monster-chips .chip-ab { display: flex; gap: 1px; }
+/* 능력 3개부터 둘째 줄로 — 오른쪽 위 마릿수를 가리지 않게 (2026-12-23 사용자). 마릿수는 늘 맨 위 */
+.monster-chips .chip-ab { display: flex; flex-wrap: wrap; gap: 1px; width: 29px; left: -3px; }
+.monster-chips .badge { z-index: 1; }
 /* 뒤로 가기 버튼 (2026-11-28): 알약 버튼 "‹ 설정" */
 .back-btn { display: inline-flex; align-items: center; gap: 2px; padding: 5px 12px 5px 8px; border-radius: 999px; font-size: 13.5px; font-weight: 700; background: #fff; border: 1.5px solid var(--line-dark); box-shadow: 0 2px 0 var(--line-dark); color: var(--text); white-space: nowrap; }
 .back-btn svg.icon { vertical-align: middle; }
