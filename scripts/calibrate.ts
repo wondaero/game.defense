@@ -166,6 +166,12 @@ function bossPasses(n: number, bossBp: number): boolean {
   }
   return ok / (DECKS * SEEDS) >= BOSS_PASS
 }
+/**
+ * 보스가 한 대에 죽는 것 막기 (2026-12-23 사용자): 잔몹만으로 빠듯한 탄은 보스 체력이 바닥(1)까지 내려감(50탄 · 예전 70탄)
+ * → 보스 배율이 BOSS_FLOOR_BP 보다 작으면 보스를 BOSS_FIX_BP 로 두고, 같은 덱이 깰 수 있을 때까지 그 탄 잔몹 체력을 낮춤 (*임시* 수치)
+ */
+const BOSS_FLOOR_BP = 800
+const BOSS_FIX_BP = 2500
 const bossTable: number[] = []
 for (let n = 10; n <= TOP_TARGET_STAGE; n += 10) {
   let bp = 1
@@ -183,6 +189,25 @@ for (let n = 10; n <= TOP_TARGET_STAGE; n += 10) {
     }
     bp = lo
   }
+  if (bp < BOSS_FLOOR_BP) {
+    const before = table[n - 1]!
+    let lo = 1
+    let hi = before
+    const ok = (mobBp: number) => {
+      table[n - 1] = mobBp
+      return bossPasses(n, BOSS_FIX_BP)
+    }
+    if (ok(1)) {
+      while (hi - lo > Math.max(1, Math.floor(lo / 50))) {
+        const mid = Math.floor((lo + hi) / 2)
+        if (ok(mid)) lo = mid
+        else hi = mid
+      }
+      table[n - 1] = lo
+      bp = BOSS_FIX_BP
+      console.log(`${String(n).padStart(3)}탄  보스가 너무 약해 잔몹 ${(before / 100).toFixed(1)}% → ${(lo / 100).toFixed(1)}%`)
+    } else table[n - 1] = before
+  }
   bossTable.push(bp)
   console.log(`${String(n).padStart(3)}탄  보스 체력 ${(bp / 100).toFixed(1).padStart(8)}%  (잔몹 ${(table[n - 1]! / 100).toFixed(1)}%)`)
 }
@@ -193,7 +218,7 @@ for (let i = 0; i < table.length; i += 10) rows.push('  ' + table.slice(i, i + 1
 writeFileSync(
   out,
   `// npm run calibrate 가 만든 파일 (직접 고치지 말 것). ${new Date().toISOString().slice(0, 10)}
-// n탄 몬스터 체력 배율 (basis point, 10000 = 기본 체력). 1~50탄: 기준 덱이 겨우 깸 / 51~100탄: 무지개 + 상급 k명 덱의 절반이 깸 / 보스 탄은 보스 뺀 잔몹 기준
+// n탄 몬스터 체력 배율 (basis point, 10000 = 기본 체력). 1~50탄: 기준 덱이 겨우 깸 / 51~100탄: 무지개 + 상급 k명 덱의 절반이 깸 / 보스 탄은 보스 뺀 잔몹 기준 (보스 체력이 바닥이면 잔몹을 낮춤)
 export const STAGE_HP_BP: readonly number[] = [
 ${rows.join('\n')}
 ]
