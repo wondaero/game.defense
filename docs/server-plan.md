@@ -34,7 +34,8 @@
 - 이사 때 바꿀 것: Supabase Auth URL Configuration 에 새 주소 추가 · 카카오 "사이트 도메인" 추가. 구글·카카오 리디렉션 주소는 Supabase 콜백이라 안 바뀜
 
 ### 1-1. 순서 · 데이터 옮기기 주의 (2026-12-24 사용자: 도메인을 먼저)
-- **순서: 도메인 구매 → Vercel 연결 → 구글 → 카카오 → 공개.** 도메인 = **wondaero.app 구매 완료 (2026-12-24, Cloudflare)**, 게임 주소 후보 `defenslime.wondaero.app`
+- **(2026-12-24 사용자 지적으로 바꿈) 새 주소는 Vercel 을 거치지 않고 처음부터 Cloudflare Pages 에 연결.** 33줄 "호스팅 순서"보다 이쪽이 최신. Vercel(옛 주소)은 기록 옮기기용으로 그대로 두고, main 푸시 때 두 곳 모두 자동 배포. Pages 설정 = 브랜치 main · Build `npm run build` · Output `apps/web/dist` · Root 비움 · `NODE_VERSION=22`
+- **순서: 도메인 구매 → Cloudflare Pages 연결 → 구글 → 카카오 → 공개.** 도메인 = **wondaero.app 구매 완료 (2026-12-24, Cloudflare)**, 게임 주소 후보 `defenslime.wondaero.app`
 - **옛 vercel.app 주소를 새 주소로 자동 이동(redirect)시키지 말 것** — 기록은 주소마다 따로라 옛 주소가 열려야 읽어서 옮길 수 있음. 옛 주소도 Supabase Redirect URLs · 카카오 사이트 도메인에 같이 등록
 - 구멍: 새 주소에서 먼저 로그인해 조금 하고 나서 옛 주소로 로그인하면, 위 "새 계정일 때만" 규칙 때문에 옛 기록이 안 옮겨짐. 추천안(확인 대기) = 서버와 기기에 기록이 둘 다 있으면 최고 탄 · 병사 수 · 골드를 나란히 보여 주고 고르게. 옮긴 뒤에도 기기 원본은 바로 지우지 않고 보관
 - 공개 전 사용자 기록은 개발자 페이지 [JSON 파일로 저장]으로 백업
