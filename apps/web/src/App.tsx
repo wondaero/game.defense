@@ -3,7 +3,7 @@ import { AlphabetSoldier } from './AlphabetSoldier.tsx'
 import { rainbowBalloonThrow, unitThrow, usesBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { showAlert, showConfirm, showRichAlert } from './dialog.tsx'
 import { handleBackClose, useBackClose } from './backClose.ts'
-import { BackButton, Icon, ICON_NAMES, MonAbIcon, type IconName } from './Icon.tsx'
+import { BackButton, Icon, MonAbIcon, type IconName } from './Icon.tsx'
 import { createPortal } from 'react-dom'
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -80,7 +80,7 @@ import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVer
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
 import { ResultOverlay } from './ResultOverlay.tsx'
-import { previewUpdate, setPlaying, usePwa } from './pwa.ts'
+import { setPlaying, usePwa } from './pwa.ts'
 import { bgm, getSoundPrefs, setSoundPrefs, sfx, unlockAudio, holdAudio, type SoundPrefs, canVibrate, vibrate, isLite } from './sound.ts'
 import { GroupNameDialog, GroupTags, groupCounts, groupNamesById, PLACEMENT_GROUP_MAX, type PlacementGroup } from './PlacementGroups.tsx'
 import { BuffTicketBar } from './BuffTicketBar.tsx'
@@ -211,10 +211,11 @@ const BLAST_FX_MAX = 12
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
 /** 뽑기 공속은 1~5 */
-const clampSpeed = (v: number) => Math.min(5, Math.max(1, Math.round(v)))
+/** 게임 규칙 값: 화면에서 못 바꿈 (개발자 '게임 설정'은 2026-12-24 없앰) */
+const GAME_CFG: DefenseConfig = { ...DEFAULT_CONFIG }
 
 export function App() {
-  const [cfg, setCfg] = useState<DefenseConfig>({ ...DEFAULT_CONFIG })
+  const cfg = GAME_CFG
   // 캐릭 목록 필터·정렬 (두 화면 공통)
   const [view, setView] = useState<RosterView>({ filter: 'all', sort: 'score' })
   // 아래 고정 메뉴 (2026-11-27): 막사 · 스테이지 · 상점
@@ -235,7 +236,6 @@ export function App() {
   // 개발자 모드 (메모리에만): [끄기]를 누르거나 새로고침·탭 닫기·앱 다시 열기로 꺼짐 (시간 제한 없음, 2026-11-29 사용자)
   const [devOn, setDevOn] = useState(false)
   const [devAsk, setDevAsk] = useState(false)
-  const [uiV2, setUiV2] = useState<string>(() => document.documentElement.dataset.uiV2 ?? '')
   const visibleTabs = TABS.filter((t) => t.id !== 'dev' || devOn)
   const [shopTab, setShopTab] = useState<'shop' | 'trade'>('shop')
   /** 설정 탭을 특정 페이지·자리로 열기 (병사 창 "자세히" 링크 → 능력 설명의 티켓 설명, 2026-11-30) */
@@ -1984,36 +1984,6 @@ export function App() {
               </button>
             </section>
             <section>
-              <h3>UI 모드 (실험)</h3>
-              <div className="row">
-                {(
-                  [
-                    ['', '기존 UI'],
-                    ['arcade', '캐주얼 아케이드 (v2)'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id || 'v1'}
-                    className={uiV2 === id ? 'on' : ''}
-                    onClick={() => {
-                      setUiV2(id)
-                      if (id) document.documentElement.dataset.uiV2 = id
-                      else delete document.documentElement.dataset.uiV2
-                      try {
-                        if (id) localStorage.setItem('defense.uiV2.v1', id)
-                        else localStorage.removeItem('defense.uiV2.v1')
-                      } catch {
-                        /* ignore storage errors */
-                      }
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <p className="hint">일반 유저는 기존 UI 그대로 유지돼요. URL 뒤에 ?ui=v2 를 붙여도 바로 볼 수 있어요.</p>
-            </section>
-            <section>
               <h3>진행</h3>
               <div className="row">
                 <label>
@@ -2024,7 +1994,6 @@ export function App() {
                   setSave((sv) => ({ ...sv, lastStage: undefined, lastPlayedStage: undefined }))
                   void api.dev?.resetStages().then(setAccount)
                 })}>스테이지 기록 지우기</button>
-                <button onClick={previewUpdate}>새 버전 안내 미리 보기</button>
               </div>
             </section>
             <section>
@@ -2036,61 +2005,6 @@ export function App() {
                 <button onClick={() => void api.dev?.grantGold(500).then(setAccount)}>
                   <Icon name="coin" /> 골드 +500
                 </button>
-                {/* 특수조합 시험 (2026-12-01): 무지개 10 · 사령관 3 · 총사령관 5 → 막사 [합성] → 특수조합에서 바로 만들어 볼 수 있음 (전설 이름 짓기 창 포함) */}
-                <button onClick={() => void api.dev?.grantRankSet().then(setAccount).catch((e: unknown) => void showAlert(e instanceof Error ? e.message : String(e)))}>특수조합 시험 병사 +18</button>
-                <button
-                  onClick={() =>
-                    void showConfirm({ title: '막사 다시 뽑기', message: '막사 병사를 모두 새로 뽑을까요? 배치도 지워져요.', ok: '다시 뽑기', danger: true }).then((y) => void (y && api.dev?.resetBarracks(`시험판-${Math.floor(Math.random() * 1e6)}`).then((a) => {
-                      setAccount(a)
-                      setSave((s) => ({ ...s, placementsByMap: {}, placementGroups: [] }))
-                    })))
-                  }
-                >
-                  <Icon name="dice" /> 막사 전체 다시 뽑기
-                </button>
-              </div>
-            </section>
-            <section>
-              <h3>소리 들어보기</h3>
-              <p className="dim" style={{ margin: '0 0 6px' }}>
-                파일 없이 그 자리에서 만든 소리 (sound.ts). 효과음은 게임에서 맞을 때·처치·특수능력·통과·끝날 때 남
-              </p>
-              <div className="row sound-test">
-                <button onClick={() => (bgm.playing ? bgm.stop() : (unlockAudio(), bgm.start()))}>
-                  <Icon name="music" /> 배경음 켜기/끄기
-                </button>
-                <button
-                  onClick={() => {
-                    unlockAudio()
-                    bgm.setTrack(bgm.track === 'town' ? 'peace' : bgm.track === 'peace' ? 'boss' : 'town')
-                  }}
-                >
-                  <Icon name="notes" /> 곡 넘기기 (마을 → 게임 → 보스)
-                </button>
-                {(
-                  [
-                    ['맞음', sfx.hit],
-                    ['치명타', sfx.crit],
-                    ['처치', sfx.kill],
-                    ['특수능력', sfx.proc],
-                    ['통과', sfx.leak],
-                    ['클리어', sfx.clear],
-                    ['실패', sfx.fail],
-                    ['보스 등장', sfx.bossAppear],
-                    ['보스 처치', sfx.bossDown],
-                    ['자장가', () => (bgm.duck(2600), sfx.lullaby())],
-                  ] as const
-                ).map(([name, play]) => (
-                  <button
-                    key={name}
-                    onClick={() => {
-                      unlockAudio()
-                      play()
-                    }}
-                  >
-                    <Icon name="speaker" /> {name}
-                  </button>
-                ))}
               </div>
             </section>
             <section>
@@ -2106,29 +2020,12 @@ export function App() {
                   <Icon name="test" /> 그리기 성능 시험 (200개~)
                 </button>
                 <button onClick={() => setShowSprites((v) => !v)}>{showSprites ? '스프라이트 접기' : <><Icon name="picture" /> 스프라이트 모아 보기</>}</button>
-                <WeeklyRewardPreview />
               </div>
               {showSprites && (
                 <Suspense fallback={<p className="dim">불러오는 중…</p>}>
                   <SpriteGallery />
                 </Suspense>
               )}
-              {/* 아이콘 모아 보기 (2026-11-28): 이모지 대신 그린 SVG 전부 */}
-              <div className="icon-gallery">
-                {ICON_NAMES.map((n) => (
-                  <span key={n}>
-                    <Icon name={n} size={32} />
-                    <small>{n}</small>
-                  </span>
-                ))}
-              </div>
-            </section>
-            <section>
-              <h3>게임 설정</h3>
-              <p className="dim" style={{ margin: '0 0 6px' }}>
-                바꾸면 판 계산이 달라짐 (새로고침하면 기본값으로)
-              </p>
-              <Settings cfg={cfg} onChange={(p) => setCfg({ ...cfg, ...p })} />
             </section>
             <DevSnapshots api={api} />
             <section className="danger-zone">
@@ -3410,53 +3307,6 @@ function MonsterRow({ spec, count, cfg }: { spec: MonsterSpec; /** 없으면 마
         </div>
       ))}
     </li>
-  )
-}
-
-function Settings({ cfg, onChange }: { cfg: DefenseConfig; onChange: (p: Partial<DefenseConfig>) => void }) {
-  const num = (label: string, value: number, apply: (v: number) => Partial<DefenseConfig>, step = 1, min = 0) => (
-    <label className="setting">
-      <span>{label}</span>
-      <input type="number" value={value} step={step} min={min} onChange={(e) => onChange(apply(Number(e.target.value) || 0))} />
-    </label>
-  )
-  const range = (label: string, key: 'atk' | 'range', step = 1, min = 0) => (
-    <>
-      {num(`${label} 최소`, cfg[key].min, (v) => ({ [key]: { min: v, max: Math.max(v, cfg[key].max) } }), step, min)}
-      {num(`${label} 최대`, cfg[key].max, (v) => ({ [key]: { min: Math.min(v, cfg[key].min), max: v } }), step, min)}
-    </>
-  )
-  return (
-    <div className="settings">
-      <label className="setting">
-        <span>특수능력 확률 100% (시험)</span>
-        <input type="checkbox" checked={cfg.forceProc} onChange={(e) => onChange({ forceProc: e.target.checked })} />
-      </label>
-      <label className="setting">
-        <span>사거리 모양</span>
-        <select value={cfg.rangeShape} onChange={(e) => onChange({ rangeShape: e.target.value as DefenseConfig['rangeShape'] })}>
-          <option value="diamond">마름모 (가로+세로)</option>
-          <option value="square">사각형 (대각선 포함)</option>
-        </select>
-      </label>
-      {num('출전 수', cfg.maxDeploy, (v) => ({ maxDeploy: Math.max(1, v) }), 1, 1)}
-      {range('공격력', 'atk')}
-      {range('사거리', 'range', 1, 1)}
-      {num('공속 최소 (1초에 N대)', cfg.attackSpeed.min, (v) => ({ attackSpeed: { min: clampSpeed(v), max: Math.max(clampSpeed(v), cfg.attackSpeed.max) } }), 1, 1)}
-      {num('공속 최대 (1초에 N대)', cfg.attackSpeed.max, (v) => ({ attackSpeed: { min: Math.min(clampSpeed(v), cfg.attackSpeed.min), max: clampSpeed(v) } }), 1, 1)}
-      {num('명중률 최소', cfg.agility.min, (v) => ({ agility: { min: v, max: Math.max(v, cfg.agility.max) } }), 1, 1)}
-      {num('명중률 최대', cfg.agility.max, (v) => ({ agility: { min: Math.min(v, cfg.agility.min), max: v } }), 1, 1)}
-      {num('저항 최소', cfg.resist.min, (v) => ({ resist: { min: v, max: Math.max(v, cfg.resist.max) } }), 1, 1)}
-      {num('저항 최대', cfg.resist.max, (v) => ({ resist: { min: Math.min(v, cfg.resist.min), max: v } }), 1, 1)}
-      {num('슬라임 속도 (%)', cfg.monsterSpeedBp / 100, (v) => ({ monsterSpeedBp: Math.max(10, v) * 100 }), 10, 10)}
-      {num('슬라임 체력 (%)', cfg.monsterHpBp / 100, (v) => ({ monsterHpBp: Math.max(10, v) * 100 }), 10, 10)}
-      {num('몇 마리 통과하면 실패', cfg.startLives, (v) => ({ startLives: Math.max(1, v) }), 1, 1)}
-      {num('특수능력 확률 (%)', cfg.abilityChanceBp / 100, (v) => ({ abilityChanceBp: Math.min(100, v) * 100 }), 10)}
-      <button onClick={() => onChange({ ...DEFAULT_CONFIG })}>기본값으로</button>
-      <p className="dim" style={{ gridColumn: '1 / -1', margin: 0 }}>
-        능력치 범위를 바꾸면 병사가 다시 뽑혀요 (같은 씨앗이라도 숫자가 달라져요).
-      </p>
-    </div>
   )
 }
 

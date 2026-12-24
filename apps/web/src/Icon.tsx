@@ -408,7 +408,6 @@ const ICONS = {
 } satisfies Record<string, Draw>
 
 export type IconName = keyof typeof ICONS
-export const ICON_NAMES = Object.keys(ICONS) as IconName[]
 
 export function Icon({ name, size = '1.15em', className = '', title }: { name: IconName; size?: number | string; className?: string; title?: string }) {
   return (

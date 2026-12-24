@@ -1,16 +1,13 @@
 import {
   applyBarracks,
-  drawUnit,
   createRngState,
   judgeStage,
   migrateAccount,
   newAccount,
   Rng,
-  rollRoster,
   type Account,
   type Answer,
   type DefenseConfig,
-  type UnitInstance,
 } from '@def/defense'
 import { ApiError, type DevSnapshot, type GameApi } from './api.ts'
 
@@ -25,7 +22,6 @@ const ACCOUNT_KEY = 'defense.account.v1'
 const freshRng = () => new Rng(createRngState(crypto.getRandomValues(new Uint32Array(1))[0]!))
 
 /** 시험용 막사: 씨앗으로 rosterSize 명을 뽑음 — 개발자 탭 "막사 다시 뽑기" 에서만 씀 (처음 계정은 빈 막사) */
-export const testUnits = (cfg: DefenseConfig, seed: string) => rollRoster(cfg, createRngState(seed)).units
 
 /** 개발자 상태 저장 슬롯 (2026-11-28): 계정 + 화면 저장(맵별 배치)을 문자열 그대로 보관, 최대 SNAP_MAX 개 */
 const SAVE_KEY = 'defense.save.v1'
@@ -128,25 +124,6 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
         write(next)
         return next
       },
-      async grantRankSet() {
-        const a = read()
-        const cfg = getCfg()
-        const rng = freshRng()
-        const top = { atk: cfg.atk.max, range: cfg.range.max, attackSpeed: cfg.attackSpeed.max, agility: cfg.agility.max, resist: cfg.resist.max }
-        const kinds: ('rainbow' | 'commander' | 'supreme')[] = [...Array(10).fill('rainbow'), ...Array(3).fill('commander'), ...Array(5).fill('supreme')]
-        const room = Math.max(0, cfg.rosterSize - a.units.length)
-        let id = a.nextUnitId
-        const add: UnitInstance[] = kinds.slice(0, room).map((k) => {
-          const u = drawUnit(cfg, rng, `u${id++}`)
-          // 무지개: 공격만 한 칸 낮춰 99점 근처 · 사령관: 모두 최고 · 총사령관: 모두 최고 + 계급
-          if (k === 'rainbow') return { ...u, ...top, atk: cfg.atk.max - 1 }
-          return { ...u, ...top, ...(k === 'supreme' ? { rank: 'supreme' as const } : {}) }
-        })
-        if (!add.length) throw new ApiError('막사에 자리가 없어요.')
-        const next = { ...a, units: [...a.units, ...add], nextUnitId: id }
-        write(next)
-        return next
-      },
       async grantGold(n) {
         const a = read()
         const next = { ...a, gold: (a.gold ?? 0) + n }
@@ -157,13 +134,6 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
         const a = read()
         const tickets = Object.fromEntries(Object.entries(a.tickets).map(([k, v]) => [k, v + n])) as Account['tickets']
         const next = { ...a, tickets }
-        write(next)
-        return next
-      },
-      async resetBarracks(seed) {
-        const a = read()
-        const units = testUnits(getCfg(), seed)
-        const next = { ...a, units, nextUnitId: units.length + 1 }
         write(next)
         return next
       },

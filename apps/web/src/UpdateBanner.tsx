@@ -30,12 +30,12 @@ export function UpdateBanner() {
     let gone = false
     fetch(`./updates.json?t=${Date.now()}`, { cache: 'no-store' })
       .then((r) => (r.ok ? (r.json() as Promise<UpdateNote[]>) : []))
-      .then((all) => !gone && setNotes(all.filter((n) => pwa.preview || n.v > APP_VERSION).sort((a, b) => b.v - a.v)))
+      .then((all) => !gone && setNotes(all.filter((n) => n.v > APP_VERSION).sort((a, b) => b.v - a.v)))
       .catch(() => !gone && setNotes([]))
     return () => {
       gone = true
     }
-  }, [pwa.needRefresh, pwa.preview, notes])
+  }, [pwa.needRefresh, notes])
   if (!pwa.showBanner) return null
   return (
     <div className="modal-back update-back">
