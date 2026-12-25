@@ -75,7 +75,7 @@ import {
   moraleBonusAt,
   moraleMulBpAt,
 } from '@def/defense'
-import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterSize, monsterScreenPos, monsterSprite, facesRightAtAttack, unitStrikeOrigin, newAnimState, PAD, prepMorale, prepMoraleMulBp, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
+import { CELL_PX, draw, allAttackOrbPos, monsterImpactPos, monsterSize, monsterScreenPos, monsterSprite, fanHeadOrigin, facesRightAtAttack, unitStrikeOrigin, newAnimState, PAD, prepMorale, prepMoraleMulBp, warmBoardText, type Fx, MON_AB_PROPS } from './draw.ts'
 import { motionDuration, spriteCacheStats, stageSprites, spritesReady, spriteVersion } from './sprites.ts'
 import { groundCacheStats } from './ground.ts'
 import { glyphCacheStats } from './glyphs.ts'
@@ -1107,7 +1107,7 @@ export function App() {
           fxRef.current.push({ kind: 'fan', gameTime: true, born: at, life: FAN_HOLD_MS, from: to, to: fanHand, tool: 'tool_knockback', size: fanHand.size })
           const cells = [u.inst.ability, u.inst.ability2].find((x) => x?.kind === 'knockback')
           if (fxRef.current.filter((f) => f.kind === 'gust').length < GUST_FX_MAX)
-            fxRef.current.push({ kind: 'gust', gameTime: true, born: at, life: 420, from: { x: fanHand.x, y: fanHand.y - fanHand.size * 0.22 }, to, targetMonsterId, size: cells?.kind === 'knockback' && cells.cells >= 2 ? 1.4 : 1 })
+            fxRef.current.push({ kind: 'gust', gameTime: true, born: at, life: 420, from: fanHeadOrigin(fanHand, to), to, targetMonsterId, size: cells?.kind === 'knockback' && cells.cells >= 2 ? 1.4 : 1 })
         } else if (!fanning) anim.unitAttackAt.set(ev.unitId, { at, motion: bakedBalloon ? rainbowBalloonThrow.motion : 'throw', facesRight, verticalThrow })
         const releaseMs = bakedBalloon ? rainbowBalloonThrow.releaseFrame * 1000 / rainbowBalloonThrow.fps : unitThrow.atMs
         const fireAt = at + releaseMs

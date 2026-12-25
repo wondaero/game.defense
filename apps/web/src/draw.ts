@@ -220,15 +220,16 @@ function knockPose(anim: AnimState, map: GameMap, id: number, dist: number): Kno
   const b = positionAt(map, Math.min(map.length, dist + 300))
   const len = Math.hypot(a.x - b.x, a.y - b.y) || 1
   const bx = (a.x - b.x) / len
+  const vertical = Math.abs(a.y - b.y) / len
   const base = { from: kn.from, length: kn.length }
   if (!kn.length) {
     const f = Math.sin((Math.PI * t) / KNOCK_LEAN_MS)
-    return { ...base, squash: 0.08 * f, lean: 0.3 * bx * f, hop: 0, wince: true, skid: 0, q: 1 }
+    return { ...base, squash: (0.08 + 0.04 * vertical) * f, lean: 0.3 * bx * f, hop: 0, wince: true, skid: 0, q: 1 }
   }
   if (t < kn.ms) {
     const q = t / kn.ms
     const f = Math.min(1, t / 45) * (1 - 0.55 * q * q)
-    return { ...base, squash: 0.2 * f, lean: 0.42 * bx * f, hop: 0, wince: true, skid: 1, q }
+    return { ...base, squash: (0.2 + 0.1 * vertical) * f, lean: 0.42 * bx * f, hop: 0, wince: true, skid: 1, q }
   }
   const h = (t - kn.ms) / KNOCK_HOP_MS
   return { ...base, squash: -0.1 * Math.sin(Math.PI * h) + 0.09 * (1 - h) * (1 - h), lean: 0, hop: 0.13 * Math.sin(Math.PI * h), wince: false, skid: 1 - h, q: 1 }
@@ -270,36 +271,41 @@ function drawSkid(ctx: CanvasRenderingContext2D, map: GameMap, id: number, k: Kn
   ctx.restore()
 }
 
-/** 바람 줄: from → to 로 휙 지나가는 물결 줄 (끝이 살짝 말림). size 1.4 = 2칸 */
+/** 손선풍기와 단어 넉백의 짧은 돌풍. 슬라임이 밀리는 거리는 몸과 미끄럼 자국으로 읽힌다. */
 function drawGust(ctx: CanvasRenderingContext2D, from: { x: number; y: number }, to: { x: number; y: number }, k: number, size: number, color: string) {
   const dx = to.x - from.x
   const dy = to.y - from.y
-  const len = Math.max(CELL_PX * 0.8, Math.hypot(dx, dy)) + 10
+  const reach = Math.min(Math.max(24, Math.hypot(dx, dy)), CELL_PX * (0.88 + 0.22 * size))
   ctx.save()
   ctx.translate(from.x, from.y)
   ctx.rotate(Math.atan2(dy, dx))
-  ctx.lineCap = ctx.lineJoin = 'round'
-  const lines = size > 1.2 ? 4 : 3
-  for (let i = 0; i < lines; i++) {
-    const head = Math.min(1, k * 1.7 - i * 0.12)
-    const tail = Math.max(0, k * 1.5 - 0.42 - i * 0.12)
-    if (head <= 0 || tail >= head) continue
-    const off = (i - (lines - 1) / 2) * 7.5 * size
-    ctx.globalAlpha = Math.min(1, (1 - k) * 2.2)
-    ctx.beginPath()
-    for (let s = 0; s <= 8; s++) {
-      const u = tail + ((head - tail) * s) / 8
-      // 선풍기 앞에서 좁고 슬라임 쪽으로 퍼짐
-      ctx.lineTo(u * len, off * (0.45 + 0.55 * u) + Math.sin(u * 7 + i * 2) * 2.4 * size)
-    }
-    ctx.strokeStyle = 'rgba(38,84,110,0.45)'
-    ctx.lineWidth = 4.6 * size
-    ctx.stroke()
-    ctx.strokeStyle = color
-    ctx.lineWidth = 2.5 * size
-    ctx.stroke()
+  ctx.lineCap = 'round'
+  const travel = k * reach * 0.54
+  ctx.globalAlpha = Math.min(1, k * 12) * (1 - k)
+  ctx.beginPath()
+  for (let i = -1; i <= 1; i++) {
+    const x = 13 + travel + i * 4
+    const y = i * 6 * size
+    const length = reach * (i === 0 ? 0.53 : 0.36)
+    ctx.moveTo(x, y)
+    ctx.quadraticCurveTo(x + length * 0.55, y - 3 * size, x + length, y)
   }
+  ctx.strokeStyle = '#479f9b'
+  ctx.lineWidth = 3.3
+  ctx.stroke()
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1.6
+  ctx.stroke()
   ctx.restore()
+}
+
+export function fanHeadOrigin(hand: { x: number; y: number; size: number }, aim: { x: number; y: number }) {
+  const angle = ((aim.x < hand.x ? -1 : 1) * 28 + 6) * DEG
+  const scale = hand.size / 96 * 1.03 * 1.12
+  return {
+    x: hand.x + (3 * Math.cos(angle) + 22 * Math.sin(angle)) * scale,
+    y: hand.y + (3 * Math.sin(angle) - 22 * Math.cos(angle)) * scale,
+  }
 }
 
 /** 넉백이 터진 병사가 앞으로 내민 손선풍기: 손 자리(hand)에서 aim 쪽으로 기울고 날개가 빠르게 돎 */
@@ -1710,7 +1716,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.restore()
     } else if (f.kind === 'gust' && f.from) {
       ctx.globalAlpha = 1
-      drawGust(ctx, f.from, to, k, f.size ?? 1, f.color ?? '#ffffff')
+      drawGust(ctx, f.from, to, k, f.size ?? 1, f.color ?? '#e4fffa')
     } else if (f.kind === 'fan' && f.tool) {
       ctx.globalAlpha = 1
       drawFan(ctx, f.tool, to, f.from ?? to, k, f.size ?? CELL_PX * UNIT_SCALE, d.anim.clock)

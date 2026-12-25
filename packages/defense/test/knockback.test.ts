@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  abilityDesc, activeWords, CELL, createRngState, createWave, KNOCK_MS, makeConfig, MAP_DEFS, parseMap, rollAbility, Rng, smartPlace, stageDef, stepWave, topAbilityOf,
+  abilityDesc, activeWords, CELL, createRngState, createWave, KNOCK_MS, makeConfig, MAP_DEFS, migrateAccount, newAccount, parseMap, rollAbility, Rng, smartPlace, stageDef, stepWave, topAbilityOf,
   type Ability, type UnitInstance, type WaveSim,
 } from '../src/index.ts'
 
@@ -44,8 +44,8 @@ const follow = (sim: WaveSim) => {
 }
 
 describe('넉백 · KNOCKBACK (2026-12-24 사용자)', () => {
-  it('뽑기 표: 3~8% · 1~2칸, 최상급 = 8% · 2칸', () => {
-    expect(topAbilityOf('knockback')).toEqual({ kind: 'knockback', chanceBp: 800, cells: 2 })
+  it('뽑기 표: 8~15% · 1~2칸, 최상급 = 8% · 2칸', () => {
+    expect(topAbilityOf('knockback')).toEqual({ kind: 'knockback', chanceBp: 1500, cells: 2 })
     expect(abilityDesc(topAbilityOf('knockback'))).toContain('2칸')
     const r = new Rng(createRngState('kb'))
     const seen = new Set<string>()
@@ -53,7 +53,7 @@ describe('넉백 · KNOCKBACK (2026-12-24 사용자)', () => {
       const a = rollAbility(r)
       if (a.kind === 'knockback') seen.add(`${a.chanceBp}-${a.cells}`)
     }
-    expect(seen.size).toBe(12)
+    expect(seen.size).toBe(16)
   })
   for (const cells of [1, 2] as const) {
     it(`${cells}칸: 약속한 거리만큼 점점 느리게 미끄러지고, 밀리는 동안 또 안 밀림`, () => {
@@ -66,12 +66,21 @@ describe('넉백 · KNOCKBACK (2026-12-24 사용자)', () => {
       }
     })
   }
+  it('이미 뽑은 넉백 병사는 확률 +5%p 를 한 번만 (1·2번 슬롯), 다른 능력은 그대로', () => {
+    const kb = (chanceBp: number): Ability => ({ kind: 'knockback', chanceBp, cells: 2 })
+    const old = { ...newAccount([{ ...unit(1, kb(300)), ability2: kb(800) }, unit(2, { kind: 'crit', chanceBp: 1000 })]), migrateV: 2 }
+    const m = migrateAccount(old)
+    expect(m.units[0]).toMatchObject({ ability: kb(800), ability2: kb(1300) })
+    expect(m.units[1]!.ability).toEqual({ kind: 'crit', chanceBp: 1000 })
+    expect(migrateAccount(m)).toBe(m)
+    expect(migrateAccount(newAccount([unit(3, kb(800))])).units[0]!.ability).toEqual(kb(800))
+  })
   it('왕은 2칸짜리 능력에도 1칸만', () => {
     const boss = follow(start(40, 2)).filter((k) => k.boss)
     expect(boss.length).toBeGreaterThan(0)
     for (const k of boss) expect(k.length).toBeLessThanOrEqual(CELL)
   })
-  it('단어 KNOCKBACK: K 3개 · C 2개가 있어야 켜지고, 2칸 밀어냄', () => {
+  it('단어 KNOCKBACK: K 3개 · C 2개가 있어야 켜지고, 1칸 밀어냄', () => {
     expect(activeWords([...'KNOCKBACK'])).toContain('KNOCKBACK')
     expect(activeWords([...'KNOCKBAC'])).not.toContain('KNOCKBACK')
     const sim = start(41, null)
@@ -79,6 +88,6 @@ describe('넉백 · KNOCKBACK (2026-12-24 사용자)', () => {
     const all = follow(sim)
     expect(all.length).toBeGreaterThan(3)
     expect(all.every((k) => k.via === 'word')).toBe(true)
-    expect(all.some((k) => k.length === 2 * CELL)).toBe(true)
+    expect(all.some((k) => k.length === CELL) && all.every((k) => k.length <= CELL)).toBe(true)
   })
 })

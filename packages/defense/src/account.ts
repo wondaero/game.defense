@@ -25,7 +25,7 @@ import {
   promoteUnit,
   type PromoteTo,
 } from './barracks.ts'
-import { deployCount, migrateAbilityV1, migrateAbilityV2, normalizeAbility, rollAbility, type Ability, type AbilityKind } from './abilities.ts'
+import { deployCount, migrateAbilityV1, migrateAbilityV2, migrateAbilityV3, normalizeAbility, rollAbility, type Ability, type AbilityKind } from './abilities.ts'
 import type { DefenseConfig } from './config.ts'
 import { topAbilityOf } from './reference.ts'
 import { parseMap } from './map.ts'
@@ -73,12 +73,12 @@ export interface Account {
   topTickets?: Partial<Record<AbilityKind, number>>
   /** 다음 구조물 번호 (st1, st2, …) */
   nextStructureId?: number
-  /** 계정 데이터 1회성 마이그레이션 버전 (1 = 버팀 6종 개편, 2 = 나머지 12종 능력표 개편) */
+  /** 계정 데이터 1회성 마이그레이션 버전 (1 = 버팀 6종 개편, 2 = 나머지 12종 능력표 개편, 3 = 넉백 확률 +5%p) */
   migrateV?: number
 }
 
 /** 현재 계정 마이그레이션 최신 버전 */
-export const CURRENT_MIGRATE_V = 2
+export const CURRENT_MIGRATE_V = 3
 
 /** 이 탄을 처음 넘으면 무지개 티켓 1장 선물 (2026-12-04 사용자) */
 export const GIFT_STAGE = 40
@@ -157,16 +157,19 @@ export function newAccount(units: UnitInstance[] = []): Account {
  * - 모든 병사(1·2번 슬롯)에 멱등 normalizeAbility(공사중·레벨업·출발지·빙결·표적) 적용
  * - migrateV < 1: 버팀 6종 1회성 전환(migrateAbilityV1)
  * - migrateV < 2: 나머지 12종 1회성 전환(migrateAbilityV2)
+ * - migrateV < 3: 넉백 확률 +5%p(migrateAbilityV3)
  * - 변경점이 없으면 원래 객체 참조 그대로 반환
  */
 export function migrateAccount(acc: Account): Account {
   const v = acc.migrateV ?? 0
   const runV1 = v < 1
   const runV2 = v < 2
+  const runV3 = v < 3
   const transform = (a: Ability | null | undefined) => {
     let cur = normalizeAbility(a)
     if (runV1) cur = migrateAbilityV1(cur)
     if (runV2) cur = migrateAbilityV2(cur)
+    if (runV3) cur = migrateAbilityV3(cur)
     return cur
   }
   let changed = acc.migrateV !== CURRENT_MIGRATE_V
