@@ -324,9 +324,9 @@ export const HYPNOSIS_CELLS = 5
 export const RESIST_POWER = 20
 /** 저항 판정을 하는 능력 */
 export const RESISTABLE: readonly AbilityKind[] = ['stun', 'recall', 'hypnosis', 'poison', 'instakill', 'iceTile', 'chill', 'knockback']
-/** 넉백 (2026-12-24 사용자): 미끄러지는 시간 — 1칸 · 2칸 · 왕(무거워서 천천히). 왕은 칸 수와 상관없이 늘 KNOCK_BOSS_CELLS 칸 (2칸이면 150탄 왕이 묶임) */
+/** 넉백 (2026-12-24 사용자): 미끄러지는 시간 — 1칸 · 2칸 · 왕(0.4초면 150탄에서 묶여 1칸과 같은 0.25초). 왕은 칸 수와 상관없이 늘 KNOCK_BOSS_CELLS 칸 (2칸이면 150탄 왕이 묶임) */
 export const KNOCK_BOSS_CELLS = 1
-export const KNOCK_MS = { 1: 250, 2: 400, boss: 400 } as const
+export const KNOCK_MS = { 1: 250, 2: 400, boss: 250 } as const
 /** 빙결: 멈추는 시간 (스턴과 같은 규칙, 풀리면 STUN_IMMUNE_MS 면역) */
 export const ICE_TILE_MS = 1000
 /** 감속 지속 시간 (2026-12-05 사용자) */
