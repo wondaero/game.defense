@@ -42,7 +42,7 @@ import {
   moraleOf,
   moraleRadiusOf,
   type Account,
-  STRUCTURE_BIND_BP, STRUCTURE_BIND_MAX, boundLetters, isBoundStructure, structureLetters, STRUCTURE_REROLL_RAINBOWS,
+  STRUCTURE_BIND_BP, STRUCTURE_BIND_MAX, boundLetters, isBoundStructure, spareLetters, structureLetters, STRUCTURE_REROLL_RAINBOWS,
   type Structure,
   type BarracksAction,
   type BarracksOutcome,
@@ -63,7 +63,7 @@ import {
   WORDS,
   missingLetters,
 } from '@def/defense'
-import { LetterTierTiles, showWordGuide, SpareLetters } from './Words.tsx'
+import { LetterTierTiles, showWordGuide, SpareTiles } from './Words.tsx'
 import { AbBox, AbilityDesc, CommanderLevelBadge, idNumber, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { abilityText, fmtCompact, fmtMul, unitLook } from './format.ts'
 import type { GameApi } from './api/api.ts'
@@ -1787,7 +1787,11 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
           ) : (
             '모든 단어를 켤 알파벳이 있어요.'
           )}
-          <SpareLetters letters={structureLetters(props.structures)} extraOnly />
+          {spareLetters(structureLetters(props.structures)).extra.length > 0 && (
+            <span className="ag-over">
+              넘치는 글자 <SpareTiles letters={structureLetters(props.structures)} extraOnly />
+            </span>
+          )}
         </span>
         <button className="ag-btn" onClick={() => void showWordGuide(props.unitLetters, 'owned', undefined, structureLetters(props.structures))}>
           단어 보기

@@ -2549,13 +2549,16 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .word-guide .wg-items { margin: 0 0 8px; padding: 6px 8px; border: 1.5px dashed #90a4ae; border-radius: 10px; background: #f4f7f8; font-size: 12.5px; }
 .word-guide .wg-items-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 700; color: #455a64; }
 .word-guide .wg-items-head small { font-weight: 500; color: #78909c; }
-.word-guide .wg-items-list { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
-.spare-letters { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; font-size: 12.5px; line-height: 1.4; }
-.spare-letters b { color: #37474f; }
-.spare-letters small { color: #78909c; }
-.sl-tag { display: inline-block; font-style: normal; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 6px; color: #fff; white-space: nowrap; }
-.sl-tag.unused { background: #d32f2f; }
-.sl-tag.extra { background: #b45309; }
+.spare-tiles { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.spare-tiles .letter-tile { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 22px; height: 22px; padding: 0 4px; font-size: 13px; }
+.spare-tiles .letter-tile i { font-style: normal; font-size: 10.5px; font-weight: 700; }
+.spare-tiles .letter-tile.over { background: #ffd699; border-color: #c2650a; color: #7a3600; }
+.spare-tiles .letter-tile.unused { background: #fde0e0; border: 1.5px dashed #d32f2f; color: #b71c1c; }
+.spare-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 7px; font-size: 12px; color: #546e7a; }
+.spare-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; box-sizing: border-box; }
+.spare-legend i.over { background: #ffd699; border: 1.5px solid #c2650a; }
+.spare-legend i.unused { background: #fde0e0; border: 1.5px dashed #d32f2f; }
+.ag-over { display: block; margin-top: 4px; }
 .word-guide .wg-items-none { display: block; margin-top: 3px; color: #78909c; }
 
 /* ══ UI 통일 (2026-12-17 사용자: 버튼 · 팝업 · 바텀시트 모두 통일) ══

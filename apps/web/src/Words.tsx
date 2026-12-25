@@ -86,25 +86,26 @@ export function LetterRanges({ count, have, haveLabel = '가진 글자' }: { /**
   )
 }
 
-/** 안 쓰는 글자 · 넘치는 글자 두 줄 (2026-12-25 사용자). 해당하는 글자가 없는 줄은 숨김. extraOnly = 넘치는 글자만 (막사 목록은 줄마다 '안 쓰는 글자' 꼬리표가 이미 있음) */
-export function SpareLetters({ letters, extraOnly, note }: { letters: readonly string[]; extraOnly?: boolean; note?: string }) {
+/**
+ * 가진 글자를 한 글자 한 칸으로 (2026-12-25 사용자가 고른 1번 시안): ×2 = 가진 수, 주황 = 넘침, 빨강 = 안 씀.
+ * extraOnly = 넘치는 글자만 (막사 목록 — 안 쓰는 글자는 줄마다 꼬리표가 이미 있음)
+ */
+export function SpareTiles({ letters, extraOnly }: { letters: readonly string[]; extraOnly?: boolean }) {
   const { unused, extra } = spareLetters(letters)
-  const list = (xs: [string, number][]) => xs.map(([l, n]) => (n > 1 ? `${l}×${n}` : l)).join(' · ')
-  const showUnused = !extraOnly && unused.length > 0
-  if (!showUnused && !extra.length) return null
+  const over = new Set(extra.map(([l]) => l))
+  const off = new Set(unused.map(([l]) => l))
+  const n = new Map<string, number>()
+  for (const l of letters) n.set(l, (n.get(l) ?? 0) + 1)
+  const list = [...n].filter(([l]) => !extraOnly || over.has(l)).sort(([a], [b]) => (a < b ? -1 : 1))
+  if (!list.length) return null
   return (
-    <span className="spare-letters">
-      {showUnused && (
-        <span>
-          <i className="sl-tag unused">안 쓰는 글자</i> <b>{list(unused)}</b>
+    <span className="spare-tiles">
+      {list.map(([l, c]) => (
+        <span key={l} className={`letter-tile sm sign${over.has(l) ? ' over' : off.has(l) ? ' unused' : ''}`}>
+          {l}
+          {c > 1 && <i>×{c}</i>}
         </span>
-      )}
-      {extra.length > 0 && (
-        <span>
-          <i className="sl-tag extra">넘치는 글자</i> <b>{list(extra)}</b>
-        </span>
-      )}
-      {note && <small>{note}</small>}
+      ))}
     </span>
   )
 }
@@ -138,26 +139,30 @@ function WordSpell({ word, letters, items = [] }: { word: string; letters: reado
  */
 export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' | 'owned' = 'deployed', selectedLetter?: string, /** 황금 상자 알파벳 (2026-12-15 사용자: 병사 알파벳과 구분) — owned 면 가진 것, deployed 면 판에 놓인 것 */ items: readonly string[] = []): Promise<unknown> {
   const on = new Set(mode === 'owned' ? [] : activeWords([...letters, ...items]))
-  const sortedItems = [...items].sort()
+  const boxLetters = mode === 'owned' ? items : [...letters, ...items]
+  const spare = spareLetters(boxLetters)
   return showRichAlert(
     <div className="word-guide">
       <div className="wg-items">
         <div className="wg-items-head">
-          <span className="letter-tile sm sign">A</span> {mode === 'owned' ? '가진 알파벳 병사' : '놓은 알파벳 병사'} <small>(상점 상자 · 사령관 알파벳과 따로)</small>
+          {mode === 'owned' ? '가진 알파벳 병사' : '모인 알파벳'} <small>{mode === 'owned' ? '(상점 상자 · 사령관 알파벳과 따로)' : '(출전한 사령관 + 놓은 알파벳 병사)'}</small>
         </div>
-        {sortedItems.length ? (
-          <span className="wg-items-list">
-            {sortedItems.map((l, i) => (
-              <span key={i} className="letter-tile sm sign">
-                {l}
-              </span>
-            ))}
-          </span>
-        ) : (
-          <span className="wg-items-none">{mode === 'owned' ? '없음 · 상점 10만·5만 상자에서 나와요.' : '없음'}</span>
-        )}
         {/* 막사 = 알파벳 병사만 (사령관 글자는 누구를 내보내느냐에 따라 달라짐) · 배치 · 진행 = 나간 사령관까지 합쳐서 */}
-        <SpareLetters letters={mode === 'owned' ? items : [...letters, ...items]} note={mode === 'owned' ? undefined : '출전한 사령관 알파벳까지 합쳐서 세요.'} />
+        {boxLetters.length ? <SpareTiles letters={boxLetters} /> : <span className="wg-items-none">{mode === 'owned' ? '없음 · 상점 10만·5만 상자에서 나와요.' : '없음'}</span>}
+        {(spare.extra.length > 0 || spare.unused.length > 0) && (
+          <span className="spare-legend">
+            {spare.extra.length > 0 && (
+              <span>
+                <i className="over" /> 넘치는 글자
+              </span>
+            )}
+            {spare.unused.length > 0 && (
+              <span>
+                <i className="unused" /> 안 쓰는 글자
+              </span>
+            )}
+          </span>
+        )}
       </div>
       <ul>
         {WORDS_BY_NAME.map((w) => (
