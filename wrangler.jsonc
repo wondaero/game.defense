@@ -2,6 +2,9 @@
   // Cloudflare 배포 설정 (2026-12-25): 게임은 파일만 내려주면 되므로 서버 코드 없이 정적 파일만 올림. 이름은 Cloudflare 프로젝트 이름과 같아야 함
   "name": "defenslime",
   "compatibility_date": "2026-12-01",
+  // 임시 주소(workers.dev)는 끔: 주소마다 기록이 따로라 헷갈림. 안 적으면 배포할 때마다 다시 켜짐. 진짜 주소 defenslime.wondaero.app 은 Cloudflare 화면(Domains)에서 연결
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./apps/web/dist",
     // 없는 주소(/dev 등)는 index.html 로 (vercel.json 의 rewrites 와 같은 역할)
