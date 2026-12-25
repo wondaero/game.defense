@@ -166,6 +166,8 @@ async function main() {
       const kakao = await socialUser('custom:kakao')
       const d = await device(kakao)
       await b(d, '로그인').click()
+      await b(d, '게임 ID로 로그인').click()
+      await look(d, 'idlogin')
       await b(d, '게임 ID 새로 만들기').click()
       await look(d, 'signup')
       const pw = '브라우저시험비밀번호'
@@ -224,12 +226,13 @@ async function main() {
       check('로그아웃하면 이 기기 저장으로', (await b(d, '로그인').count()) === 1)
       // 게임 ID 로 다시
       await b(d, '로그인').click()
+      await b(d, '게임 ID로 로그인').click()
       await d.p.fill('[name=id]', gameId.toLowerCase())
       await d.p.fill('[name=pw]', '틀린비밀번호입니다요')
-      await b(d, '게임 ID로 로그인').click()
+      await d.p.locator('.ac-form button').click()
       check('틀린 비밀번호', (await ok(d)).includes('달라요'))
       await d.p.fill('[name=pw]', pw)
-      await b(d, '게임 ID로 로그인').click()
+      await d.p.locator('.ac-form button').click()
       await b(d, '내 계정').waitFor()
       check('게임 ID 로 다시 로그인', true)
       // 정지

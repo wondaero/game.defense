@@ -32,6 +32,7 @@ interface Side extends Summary {
 type View =
   | { v: 'busy'; text: string }
   | { v: 'login' }
+  | { v: 'idLogin' }
   | { v: 'signup' }
   | { v: 'signed'; gameId: string; next: () => void }
   | { v: 'fresh'; provider: Social }
@@ -243,6 +244,18 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
             <>
               <p>로그인하면 기록이 서버에 저장돼서 다른 기기에서도 이어서 할 수 있어요.</p>
               <SocialButtons busy={busy} onPick={(p) => void social(p)} />
+              {/* 입력칸은 눌러야 나옴 (2026-12-25 사용자) */}
+              <button className="ac-wide" disabled={busy} onClick={() => setView({ v: 'idLogin' })}>
+                게임 ID로 로그인
+              </button>
+            </>
+          ),
+        }
+      case 'idLogin':
+        return {
+          title: '게임 ID로 로그인',
+          el: (
+            <>
               <IdForm busy={busy} onSubmit={(id, pw) => void run(async () => { await signInId(auth(), id, pw); await enter() })} />
               {TURNSTILE_KEY && (
                 <button className="link" disabled={busy} onClick={() => setView({ v: 'signup' })}>
@@ -573,7 +586,7 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
         {el}
         {!noClose && !['fresh', 'free', 'local', 'compare'].includes(view.v) && (
           <div className="row pause-row">
-            <button disabled={busy} onClick={() => (view.v === 'login' || view.v === 'me' ? close() : (view.v === 'linkId' && forgetLink(), setView(home())))}>
+            <button disabled={busy} onClick={() => (view.v === 'login' || view.v === 'me' ? close() : (view.v === 'linkId' && forgetLink(), setView(view.v === 'signup' ? { v: 'idLogin' } : home())))}>
               {view.v === 'login' || view.v === 'me' ? '닫기' : '뒤로'}
             </button>
           </div>
@@ -600,7 +613,7 @@ function SocialButtons({ busy, skip, verb = '로그인', onPick }: { busy: boole
   )
 }
 
-function IdForm({ busy, ok = '게임 ID로 로그인', fixedId, onSubmit }: { busy: boolean; ok?: string; fixedId?: string; onSubmit: (id: string, pw: string) => void }) {
+function IdForm({ busy, ok = '로그인', fixedId, onSubmit }: { busy: boolean; ok?: string; fixedId?: string; onSubmit: (id: string, pw: string) => void }) {
   return (
     <form
       className="ac-form"
