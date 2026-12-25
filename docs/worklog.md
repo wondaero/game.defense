@@ -2584,3 +2584,4 @@
 - 구글 등록: 구글 콘솔 defenslime 프로젝트 · 앱 이름 디펜슬라임 · 웹 클라이언트(주소 2개 확인) → Supabase Google ENABLED 화면 확인. 다음 안내: URL Configuration · 구글 앱 게시(대상)
 - Supabase URL Configuration(Site URL · Redirect 3개) 화면 확인. 구글 앱 게시 버튼은 브랜딩 미완성이라 꺼져 있음 → 개인정보처리방침 페이지가 필요하다고 안내, 지금은 테스트 사용자 추가 → 카카오 순서
 - 카카오 등록(로그인 ON · 닉네임/프로필 선택 동의 · 이메일 권한 없음 · Supabase Kakao 켜짐) → authorize 요청이 카카오로 302, scope 에 account_email 포함이라 실제 로그인 시험 필요. 구글 · 카카오 시험 링크를 사용자에게 줌
+- 카카오 실제 로그인 시험 → KOE205(이메일 권한). 확인: Supabase 기본 Kakao 는 account_email 고정(supabase/auth 이슈 2574) → 사용자 지정 OIDC custom:kakao 추천. 구글은 계정 선택까지 정상, 화면에 뜬 계정이 테스트 사용자 목록에 없어 추가 안내
