@@ -344,6 +344,49 @@ const tests: Record<string, () => Promise<void>> = {
     check('뽑은 병사 6000명이 그대로 옮겨짐', lost === 0, lost)
   },
 
+  async '운영자: 유저 관리'() {
+    const boss = await socialUser('google')
+    const u = await idUser()
+    const go = (x: Res, who = boss) => call(who.token, { action: 'adminUsers', accountId: who.acc.id, password: 'local-dev-password', target: u.acc.id, requestId: randomUUID(), ...x })
+    check('운영자가 아니면 없는 요청', (await go({ op: 'find' })).code === 'NOT_FOUND')
+    sql(`insert into app.admins (account_id) values ('${boss.acc.id}')`)
+    check('비밀번호가 다르면 거절', (await go({ op: 'find', password: 'x' })).code === 'DEV_PASSWORD')
+    const nick = `찾기${Math.floor(Math.random() * 1e6)}`
+    await call(u.token, { action: 'setNickname', accountId: u.acc.id, nickname: nick })
+    for (const query of [String(u.acc.uid), nick, nick.slice(0, 5), u.gameId, u.gameId.toLowerCase()]) check(`찾기 ${query}`, (await go({ op: 'find', query })).list?.some((x: Res) => x.uid === u.acc.uid))
+    check('없는 유저 찾기 · 특수문자', (await go({ op: 'find', query: "%_'" })).list?.length === 0)
+    const all = await go({ op: 'find', query: '' })
+    check('최근 유저 목록', all.list.length > 0 && all.list.length <= 30 && all.total > 0, all)
+    const requestId = randomUUID()
+    const give = { op: 'grant', gold: 500, tickets: { draw: 3, rainbow: 1 }, reason: '보상', requestId }
+    const gs = await Promise.all([go(give), go(give), go(give)])
+    const g = await go(give)
+    check('같은 지급을 여러 번 보내도 한 번', g.ok && g.user.summary.gold === 500 && g.user.tickets.draw === 8 && g.user.tickets.rainbow === 1 && g.user.log.length === 1, [g, ...gs])
+    check('유저 화면에 보임', (await call(u.token, { action: 'enter' })).account.data.gold === 500)
+    const back = await go({ op: 'grant', gold: -9999, tickets: { draw: -2 } })
+    check('회수는 0 까지', back.user.summary.gold === 0 && back.user.tickets.draw === 6, back)
+    for (const bad of [{ gold: 1.5 }, { gold: 1e12 }, { tickets: { constructor: 1 } }, { tickets: { draw: '5' } }, {}]) check(`막음 ${JSON.stringify(bad)}`, (await go({ op: 'grant', ...bad })).code === 'BAD_REQUEST')
+    // 유저가 노는 중에 지급해도 둘 다 남음
+    const ver = (await call(u.token, { action: 'enter' })).account.version
+    const [play, gift] = await Promise.all([call(u.token, { action: 'barracks', accountId: u.acc.id, version: ver, request: { type: 'draw' } }), go({ op: 'grant', gold: 70 })])
+    const now = (await call(u.token, { action: 'enter' })).account.data
+    check('노는 중 지급', gift.ok && now.gold === 70 && (play.ok ? now.units.length === 1 : play.code === 'STALE'), [play.code, gift.code])
+    const ban = await go({ op: 'ban', days: 7, reason: '시험' })
+    check('7일 정지', ban.ok && ban.user.ban.reason === '시험' && Math.round((Date.parse(ban.user.ban.until) - Date.now()) / 864e5) === 7, ban)
+    const v2 = (await call(u.token, { action: 'enter' })).account
+    check('정지된 유저는 까닭을 봄', v2.ban.reason === '시험')
+    for (const x of [{ action: 'barracks', version: v2.version, request: { type: 'draw' } }, { action: 'startStage', stageNo: 1, engine: ENGINE_ID }, { action: 'linkStart', browserId: u.browserId }]) check(`정지 중 ${x.action} 불가`, (await call(u.token, { ...x, accountId: u.acc.id })).code === 'BANNED')
+    check('기한 없는 정지', (await go({ op: 'ban', days: 0 })).user.ban.until === null)
+    check('풀기', (await go({ op: 'unban' })).user.ban === null && (await call(u.token, { action: 'barracks', accountId: u.acc.id, version: v2.version, request: { type: 'draw' } })).ok)
+    check('운영자 자신은 정지 불가', (await go({ op: 'ban', days: 1, target: boss.acc.id })).code === 'NO_USER')
+    check('닉네임 지우기', (await go({ op: 'nickname', nickname: null })).user.nickname === null)
+    check('한 일이 모두 남음', (await go({ op: 'get' })).user.log.length === 7, (await go({ op: 'get' })).user.log)
+    await go({ op: 'ban', days: 0 })
+    check('정지돼도 탈퇴는 됨', (await call(u.token, { action: 'withdraw', accountId: u.acc.id, browserId: u.browserId, agree: true })).ok)
+    const gone = await go({ op: 'get' })
+    check('탈퇴한 유저 보기 · 지급 불가', gone.user.status === 'deleted' && gone.user.summary === null && (await go({ op: 'grant', gold: 1 })).code === 'NO_USER', gone)
+  },
+
   async '화면용 창구(serverApi)'() {
     const u = await idUser()
     setData(u.acc.id, { units: strong(), nextUnitId: 11 })

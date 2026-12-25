@@ -98,8 +98,10 @@ import { hasNewMonsterCodex, hasNewUnitCodex } from './codexMeta.ts'
 import { SHOP_ITEMS } from './ticketGuide.ts'
 import type { DevSnapshot, GameApi } from './api/api.ts'
 import { createLocalApi } from './api/localApi.ts'
+import { takeAdminReturn } from './adminReturn.ts'
 
 // 자주 안 쓰는 화면은 따로 받음 (2026-11-28 최적화): 성능 시험 · 스프라이트 모아 보기 · 도감 → 첫 화면이 가벼워짐
+const AdminUsers = lazy(() => import('./AdminUsers.tsx').then((m) => ({ default: m.AdminUsers })))
 const Bench = lazy(() => import('./Bench.tsx').then((m) => ({ default: m.Bench })))
 const Codex = lazy(() => import('./Codex.tsx').then((m) => ({ default: m.Codex })))
 const GameGuide = lazy(() => import('./Guides.tsx').then((m) => ({ default: m.GameGuide })))
@@ -239,6 +241,12 @@ export function App() {
   // 개발자 모드 (메모리에만): [끄기]를 누르거나 새로고침·탭 닫기·앱 다시 열기로 꺼짐 (시간 제한 없음, 2026-11-29 사용자)
   const [devOn, setDevOn] = useState(false)
   const [devAsk, setDevAsk] = useState(false)
+  // 유저 관리에서 로그인하러 나갔다 돌아오면 개발자 페이지를 다시 엶
+  useEffect(() => {
+    if (!takeAdminReturn()) return
+    setDevOn(true)
+    leaveTitle('dev')
+  }, [])
   const visibleTabs = TABS.filter((t) => t.id !== 'dev' || devOn)
   const [shopTab, setShopTab] = useState<'shop' | 'trade'>('shop')
   /** 설정 탭을 특정 페이지·자리로 열기 (병사 창 "자세히" 링크 → 능력 설명의 티켓 설명, 2026-11-30) */
@@ -2012,6 +2020,9 @@ export function App() {
                 개발자 모드 끄기
               </button>
             </section>
+            <Suspense fallback={<p className="dim">불러오는 중…</p>}>
+              <AdminUsers />
+            </Suspense>
             <section>
               <h3>진행</h3>
               <div className="row">

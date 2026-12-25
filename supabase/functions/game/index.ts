@@ -20,6 +20,7 @@ interface Row {
   lastPlayedAt: string | null
   methods: { provider: 'id' | 'google' | 'kakao'; gameId: string | null }[]
   admin: boolean
+  ban: { until: string | null; reason: string | null } | null
 }
 class Refuse extends Error {
   constructor(readonly code: string, message: string, readonly extra: Obj = {}) {
@@ -57,6 +58,7 @@ const view = (r: Row) => ({
   /** 소셜을 하나라도 연결하면 정식 계정 (랭킹 등) */
   full: r.methods.some((m) => m.provider !== 'id'),
   admin: r.admin,
+  ban: r.ban,
 })
 /** 비교 화면용 요약 */
 const summary = (r: Row) => ({ id: r.id, uid: r.uid, nickname: r.nickname, version: r.version, methods: r.methods.map((m) => m.provider), lastPlayedAt: r.lastPlayedAt, ...dataSummary(r.data) })
@@ -104,10 +106,11 @@ class Ctx {
     return row && { ...row, data: restoreAccount(row.data) }
   }
   /** 내 게임 계정. 화면이 알고 있는 계정과 다르면(통합된 뒤 남은 예전 화면) 거절 */
-  async account(): Promise<Row> {
+  async account(allowBanned = false): Promise<Row> {
     const row = await this.find()
     if (!row) throw new Refuse('NO_ACCOUNT', '게임 계정이 없어요.')
     if (this.body.accountId !== row.id) throw new Refuse('ACCOUNT_CHANGED', '계정이 바뀌었어요. 게임을 다시 불러올게요.')
+    if (row.ban && !allowBanned) throw new Refuse('BANNED', '이용이 정지된 계정이에요.', { ban: row.ban })
     return row
   }
   browser = () => hash('browser', str(this.body.browserId, 'browserId', UUID))
@@ -141,6 +144,20 @@ function linkRefuse(r: { status: string; provider?: string }) {
   if (r.status === 'changed') return new Refuse('LINK_CHANGED', '그 사이 기록이 바뀌었어요. 다시 비교해 주세요.')
   return new Refuse('LINK_EXPIRED', '연동 시간이 지났어요. 처음부터 다시 해 주세요.')
 }
+
+/** 운영자로 등록한 계정 + 비밀번호. 요청마다 확인 */
+async function adminOnly(c: Ctx): Promise<Row> {
+  const row = await c.account()
+  if (!row.admin) throw new Refuse('NOT_FOUND', '없는 요청이에요.')
+  const pw = devPassword()
+  if (!pw) throw new Refuse('DEV_OFF', '서버에 DEV_PASSWORD 가 아직 없어요.')
+  const right = typeof c.body.password === 'string' && (await hash('dev', c.body.password)) === (await hash('dev', pw))
+  const gate = await rpc<string>('srv_dev_gate', { p_account: row.id, p_right: right })
+  if (gate === 'locked') throw new Refuse('DEV_LOCKED', '비밀번호를 5번 틀려서 10분 동안 잠겼어요.')
+  if (gate !== 'ok') throw new Refuse('DEV_PASSWORD', '비밀번호가 달라요.')
+  return row
+}
+const whole = (v: unknown, max: number): v is number => Number.isSafeInteger(v) && Math.abs(v as number) <= max
 
 const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
   /** 로그인한 뒤 처음. 게임 계정이 없으면 account: null → 화면이 새로 시작(create)할지 연동할지 물음 */
@@ -317,20 +334,14 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
     if (c.body.agree !== true) throw new Refuse('AGREE', '사라지는 기록을 확인하고 동의해 주세요.')
     const browser = await c.browser()
     await c.freshUser()
-    await rpc('srv_withdraw', { p_account: (await c.account()).id, p_browser: browser })
+    await rpc('srv_withdraw', { p_account: (await c.account(true)).id, p_browser: browser })
     await cleanupUsers().catch((e) => console.error('cleanup', e))
     return {}
   },
 
   /** 개발자 도구: 관리자로 등록한 계정 + 비밀번호(요청마다 확인) */
   async dev(c) {
-    const row = await c.account()
-    const pw = devPassword()
-    if (!row.admin || !pw) throw new Refuse('NOT_FOUND', '없는 요청이에요.')
-    const right = typeof c.body.password === 'string' && (await hash('dev', c.body.password)) === (await hash('dev', pw))
-    const gate = await rpc<string>('srv_dev_gate', { p_account: row.id, p_right: right })
-    if (gate === 'locked') throw new Refuse('DEV_LOCKED', '비밀번호를 5번 틀려서 10분 동안 잠겼어요.')
-    if (gate !== 'ok') throw new Refuse('DEV_PASSWORD', '비밀번호가 달라요.')
+    await adminOnly(c)
     const { op, n } = c.body
     if (op === 'check') return {}
     return await change(c, ({ data: a }) => {
@@ -345,9 +356,69 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
       return { data, out: {} }
     })
   },
+
+  /** 유저 관리: find(찾기) · get(보기) · grant(지급/회수) · ban · nickname. 바꾸는 요청은 requestId 로 두 번 처리되지 않음 */
+  async adminUsers(c) {
+    const me = await adminOnly(c)
+    const { op } = c.body
+    if (op === 'find') return await rpc<Obj>('srv_admin_find', { p_query: typeof c.body.query === 'string' ? c.body.query.trim().slice(0, 40) : '' })
+    const target = str(c.body.target, 'target', UUID)
+    const get = async () => {
+      const u = await rpc<(Row & { status: string; mergedInto: number | null; log: unknown[] }) | null>('srv_admin_get', { p_account: target })
+      if (!u) throw new Refuse('NO_USER', '없는 유저예요.')
+      return u
+    }
+    const show = async () => {
+      const u = await get()
+      const data = u.data && restoreAccount(u.data)
+      return {
+        user: {
+          id: u.id, uid: u.uid, nickname: u.nickname, status: u.status, mergedInto: u.mergedInto, methods: u.methods, admin: u.admin, ban: u.ban,
+          createdAt: u.createdAt, lastPlayedAt: u.lastPlayedAt, log: u.log,
+          summary: data && dataSummary(data), tickets: data && data.tickets,
+        },
+      }
+    }
+    if (op === 'get') return await show()
+    const request = str(c.body.requestId, 'requestId', UUID)
+    if (await rpc<boolean>('srv_admin_done', { p_request: request })) return await show()
+    const who = { p_request: request, p_admin: me.id, p_account: target }
+    const reason = typeof c.body.reason === 'string' ? c.body.reason.trim().slice(0, 100) : ''
+    if (op === 'grant') {
+      const gold = c.body.gold ?? 0
+      const add = isObj(c.body.tickets) ? Object.entries(c.body.tickets).filter(([, n]) => n !== 0) : []
+      const kinds = newAccount().tickets as Record<string, number>
+      if (!whole(gold, 1_000_000_000) || !add.every(([k, n]) => Object.hasOwn(kinds, k) && whole(n, 100_000)) || (!gold && !add.length)) throw new Refuse('BAD_REQUEST', '줄 것을 다시 확인해 주세요.')
+      for (let i = 0; i < 4; i++) {
+        const u = await get()
+        if (u.status !== 'active') throw new Refuse('NO_USER', '탈퇴했거나 통합된 계정이에요.')
+        const data = restoreAccount(u.data)
+        const tickets = { ...data.tickets } as Record<string, number>
+        // 가진 것보다 많이 회수하면 0 까지만
+        for (const [k, n] of add) tickets[k] = Math.max(0, tickets[k]! + (n as number))
+        const next = { ...data, gold: Math.max(0, data.gold + gold), tickets }
+        if (await rpc<boolean>('srv_admin_commit', { ...who, p_version: u.version, p_data: next, p_detail: { gold, tickets: Object.fromEntries(add), reason } })) return await show()
+      }
+      throw new Refuse('BUSY', '잠시 뒤에 다시 해 주세요.')
+    }
+    if (op === 'ban' || op === 'unban') {
+      const days = op === 'unban' ? null : c.body.days
+      if (days !== null && (!whole(days, 3650) || days < 0)) throw new Refuse('BAD_REQUEST', '정지 기간을 다시 확인해 주세요.')
+      if (!(await rpc<boolean>('srv_admin_ban', { ...who, p_days: days, p_reason: reason }))) throw new Refuse('NO_USER', '정지할 수 없는 계정이에요. (운영자 · 탈퇴 · 통합)')
+      return await show()
+    }
+    if (op === 'nickname') {
+      const nickname = c.body.nickname === null ? null : str(c.body.nickname, '닉네임은 한글 · 영문 · 숫자 2~10자', NICKNAME)
+      const r = await rpc<string>('srv_admin_nickname', { ...who, p_nickname: nickname })
+      if (r === 'taken') throw new Refuse('NICKNAME_TAKEN', '이미 쓰는 닉네임이에요.')
+      if (r !== 'ok') throw new Refuse('NO_USER', '탈퇴했거나 통합된 계정이에요.')
+      return await show()
+    }
+    throw new Refuse('BAD_REQUEST', '잘못된 요청이에요.')
+  },
 }
 
-const ORIGINS = ['https://defenslime.wondaero.app', 'https://game-defense-six.vercel.app', 'http://localhost:5180']
+const ORIGINS = ['https://defenslime.wondaero.app', 'http://localhost:5180']
 serve(async (req) => {
   const origin = req.headers.get('origin') ?? ''
   const headers = {

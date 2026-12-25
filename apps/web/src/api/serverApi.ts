@@ -18,6 +18,8 @@ export interface ServerAccount {
   methods: { provider: 'id' | 'google' | 'kakao'; gameId: string | null }[]
   full: boolean
   admin: boolean
+  /** 이용 정지 (until null = 기한 없음) */
+  ban: { until: string | null; reason: string | null } | null
 }
 /** 서버가 거절한 까닭. code 예: LOGIN(다시 로그인) · UPDATE(새 버전) · STALE(다른 기기가 먼저 바꿈) · ACCOUNT_CHANGED · OFFLINE */
 export class ServerError extends ApiError {
