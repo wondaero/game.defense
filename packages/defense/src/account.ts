@@ -73,7 +73,7 @@ export interface Account {
   topTickets?: Partial<Record<AbilityKind, number>>
   /** 다음 구조물 번호 (st1, st2, …) */
   nextStructureId?: number
-  /** 계정 데이터 1회성 마이그레이션 버전 (1 = 버팀 6종 개편, 2 = 나머지 12종 능력표 개편, 3 = 넉백 확률 3~8% → 8~12%) */
+  /** 계정 데이터 1회성 마이그레이션 버전 (1 = 버팀 6종 개편, 2 = 나머지 12종 능력표 개편, 3 = 넉백 확률 3~8% → 8~15%) */
   migrateV?: number
 }
 
@@ -157,7 +157,7 @@ export function newAccount(units: UnitInstance[] = []): Account {
  * - 모든 병사(1·2번 슬롯)에 멱등 normalizeAbility(공사중·레벨업·출발지·빙결·표적) 적용
  * - migrateV < 1: 버팀 6종 1회성 전환(migrateAbilityV1)
  * - migrateV < 2: 나머지 12종 1회성 전환(migrateAbilityV2)
- * - migrateV < 3: 넉백 확률 3~8% → 8~12%(migrateAbilityV3)
+ * - migrateV < 3: 넉백 확률 3~8% → 8~15%(migrateAbilityV3)
  * - 변경점이 없으면 원래 객체 참조 그대로 반환
  */
 export function migrateAccount(acc: Account): Account {
