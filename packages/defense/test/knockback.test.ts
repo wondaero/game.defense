@@ -44,8 +44,8 @@ const follow = (sim: WaveSim) => {
 }
 
 describe('넉백 · KNOCKBACK (2026-12-24 사용자)', () => {
-  it('뽑기 표: 8~15% · 1~2칸, 최상급 = 8% · 2칸', () => {
-    expect(topAbilityOf('knockback')).toEqual({ kind: 'knockback', chanceBp: 1500, cells: 2 })
+  it('뽑기 표: 8~12% · 1~2칸, 최상급 = 8% · 2칸', () => {
+    expect(topAbilityOf('knockback')).toEqual({ kind: 'knockback', chanceBp: 1200, cells: 2 })
     expect(abilityDesc(topAbilityOf('knockback'))).toContain('2칸')
     const r = new Rng(createRngState('kb'))
     const seen = new Set<string>()
@@ -53,7 +53,7 @@ describe('넉백 · KNOCKBACK (2026-12-24 사용자)', () => {
       const a = rollAbility(r)
       if (a.kind === 'knockback') seen.add(`${a.chanceBp}-${a.cells}`)
     }
-    expect(seen.size).toBe(16)
+    expect(seen.size).toBe(10)
   })
   for (const cells of [1, 2] as const) {
     it(`${cells}칸: 약속한 거리만큼 점점 느리게 미끄러지고, 밀리는 동안 또 안 밀림`, () => {
@@ -66,11 +66,13 @@ describe('넉백 · KNOCKBACK (2026-12-24 사용자)', () => {
       }
     })
   }
-  it('이미 뽑은 넉백 병사는 확률 +5%p 를 한 번만 (1·2번 슬롯), 다른 능력은 그대로', () => {
+  it('이미 뽑은 넉백 병사는 확률 3→8 · 4→9 · 5→10 · 6→11 · 7→12 · 8→12 를 한 번만 (1·2번 슬롯), 다른 능력은 그대로', () => {
     const kb = (chanceBp: number): Ability => ({ kind: 'knockback', chanceBp, cells: 2 })
     const old = { ...newAccount([{ ...unit(1, kb(300)), ability2: kb(800) }, unit(2, { kind: 'crit', chanceBp: 1000 })]), migrateV: 2 }
     const m = migrateAccount(old)
-    expect(m.units[0]).toMatchObject({ ability: kb(800), ability2: kb(1300) })
+    expect(m.units[0]).toMatchObject({ ability: kb(800), ability2: kb(1200) })
+    const all = migrateAccount({ ...newAccount([300, 400, 500, 600, 700, 800].map((c, i) => unit(i, kb(c)))), migrateV: 2 })
+    expect(all.units.map((u) => (u.ability as { chanceBp: number }).chanceBp)).toEqual([800, 900, 1000, 1100, 1200, 1200])
     expect(m.units[1]!.ability).toEqual({ kind: 'crit', chanceBp: 1000 })
     expect(migrateAccount(m)).toBe(m)
     expect(migrateAccount(newAccount([unit(3, kb(800))])).units[0]!.ability).toEqual(kb(800))

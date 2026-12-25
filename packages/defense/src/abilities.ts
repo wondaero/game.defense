@@ -266,7 +266,7 @@ export const ROLL_TABLE = {
   mine: { chanceBp: [1000], amountBp: [100, 200], count: [1, 2, 3] },
   /** 확인사살 (2026-12-23 사용자): 최대 체력 3~8% · 3×3 / 5×5 따로 뽑음 */
   blast: { pctBp: [300, 400, 500, 600, 700, 800], radius: [1, 2] },
-  knockback: { chanceBp: [800, 900, 1000, 1100, 1200, 1300, 1400, 1500], cells: [1, 2] },
+  knockback: { chanceBp: [800, 900, 1000, 1100, 1200], cells: [1, 2] },
 } as const
 /** 갑옷 부수기 · 약점 노출 지속 시간 */
 export const ARMOR_BREAK_MS = 3000
@@ -322,8 +322,8 @@ export const HYPNOSIS_CELLS = 5
  * 왕(보스)도 똑같이 걸릴 수 있음 (민첩이 높아 덜 걸림). *임시* 20 (사용자: 30 도 괜찮음)
  */
 export const RESIST_POWER = 20
-/** 넉백 확률 3~8% → 8~15% (2026-12-25 사용자): 이미 뽑은 넉백 병사는 +5%p. migrateAccount 에서 migrateV < 3 일 때만 1번 */
-export const migrateAbilityV3 = <T extends Ability | null | undefined>(a: T): T => (a?.kind === 'knockback' ? { ...a, chanceBp: a.chanceBp + 500 } : a)
+/** 넉백 확률 3~8% → 8~12% (2026-12-25 사용자): 이미 뽑은 넉백 병사는 3→8 · 4→9 · 5→10 · 6→11 · 7→12 · 8→12. migrateAccount 에서 migrateV < 3 일 때만 1번 */
+export const migrateAbilityV3 = <T extends Ability | null | undefined>(a: T): T => (a?.kind === 'knockback' ? { ...a, chanceBp: Math.min(1200, a.chanceBp + 500) } : a)
 /** 저항 판정을 하는 능력 */
 export const RESISTABLE: readonly AbilityKind[] = ['stun', 'recall', 'hypnosis', 'poison', 'instakill', 'iceTile', 'chill', 'knockback']
 /** 넉백 (2026-12-24 사용자): 미끄러지는 시간 — 1칸 · 2칸 · 왕(무거워서 1칸도 천천히). 왕은 칸 수와 상관없이 늘 KNOCK_BOSS_CELLS 칸 */
