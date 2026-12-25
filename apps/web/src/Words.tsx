@@ -55,14 +55,14 @@ export function LetterRanges({ count, have, haveLabel = '가진 글자' }: { /**
       <div className="lr-legend">
         {have && (
           <span>
-            <span className="letter-tile sm own">A</span> {haveLabel}
+            <span className="letter-tile sm own"></span> {haveLabel}
           </span>
         )}
         <span>
-          <span className="letter-tile sm need">A</span> {have ? '필요한데 없는 알파벳' : '단어에 쓰이는 알파벳'}
+          <span className="letter-tile sm need"></span> {have ? '필요한데 없는 알파벳' : '단어에 쓰이는 알파벳'}
         </span>
         <span>
-          <span className="letter-tile sm off">B</span> 안 쓰이는 알파벳
+          <span className="letter-tile sm off"></span> 안 쓰이는 알파벳
         </span>
       </div>
       {([1, 2, 3, 4, 5] as const).map((t) => (
