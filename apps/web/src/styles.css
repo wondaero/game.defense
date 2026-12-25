@@ -2550,6 +2550,12 @@ header.sea { background: linear-gradient(#297d89, #215766); box-shadow: 0 2px #1
 .word-guide .wg-items-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 700; color: #455a64; }
 .word-guide .wg-items-head small { font-weight: 500; color: #78909c; }
 .word-guide .wg-items-list { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.spare-letters { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; font-size: 12.5px; line-height: 1.4; }
+.spare-letters b { color: #37474f; }
+.spare-letters small { color: #78909c; }
+.sl-tag { display: inline-block; font-style: normal; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 6px; color: #fff; white-space: nowrap; }
+.sl-tag.unused { background: #d32f2f; }
+.sl-tag.extra { background: #b45309; }
 .word-guide .wg-items-none { display: block; margin-top: 3px; color: #78909c; }
 
 /* ══ UI 통일 (2026-12-17 사용자: 버튼 · 팝업 · 바텀시트 모두 통일) ══

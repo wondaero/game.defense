@@ -110,6 +110,28 @@ export function missingLetters(word: WordKind, letters: readonly string[]): stri
   return out
 }
 
+/** 글자마다 한 단어가 쓰는 가장 많은 개수 (O 는 COOLTIME 에서 2개). 단어끼리는 같은 글자를 함께 쓰므로 더하지 않음 */
+const LETTER_MAX_USE = new Map<string, number>()
+for (const w of WORDS) for (const c of w) LETTER_MAX_USE.set(c, Math.max(LETTER_MAX_USE.get(c) ?? 0, w.split(c).length - 1))
+
+/**
+ * 안 쓰는 글자 · 넘치는 글자 (2026-12-25 사용자, 화면 안내용). 알파벳순.
+ * - unused: 어떤 단어에도 없는 글자와 가진 개수
+ * - extra: 한 단어가 쓰는 가장 많은 개수보다 더 가진 만큼 (X 2개 → 1개, O 2개 → 안 넘침)
+ */
+export function spareLetters(letters: readonly string[]): { unused: [string, number][]; extra: [string, number][] } {
+  const have = new Map<string, number>()
+  for (const l of letters) have.set(l, (have.get(l) ?? 0) + 1)
+  const all = [...have].sort(([a], [b]) => (a < b ? -1 : 1))
+  return {
+    unused: all.filter(([l]) => !LETTER_MAX_USE.has(l)),
+    extra: all.flatMap(([l, n]): [string, number][] => {
+      const over = n - (LETTER_MAX_USE.get(l) ?? n)
+      return over > 0 ? [[l, over]] : []
+    }),
+  }
+}
+
 /** 글자 바꾸기 (2026-12-11 사용자): 같은 색 병사 LETTER_SWAP_COST 명 → 그 색 구간 안 무작위 글자 · 색이 섞인 LETTER_SWAP_COST 명 → A~Z 전체 (2026-12-16 사용자). 무지개·계급 병사는 재료 아님 */
 export const LETTER_SWAP_COST = 20
 /** 헬멧 색(tier 1~5) → 글자 구간 */

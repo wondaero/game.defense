@@ -1,5 +1,5 @@
 import { memo, useState } from 'react'
-import { LETTER_RANGES, LETTER_SWAP_COST, STAT_TIERS, unitLetter, WORD_INFO, WORDS, activeWords, type UnitInstance } from '@def/defense'
+import { LETTER_RANGES, LETTER_SWAP_COST, STAT_TIERS, unitLetter, WORD_INFO, WORDS, activeWords, spareLetters, type UnitInstance } from '@def/defense'
 import { showRichAlert } from './dialog.tsx'
 
 /**
@@ -86,6 +86,29 @@ export function LetterRanges({ count, have, haveLabel = '가진 글자' }: { /**
   )
 }
 
+/** 안 쓰는 글자 · 넘치는 글자 두 줄 (2026-12-25 사용자). 해당하는 글자가 없는 줄은 숨김. extraOnly = 넘치는 글자만 (막사 목록은 줄마다 '안 쓰는 글자' 꼬리표가 이미 있음) */
+export function SpareLetters({ letters, extraOnly, note }: { letters: readonly string[]; extraOnly?: boolean; note?: string }) {
+  const { unused, extra } = spareLetters(letters)
+  const list = (xs: [string, number][]) => xs.map(([l, n]) => (n > 1 ? `${l}×${n}` : l)).join(' · ')
+  const showUnused = !extraOnly && unused.length > 0
+  if (!showUnused && !extra.length) return null
+  return (
+    <span className="spare-letters">
+      {showUnused && (
+        <span>
+          <i className="sl-tag unused">안 쓰는 글자</i> <b>{list(unused)}</b>
+        </span>
+      )}
+      {extra.length > 0 && (
+        <span>
+          <i className="sl-tag extra">넘치는 글자</i> <b>{list(extra)}</b>
+        </span>
+      )}
+      {note && <small>{note}</small>}
+    </span>
+  )
+}
+
 /** 단어 철자 칸: 모인 글자만 채움 — S·W 만 있으면 [S]LO[W] (같은 글자가 두 번이면 모인 수만큼만) */
 function WordSpell({ word, letters, items = [] }: { word: string; letters: readonly string[]; /** 황금 상자 알파벳 (2026-12-15) — 사령관 글자를 먼저 쓰고 모자란 칸을 팻말 칸으로 */ items?: readonly string[] }) {
   const have = new Map<string, number>()
@@ -133,6 +156,8 @@ export function showWordGuide(letters: readonly string[] = [], mode: 'deployed' 
         ) : (
           <span className="wg-items-none">{mode === 'owned' ? '없음 · 상점 10만·5만 상자에서 나와요.' : '없음'}</span>
         )}
+        {/* 막사 = 알파벳 병사만 (사령관 글자는 누구를 내보내느냐에 따라 달라짐) · 배치 · 진행 = 나간 사령관까지 합쳐서 */}
+        <SpareLetters letters={mode === 'owned' ? items : [...letters, ...items]} note={mode === 'owned' ? undefined : '출전한 사령관 알파벳까지 합쳐서 세요.'} />
       </div>
       <ul>
         {WORDS_BY_NAME.map((w) => (

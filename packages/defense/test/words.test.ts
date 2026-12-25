@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  spareLetters,
+  WORDS,
   activeWords,
   applyBarracks,
   createRngState,
@@ -32,6 +34,17 @@ import {
 const cfg = DEFAULT_CONFIG
 const rng = (s = 'words') => new Rng(createRngState(s))
 const sup = (id: string, letter: string): UnitInstance => ({ ...promoteUnit(cfg, rng(id), 'supreme', id), ability: null, letter })
+
+describe('안 쓰는 글자 · 넘치는 글자 (2026-12-25)', () => {
+  it('한 단어가 쓰는 최대 개수를 넘는 만큼만 넘침, 단어에 없는 글자는 따로', () => {
+    expect(spareLetters([...'XQOJXO'])).toEqual({ unused: [['J', 1], ['Q', 1]], extra: [['X', 1]] })
+    expect(spareLetters([...'OOO'])).toEqual({ unused: [], extra: [['O', 1]] })
+    expect(spareLetters([...'KKKKJJ'])).toEqual({ unused: [['J', 2]], extra: [['K', 1]] })
+    expect(spareLetters([])).toEqual({ unused: [], extra: [] })
+    // 단어를 모두 켜는 데 드는 만큼은 하나도 안 넘침
+    for (const w of WORDS) expect(spareLetters([...w])).toEqual({ unused: [], extra: [] })
+  })
+})
 
 describe('사령관 알파벳 · 단어 (2026-12-11)', () => {
   it('철자가 모두 있으면 켜짐 · 단어 안 같은 글자는 사령관 2명 · 단어끼리는 글자 같이 씀', () => {

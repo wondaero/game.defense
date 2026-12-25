@@ -63,7 +63,7 @@ import {
   WORDS,
   missingLetters,
 } from '@def/defense'
-import { LetterTierTiles, showWordGuide } from './Words.tsx'
+import { LetterTierTiles, showWordGuide, SpareLetters } from './Words.tsx'
 import { AbBox, AbilityDesc, CommanderLevelBadge, idNumber, RosterTools, UnitFace, UnitRow, viewRoster, type RosterView } from './UnitList.tsx'
 import { abilityText, fmtCompact, fmtMul, unitLook } from './format.ts'
 import type { GameApi } from './api/api.ts'
@@ -1787,6 +1787,7 @@ function AlphaMerge(props: { /** 그룹 보기 (2026-12-23): 이 그룹 알파�
           ) : (
             '모든 단어를 켤 알파벳이 있어요.'
           )}
+          <SpareLetters letters={structureLetters(props.structures)} extraOnly />
         </span>
         <button className="ag-btn" onClick={() => void showWordGuide(props.unitLetters, 'owned', undefined, structureLetters(props.structures))}>
           단어 보기
