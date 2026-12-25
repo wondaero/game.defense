@@ -152,6 +152,14 @@ export function newAccount(units: UnitInstance[] = []): Account {
   return { units, buffTickets: grantBuffGift(), tickets: { ...START_TICKETS }, nextUnitId: units.length + 1, best: 0, stars: {}, gold: 0, perfectBlocks: [], migrateV: CURRENT_MIGRATE_V }
 }
 
+/** 저장된 계정 → 지금 모양 (2026-12-25, 브라우저 · 서버 공통): 없던 칸 · 새 티켓 종류를 채우고 1회성 마이그레이션까지. 바뀐 게 없어도 새 객체 */
+export function restoreAccount(a: Partial<Account>): Account {
+  const base = newAccount()
+  const zero = Object.fromEntries(Object.keys(base.tickets).map((k) => [k, 0])) as Account['tickets']
+  // 구 저장(migrateV 누락)은 0으로 넘겨 1회성 마이그레이션(migrateAccount)이 정확히 1번만 실행되게 함
+  return migrateAccount({ ...base, ...a, buffTickets: a.buffTickets, migrateV: a.migrateV ?? 0, tickets: { ...zero, ...(a.tickets ?? base.tickets) } })
+}
+
 /**
  * 구 저장 계정 무손실 마이그레이션:
  * - 모든 병사(1·2번 슬롯)에 멱등 normalizeAbility(공사중·레벨업·출발지·빙결·표적) 적용

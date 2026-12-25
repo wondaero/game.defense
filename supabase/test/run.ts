@@ -1,0 +1,384 @@
+// 서버 통째 시험: 내 컴퓨터에 띄운 진짜 Supabase(로그인 · DB · 함수)에 요청을 보냄. 실제 서버는 건드리지 않음
+//   npx supabase start → supabase/functions/.env 에 ALLOW_NO_CAPTCHA=local-test-only, DEV_PASSWORD=local-dev-password → npm run server:test
+// 구글 · 카카오는 진짜 로그인 대신, 로그인한 사용자의 "방법" 칸만 DB 에서 바꿔 흉내 냄
+import { execFileSync } from 'node:child_process'
+import { createHmac, randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import { autoPlace, createRngState, DEFAULT_CONFIG, drawUnit, MAP_DEFS, newAccount, parseMap, Rng, stageDef, type Account } from '../../packages/defense/src/index.ts'
+import { ENGINE_ID } from '../functions/_shared/engine.js'
+import { ACTION_TYPES, cleanLocalAccount } from '../functions/_shared/clean.ts'
+
+const st = JSON.parse(execFileSync('npx', ['-y', 'supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) as Record<string, string>
+const URL_ = st.API_URL!
+const ANON = st.PUBLISHABLE_KEY ?? st.ANON_KEY!
+const SERVICE = st.SERVICE_ROLE_KEY!
+if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(URL_)) throw new Error('내 컴퓨터의 Supabase 에서만 시험')
+const sql = (q: string) => execFileSync('psql', [st.DB_URL!, '-At', '-v', 'ON_ERROR_STOP=1', '-c', q], { encoding: 'utf8' }).trim()
+
+type Res = Record<string, any>
+let pass = 0
+const fails: string[] = []
+const check = (name: string, ok: unknown, info?: unknown) => {
+  if (ok) pass++
+  else fails.push(`${name}${info === undefined ? '' : ` → ${JSON.stringify(info).slice(0, 300)}`}`)
+}
+const call = async (token: string | null, body: Res, headers: Res = {}): Promise<Res> => {
+  const r = await fetch(`${URL_}/functions/v1/game`, { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: JSON.stringify(body) })
+  const text = await r.text()
+  try {
+    return JSON.parse(text) as Res
+  } catch {
+    return { ok: false, code: `HTTP ${r.status}`, error: text.slice(0, 200) }
+  }
+}
+const signIn = async (email: string, password: string): Promise<string | null> => {
+  const r = await fetch(`${URL_}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) })
+  return ((await r.json()) as Res).access_token ?? null
+}
+const idLogin = (gameId: string, pw: string) => signIn(`${gameId.toLowerCase()}@id.wondaero.app`, pw)
+/** 로그인만 한 소셜 사용자 (게임 계정은 아직 없음) */
+const social = async (provider: 'google' | 'custom:kakao') => {
+  const email = `t-${randomUUID()}@example.com`
+  const r = await fetch(`${URL_}/auth/v1/admin/users`, { method: 'POST', headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'social-test-pw', email_confirm: true }) })
+  const id = ((await r.json()) as Res).id as string
+  sql(`update auth.users set raw_app_meta_data = raw_app_meta_data || '{"provider":"${provider}"}' where id = '${id}'`)
+  return { id, token: (await signIn(email, 'social-test-pw'))!, login: () => signIn(email, 'social-test-pw') }
+}
+const PW = '열글자넘는비밀번호입니다'
+const newBrowser = () => randomUUID()
+let ipN = 0
+const newIp = () => ({ 'cf-connecting-ip': `test-${process.pid}-${++ipN}-${Date.now()}` })
+const signup = (over: Res = {}, ip: Res = newIp()) => call(null, { action: 'signup', password: PW, requestId: randomUUID(), browserId: newBrowser(), ...over }, ip)
+/** 가입 + 로그인 + 불러오기 */
+const idUser = async () => {
+  const browserId = newBrowser()
+  const s = await signup({ browserId })
+  const token = (await idLogin(s.gameId, PW))!
+  const acc = (await call(token, { action: 'enter' })).account as Res
+  return { gameId: s.gameId as string, token, acc, browserId }
+}
+const socialUser = async (p: 'google' | 'custom:kakao') => {
+  const u = await social(p)
+  return { ...u, acc: (await call(u.token, { action: 'create' })).account as Res, browserId: newBrowser() }
+}
+const setData = (id: string, patch: Partial<Account>) => sql(`update app.game_accounts set data = data || '${JSON.stringify(patch)}' where id = '${id}'`)
+const strong = () => {
+  const rng = new Rng(createRngState(7))
+  return Array.from({ length: 10 }, (_, i) => ({ ...drawUnit(DEFAULT_CONFIG, rng, `u${i + 1}`), atk: 30, attackSpeed: 5, agility: 10 }))
+}
+
+const tests: Record<string, () => Promise<void>> = {
+  async '일반 가입 · 재로그인 · 제한'() {
+    const browserId = newBrowser()
+    const requestId = randomUUID()
+    const ip = newIp()
+    const s = await signup({ browserId, requestId }, ip)
+    check('가입', s.ok && /^DS-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(s.gameId), s)
+    const again = await signup({ browserId, requestId }, ip)
+    check('답을 못 받아 다시 불러도 같은 ID', again.ok && again.gameId === s.gameId, again)
+    check('다시 부를 때 비밀번호가 다르면 ID 를 안 알려 줌', !(await signup({ browserId, requestId, password: '전혀다른비밀번호열글자' }, ip)).gameId)
+    check('같은 브라우저 하루 1개', (await signup({ browserId }, ip)).code === 'SIGNUP_BROWSER')
+    check('비밀번호 10자', (await signup({ password: '123456789' })).code === 'PASSWORD_SHORT')
+    const token = await idLogin(s.gameId, PW)
+    const e = await call(token, { action: 'enter' })
+    check('재로그인해서 불러오기', e.ok && e.account.data.tickets.draw === 5 && e.account.full === false, e)
+    check('고유번호 9자리', e.account.uid >= 1e8 && e.account.uid < 1e9)
+    check('틀린 비밀번호', (await idLogin(s.gameId, '틀린비밀번호열글자이상')) === null)
+    const many = newIp()
+    const codes = await Promise.all(Array.from({ length: 22 }, () => signup({}, many)))
+    check('같은 IP 20개까지', codes.filter((r) => r.ok).length === 20 && codes.filter((r) => r.code === 'SIGNUP_IP').length === 2, codes.map((c) => c.code))
+    const b2 = newBrowser()
+    const race = await Promise.all(Array.from({ length: 5 }, () => signup({ browserId: b2 })))
+    check('같은 브라우저 동시에 5번 → 1개', race.filter((r) => r.ok).length === 1, race.map((c) => c.code))
+    check('원본 IP · 브라우저 값은 저장 안 함', sql(`select count(*) from app.signups where browser_hash = '${browserId}' or ip_hash like 'test-%'`) === '0')
+    // 로그인 서버에 직접 가입해도 게임 계정은 못 만듦
+    const email = `x-${randomUUID()}@example.com`
+    await fetch(`${URL_}/auth/v1/signup`, { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'direct-signup-pw' }) })
+    const direct = await signIn(email, 'direct-signup-pw')
+    check('직접 가입으로 제한 우회 불가', direct && (await call(direct, { action: 'create' })).code === 'PROVIDER')
+  },
+
+  async '소셜 가입 · 이어하기'() {
+    for (const p of ['google', 'custom:kakao'] as const) {
+      const u = await social(p)
+      check(`${p} 처음엔 계정 없음`, (await call(u.token, { action: 'enter' })).account === null)
+      const both = await Promise.all([1, 2, 3].map(() => call(u.token, { action: 'create' })))
+      check(`${p} 동시에 만들어도 하나`, both.every((r) => r.ok) && new Set(both.map((r) => r.account.uid)).size === 1, both)
+      check(`${p} 정식 계정`, both[0]!.account.full === true)
+      const a = both[0]!.account
+      const d = await call(u.token, { action: 'barracks', accountId: a.id, version: a.version, request: { type: 'drawAll' } })
+      check(`${p} 뽑기`, d.ok && d.data.units.length === 5 && d.version === a.version + 1, d)
+      const other = await call(await u.login(), { action: 'enter' })
+      check(`${p} 다른 기기에서 이어하기`, other.account.data.units.length === 5)
+    }
+  },
+
+  async '남의 기록 · 표 직접 접근 차단'() {
+    const a = await idUser()
+    const b = await idUser()
+    check('남의 계정 id 로 요청', (await call(b.token, { action: 'barracks', accountId: a.acc.id, version: 1, request: { type: 'draw' } })).code === 'ACCOUNT_CHANGED')
+    check('로그인 없이', (await call(null, { action: 'enter' })).code === 'LOGIN')
+    check('가짜 토큰', (await call('a.b.c', { action: 'enter' })).code === 'LOGIN')
+    check('공개 키를 토큰으로', (await call(ANON, { action: 'enter' })).code === 'LOGIN')
+    const hdr = { apikey: ANON, Authorization: `Bearer ${b.token}`, 'Content-Type': 'application/json' }
+    const names = sql(`select string_agg(proname, ',') from pg_proc p join pg_namespace n on n.oid = pronamespace where nspname = 'public' and proname like 'srv\\_%'`).split(',')
+    for (const n of names) {
+      const args = sql(`select coalesce(proargnames::text, '{}') from pg_proc where proname = '${n}'`).replace(/[{}]/g, '').split(',').filter(Boolean)
+      const r = await fetch(`${URL_}/rest/v1/rpc/${n}`, { method: 'POST', headers: hdr, body: JSON.stringify(Object.fromEntries(args.map((x) => [x, null]))) })
+      const t = await r.text()
+      check(`플레이어가 ${n} 직접 호출 불가`, !r.ok && /permission denied|42501/.test(t), t)
+    }
+    for (const t of ['game_accounts', 'login_methods', 'runs', 'admins']) {
+      const r = await fetch(`${URL_}/rest/v1/${t}?select=*`, { headers: { ...hdr, 'Accept-Profile': 'app' } })
+      check(`표 ${t} 안 보임`, !r.ok, await r.text())
+    }
+    check('app 스키마 권한 없음', sql(`select has_schema_privilege('authenticated', 'app', 'usage') or has_schema_privilege('anon', 'app', 'usage') or has_schema_privilege('service_role', 'app', 'usage')`) === 'f')
+  },
+
+  async '조작 요청'() {
+    const u = await idUser()
+    setData(u.acc.id, { gold: 1000 })
+    const bad: Res[] = [{ type: 'buy', kind: 'draw', count: -5 }, { type: 'buy', kind: 'constructor' }, { type: 'sell', kind: 'toString', count: 1 }, { type: 'goldBox', box: 'constructor' }, { type: 'buy', kind: 'draw', count: 1.5 }, { type: '__proto__' }, { type: 'constructor' }, { type: 'merge', unitIds: 'u1', target: 'draw' }, { type: 'rerollStats', unitId: 'u1', grade: 'statTop', keep: ['atk', 'hack'] }, { type: 'rerollAbility', unitId: 'u1', slot: 3 }]
+    for (const request of bad) {
+      const r = await call(u.token, { action: 'barracks', accountId: u.acc.id, version: u.acc.version, request })
+      check(`막음 ${JSON.stringify(request)}`, r.code === 'BAD_REQUEST', r)
+    }
+    check('골드 그대로', sql(`select data->>'gold' from app.game_accounts where id = '${u.acc.id}'`) === '1000')
+    check('없는 요청', (await call(u.token, { action: 'constructor' })).code === 'BAD_REQUEST')
+    for (const type of ACTION_TYPES) {
+      const r = await call(u.token, { action: 'barracks', accountId: u.acc.id, version: 1, request: { type, kind: 'draw', unitId: 'u99', unitIds: ['u98'], materialIds: [], ids: [], structureId: 'st1', to: 'supreme', target: 'draw', grade: 'statHigh', keep: [], block: 0, count: 9999 } })
+      check(`요청 ${type} 서버 오류 없음`, r.ok || ['GAME', 'STALE'].includes(r.code), r)
+    }
+  },
+
+  async '동시 접속 · 중복 획득'() {
+    const u = await idUser()
+    const req = { action: 'barracks', accountId: u.acc.id, version: u.acc.version, request: { type: 'draw' } }
+    const rs = await Promise.all([1, 2, 3, 4, 5, 6].map(() => call(u.token, req)))
+    check('같은 화면에서 동시에 6번 → 1번만', rs.filter((r) => r.ok).length === 1 && rs.filter((r) => r.code === 'STALE').length === 5, rs.map((r) => r.code))
+    check('늦은 쪽은 최신 기록을 받음', rs.find((r) => r.code === 'STALE')!.account.data.units.length === 1)
+    check('티켓도 1장만 씀', sql(`select data->'tickets'->>'draw' from app.game_accounts where id = '${u.acc.id}'`) === '4')
+    const s1 = await call(u.token, { action: 'saveSettings', accountId: u.acc.id, settingsVersion: 1, settings: { placementsByMap: { m1: { u1: { x: 1, y: 2 } } }, placementGroups: [{ id: 'g', name: '그룹', members: ['u1'] }] } })
+    check('배치 저장', s1.ok && s1.settingsVersion === 2, s1)
+    check('옛 화면의 배치 저장은 거절', (await call(u.token, { action: 'saveSettings', accountId: u.acc.id, settingsVersion: 1, settings: {} })).code === 'STALE')
+    check('다른 기기에 배치가 보임', (await call(await idLogin(u.gameId, PW), { action: 'enter' })).account.settings.placementsByMap.m1.u1.y === 2)
+  },
+
+  async '판 시작 · 판정 · 보상'() {
+    const u = await idUser()
+    const units = strong()
+    setData(u.acc.id, { units, nextUnitId: 11 })
+    const stage = stageDef(1)
+    const map = parseMap(MAP_DEFS.find((m) => m.id === stage.mapId)!)
+    const placements = autoPlace(DEFAULT_CONFIG, map, units)
+    const base = { accountId: u.acc.id }
+    check('옛 버전 화면', (await call(u.token, { action: 'startStage', ...base, stageNo: 1, engine: 'old' })).code === 'UPDATE')
+    check('안 열린 탄', (await call(u.token, { action: 'startStage', ...base, stageNo: 5, engine: ENGINE_ID })).code === 'GAME')
+    const run = await call(u.token, { action: 'startStage', ...base, stageNo: 1, mode: 'manual', engine: ENGINE_ID })
+    check('시작', run.ok && run.seed > 0, run)
+    const fin = { action: 'finishStage', ...base, runId: run.runId, placements }
+    check('바로 끝났다고 하면 거절', (await call(u.token, fin)).code === 'TOO_FAST')
+    sql(`update app.runs set started_at = now() - interval '5 minutes' where id = '${run.runId}'`)
+    const other = await idUser()
+    check('남의 판', (await call(other.token, { ...fin, accountId: other.acc.id })).code === 'GAME')
+    const rs = await Promise.all([1, 2, 3, 4].map(() => call(u.token, fin)))
+    check('동시에 4번 끝내도 답이 같음', rs.every((r) => r.ok) && rs.every((r) => isDeepStrictEqual(r.result, rs[0]!.result)), rs)
+    const r = rs[0]!
+    check('깸 · 기록', r.result.cleared && r.data.best === 1 && r.data.stars[1] === r.result.stars, r.result)
+    check('보상 한 번만', Number(sql(`select data->>'gold' from app.game_accounts where id = '${u.acc.id}'`)) === r.result.reward.gold)
+    check('시작 안 한 판', (await call(u.token, { ...fin, runId: randomUUID() })).code === 'GAME')
+    // 화면과 서버 판정이 같은가: 같은 씨앗 · 배치
+    const { judgeStage } = await import('../../packages/defense/src/index.ts')
+    const mine = judgeStage(DEFAULT_CONFIG, { ...newAccount(), units }, { stageNo: 1, placements, seed: run.seed }, new Rng(createRngState(1)))
+    check('화면과 같은 판정', mine.ok && mine.value.ticks === r.result.ticks && mine.value.killed === r.result.killed && mine.value.stars === r.result.stars)
+    // 판이 도는 사이 다른 기기에서 뽑기를 해도 둘 다 남음
+    const run2 = await call(u.token, { action: 'startStage', ...base, stageNo: 1, engine: ENGINE_ID })
+    sql(`update app.runs set started_at = now() - interval '5 minutes' where id = '${run2.runId}'`)
+    const [f2, d2] = await Promise.all([call(u.token, { ...fin, runId: run2.runId }), call(u.token, { action: 'barracks', ...base, version: r.version, request: { type: 'draw' } })])
+    const now = (await call(u.token, { action: 'enter' })).account.data as Account
+    check('판 끝내기는 항상 저장', f2.ok && now.gold >= r.data.gold + f2.result.reward.gold, f2)
+    check('뽑기는 됐거나 다시 하라고 함', d2.ok ? now.units.length === 11 : d2.code === 'STALE', d2)
+  },
+
+  async '연동: 기록 없는 소셜 붙이기'() {
+    const u = await idUser()
+    const k = await social('custom:kakao')
+    const start = await call(u.token, { action: 'linkStart', accountId: u.acc.id, browserId: u.browserId })
+    check('시작', start.ok && start.code.length === 64, start)
+    const q = { code: start.code, browserId: u.browserId }
+    check('다른 브라우저에서 이어 하기 불가', (await call(k.token, { action: 'linkInspect', ...q, browserId: newBrowser() })).code === 'LINK_EXPIRED')
+    check('틀린 코드', (await call(k.token, { action: 'linkInspect', ...q, code: 'f'.repeat(64) })).code === 'LINK_EXPIRED')
+    check('확인 없이 바로 확정 불가', (await call(k.token, { action: 'linkConfirm', ...q, keep: u.acc.id, versions: {}, agree: true })).code === 'LINK_EXPIRED')
+    const i = await call(k.token, { action: 'linkInspect', ...q })
+    check('붙이기만', i.ok && i.status === 'free' && i.mine.uid === u.acc.uid, i)
+    check('증명한 사람만 확정', (await call((await social('google')).token, { action: 'linkConfirm', ...q, keep: u.acc.id, versions: {}, agree: true })).code === 'LINK_EXPIRED')
+    check('동의 없이 불가', (await call(k.token, { action: 'linkConfirm', ...q, keep: u.acc.id, versions: {} })).code === 'AGREE')
+    const c = await call(k.token, { action: 'linkConfirm', ...q, keep: u.acc.id, versions: {}, agree: true })
+    check('체험 → 정식, 고유번호 · 기록 그대로', c.ok && c.account.full && c.account.uid === u.acc.uid, c)
+    check('카카오로 들어가도 같은 계정', (await call(k.token, { action: 'enter' })).account.uid === u.acc.uid)
+    check('코드는 한 번만', (await call(k.token, { action: 'linkConfirm', ...q, keep: u.acc.id, versions: {}, agree: true })).code === 'LINK_EXPIRED')
+    // 카카오 바꿔치기
+    const k2 = await social('custom:kakao')
+    const s2 = await call(u.token, { action: 'linkStart', accountId: u.acc.id, browserId: u.browserId })
+    check('다른 카카오로 교체 불가', (await call(k2.token, { action: 'linkInspect', code: s2.code, browserId: u.browserId })).code === 'LINK_CLASH')
+    // 구글까지
+    const g = await social('google')
+    const s3 = await call(u.token, { action: 'linkStart', accountId: u.acc.id, browserId: u.browserId })
+    const q3 = { code: s3.code, browserId: u.browserId }
+    await call(g.token, { action: 'linkInspect', ...q3 })
+    const c3 = await call(g.token, { action: 'linkConfirm', ...q3, keep: u.acc.id, versions: {}, agree: true })
+    check('일반 · 카카오 · 구글 셋 다', c3.ok && c3.account.methods.length === 3, c3)
+    check('이미 연결된 것', (await (async () => {
+      const s4 = await call(u.token, { action: 'linkStart', accountId: u.acc.id, browserId: u.browserId })
+      return call(g.token, { action: 'linkInspect', code: s4.code, browserId: u.browserId })
+    })()).code === 'LINK_SAME')
+  },
+
+  async '통합: 양쪽에 기록'() {
+    for (const keepMine of [true, false]) {
+      const a = await idUser()
+      const b = await socialUser('custom:kakao')
+      setData(a.acc.id, { gold: 1_000_000, best: 120 })
+      setData(b.acc.id, { gold: 50_000, best: 20 })
+      const s = await call(a.token, { action: 'linkStart', accountId: a.acc.id, browserId: a.browserId })
+      const q = { code: s.code, browserId: a.browserId }
+      const i = await call(b.token, { action: 'linkInspect', ...q })
+      check('비교', i.status === 'compare' && i.mine.best === 120 && i.other.best === 20 && i.other.gold === 50_000, i)
+      const keep = keepMine ? a : b
+      const drop = keepMine ? b : a
+      const versions = { [i.mine.id]: i.mine.version, [i.other.id]: i.other.version }
+      check('남의 계정을 남기기 불가', (await call(b.token, { action: 'linkConfirm', ...q, keep: randomUUID(), versions, agree: true })).code === 'LINK_CHANGED')
+      check('본 뒤로 바뀌면 다시 비교', (await call(b.token, { action: 'linkConfirm', ...q, keep: keep.acc.id, versions: { ...versions, [drop.acc.id]: 999 }, agree: true })).code === 'LINK_CHANGED')
+      check('거절된 뒤 둘 다 그대로', sql(`select count(*) from app.game_accounts where id in ('${a.acc.id}', '${b.acc.id}') and status = 'active'`) === '2')
+      const both = await Promise.all([1, 2, 3].map(() => call(b.token, { action: 'linkConfirm', ...q, keep: keep.acc.id, versions, agree: true })))
+      check('동시에 확정해도 한 번', both.filter((r) => r.ok).length === 1, both)
+      const c = both.find((r) => r.ok)!
+      check('고른 기록 그대로 · 합산 없음', c?.account.uid === keep.acc.uid && c.account.data.gold === (keepMine ? 1_000_000 : 50_000) && c.account.data.best === (keepMine ? 120 : 20), c)
+      const viaId = await call(await idLogin(a.gameId, PW), { action: 'enter' })
+      const viaKakao = await call(await b.login(), { action: 'enter' })
+      check('어느 로그인이든 같은 기록', viaId.account.uid === keep.acc.uid && viaKakao.account.uid === keep.acc.uid)
+      check('예전 화면의 저장 거절', (await call(drop.token, { action: 'barracks', accountId: drop.acc.id, version: drop.acc.version, request: { type: 'draw' } })).code === 'ACCOUNT_CHANGED')
+      check('버린 계정: 기록 없음 · 고유번호는 남음', sql(`select status || (data is null)::text from app.game_accounts where uid = ${drop.acc.uid}`) === 'mergedtrue')
+      check('7일 보관', sql(`select round(extract(epoch from purge_at - now()) / 86400) from app.archives where account_id = '${drop.acc.id}'`) === '7')
+      sql(`update app.archives set purge_at = now() - interval '1 second' where account_id = '${drop.acc.id}'; select app.purge()`)
+      check('기간 지나면 완전 삭제', sql(`select count(*) from app.archives where account_id = '${drop.acc.id}'`) === '0')
+    }
+  },
+
+  async '통합: 일반 ID 둘 · 같은 소셜 둘 · 중간 고장'() {
+    const a = await idUser()
+    const b = await idUser()
+    const link = async (x: Res, y: Res) => {
+      const s = await call(x.token, { action: 'linkStart', accountId: x.acc.id, browserId: x.browserId })
+      const q = { code: s.code, browserId: x.browserId }
+      const i = await call(y.token, { action: 'linkInspect', ...q })
+      return { i, go: (keep: string) => call(y.token, { action: 'linkConfirm', ...q, keep, versions: i.mine && { [i.mine.id]: i.mine.version, [i.other.id]: i.other.version }, agree: true }) }
+    }
+    const l = await link(a, b)
+    // 통합하는 도중 DB 오류가 나면 전부 되돌아가는가
+    sql(`create function app.boom() returns trigger language plpgsql as 'begin raise exception ''test''; end'; create trigger boom before insert on app.archives for each row when (new.account_id = '${b.acc.id}') execute function app.boom()`)
+    const broken = await l.go(a.acc.id)
+    sql('drop trigger boom on app.archives; drop function app.boom()')
+    check('중간 고장 → 오류로 답', broken.code === 'SERVER', broken)
+    check('중간 고장 → 둘 다 그대로', (await call(a.token, { action: 'enter' })).account.uid === a.acc.uid && (await call(b.token, { action: 'enter' })).account.uid === b.acc.uid)
+    const ok = await l.go(a.acc.id)
+    check('다시 하면 됨', ok.ok && ok.account.methods.length === 1 && ok.account.methods[0].gameId === a.gameId, ok)
+    check('버린 게임 ID 로는 로그인 불가', (await idLogin(b.gameId, PW)) === null)
+    check('버린 로그인으로 요청 불가', (await call(b.token, { action: 'enter' })).code === 'LOGIN')
+    const g1 = await socialUser('google')
+    const g2 = await socialUser('google')
+    check('구글이 서로 다르면 중단', (await link(g1, g2)).i.code === 'LINK_CLASH')
+    check('중단된 뒤 그대로', (await call(g2.token, { action: 'enter' })).account.uid === g2.acc.uid)
+  },
+
+  async '게임 ID 붙이기 · 비밀번호 새로 정하기'() {
+    const g = await socialUser('google')
+    const r = await call(g.token, { action: 'addGameId', accountId: g.acc.id, password: PW })
+    check('소셜 계정에 게임 ID', r.ok, r)
+    const t = await idLogin(r.gameId, PW)
+    check('그 ID 로 같은 계정', (await call(t, { action: 'enter' })).account.uid === g.acc.uid)
+    check('두 개는 안 됨', (await call(g.token, { action: 'addGameId', accountId: g.acc.id, password: PW })).code === 'HAS_ID')
+    const n = await call(g.token, { action: 'setPassword', accountId: g.acc.id, password: '새로정한비밀번호열글자' })
+    check('소셜로 새 비밀번호', n.ok, n)
+    check('옛 비밀번호 불가 · 새것 가능', (await idLogin(r.gameId, PW)) === null && !!(await idLogin(r.gameId, '새로정한비밀번호열글자')))
+    check('다른 기기의 게임 ID 로그인은 풀림', (await call(t, { action: 'enter' })).code === 'LOGIN')
+    check('소셜 로그인은 그대로', (await call(g.token, { action: 'enter' })).ok)
+  },
+
+  async '오래된 로그인으로는 합치기 · 탈퇴 불가'() {
+    const u = await idUser()
+    const [h, p] = u.token.split('.') as [string, string]
+    const claims = JSON.parse(Buffer.from(p, 'base64url').toString()) as Res
+    claims.amr = [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) - 3600 }]
+    const head = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
+    const body = Buffer.from(JSON.stringify(claims)).toString('base64url')
+    const old = `${head}.${body}.${createHmac('sha256', st.JWT_SECRET!).update(`${head}.${body}`).digest('base64url')}`
+    check('놀이는 됨', (await call(old, { action: 'enter' })).ok, h)
+    for (const x of [{ action: 'linkStart' }, { action: 'withdraw', agree: true }, { action: 'setPassword', password: PW }]) check(`${x.action} → 다시 로그인`, (await call(old, { ...x, accountId: u.acc.id, browserId: u.browserId })).code === 'REAUTH')
+    const forged = `${head}.${body}.${createHmac('sha256', 'wrong').update('x').digest('base64url')}`
+    check('서명을 꾸민 토큰', (await call(forged, { action: 'enter' })).code === 'LOGIN')
+  },
+
+  async '기기 기록 가져오기'() {
+    const u = await socialUser('google')
+    const units = strong()
+    const local = { ...newAccount(), units, nextUnitId: 11, best: 30, stars: { 1: 3, 30: 2 }, gold: 777 }
+    const settings = { placementsByMap: { m1: { u1: { x: 0, y: 0 } } }, placementGroups: [] }
+    const i = await call(u.token, { action: 'localInspect', accountId: u.acc.id, local })
+    check('비교', i.status === 'compare' && i.local.best === 30 && i.server.best === 0, i)
+    check('동의 없이 불가', (await call(u.token, { action: 'localImport', accountId: u.acc.id, version: 1, local, settings })).code === 'AGREE')
+    const bad = [{ ...local, gold: 1e12 }, { ...local, units: [{ ...units[0], atk: 99999 }] }, { ...local, units: [units[0], units[0]] }, { units: 'x' }, null]
+    for (const b of bad) check('말이 안 되는 기록 거절', (await call(u.token, { action: 'localImport', accountId: u.acc.id, version: 1, local: b, agree: true })).code === 'LOCAL_BAD')
+    const r = await call(u.token, { action: 'localImport', accountId: u.acc.id, version: 1, local, settings, agree: true })
+    check('가져오기', r.ok && r.account.data.best === 30 && r.account.data.gold === 777 && r.account.data.units.length === 10 && r.account.settings.placementsByMap.m1 && r.account.uid === u.acc.uid, r)
+    check('한 번만', (await call(u.token, { action: 'localImport', accountId: u.acc.id, version: r.account.version, local, agree: true })).code === 'LOCAL_USED')
+    // 실제로 나올 수 있는 병사는 모두 통과해야 함
+    const rng = new Rng(createRngState(99))
+    let lost = 0
+    for (let n = 0; n < 60; n++) {
+      const many = Array.from({ length: 100 }, (_, k) => drawUnit({ ...DEFAULT_CONFIG, abilityChanceBp: 10_000 }, rng, `u${k + 1}`))
+      const acc = { ...newAccount(), units: many, nextUnitId: 101 }
+      if (!isDeepStrictEqual((cleanLocalAccount(acc) as Account | null)?.units, many)) lost++
+    }
+    check('뽑은 병사 6000명이 그대로 옮겨짐', lost === 0, lost)
+  },
+
+  async '닉네임 · 탈퇴 · 개발자'() {
+    const u = await idUser()
+    const nick = `용사${Math.floor(Math.random() * 1e6)}`
+    check('닉네임', (await call(u.token, { action: 'setNickname', accountId: u.acc.id, nickname: nick })).ok)
+    const v = await socialUser('google')
+    check('같은 닉네임', (await call(v.token, { action: 'setNickname', accountId: v.acc.id, nickname: nick })).code === 'NICKNAME_TAKEN')
+    check('이상한 닉네임', (await call(v.token, { action: 'setNickname', accountId: v.acc.id, nickname: '<b>' })).code === 'BAD_REQUEST')
+    const dev = (x: Res) => call(v.token, { action: 'dev', accountId: v.acc.id, version: 1, password: 'local-dev-password', op: 'grantGold', n: 500, ...x })
+    check('관리자가 아니면 없는 요청', (await dev({})).code === 'NOT_FOUND')
+    sql(`insert into app.admins (account_id) values ('${v.acc.id}')`)
+    const g = await dev({})
+    check('관리자 골드', g.ok && g.data.gold === 500, g)
+    for (let i = 0; i < 5; i++) check('틀린 비밀번호', (await dev({ password: 'x' })).code === 'DEV_PASSWORD')
+    check('5번 틀리면 잠금 (맞아도)', (await dev({})).code === 'DEV_LOCKED')
+    check('동의 없이 탈퇴 불가', (await call(u.token, { action: 'withdraw', accountId: u.acc.id, browserId: u.browserId })).code === 'AGREE')
+    const w = await call(u.token, { action: 'withdraw', accountId: u.acc.id, browserId: u.browserId, agree: true })
+    check('탈퇴', w.ok, w)
+    check('탈퇴 뒤 로그인 불가', (await idLogin(u.gameId, PW)) === null)
+    check('기록 삭제 · 고유번호는 다시 안 씀', sql(`select status || (data is null)::text || (nickname is null)::text from app.game_accounts where uid = ${u.acc.uid}`) === 'deletedtruetrue')
+    check('7일 재가입 제한', (await signup({ browserId: u.browserId })).code === 'SIGNUP_BLOCKED')
+    check('지울 사용자 남지 않음', sql('select count(*) from app.auth_cleanup') === '0')
+  },
+}
+
+const only = process.argv[2]
+for (const [name, fn] of Object.entries(tests)) {
+  if (only && !name.includes(only)) continue
+  const before = fails.length
+  const t = Date.now()
+  try {
+    await fn()
+  } catch (e) {
+    fails.push(`${name}: ${(e as Error).stack?.split('\n').slice(0, 3).join(' | ')}`)
+  }
+  console.log(`${fails.length === before ? '✓' : '✗'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}초)`)
+}
+console.log(`\n확인 ${pass}개 통과, ${fails.length}개 실패`)
+for (const f of fails) console.log(' ✗', f)
+process.exit(fails.length ? 1 : 0)

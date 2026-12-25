@@ -1,0 +1,24 @@
+# 디펜슬라임 서버 설정 (2026-12-25). GitHub 연결은 main 에 올라온 migrations 와 여기 적힌 functions 만 실제 서버에 반영함.
+# [auth] 는 내 컴퓨터 시험용 — 실제 로그인 설정(구글 · custom:kakao · 주소)은 Supabase 화면에서 관리
+project_id = "defenslime"
+
+[api]
+schemas = ["public"]
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "http://localhost:5180"
+minimum_password_length = 10
+enable_manual_linking = false
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+# 로그인 확인은 함수 안에서 직접 함 (가입 요청엔 아직 로그인이 없어서)
+[functions.game]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/game/index.ts"

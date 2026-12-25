@@ -10,7 +10,7 @@
     "dev": "npm -w @def/web run dev",
     "build": "npm -w @def/web run build",
     "test": "vitest run",
-    "typecheck": "tsc -p packages/defense && tsc -p apps/web",
+    "typecheck": "tsc -p packages/defense && tsc -p apps/web && tsc -p supabase",
     "sprites": "node scripts/sprites/build.mjs",
     "icons": "node scripts/pwa-icons.mjs",
     "calibrate": "vite-node scripts/calibrate.ts",
@@ -22,6 +22,8 @@
     "maps": "node scripts/import-maps.mjs",
     "check-maps": "vite-node scripts/check-maps.ts",
     "rank-maps": "vite-node scripts/rank-maps.ts",
+    "server:engine": "node scripts/bundle-engine.mjs",
+    "server:test": "vite-node supabase/test/run.ts",
     "sim:progress": "vite-node scripts/sim-progress.ts"
   },
   "devDependencies": {

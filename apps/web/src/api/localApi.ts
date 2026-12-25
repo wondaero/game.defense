@@ -2,8 +2,8 @@ import {
   applyBarracks,
   createRngState,
   judgeStage,
-  migrateAccount,
   newAccount,
+  restoreAccount,
   Rng,
   type Account,
   type Answer,
@@ -65,13 +65,9 @@ export function createLocalApi(getCfg: () => DefenseConfig, getUnlockAll: () => 
       const raw = localStorage.getItem(ACCOUNT_KEY)
       // 예전 저장엔 없던 칸은 기본값으로
       if (raw) {
-        const a = JSON.parse(raw) as Partial<Account>
-        // 새로 생긴 티켓 종류(특수능력 부여 등)는 0 으로 채움
-        const zero = Object.fromEntries(Object.keys(newAccount().tickets).map((k) => [k, 0])) as Account['tickets']
-        // 구 저장(migrateV 누락)은 0으로 넘겨 1회성 마이그레이션(migrateAccount)이 정확히 1번만 실행되게 함
-        const merged: Account = { ...newAccount(), ...a, buffTickets: a.buffTickets, migrateV: a.migrateV ?? 0, tickets: { ...zero, ...(a.tickets ?? newAccount().tickets) } }
-        const migrated = migrateAccount(merged)
-        if (migrated !== merged) write(migrated)
+        const saved = JSON.parse(raw) as Partial<Account>
+        const migrated = restoreAccount(saved)
+        if (migrated.migrateV !== saved.migrateV || JSON.stringify(migrated) !== raw) write(migrated)
         return migrated
       }
     } catch {

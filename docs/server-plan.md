@@ -96,3 +96,22 @@
 
 > **2026-12-25 답 받음 (0번 표보다 이쪽이 최신):** ① 맵별 배치 · 그룹 = **서버에 저장 확정** ② 서버 · 기기 기록이 둘 다 있을 때 = **보류**(정할 때까지 자동으로 덮어쓰거나 지우지 말 것) ③ 올리는 건 **AI 가**(사용자 PC 명령 안 씀). 방법 추천 = Supabase **GitHub 연결**(Project Settings → Integrations, 작업 폴더 `.`, Deploy to production = main, Automatic branching 끔): main 에 올리면 `supabase/migrations` 와 `config.toml` 에 적은 Edge Function 이 자동 반영(Auth 설정은 안 건드림). 이 세션의 Supabase 도구는 이 프로젝트 권한이 없음.
 > **로그인 등록 끝:** 구글 provider `google`(앱 게시는 개인정보처리방침 뒤), 카카오는 `kakao` 가 아니라 **`custom:kakao`**.
+
+## 5. 만든 서버 (2026-12-25, 3번 설계 안보다 이쪽이 최신)
+
+- `supabase/migrations/20261225120000_accounts.sql`: 표는 밖에 안 열리는 `app` 스키마, 접근은 `public.srv_*` 함수로만(서버 키만 부를 수 있음). **이미 실제 서버에 반영된 뒤엔 이 파일을 고치지 말고 새 파일을 추가**
+- `supabase/functions/game/index.ts`: 함수 하나에 action 으로 나눔 — enter · create · signup · addGameId · setPassword · setNickname · barracks · startStage · finishStage · saveSettings · linkStart/linkInspect/linkConfirm · localInspect/localImport · withdraw · dev. 답은 `{ok:true,…}` / `{ok:false,code,error}`
+- `_shared/engine.js` = 게임 규칙 묶음(자동 생성). **규칙(`packages/defense`)을 고치면 `npm run server:engine` 후 같이 커밋** — 안 하면 vitest 실패. 막사 요청 종류를 새로 만들면 `_shared/clean.ts` 에도 추가(이것도 vitest 가 잡음)
+- 화면은 `accountId` 와 `version`(저장할 때마다 +1)을 같이 보냄. 다른 기기가 먼저 바꿨으면 STALE 과 최신 기록, 통합 뒤 예전 화면이면 ACCOUNT_CHANGED. 판 끝내기는 version 없이 받아서 서버가 다시 계산. 판 답은 하루 보관해서 다시 물어도 같은 답(보상 한 번)
+- 연동과 통합은 한 흐름: 지금 계정에서 linkStart(코드 10분) → 같은 브라우저에서 상대로 로그인 → linkInspect → linkConfirm. 양쪽 모두 최근 10분 안에 직접 로그인했어야 함
+- 시험: `npx supabase start -x studio,imgproxy,vector,logflare,realtime,storage-api,mailpit,postgres-meta,supavisor` → `supabase/functions/.env`(커밋 안 함)에 `ALLOW_NO_CAPTCHA=local-test-only` · `DEV_PASSWORD=local-dev-password` → `npm run server:test`(약 15초, psql 필요). 실제 서버엔 요청 안 보냄. **`ALLOW_NO_CAPTCHA` 는 실제 서버에 절대 넣지 말 것**
+
+### 실제 서버에서 아직 할 일
+- [ ] 사용자: Supabase GitHub 연결 → main 배포 때 표 · 함수가 올라감
+- [ ] 사용자: Edge Function 비밀 값 `TURNSTILE_SECRET`(없으면 일반 가입이 닫혀 있음) · `DEV_PASSWORD`(없으면 개발자 도구 닫힘)
+- [ ] 사용자: Auth 설정에서 Secure password change 켜기, 비밀번호 최소 10자
+- [ ] 배포 뒤 확인: 표가 밖에서 안 보이는지 · pg_cron 하루 정리가 등록됐는지 · 접속 IP 가 `cf-connecting-ip` 로 들어오는지(꾸며 보낸 값이 무시되는지)
+- [ ] 사용자가 처음 로그인한 뒤 그 게임 계정을 `app.admins` 에 등록
+- [ ] 진짜 구글 · 카카오 로그인으로 확인(시험은 로그인 방법 칸만 바꿔 흉내 낸 것)
+- [ ] 화면: `serverApi.ts` · 로그인 · 연동 · 비교 · 기록 가져오기 · 탈퇴 (사용자가 말할 때)
+- 알려진 한계: 기기 기록은 값 범위만 검사하므로 조작을 완전히는 못 막음(정식 출시 때 끄고 초기화) · 판 씨앗을 화면이 알기 때문에 미리 돌려 보고 유리한 판만 끝내는 것은 못 막음 · 주간 보상용 "수동/자동" 구분은 화면 말을 믿음
