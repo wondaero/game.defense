@@ -2581,3 +2581,4 @@
 - 사용자 빌드 기록 사진 → Cloudflare 첫 배포 성공 확인(경고 2개는 workers.dev 임시 주소가 켜진다는 안내라 무시해도 됨). 다음: Domains 탭에서 defenslime.wondaero.app 을 Custom domain 으로 추가. 연결 뒤 할 일(제안): 임시 주소 workers.dev 끄기
 - 사용자 Domains 화면 → defenslime.wondaero.app 등록 확인, 임시 주소 2개는 사용자가 이미 끔. 설정 파일에 안 적으면 다음 배포 때 다시 켜지므로 wrangler.jsonc 에 workers_dev · preview_urls false 추가(main 대기)
 - 사용자 "됐어"(주소가 열렸다는 뜻인지, v241 은 안 올려도 된다는 뜻인지 애매) → main 에 안 올림, 다시 확인. 구글 로그인 등록 순서 안내
+- 구글 등록: 구글 콘솔 defenslime 프로젝트 · 앱 이름 디펜슬라임 · 웹 클라이언트(주소 2개 확인) → Supabase Google ENABLED 화면 확인. 다음 안내: URL Configuration · 구글 앱 게시(대상)
