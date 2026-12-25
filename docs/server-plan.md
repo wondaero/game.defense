@@ -91,3 +91,5 @@
 ## 4. 공개 뒤 할 일 (이번 범위 밖)
 - Cloudflare Pages 이사 (위 순서) · 광고(보상형) · 결제 · Pro 플랜(무료는 1주 접속 없으면 정지, 공개 전 필요 — 가격은 그때 확인)
 - 정식 출시 때 로컬 이전 끄기 + 초기화
+
+> **2026-12-25 변경:** 새 주소는 Cloudflare Pages 대신 **Workers 정적 파일**로 올림(위 글의 "Cloudflare Pages"는 이걸로 읽기). 설정은 저장소 루트 `wrangler.jsonc`, 프로젝트 이름 `defenslime`, Build `npm run build`, Deploy `npx wrangler deploy`. 옛 주소 유지 · redirect 금지는 그대로.

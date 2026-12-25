@@ -1,0 +1,10 @@
+{
+  // Cloudflare 배포 설정 (2026-12-25): 게임은 파일만 내려주면 되므로 서버 코드 없이 정적 파일만 올림. 이름은 Cloudflare 프로젝트 이름과 같아야 함
+  "name": "defenslime",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./apps/web/dist",
+    // 없는 주소(/dev 등)는 index.html 로 (vercel.json 의 rewrites 와 같은 역할)
+    "not_found_handling": "single-page-application"
+  }
+}
