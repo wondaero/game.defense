@@ -1713,7 +1713,7 @@ html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout
 input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img, svg, canvas { -webkit-user-drag: none; }
 
-/* 타이틀 화면 */
+/* 타이틀 화면 (2026-12-25: 아이소메트릭 미니어처 디오라마 풀스크린) */
 .title-screen {
   position: relative;
   isolation: isolate;
@@ -1721,44 +1721,89 @@ img, svg, canvas { -webkit-user-drag: none; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: max(100dvh, 400px);
-  padding: calc(12px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom));
-  background: #a9cd37;
+  min-height: max(100dvh, 480px);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  overflow: hidden;
+  background: linear-gradient(180deg, #8ecfe3 0%, #a5d7db 28%, #b5dfd7 50%, #c9e5d1 72%, #deecd2 100%);
 }
-.title-logo {
-  --photo-edge: clamp(8px, 3vw, 11px);
-  --photo-bottom: calc(2 * var(--photo-edge) + 2px);
-  box-sizing: content-box;
-  width: min(76.5%, 465px, calc((max(100dvh, 400px) - 184px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 768 / 1377));
-  margin: 0;
-  padding: var(--photo-edge) var(--photo-edge) var(--photo-bottom);
-  line-height: 0;
-  border-radius: 4px;
-  background: #fffdf8;
-  transform: rotate(-3deg);
-  filter: drop-shadow(2px 5px 3px #40571c47);
-}
-.title-logo img { display: block; width: 100%; height: auto; }
-.title-buttons {
-  width: min(86%, 360px);
-  padding-top: 14px;
+.title-stage {
+  position: relative;
+  width: min(100vw, calc(max(100dvh, 480px) * 756 / 1344));
+  min-height: max(100dvh, 480px);
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: clamp(0px, 2.5dvh, 24px);
+}
+.title-logo {
+  width: 100%;
+  margin: 0;
+  line-height: 0;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 5%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 5%, #000 90%, transparent 100%);
+}
+.title-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* 화면이 일러스트보다 넓을 때(PC·태블릿) 좌우 경계도 배경과 자연스럽게 섞음 */
+@media (min-aspect-ratio: 756 / 1344) {
+  .title-stage {
+    justify-content: center;
+    padding-top: 0;
+  }
+  .title-logo {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  }
+}
+.title-buttons {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(16px, 4.2dvh, 36px);
+  transform: translateX(-50%);
+  width: min(86%, 320px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 10px;
+  z-index: 2;
 }
 .title-buttons button {
-  min-height: 54px;
-  font-size: 18px;
-  font-weight: 900;
-  border-radius: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   margin: 0;
+  font-weight: 900;
+  letter-spacing: -0.02em;
 }
-.title-buttons .title-start { font-size: 20px; background: #328838; border-color: #216229; color: #fff; }
-.title-buttons .title-settings { background: #fff8e8; border-color: #a98355; color: #432917; }
+.title-buttons .title-start {
+  --depth: 4px;
+  width: 100%;
+  min-height: 54px;
+  font-size: clamp(18px, 5vw, 21px);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #62e36e 0%, #2eb843 56%, #249b36 100%);
+  border: 3px solid #d49724;
+  color: #fff;
+  text-shadow: 0 1.5px 0 rgba(20, 82, 30, 0.55);
+  box-shadow: 0 4px 0 #8f6015;
+}
+.title-buttons .title-settings {
+  --depth: 3px;
+  width: min(62%, 190px);
+  min-height: 44px;
+  font-size: clamp(15px, 4.2vw, 17px);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffdf6 0%, #f5e5c8 100%);
+  border: 2.5px solid #6b472b;
+  color: #4a2d18;
+  box-shadow: 0 3px 0 #6b472b;
+}
 .title-settings-modal .install-section { margin: 0 0 8px; text-align: left; }
 .title-settings-modal .install-section h3 { font-size: 14px; margin: 4px 0; }
 
