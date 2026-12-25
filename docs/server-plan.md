@@ -93,3 +93,6 @@
 - 정식 출시 때 로컬 이전 끄기 + 초기화
 
 > **2026-12-25 변경:** 새 주소는 Cloudflare Pages 대신 **Workers 정적 파일**로 올림(위 글의 "Cloudflare Pages"는 이걸로 읽기). 설정은 저장소 루트 `wrangler.jsonc`, 프로젝트 이름 `defenslime`, Build `npm run build`, Deploy `npx wrangler deploy`. 옛 주소 유지 · redirect 금지는 그대로.
+
+> **2026-12-25 답 받음 (0번 표보다 이쪽이 최신):** ① 맵별 배치 · 그룹 = **서버에 저장 확정** ② 서버 · 기기 기록이 둘 다 있을 때 = **보류**(정할 때까지 자동으로 덮어쓰거나 지우지 말 것) ③ 올리는 건 **AI 가**(사용자 PC 명령 안 씀). 방법 추천 = Supabase **GitHub 연결**(Project Settings → Integrations, 작업 폴더 `.`, Deploy to production = main, Automatic branching 끔): main 에 올리면 `supabase/migrations` 와 `config.toml` 에 적은 Edge Function 이 자동 반영(Auth 설정은 안 건드림). 이 세션의 Supabase 도구는 이 프로젝트 권한이 없음.
+> **로그인 등록 끝:** 구글 provider `google`(앱 게시는 개인정보처리방침 뒤), 카카오는 `kakao` 가 아니라 **`custom:kakao`**.
