@@ -2577,3 +2577,4 @@
 - 사용자 "타이틀에 a 들어가는 거" → 제목 견본 A 는 이미 뺌, 같은 창 맨 아래 색 설명의 견본 글자(A · A · B)도 빈 칸으로(배포 안 함)
 - 사용자 "응 올리고 이거 봐줘" → v239 main 배포. Cloudflare 첫 화면 사진: wondaero.app 등록됨, 기존 Workers 2개(game-bu · onday) 있음 → 새 Pages 프로젝트 만드는 길 안내
 - 사용자 Cloudflare 만들기 화면(Workers) → Pages 로 되돌아가지 않고 Workers 정적 파일로 가기로 추천. wrangler.jsonc 추가(작업 브랜치, main 대기). 확인: wrangler deploy --dry-run 파일 115개 · 로컬 실행 / · /dev · sw.js · manifest · updates.json 모두 200
+- 사용자 "올려" → v240 main 배포(wrangler.jsonc). 다음: 사용자가 Cloudflare 에서 Deploy
