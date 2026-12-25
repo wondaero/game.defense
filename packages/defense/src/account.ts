@@ -95,25 +95,23 @@ export const COMMANDER_MIN_SUCCESS_BP = 100
 export const commanderBaseLevelCost = (level: number) => Math.max(2, level + 1)
 /**
  * 총사령관 Lv.n → Lv.(n+1) 현재 시도 티켓 비용 (실패 할인 적용).
- * 실패할 때마다 반값 반올림(⌊(현재+1)/2⌋), 1장에서 실패하면 0(무료).
- * 예) 11 → 6 → 3 → 2 → 1 → 0(무료)
+ * 실패할 때마다 반값 반올림(⌊(현재+1)/2⌋), 최소 1장 — 1장부터는 성공할 때까지 1장씩 (2026-12-25 사용자, 예전엔 무료 확정).
+ * 예) 11 → 6 → 3 → 2 → 1 → 1 → 1 …
  */
 export function commanderLevelCost(level: number, fails = 0): number {
   let c = commanderBaseLevelCost(level)
   const n = Math.max(0, Math.floor(fails))
-  for (let i = 0; i < n && c > 0; i++) c = c <= 1 ? 0 : Math.floor((c + 1) / 2)
+  for (let i = 0; i < n && c > 1; i++) c = Math.floor((c + 1) / 2)
   return c
 }
 /**
  * 총사령관 Lv.n → Lv.(n+1) 성공 확률 (bp, 10000 = 100%).
  * - 목표 2~10렙: 100% 확정
- * - 무료(0장) 도달 시: 100% 확정 천장
  * - 목표 11~99렙: (100 - 목표레벨)% (11렙 89% · 12렙 88% … 50렙 50% … 99렙 1%), 100렙+ 1% 하한
  */
-export function commanderLevelChanceBp(level: number, fails = 0): number {
+export function commanderLevelChanceBp(level: number): number {
   const target = level + 1
   if (target <= COMMANDER_GUARANTEED_MAX_LEVEL) return 10_000
-  if (commanderLevelCost(level, fails) === 0) return 10_000
   return Math.max(COMMANDER_MIN_SUCCESS_BP, (100 - target) * 100)
 }
 /** 총사령관 분해로 나오는 사령관 수 (2026-12-10 사용자: 만들 땐 5명, 분해하면 4명) */
@@ -391,9 +389,9 @@ export function applyBarracks(cfg: DefenseConfig, acc: Account, action: Barracks
       const level = commanderLevelOf(u)
       const fails = commanderFailsOf(u)
       const cost = commanderLevelCost(level, fails)
-      const chanceBp = commanderLevelChanceBp(level, fails)
+      const chanceBp = commanderLevelChanceBp(level)
       if ((acc.tickets.commanderLevel ?? 0) < cost) return fail(`총사령관 레벨업 티켓이 ${cost}장 필요해요.`)
-      const tickets = cost > 0 ? { ...acc.tickets, commanderLevel: (acc.tickets.commanderLevel ?? 0) - cost } : acc.tickets
+      const tickets = { ...acc.tickets, commanderLevel: (acc.tickets.commanderLevel ?? 0) - cost }
       const success = chanceBp >= 10_000 || rng.int(10_000) < chanceBp
       if (!success) {
         const nextFails = fails + 1

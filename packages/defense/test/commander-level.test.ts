@@ -148,7 +148,7 @@ describe('총사령관 레벨업', () => {
     expect(uAfter1.ability!.kind).not.toBe(uAfter1.ability2!.kind)
   })
 
-  it('10렙까지 100% 확정, 11렙부터 (100-목표)% (99렙+ 1%), 실패 시 레벨 유지 + 반값 반올림 할인(11→6→3→2→1→무료 확정)', () => {
+  it('10렙까지 100% 확정, 11렙부터 (100-목표)% (99렙+ 1%), 실패 시 레벨 유지 + 반값 반올림 할인(11→6→3→2→1→1…, 최소 1장)', () => {
     expect(commanderLevelChanceBp(1)).toBe(10_000)
     expect(commanderLevelChanceBp(9)).toBe(10_000)
     expect(commanderLevelChanceBp(10)).toBe(8900)
@@ -159,16 +159,15 @@ describe('총사령관 레벨업', () => {
     expect(commanderLevelChanceBp(99)).toBe(100)
     expect(commanderLevelChanceBp(120)).toBe(100)
 
-    expect([0, 1, 2, 3, 4, 5, 6].map((f) => commanderLevelCost(10, f))).toEqual([11, 6, 3, 2, 1, 0, 0])
-    expect([0, 1, 2, 3, 4, 5, 6, 7].map((f) => commanderLevelCost(44, f))).toEqual([45, 23, 12, 6, 3, 2, 1, 0])
-    expect(commanderLevelChanceBp(10, 5)).toBe(10_000)
-    expect(commanderLevelChanceBp(98, 8)).toBe(10_000)
+    expect([0, 1, 2, 3, 4, 5, 6].map((f) => commanderLevelCost(10, f))).toEqual([11, 6, 3, 2, 1, 1, 1])
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((f) => commanderLevelCost(44, f))).toEqual([45, 23, 12, 6, 3, 2, 1, 1])
+    expect(commanderLevelCost(98, 1_000_000)).toBe(1)
 
-    // Lv.10 → Lv.11 연속 실패 5회(11+6+3+2+1 = 23장 소모, 레벨 10 유지) → 6회째 0장 무료 확정 성공 & 할인 초기화
+    // Lv.10 → Lv.11 연속 실패 7회(11+6+3+2+1+1+1 = 25장 소모, 레벨 10 유지) → 티켓이 없으면 거절 → 1장으로 성공하면 할인 초기화
     const leg10: UnitInstance = { ...commander, commanderLevel: 10, ability2: { kind: 'crit', chanceBp: 2000 } }
     let acc = newAccount([leg10])
-    acc.tickets.commanderLevel = 23
-    const expectedNext = [6, 3, 2, 1, 0]
+    acc.tickets.commanderLevel = 25
+    const expectedNext = [6, 3, 2, 1, 1, 1, 1]
     for (let i = 0; i < expectedNext.length; i++) {
       const r = applyBarracks(cfg, acc, { type: 'levelCommander', unitId: leg10.id }, rolls(8900))
       if (!r.ok) throw new Error(r.error)
@@ -178,13 +177,16 @@ describe('총사령관 레벨업', () => {
       acc = r.account
     }
     expect(acc.tickets.commanderLevel).toBe(0)
-    // 무료(0장) 상태에서는 티켓 0장 + 최악 난수(9999)여도 100% 확정 성공
-    const freeWin = applyBarracks(cfg, acc, { type: 'levelCommander', unitId: leg10.id }, rolls(9999))
-    if (!freeWin.ok) throw new Error(freeWin.error)
-    expect(freeWin.value).toEqual({ type: 'commanderLeveled', level: 11, success: true })
-    expect(freeWin.account.units[0]!.commanderLevel).toBe(11)
-    expect(commanderFailsOf(freeWin.account.units[0]!)).toBe(0)
-    expect(freeWin.account.units[0]!.commanderFails).toBeUndefined()
+    // 무료 도전은 없음: 티켓 0장이면 거절, 1장이 생겨도 확률은 그대로(89%)
+    expect(applyBarracks(cfg, acc, { type: 'levelCommander', unitId: leg10.id }, rolls(0)).ok).toBe(false)
+    acc.tickets.commanderLevel = 1
+    const win = applyBarracks(cfg, acc, { type: 'levelCommander', unitId: leg10.id }, rolls(8899))
+    if (!win.ok) throw new Error(win.error)
+    expect(win.value).toEqual({ type: 'commanderLeveled', level: 11, success: true })
+    expect(win.account.tickets.commanderLevel).toBe(0)
+    expect(win.account.units[0]!.commanderLevel).toBe(11)
+    expect(commanderFailsOf(win.account.units[0]!)).toBe(0)
+    expect(win.account.units[0]!.commanderFails).toBeUndefined()
   })
 
   it('수동 검증과 자동 배치에서 총사령관은 한 명만 출전한다', () => {

@@ -225,7 +225,7 @@ export function Barracks(props: {
           ok: false,
           title,
           main: `Lv.${o.level} 그대로`,
-          note: o.nextCost === 0 ? '다음 도전은 무료 · 100% 성공!' : typeof o.nextCost === 'number' ? `다음 도전 티켓 ${o.nextCost}장으로 할인` : undefined,
+          note: o.nextCost === 1 ? '성공할 때까지 티켓 1장씩' : typeof o.nextCost === 'number' ? `다음 도전 티켓 ${o.nextCost}장으로 할인` : undefined,
         })
     }
   }
@@ -1111,16 +1111,14 @@ function BarracksPopup(props: {
             const fails = commanderFailsOf(u)
             const cost = commanderLevelCost(lv, fails)
             const baseCost = commanderBaseLevelCost(lv)
-            const chanceBp = commanderLevelChanceBp(lv, fails)
+            const chanceBp = commanderLevelChanceBp(lv)
             const have = props.tickets.commanderLevel ?? 0
             const sub =
-              cost === 0
-                ? '무료 확정 · 티켓 0장'
-                : chanceBp >= 10_000
-                  ? `확정 · 티켓 ${have} / ${cost}장`
-                  : cost < baseCost
-                    ? `성공 ${chanceBp / 100}% · 할인 ${cost}장(원래 ${baseCost}) · 보유 ${have}장`
-                    : `성공 ${chanceBp / 100}% · 티켓 ${have} / ${cost}장`
+              chanceBp >= 10_000
+                ? `확정 · 티켓 ${have} / ${cost}장`
+                : cost < baseCost
+                  ? `성공 ${chanceBp / 100}% · 할인 ${cost}장(원래 ${baseCost}) · 보유 ${have}장`
+                  : `성공 ${chanceBp / 100}% · 티켓 ${have} / ${cost}장`
             return (
               <div className="ud-actions commander-level-action">
                 <button className="act stat grade-statLegend" disabled={have < cost} onClick={() => void props.onLevelCommander(u)}>
