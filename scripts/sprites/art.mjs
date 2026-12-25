@@ -550,9 +550,9 @@ const TOOLS = {
   knockback: { name: '손선풍기 — 넉백', draw: (T) => g('rotate(6)',
     toolRect(-1.5,-11,9,19,4,T('#fff3e2')) +
     circ(3,-4,1.7,T('#ff8a80'), { 'stroke-width': 0 }) +
-    circ(3,-22,13,T('#5fc9b8')) +
-    circ(3,-22,10,T('#e6fbf6'), { 'stroke-width': 0 }) +
-    [0, 120, 240].map((a) => path('M3,-22 Q-3.5,-26 -1,-31 Q5.5,-31 3,-22 Z', T('#38a596'), { 'stroke-width': 0, transform: `rotate(${a} 3 -22)` })).join('') +
+    circ(3,-22,13.7,T('#73d6c4')) +
+    circ(3,-22,10.8,T('#e6fbf6'), { stroke: T('#327568'), 'stroke-width': 0.9 }) +
+    [0, 120, 240].map((a) => path('M3,-22 Q-4,-26 -1.6,-30.3 Q1,-33 4.4,-30 Q6,-27 3,-22 Z', T('#38a596'), { 'stroke-width': 0, transform: `rotate(${a} 3 -22)` })).join('') +
     circ(3,-22,2.8,T('#ffd25e'), { 'stroke-width': 1.3 })) },
   curse: { name: '별빛 돋보기 — 약점 노출', draw: (T) =>
     handle(T('#9562bd'), 'M-2,3 L4,-10') +
