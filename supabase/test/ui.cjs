@@ -1,0 +1,306 @@
+// 로그인 화면 시험: 내 컴퓨터의 Supabase + 개발 서버에서 진짜 브라우저로 눌러 봄 (npm run server:test:ui, 준비는 docs/server-plan.md 5번)
+// 구글 · 카카오 화면만 흉내 냄: 다녀온 것처럼 돌려보내고, 로그인 결과는 시험 사용자의 진짜 토큰을 줌
+const { chromium } = require('playwright')
+const { execFileSync, spawn } = require('node:child_process')
+const { randomUUID } = require('node:crypto')
+const OUT = process.argv[2]
+const st = JSON.parse(execFileSync('npx', ['-y', 'supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
+const U = st.API_URL
+if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(U)) throw new Error('내 컴퓨터의 Supabase 에서만 시험')
+const T = 'http://localhost:5180/'
+const PW = 'ui-test-password'
+const sql = (q) => execFileSync('psql', [st.DB_URL, '-At', '-v', 'ON_ERROR_STOP=1', '-c', q], { encoding: 'utf8' }).trim()
+const post = async (path, body, key) => (await fetch(U + path, { method: 'POST', headers: { apikey: key, ...(key === st.SERVICE_ROLE_KEY ? { Authorization: `Bearer ${key}` } : {}), 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()
+const socialUser = async (provider) => {
+  const email = `ui-${randomUUID()}@example.com`
+  const { id } = await post('/auth/v1/admin/users', { email, password: PW, email_confirm: true }, st.SERVICE_ROLE_KEY)
+  sql(`update auth.users set raw_app_meta_data = raw_app_meta_data || '{"provider":"${provider}"}' where id = '${id}'`)
+  return email
+}
+const fails = []
+let pass = 0
+const check = (name, ok, info) => {
+  if (ok) pass++
+  else fails.push(name + (info === undefined ? '' : ` → ${JSON.stringify(info).slice(0, 300)}`))
+  console.log(`${ok ? '✓' : '✗'} ${name}`)
+}
+const LOCAL = () => ({ units: Array.from({ length: 12 }, (_, i) => ({ id: `u${i + 1}`, image: 'hero_0001', atk: 40, range: 3, attackSpeed: 5, agility: 10, resist: 0, ability: null })), nextUnitId: 13, tickets: { draw: 9, statNormal: 3, ability: 1 }, best: 7, stars: { 1: 3, 7: 2 }, gold: 4321, perfectBlocks: [], migrateV: 3 })
+
+async function main() {
+  const browser = await chromium.launch()
+  /** 새 기기 하나 */
+  const device = async (as) => {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 } })
+    const p = await ctx.newPage()
+    p.setDefaultTimeout(9000)
+    const d = { ctx, p, as, errs: [], offline: false }
+    p.on('pageerror', (e) => d.errs.push(e.message))
+    await p.route('**/auth/v1/authorize**', (r) => r.fulfill({ status: 302, headers: { location: `${T}?code=${d.as ? randomUUID() : ''}` } }))
+    await p.route('**/auth/v1/token?grant_type=pkce', async (r) => r.fulfill({ json: await post('/auth/v1/token?grant_type=password', { email: d.as, password: PW }, st.PUBLISHABLE_KEY) }))
+    await p.route('**/functions/v1/game', (r) => (d.offline ? r.abort() : r.continue()))
+    await p.goto(T)
+    await p.evaluate(() => localStorage.setItem('defense.sound.v1', JSON.stringify({ bgm: false, sfx: false })))
+    await p.waitForSelector('.title-buttons')
+    const off = p.locator('text=소리 끄고 하기')
+    if (await off.count()) await off.click()
+    return d
+  }
+  const b = (d, text) => d.p.locator(`button:text-is("${text}")`).last()
+  const ok = async (d) => {
+    await d.p.waitForSelector('.dialog')
+    const t = await d.p.innerText('.dialog')
+    await d.p.locator('.dialog button').last().click()
+    await d.p.waitForTimeout(200)
+    return t
+  }
+  const look = async (d, name) => {
+    for (const w of [280, 360]) {
+      await d.p.setViewportSize({ width: w, height: 740 })
+      await d.p.waitForTimeout(150)
+      const bad = await d.p.evaluate(() => {
+        const o = document.querySelector('.account-sheet') ?? document.querySelector('.gate') ?? document.body
+        const r = o.getBoundingClientRect()
+        return [...(document.documentElement.scrollWidth > innerWidth ? ['페이지'] : []), ...[...o.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > r.right + 0.5 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.classList.contains('sr')).map((e) => `${e.tagName}.${e.className}`)]
+      })
+      check(`${name}: ${w}px 안 넘침`, bad.length === 0, bad)
+      if (OUT) await d.p.screenshot({ path: `${OUT}/ui-${name}-${w}.png` })
+    }
+  }
+  const local = (d) => d.p.evaluate((a) => { localStorage.setItem('defense.account.v1', JSON.stringify(a)); localStorage.setItem('defense.save.v1', JSON.stringify({ placementsByMap: { 시험맵: { u1: { x: 1, y: 1 } } } })) }, LOCAL())
+  const data = (where) => JSON.parse(sql(`select data from app.game_accounts a join app.login_methods m on m.account_id = a.id where ${where}`))
+  const byMail = (mail) => `m.auth_user_id = (select id from auth.users where email = '${mail}')`
+
+  const steps = {
+    async '기기 기록 → 구글 새 계정'() {
+      const d = await device(await socialUser('google'))
+      await local(d)
+      await d.p.reload()
+      await b(d, '로그인').click()
+      await look(d, 'login')
+      await b(d, 'Google 로그인').click()
+      await d.p.waitForSelector('text=처음 오셨네요')
+      await look(d, 'fresh')
+      await b(d, '새로 시작').click()
+      check('기기 기록이 자동으로 옮겨짐', (await ok(d)).includes('옮겼어요'))
+      const s = data(byMail(d.as))
+      check('서버에 그대로', s.gold === 4321 && s.best === 7 && s.units.length === 12, s)
+      check('기기 원본은 이름만 바꿔 보관', await d.p.evaluate(() => !localStorage['defense.account.v1'] && !!localStorage['defense.account.v1.moved']))
+      check('주소에 로그인 흔적 없음', !d.p.url().includes('code='))
+      await b(d, '게임 시작').click()
+      await d.p.waitForTimeout(500)
+      await d.p.locator('nav button:has-text("상점")').click()
+      check('상점에 서버 골드', (await d.p.innerText('body')).includes('4,321'))
+      await d.p.locator('.shop-row').filter({ hasText: '장 보유' }).locator('.buy:enabled').first().click()
+      await d.p.waitForTimeout(800)
+      check('사면 서버 골드가 줄어듦', data(byMail(d.as)).gold < 4321)
+      await d.p.reload()
+      await d.p.waitForSelector('.title-buttons')
+      check('다시 켜도 로그인 유지', (await b(d, '내 계정').count()) === 1)
+      const e = await device(d.as)
+      await b(e, '로그인').click()
+      await b(e, 'Google 로그인').click()
+      await b(e, '내 계정').waitFor()
+      check('다른 기기에서 이어하기', true)
+      // 두 기기가 번갈아 씀
+      await b(e, '게임 시작').click()
+      await e.p.locator('nav button:has-text("상점")').click()
+      const before = data(byMail(d.as)).gold
+      sql(`update app.game_accounts set data = jsonb_set(data, '{gold}', '9000'), version = version + 1 where id = (select account_id from app.login_methods m where ${byMail(d.as)})`)
+      await e.p.locator('.shop-row').filter({ hasText: '장 보유' }).locator('.buy:enabled').first().click()
+      const said = await ok(e)
+      check('다른 기기가 먼저 바꾸면 알려 주고 최신으로', said.includes('다른 기기') && (await e.p.innerText('body')).includes('9,000'), [said, before])
+      return [d, e]
+    },
+    async '로그인 안 하고 하기 (예전 그대로)'() {
+      const d = await device(null)
+      const calls = []
+      d.p.on('request', (r) => r.url().startsWith(U) && calls.push(r.url()))
+      await local(d)
+      await d.p.reload()
+      await look(d, 'title')
+      await b(d, '게임 시작').click()
+      await d.p.locator('nav button:has-text("상점")').click()
+      await d.p.locator('.shop-row').filter({ hasText: '장 보유' }).locator('.buy:enabled').first().click()
+      await d.p.waitForTimeout(500)
+      const g = await d.p.evaluate(() => JSON.parse(localStorage['defense.account.v1']).gold)
+      check('이 기기에 저장됨', g < 4321, g)
+      await d.p.locator('nav button:has-text("설정")').click()
+      await d.p.waitForSelector('.settings-account')
+      await look(d, 'settings')
+      check('서버에 아무것도 안 보냄', calls.length === 0, calls)
+      return [d]
+    },
+    async '판 하기 · 끊김'() {
+      const d = await device(await socialUser('custom:kakao'))
+      await local(d)
+      await b(d, '로그인').click()
+      await b(d, '카카오 로그인').click()
+      await b(d, '새로 시작').click()
+      await ok(d)
+      await b(d, '게임 시작').click()
+      await d.p.waitForTimeout(500)
+      await d.p.locator('.stage-map .node').filter({ hasText: /^1$/ }).first().click()
+      await d.p.waitForTimeout(2500)
+      await b(d, '자동 배치').click()
+      await d.p.locator('.modal button.primary:has-text("자동 배치")').click()
+      await d.p.waitForTimeout(2200)
+      const maps = sql(`select settings->'placementsByMap' from app.game_accounts a join app.login_methods m on m.account_id = a.id where ${byMail(d.as)}`)
+      check('배치가 서버에 저장됨 (옮긴 배치도 그대로)', Object.keys(JSON.parse(maps)).length === 2, maps)
+      await d.p.locator('button.primary:has-text("시작")').last().click()
+      await d.p.waitForTimeout(1500)
+      const x4 = d.p.locator('.speed-controls button').last()
+      if (await x4.count()) await x4.click()
+      d.offline = true
+      const t = await (async () => { await d.p.waitForSelector('.dialog', { timeout: 40000 }); return d.p.innerText('.dialog') })()
+      check('끊기면 다시 보낼지 물음', t.includes('다시 보내기'), t)
+      d.offline = false
+      const gold = data(byMail(d.as)).gold
+      await d.p.locator('.dialog button').last().click()
+      await d.p.waitForTimeout(1500)
+      const g2 = data(byMail(d.as)).gold
+      check('다시 보내면 보상을 받음', g2 > gold, [gold, g2])
+      check('기록 안 됨 글 없음', !(await d.p.innerText('body')).includes('기록 안 됨'))
+      return [d]
+    },
+    async '게임 ID → 카카오 연동 → 통합'() {
+      const kakao = await socialUser('custom:kakao')
+      const d = await device(kakao)
+      await b(d, '로그인').click()
+      await b(d, '게임 ID 새로 만들기').click()
+      await look(d, 'signup')
+      const pw = '브라우저시험비밀번호'
+      await d.p.fill('[name=pw]', pw)
+      await d.p.fill('[name=pw2]', pw + '1')
+      await b(d, '만들기').click()
+      check('비밀번호가 서로 다르면 막음', (await d.p.innerText('.account-sheet')).includes('서로 달라요'))
+      await d.p.fill('[name=pw2]', pw)
+      await b(d, '만들기').click()
+      await d.p.waitForSelector('.ac-id')
+      const gameId = await d.p.innerText('.ac-id')
+      await look(d, 'signed')
+      await d.p.locator('.account-sheet button:has-text("게임 시작")').click()
+      await b(d, '내 계정').click()
+      await look(d, 'me')
+      await d.p.fill('[aria-label="닉네임"]', `손${Date.now() % 1e7}`)
+      await b(d, '정하기').click()
+      check('닉네임', (await ok(d)).includes('정했어요'))
+      await b(d, '계정 연동').click()
+      await look(d, 'link')
+      await b(d, '카카오 연동').click()
+      await d.p.waitForSelector('text=카카오 로그인을 더해요')
+      await look(d, 'free')
+      await b(d, '연동하기').click()
+      check('연동', (await ok(d)).includes('연동했어요'))
+      const uid = sql(`select a.uid from app.game_accounts a join app.login_methods m on m.account_id = a.id where m.game_id = '${gameId}'`)
+      check('카카오도 같은 계정', uid === sql(`select a.uid from app.game_accounts a join app.login_methods m on m.account_id = a.id where ${byMail(kakao)}`))
+      // 기록이 있는 구글 계정과 통합 — 상대 기록을 고름
+      const google = await socialUser('google')
+      const e = await device(google)
+      await local(e)
+      await b(e, '로그인').click()
+      await b(e, 'Google 로그인').click()
+      await b(e, '새로 시작').click()
+      await ok(e)
+      sql(`update app.game_accounts set data = jsonb_set(data, '{gold}', '77') where uid = ${uid}`)
+      d.as = google
+      await b(d, '내 계정').click()
+      await b(d, '계정 연동').click()
+      check('이미 연동한 카카오 버튼은 없음', (await b(d, '카카오 연동').count()) === 0)
+      await b(d, 'Google 연동').click()
+      await d.p.waitForSelector('text=남길 기록 고르기')
+      await look(d, 'compare')
+      await b(d, '연동할 계정').click()
+      const warn = await d.p.innerText('.dialog')
+      check('사라지는 기록을 알려 줌', warn.includes(uid) && warn.includes('되돌릴 수 없어요'), warn)
+      await d.p.locator('.dialog button').last().click()
+      await d.p.waitForSelector('.dialog:has-text("연동했어요")')
+      await ok(d)
+      const s = data(`m.game_id = '${gameId}'`)
+      check('고른 기록만 남음 (합산 없음)', s.gold === 4321 && s.best === 7, s.gold)
+      // 구글 쪽 기기는 그대로 이어짐 · 로그아웃
+      await b(d, '내 계정').click()
+      await b(d, '로그아웃').click()
+      await ok(d)
+      check('로그아웃하면 이 기기 저장으로', (await b(d, '로그인').count()) === 1)
+      // 게임 ID 로 다시
+      await b(d, '로그인').click()
+      await d.p.fill('[name=id]', gameId.toLowerCase())
+      await d.p.fill('[name=pw]', '틀린비밀번호입니다요')
+      await b(d, '게임 ID로 로그인').click()
+      check('틀린 비밀번호', (await ok(d)).includes('달라요'))
+      await d.p.fill('[name=pw]', pw)
+      await b(d, '게임 ID로 로그인').click()
+      await b(d, '내 계정').waitFor()
+      check('게임 ID 로 다시 로그인', true)
+      // 정지
+      sql(`update app.game_accounts set ban_until = now() + interval '3 days', ban_reason = '시험 정지' where id = (select account_id from app.login_methods where game_id = '${gameId}')`)
+      await b(d, '게임 시작').click()
+      await d.p.locator('nav button:has-text("상점")').click()
+      await d.p.locator('.shop-row').filter({ hasText: '장 보유' }).locator('.buy:enabled').first().click()
+      await d.p.waitForSelector('.gate button')
+      check('노는 중 정지되면 까닭을 보여 줌', (await d.p.innerText('.gate')).includes('시험 정지'))
+      check('정지 안내가 두 번 안 뜸', (await d.p.locator('.dialog').count()) === 0)
+      await look(d, 'banned')
+      return [d, e]
+    },
+    async '기록이 둘 다 있을 때 · 로그인 취소 · 탈퇴'() {
+      const mail = await socialUser('google')
+      const d = await device(mail)
+      await local(d)
+      await b(d, '로그인').click()
+      await b(d, 'Google 로그인').click()
+      await b(d, '새로 시작').click()
+      await ok(d)
+      const e = await device(null)
+      await e.p.evaluate((a) => localStorage.setItem('defense.account.v1', JSON.stringify({ ...a, best: 2, gold: 5 })), LOCAL())
+      await b(e, '로그인').click()
+      await b(e, 'Google 로그인').click()
+      check('로그인을 취소하고 오면 알려 줌', (await ok(e)).includes('로그인하지 못했어요'))
+      // 이미 한 번 가져온 계정이라 묻지 않고 계정 기록으로, 기기 기록은 그대로
+      e.as = mail
+      await b(e, 'Google 로그인').click()
+      await b(e, '내 계정').waitFor()
+      check('한 번 가져온 계정은 기기 기록을 건드리지 않음', (await e.p.evaluate(() => JSON.parse(localStorage['defense.account.v1']).gold)) === 5 && data(byMail(mail)).gold === 4321)
+      sql(`update app.game_accounts set local_imported_at = null where id = (select account_id from app.login_methods m where ${byMail(mail)})`)
+      await e.p.reload()
+      await b(e, '내 계정').click()
+      await b(e, '이 기기 기록 가져오기').click()
+      await e.p.waitForSelector('text=어느 기록으로 할까요?')
+      await look(e, 'local')
+      await b(e, '계정 기록').click()
+      await b(e, '내 계정').waitFor()
+      check('계정 기록을 고르면 둘 다 그대로', data(byMail(mail)).gold === 4321)
+      await b(e, '내 계정').click()
+      await b(e, '회원 탈퇴').click()
+      await b(e, '탈퇴하기').click()
+      check('탈퇴', (await ok(e)).includes('로그아웃했어요') && sql(`select count(*) from auth.users where email = '${mail}'`) === '0')
+      await d.p.reload()
+      await d.p.waitForSelector('.gate button')
+      check('다른 기기는 다시 로그인하라고 함', (await d.p.innerText('.gate')).includes('다시 로그인'))
+      return [d, e]
+    },
+  }
+  await Promise.all(
+    Object.entries(steps).map(async ([name, fn]) => {
+      try {
+        for (const d of await fn()) check(`${name}: 화면 오류 없음`, d.errs.length === 0, d.errs)
+      } catch (e) {
+        check(name, false, e.message.split('\n').slice(0, 6).join(' '))
+        if (OUT) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${OUT}/fail-${i}.png` }).catch(() => {})
+      }
+    }),
+  )
+  await browser.close()
+}
+
+const vite = spawn('npx', ['vite', '--port', '5180', '--strictPort'], { cwd: `${__dirname}/../../apps/web`, env: { ...process.env, VITE_SUPABASE_URL: U, VITE_SUPABASE_KEY: st.PUBLISHABLE_KEY, VITE_TURNSTILE_KEY: 'test' }, stdio: ['ignore', 'pipe', 'inherit'], detached: true })
+const ready = new Promise((r) => vite.stdout.on('data', (x) => /Local/.test(String(x)) && r()))
+ready
+  .then(main)
+  .catch((e) => fails.push(String(e)))
+  .finally(() => {
+    process.kill(-vite.pid)
+    console.log(`\n확인 ${pass}개 통과, ${fails.length}개 실패`)
+    for (const f of fails) console.log(' ✗', f)
+    process.exit(fails.length ? 1 : 0)
+  })

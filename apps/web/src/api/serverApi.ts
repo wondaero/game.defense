@@ -1,17 +1,21 @@
-import type { Account, BarracksOutcome, StageJudgement } from '@def/defense'
+import type { Account, BarracksOutcome, Placements, StageJudgement } from '@def/defense'
 import { ApiError, type GameApi } from './api.ts'
 import { ENGINE_ID } from './engineId.ts'
 
 /**
- * 서버 계정 창구 (2026-12-25). 로그인 화면이 생기면 localApi 대신 이걸 씀 — 아직 아무 데서도 안 부름.
+ * 서버 계정 창구 (2026-12-25). 로그인하면 localApi 대신 이걸 씀 (session.ts).
  * 서버 쪽: supabase/functions/game/index.ts · 설명: docs/server-plan.md 5번
  */
+export interface ServerSettings {
+  placementsByMap: Record<string, Placements>
+  placementGroups: { id: string; name: string; members: string[] }[]
+}
 export interface ServerAccount {
   id: string
   uid: number
   nickname: string | null
   data: Account
-  settings: unknown
+  settings: ServerSettings | null
   version: number
   settingsVersion: number
   localImported: boolean
@@ -23,7 +27,7 @@ export interface ServerAccount {
 }
 /** 서버가 거절한 까닭. code 예: LOGIN(다시 로그인) · UPDATE(새 버전) · STALE(다른 기기가 먼저 바꿈) · ACCOUNT_CHANGED · OFFLINE */
 export class ServerError extends ApiError {
-  constructor(readonly code: string, message: string) {
+  constructor(readonly code: string, message: string, readonly ban?: ServerAccount['ban']) {
     super(message)
   }
 }
@@ -36,6 +40,8 @@ export interface ServerOptions {
   token: () => Promise<string | null>
   /** 다른 기기에서 바뀐 최신 계정을 받았을 때 → 화면을 이걸로 바꿈 */
   onRefresh?: (account: ServerAccount) => void
+  /** 더 놀 수 없는 거절 (로그인 풀림 · 계정 바뀜 · 정지). true = 화면을 멈췄으니 부른 쪽엔 답을 안 줌 (같은 안내가 두 번 안 뜨게) */
+  onStop?: (e: ServerError) => boolean
   /** 다시 보내기 사이 기다리는 시간(ms) — 시험용 */
   retryMs?: number
 }
@@ -66,7 +72,9 @@ export function createServerApi(o: ServerOptions) {
           me = r.account as unknown as ServerAccount
           o.onRefresh?.(me)
         }
-        throw new ServerError(r.code, r.error)
+        const e = new ServerError(r.code, r.error, r.ban as ServerAccount['ban'])
+        if (['LOGIN', 'NO_ACCOUNT', 'ACCOUNT_CHANGED', 'BANNED'].includes(e.code) && o.onStop?.(e)) return new Promise<never>(() => {})
+        throw e
       }
       if (i >= 2) throw new ServerError('OFFLINE', '서버에 연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요.')
       await wait((o.retryMs ?? 1000) * (i + 1))
@@ -113,8 +121,12 @@ export function createServerApi(o: ServerOptions) {
     ...api,
     /** 지금 계정 (닉네임 · 고유번호 · 연결된 로그인 등) */
     current: () => me,
-    /** 맵별 배치 · 배치 그룹 저장 */
-    saveSettings: (settings: { placementsByMap: unknown; placementGroups: unknown }) =>
+    /** 가입 · 닉네임 · 연동처럼 계정 정보를 새로 받았을 때 */
+    adopt: (a: ServerAccount) => {
+      me = a
+    },
+    /** 맵별 배치 · 배치 그룹 저장. 다른 기기가 먼저 바꿨으면 STALE + 최신 기록(onRefresh) */
+    saveSettings: (settings: ServerSettings) =>
       inTurn(async () => {
         const r = await call<{ settingsVersion: number }>('saveSettings', { accountId: mine().id, settingsVersion: mine().settingsVersion, settings })
         me = { ...mine(), settings, settingsVersion: r.settingsVersion }
@@ -123,3 +135,4 @@ export function createServerApi(o: ServerOptions) {
     call,
   }
 }
+export type ServerApi = ReturnType<typeof createServerApi>

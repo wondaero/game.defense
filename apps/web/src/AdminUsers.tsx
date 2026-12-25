@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { TICKET_NAMES, type TicketKind } from '@def/defense'
 import { auth, authToken, SERVER_KEY, SERVER_URL } from './api/auth.ts'
 import { createServerApi, ServerError, type ServerAccount } from './api/serverApi.ts'
+import { isServerMode } from './api/mode.ts'
 import { markAdminReturn } from './adminReturn.ts'
 import { useBackClose } from './backClose.ts'
 import { showAlert, showConfirm } from './dialog.tsx'
@@ -98,12 +99,12 @@ export function AdminUsers() {
   const login = (provider: 'google' | 'custom:kakao') =>
     run(async () => {
       markAdminReturn()
-      const { error } = await auth.signInWithOAuth({ provider, options: { redirectTo: `${location.origin}/` } })
+      const { error } = await auth().signInWithOAuth({ provider, options: { redirectTo: `${location.origin}/` } })
       if (error) throw new Error('로그인 화면을 열지 못했어요.')
     })
   const logout = () =>
     run(async () => {
-      await auth.signOut({ scope: 'local' })
+      await auth().signOut({ scope: 'local' })
       setPassword(null)
       setMe(null)
       setState('out')
@@ -136,9 +137,12 @@ export function AdminUsers() {
       {state === 'in' && (
         <p className="au-me dim">
           <span>{me ? `내 고유번호 ${me.uid}` : '게임 계정 없음'}</span>
-          <button className="link" disabled={busy} onClick={() => void logout()}>
-            로그아웃
-          </button>
+          {/* 게임도 이 로그인을 쓰는 중이면 여기서 끊지 않음 (게임 설정의 내 계정에서) */}
+          {!isServerMode() && (
+            <button className="link" disabled={busy} onClick={() => void logout()}>
+              로그아웃
+            </button>
+          )}
         </p>
       )}
       {state === 'in' && !me && (

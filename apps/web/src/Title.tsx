@@ -3,7 +3,7 @@ import { useBackClose } from './backClose.ts'
 import { Icon } from './Icon.tsx'
 import titleForestBattle from './assets/title-forest-battle.webp'
 
-export function Title({ onStart, settings }: { onStart: () => void; settings: ReactNode }) {
+export function Title({ onStart, onAccount, account, settings }: { onStart: () => void; onAccount: () => void; account: string; settings: ReactNode }) {
   const [open, setOpen] = useState(false)
   const openModal = () => {
     if (!history.state?.titleModal) history.pushState({ titleModal: true }, '')
@@ -22,6 +22,9 @@ export function Title({ onStart, settings }: { onStart: () => void; settings: Re
       <div className="title-buttons">
         <button className="primary title-start" onClick={onStart}>
           <Icon name="swords" /> 게임 시작
+        </button>
+        <button className="title-settings" onClick={onAccount}>
+          {account}
         </button>
         <button className="title-settings" onClick={openModal}>
           <Icon name="gear" /> 설정

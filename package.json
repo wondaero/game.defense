@@ -24,6 +24,7 @@
     "rank-maps": "vite-node scripts/rank-maps.ts",
     "server:engine": "node scripts/bundle-engine.mjs",
     "server:test": "vite-node supabase/test/run.ts",
+    "server:test:ui": "node supabase/test/ui.cjs",
     "sim:progress": "vite-node scripts/sim-progress.ts"
   },
   "devDependencies": {

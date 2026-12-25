@@ -98,6 +98,7 @@ import { hasNewMonsterCodex, hasNewUnitCodex } from './codexMeta.ts'
 import { SHOP_ITEMS } from './ticketGuide.ts'
 import type { DevSnapshot, GameApi } from './api/api.ts'
 import { createLocalApi } from './api/localApi.ts'
+import type { GameSession } from './api/session.ts'
 import { takeAdminReturn } from './adminReturn.ts'
 
 // 자주 안 쓰는 화면은 따로 받음 (2026-11-28 최적화): 성능 시험 · 스프라이트 모아 보기 · 도감 → 첫 화면이 가벼워짐
@@ -138,6 +139,8 @@ interface Save {
   unlockAll: boolean
 }
 const SAVE_KEY = 'defense.save.v1'
+/** 서버 계정으로 놀 때의 화면 저장. 배치 · 그룹은 서버 것이 기준이라 켤 때 덮어씀 */
+const SERVER_SAVE_KEY = 'defense.save.server.v1'
 /** 관통 레이저 자리: 각도 = 병사 칸 → 맞은 칸, 맞은 부위(슬라임 몸)에서 양쪽으로 판 끝까지 (관통 특수능력 · 단어 THRU) */
 function beamLine(map: GameMap, sim: WaveSim, unitCell: { x: number; y: number }, dist: number, monsterId: number) {
   const hitCell = map.path[pathIndexAt(map, dist)]!
@@ -163,11 +166,14 @@ function beamLine(map: GameMap, sim: WaveSim, unitCell: { x: number; y: number }
   return { from: { x: impact.x - ux * tb, y: impact.y - uy * tb }, to: { x: impact.x + ux * tf, y: impact.y + uy * tf }, center: impact }
 }
 
-function loadSave(): Save {
+function loadSave(session: GameSession | null): Save {
   const empty: Save = { rosterSeed: '시험판-1', placementsByMap: {}, unlockAll: false }
   try {
-    const raw = localStorage.getItem(SAVE_KEY)
-    return raw ? { ...empty, ...(JSON.parse(raw) as Partial<Save>) } : empty
+    const raw = localStorage.getItem(session ? SERVER_SAVE_KEY : SAVE_KEY)
+    const save = raw ? { ...empty, ...(JSON.parse(raw) as Partial<Save>) } : empty
+    if (!session) return save
+    const { settings } = session.account
+    return { ...save, unlockAll: false, placementsByMap: settings?.placementsByMap ?? {}, placementGroups: settings?.placementGroups ?? [] }
   } catch {
     return empty
   }
@@ -219,7 +225,8 @@ const pct = (bp: number) => `${Math.round(bp / 100)}%`
 /** 게임 규칙 값: 화면에서 못 바꿈 (개발자 '게임 설정'은 2026-12-24 없앰) */
 const GAME_CFG: DefenseConfig = { ...DEFAULT_CONFIG }
 
-export function App() {
+/** session 이 있으면 서버 계정으로 (Root.tsx 가 정함) — 없으면 이 기기에 저장 */
+export function App({ session, onAccount }: { session: GameSession | null; onAccount: () => void }) {
   const cfg = GAME_CFG
   // 캐릭 목록 필터·정렬 (두 화면 공통)
   const [view, setView] = useState<RosterView>({ filter: 'all', sort: 'score' })
@@ -256,7 +263,7 @@ export function App() {
   const [shopInfo, setShopInfo] = useState<ShopTicketKind | null>(null)
   /** 개발자 탭: 스프라이트 모아 보기 펼침 */
   const [showSprites, setShowSprites] = useState(false)
-  const [save, setSave] = useState<Save>(loadSave)
+  const [save, setSave] = useState<Save>(() => loadSave(session))
   const [groupId, setGroupId] = useState('')
   /** [그룹 저장] 이름 입력 창 */
   const [namingGroup, setNamingGroup] = useState(false)
@@ -274,20 +281,27 @@ export function App() {
     // 그룹 보기는 병사 + 알파벳을 함께 → 보기는 전체, 알파벳순 정렬은 점수순으로
     if (id && (view.sort === 'letter' || view.sort === 'acquired')) setView({ filter: 'all', sort: 'score' })
   }
-  // 계정 창구: 지금은 브라우저 안(localApi), 서버를 붙이면 serverApi 로 바꿈 (화면 코드는 그대로)
+  // 계정 창구: 로그인 안 하면 브라우저 안(localApi), 로그인하면 서버(serverApi)
   const cfgRef = useRef(cfg)
   cfgRef.current = cfg
   // 개발자 메뉴를 숨기면 "모든 탄 열기"도 저장값과 상관없이 꺼짐
   const unlockAll = devOn && save.unlockAll
   const unlockRef = useRef(unlockAll)
   unlockRef.current = unlockAll
-  const api = useMemo<GameApi>(() => createLocalApi(() => cfgRef.current, () => unlockRef.current), [])
+  const api = useMemo<GameApi>(() => session?.server ?? createLocalApi(() => cfgRef.current, () => unlockRef.current), [session])
   const [account, setAccount] = useState<Account | null>(null)
   const weeklyNow = useWeeklyRewardClock()
   const weeklyOpen = !!account && weeklyNow >= WEEKLY_REWARDS_FROM
   useEffect(() => {
-    void api.loadAccount().then(setAccount)
-  }, [api])
+    if (!session) return void api.loadAccount().then(setAccount)
+    setAccount(session.server.current()!.data)
+    session.onAccount(setAccount)
+    session.onSettings((s) => setSave((sv) => ({ ...sv, ...s })))
+    return () => {
+      session.onAccount(null)
+      session.onSettings(null)
+    }
+  }, [api, session])
   const best = account?.best ?? 0
   // 탄 시작 때 받은 판 번호(runId)와 그때의 배치 → 끝나면 이걸로 판정 요청
   const runRef = useRef<{ runId: string; stageNo: number; placements: Placements } | null>(null)
@@ -480,7 +494,10 @@ export function App() {
   /** 개발자 모드 성능 표시 (판 왼쪽 위) */
   const perfRef = useRef<HTMLSpanElement>(null)
 
-  useEffect(() => localStorage.setItem(SAVE_KEY, JSON.stringify(save)), [save])
+  useEffect(() => {
+    localStorage.setItem(session ? SERVER_SAVE_KEY : SAVE_KEY, JSON.stringify(save))
+    session?.settingsChanged({ placementsByMap: save.placementsByMap, placementGroups: save.placementGroups ?? [] })
+  }, [save, session])
   const stage = useMemo(() => stageDef(stageNo), [stageNo])
   const map = mapById(stage.mapId)
   const roster = useMemo(() => account?.units ?? [], [account])
@@ -1227,8 +1244,14 @@ export function App() {
     }
     const mine = { cleared: sim.lives > 0, stars: starsFor(sim.lives > 0, sim.leaked), killed: sim.killed, leaked: sim.leaked, ticks: sim.tick, bossLeaked: sim.bossLeaked }
     if (!run) return show(mine)
-    api
-      .finishStage({ ...run, finishedAt: stageEndedAt.current ?? Date.now() })
+    const finishedAt = stageEndedAt.current ?? Date.now()
+    /** 인터넷이 끊겼으면 다시 보낼지 물어봄 — 서버가 판을 기억하고 있어서 보상을 잃지 않음 */
+    const report = (): ReturnType<GameApi['finishStage']> =>
+      api.finishStage({ ...run, finishedAt }).catch(async (e: unknown) => {
+        if ((e as { code?: string }).code === 'OFFLINE' && (await showConfirm({ title: '결과를 보내지 못했어요', message: '인터넷을 확인하고 다시 보내 주세요.\n그만두면 이 판의 보상을 받지 못해요.', ok: '다시 보내기', cancel: '그만두기' }))) return report()
+        throw e
+      })
+    report()
       .then(({ account, result }) => {
         setAccount(account)
         // 판정은 다시 돌린 결과를 믿음 (화면 결과와 다르면 알림 — 엔진 결정성이 깨졌다는 뜻)
@@ -1403,7 +1426,22 @@ export function App() {
     warmBoardText([...Object.values(ABILITY_NAMES), ...Object.values(MONSTER_ABILITIES).map((a) => a.name)])
   }
 
+  const startingRef = useRef(false)
   const startStage = async () => {
+    // 서버 답을 기다리는 동안 또 눌러도 한 판만
+    if (startingRef.current) return
+    startingRef.current = true
+    try {
+      await beginStage()
+    } catch (e) {
+      const a = autoRef.current
+      if (a) stopAuto('fail', a)
+      void showAlert(e instanceof Error ? e.message : String(e), '시작하지 못했어요')
+    } finally {
+      startingRef.current = false
+    }
+  }
+  const beginStage = async () => {
     // 판마다 새 씨앗 (api 가 정함 — 서버라면 서버가 정해서 조작 불가) → 다시 해도 장애물 자리·명중·특수능력 발동이 달라짐
     const { runId, seed } = await api.startStage(stageNo, autoRef.current ? 'auto' : 'manual')
     // 이 판에 나올 그림이 다 준비된 뒤 시작 (보통 배치 화면에서 이미 끝나 있음). 혹시 오래 걸려도 SPRITE_WAIT_MS 뒤엔 그냥 시작 — 덜 된 그림은 준비되는 대로 나옴
@@ -1714,6 +1752,8 @@ export function App() {
     return (
       <Title
         onStart={() => leaveTitle('stages')}
+        onAccount={onAccount}
+        account={session ? '내 계정' : '로그인'}
         settings={
           <>
             <SoundSettings compact />
@@ -2002,6 +2042,15 @@ export function App() {
         )}
 
         {/* 설정 (2026-11-28): 소리 · 도감 메뉴. 나중에 계정 등 */}
+        {tab === 'settings' && !settingsOpen && (
+          <section className="settings-account">
+            <div>
+              <h3>계정</h3>
+              <small className="dim">{session ? `${session.server.current()?.nickname ?? '닉네임 없음'} · ${session.account.uid}` : '이 기기에만 저장돼요'}</small>
+            </div>
+            <button onClick={onAccount}>{session ? '내 계정' : '로그인'}</button>
+          </section>
+        )}
         {tab === 'settings' && <SettingsPage cfg={cfg} onSecret={() => setDevAsk(true)} open={settingsOpen} onOpened={() => setSettingsOpen(null)} />}
 
         {/* 개발자 메뉴: 이스터에그 + 코드로 켬 (devOn, 아래 DEV_* 설명) */}
@@ -2023,7 +2072,7 @@ export function App() {
             <Suspense fallback={<p className="dim">불러오는 중…</p>}>
               <AdminUsers />
             </Suspense>
-            <section>
+            {api.dev && <section>
               <h3>진행</h3>
               <div className="row">
                 <label>
@@ -2035,8 +2084,8 @@ export function App() {
                   void api.dev?.resetStages().then(setAccount)
                 })}>스테이지 기록 지우기</button>
               </div>
-            </section>
-            <section>
+            </section>}
+            {api.dev && <section>
               <h3>막사</h3>
               <div className="row">
                 <button onClick={() => void api.dev?.grantTickets(5).then(setAccount)}>
@@ -2046,7 +2095,7 @@ export function App() {
                   <Icon name="coin" /> 골드 +500
                 </button>
               </div>
-            </section>
+            </section>}
             <section>
               <h3>그림</h3>
               <div className="row">
@@ -2068,7 +2117,7 @@ export function App() {
               )}
             </section>
             <DevSnapshots api={api} />
-            <section className="danger-zone">
+            {api.dev && <section className="danger-zone">
               <h3>초기화</h3>
               <p className="dim" style={{ margin: '0 0 8px' }}>
                 병사·스테이지 기록·별·골드·배치를 모두 지우고, 처음 시작할 때 주는 티켓(뽑기 티켓 · 능력치 변경 티켓 · 특수능력 변경 티켓)을 새로 받아요.
@@ -2092,7 +2141,7 @@ export function App() {
               >
                 <Icon name="broom" /> 모든 데이터 초기화
               </button>
-            </section>
+            </section>}
           </>
         )}
 
