@@ -6,6 +6,7 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { autoPlace, createRngState, DEFAULT_CONFIG, drawUnit, MAP_DEFS, newAccount, parseMap, Rng, stageDef, type Account } from '../../packages/defense/src/index.ts'
 import { ENGINE_ID } from '../functions/_shared/engine.js'
+import { createServerApi, type ServerAccount } from '../../apps/web/src/api/serverApi.ts'
 import { ACTION_TYPES, cleanLocalAccount } from '../functions/_shared/clean.ts'
 
 const st = JSON.parse(execFileSync('npx', ['-y', 'supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) as Record<string, string>
@@ -341,6 +342,45 @@ const tests: Record<string, () => Promise<void>> = {
       if (!isDeepStrictEqual((cleanLocalAccount(acc) as Account | null)?.units, many)) lost++
     }
     check('뽑은 병사 6000명이 그대로 옮겨짐', lost === 0, lost)
+  },
+
+  async '화면용 창구(serverApi)'() {
+    const u = await idUser()
+    setData(u.acc.id, { units: strong(), nextUnitId: 11 })
+    const code = async (p: Promise<unknown>) => p.then(() => 'ok', (e: Res) => e.code)
+    let seen: ServerAccount | null = null
+    const opts = { url: URL_, publishableKey: ANON, token: async () => u.token, retryMs: 20 }
+    const phone = createServerApi({ ...opts, onRefresh: (a) => (seen = a) })
+    const pc = createServerApi(opts)
+    check('불러오기', (await phone.loadAccount()).units.length === 10 && phone.current()?.uid === u.acc.uid)
+    const five = await Promise.all([1, 2, 3, 4, 5].map(() => phone.barracks({ type: 'draw' })))
+    check('빨리 5번 눌러도 차례대로 모두 됨', five.at(-1)!.account.units.length === 15)
+    await pc.loadAccount()
+    await phone.barracks({ type: 'claimGift40' }).catch((e: Error) => check('게임 규칙 거절 말 그대로', e.message.includes('40탄')))
+    await pc.saveSettings({ placementsByMap: {}, placementGroups: [] })
+    setData(u.acc.id, { tickets: { ...newAccount().tickets, draw: 3 } })
+    await pc.barracks({ type: 'draw' })
+    check('다른 기기가 먼저 바꾸면 STALE', (await code(phone.barracks({ type: 'draw' }))) === 'STALE')
+    check('최신 기록을 받아 화면에 알림', (seen as ServerAccount | null)?.data.units.length === 16)
+    check('그다음 요청은 됨', (await code(phone.barracks({ type: 'draw' }))) === 'ok')
+    const map = parseMap(MAP_DEFS.find((m) => m.id === stageDef(1).mapId)!)
+    const run = await phone.startStage(1)
+    sql(`update app.runs set started_at = now() - interval '5 minutes' where id = '${run.runId}'`)
+    // 서버는 처리했는데 답이 오다가 끊긴 상황
+    const real = globalThis.fetch
+    let cut = 0
+    globalThis.fetch = (async (...a: Parameters<typeof fetch>) => {
+      const r = await real(...a)
+      if (cut++ === 0) throw new Error('끊김')
+      return r
+    }) as typeof fetch
+    const f = await phone.finishStage({ runId: run.runId, stageNo: 1, placements: autoPlace(DEFAULT_CONFIG, map, strong()) }).finally(() => (globalThis.fetch = real))
+    check('답이 끊겨도 다시 물어 결과를 받고 보상은 한 번', cut === 2 && f.result.cleared && f.account.gold === f.result.reward.gold, f.result)
+    globalThis.fetch = (async () => Promise.reject(new Error('끊김'))) as typeof fetch
+    const off = await code(phone.barracks({ type: 'draw' }))
+    globalThis.fetch = real
+    check('인터넷이 계속 끊기면 OFFLINE', off === 'OFFLINE')
+    check('로그인 안 됨', (await code(createServerApi({ ...opts, token: async () => null }).loadAccount())) === 'LOGIN')
   },
 
   async '닉네임 · 탈퇴 · 개발자'() {

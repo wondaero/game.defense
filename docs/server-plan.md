@@ -107,11 +107,13 @@
 - 시험: `npx supabase start -x studio,imgproxy,vector,logflare,realtime,storage-api,mailpit,postgres-meta,supavisor` → `supabase/functions/.env`(커밋 안 함)에 `ALLOW_NO_CAPTCHA=local-test-only` · `DEV_PASSWORD=local-dev-password` → `npm run server:test`(약 15초, psql 필요). 실제 서버엔 요청 안 보냄. **`ALLOW_NO_CAPTCHA` 는 실제 서버에 절대 넣지 말 것**
 
 ### 실제 서버에서 아직 할 일
-- [ ] 사용자: Supabase GitHub 연결 → main 배포 때 표 · 함수가 올라감
+- [x] Supabase GitHub 연결 → v241 main 배포로 표 · 함수가 올라감 (2026-12-25, 함수 응답 · 표 안 보임 · 공개 키로 DB 함수 호출 거절 확인)
+- [ ] **옛 주소 game-defense-six.vercel.app 이 404(DEPLOYMENT_NOT_FOUND)** — 기록 옮기기에 필요. 사용자가 Vercel Domains 확인
 - [ ] 사용자: Edge Function 비밀 값 `TURNSTILE_SECRET`(없으면 일반 가입이 닫혀 있음) · `DEV_PASSWORD`(없으면 개발자 도구 닫힘)
 - [ ] 사용자: Auth 설정에서 Secure password change 켜기, 비밀번호 최소 10자
-- [ ] 배포 뒤 확인: 표가 밖에서 안 보이는지 · pg_cron 하루 정리가 등록됐는지 · 접속 IP 가 `cf-connecting-ip` 로 들어오는지(꾸며 보낸 값이 무시되는지)
+- [ ] 배포 뒤 확인(SQL 화면 필요): pg_cron 하루 정리가 등록됐는지 · 접속 IP 가 `cf-connecting-ip` 로 들어오는지(꾸며 보낸 값이 무시되는지)
 - [ ] 사용자가 처음 로그인한 뒤 그 게임 계정을 `app.admins` 에 등록
 - [ ] 진짜 구글 · 카카오 로그인으로 확인(시험은 로그인 방법 칸만 바꿔 흉내 낸 것)
-- [ ] 화면: `serverApi.ts` · 로그인 · 연동 · 비교 · 기록 가져오기 · 탈퇴 (사용자가 말할 때)
+- [x] 화면용 창구 `apps/web/src/api/serverApi.ts` (다시 보내기 · 차례대로 · 최신 기록 받기, 시험 197개에 포함). 아직 아무 데서도 안 부름
+- [ ] 화면: 로그인 · 연동 · 비교 · 기록 가져오기 · 탈퇴 (사용자가 말할 때)
 - 알려진 한계: 기기 기록은 값 범위만 검사하므로 조작을 완전히는 못 막음(정식 출시 때 끄고 초기화) · 판 씨앗을 화면이 알기 때문에 미리 돌려 보고 유리한 판만 끝내는 것은 못 막음 · 주간 보상용 "수동/자동" 구분은 화면 말을 믿음

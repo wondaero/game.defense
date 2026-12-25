@@ -2600,3 +2600,6 @@
   - 남은 일: 사용자 Supabase GitHub 연결 · main 배포(v241, wrangler 임시 주소 끄기 포함) 답 대기
 - Supabase GitHub 연결: Enable 전 설정 화면 확인(저장소 · `.` · main · 자동 브랜치 꺼짐 모두 맞음) → 사용자 "된 것 같은데 봐줘". 밖에서는 연결 여부가 안 보임(GitHub 쪽에 Supabase 표시 없음, 실제 서버의 `game` 함수는 아직 404 — main 에 서버 파일이 없으니 정상). main 배포(v241) 답 대기
 - Supabase GitHub 연결 켜짐 확인(Disable integration 표시). 사용자 "다 올려주고 너가 스스로 진행할 수 있는 건 진행해줘" → v241 main 배포(서버 코드 · Cloudflare 임시 주소 끄기)
+  - v241 결과: Vercel · Supabase · Cloudflare 배포 모두 성공 표시. 실제 서버 확인 = `game` 함수 응답, 로그인 없음/가짜 토큰/이상한 요청 거절, 일반 가입 닫힘(Turnstile 키 없음), 표 안 보임, 공개 키로 DB 함수 거절, 구글 · custom:kakao 로그인 연결 살아 있음. defenslime.wondaero.app 은 브라우저로 열림 · 오류 0 · v241
+  - **옛 주소 game-defense-six.vercel.app 은 404 DEPLOYMENT_NOT_FOUND** (저장소 홈페이지로 적힌 주소). 언제부터인지 · 까닭 모름, 사용자에게 Vercel Domains 확인 부탁
+  - 화면용 창구 `apps/web/src/api/serverApi.ts` 만듦(버튼 · 화면 없음, 아무 데서도 안 부름). 서버 통째 시험 197개 통과
