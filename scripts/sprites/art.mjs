@@ -546,6 +546,14 @@ const TOOLS = {
     toolRect(-1.8,-29.5,18.6,24.5,1.2,T('#fffaf0')) +
     toolRect(2.5,-37,10,6.5,2,T('#b9bbc7')) +
     path('M2.2,-17 L6,-12 L13.4,-23.5', 'none', { stroke: T('#e8352a'), 'stroke-width': 3.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) },
+  // 2026-12-24 사용자: 넉백 = 손선풍기. 날개 가운데(FAN_HEAD)는 draw.ts 가 바람을 낼 때 도는 날개를 덧그리는 자리
+  knockback: { name: '손선풍기 — 넉백', draw: (T) => g('rotate(6)',
+    toolRect(-1.5,-11,9,19,4,T('#fff3e2')) +
+    circ(3,-4,1.7,T('#ff8a80'), { 'stroke-width': 0 }) +
+    circ(3,-22,13,T('#5fc9b8')) +
+    circ(3,-22,10,T('#e6fbf6'), { 'stroke-width': 0 }) +
+    [0, 120, 240].map((a) => path('M3,-22 Q-3.5,-26 -1,-31 Q5.5,-31 3,-22 Z', T('#38a596'), { 'stroke-width': 0, transform: `rotate(${a} 3 -22)` })).join('') +
+    circ(3,-22,2.8,T('#ffd25e'), { 'stroke-width': 1.3 })) },
   curse: { name: '별빛 돋보기 — 약점 노출', draw: (T) =>
     handle(T('#9562bd'), 'M-2,3 L4,-10') +
     circ(8,-17,10,T('#a878cf')) +

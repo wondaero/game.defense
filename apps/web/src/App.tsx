@@ -28,7 +28,7 @@ import {
   MONSTER_ABILITIES,
   monsterAbilityDesc,
   parseMap,
-  pathIndexAt,
+  pathIndexAt, CELL,
   positionAt,
   SPLASH_RADIUS,
   SCATTER_RADIUS,
@@ -208,6 +208,9 @@ const MSKILL_COLOR: Record<MonsterAbilityKind, string> = {
 
 /** 폭발 고리를 한꺼번에 그리는 최대 개수 (휴대폰 성능) */
 const BLAST_FX_MAX = 12
+/** 넉백 바람 줄: 동시에 이만큼만 · 손선풍기를 내밀고 있는 시간 (게임 시간 ms) */
+const GUST_FX_MAX = 10
+const FAN_HOLD_MS = 300
 
 const pct = (bp: number) => `${Math.round(bp / 100)}%`
 /** 뽑기 공속은 1~5 */
@@ -890,6 +893,8 @@ export function App() {
     /** 이번 틱 폭발 피해: 여러 폭발에 맞은 슬라임도 숫자는 하나로 합쳐서 */
     const blastSum = new Map<number, { dist: number; amount: number }>()
     const procVia = new Map<string, AbilityKind>()
+    /** 이번 틱에 넉백이 터진 병사 → 때린 슬라임 자리 (소품을 던지는 대신 손선풍기를 내밂) */
+    const fanProcs = new Set(sim.events.flatMap((e) => (e.type === 'proc' && e.kind === 'knockback' ? [e.unitId] : [])))
     for (const ev of sim.events) {
       // 효과음 (2026-11-28): 맞을 때만(때리는 순간·빗나감은 소리 없음) + 처치·특수능력·통과
       if (ev.type === 'hit') ev.crit ? sfx.crit() : sfx.hit()
@@ -1012,6 +1017,16 @@ export function App() {
         fxRef.current.push({ kind: 'text', born: now, life: 600, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '느려짐', color: '#81d4fa' })
         continue
       }
+      // 넉백 (2026-12-24 사용자): 슬라임이 젖혀져 미끄러짐. 단어는 선풍기 없이 앞쪽에서 청록 바람만
+      if (ev.type === 'knock') {
+        anim.knock.set(ev.monsterId, { at, ms: (ev.ticks * 1000) / cfg.tickRate, from: ev.dist, length: ev.length })
+        if (ev.via === 'word' && fxRef.current.filter((f) => f.kind === 'gust').length < GUST_FX_MAX) {
+          const to = monsterScreenPos(map, Math.max(0, ev.dist - ev.length), ev.monsterId)
+          const from = monsterScreenPos(map, Math.min(map.length, ev.dist + CELL * 0.7), ev.monsterId)
+          fxRef.current.push({ kind: 'gust', gameTime: true, born: at + 30, life: 460, from, to, size: 1.4, color: '#b9f5ff' })
+        }
+        continue
+      }
       if (ev.type === 'checkpoint') {
         fxRef.current.push({ kind: 'text', born: now, life: 700, to: monsterScreenPos(map, ev.dist, ev.monsterId), text: '검문!', color: '#ef5350' })
         continue
@@ -1045,6 +1060,7 @@ export function App() {
         const spec = sim.stage.monsters[ev.monsterType]
         anim.corpses.push({ type: ev.monsterType, sprite: spec ? monsterSprite(spec) : `mon_${ev.monsterType}`, size: spec?.size ?? 0.22, x: p.x, y: p.y, flip: anim.monsterFlip.get(ev.monsterId) ?? false, at })
         anim.monsterHitAt.delete(ev.monsterId)
+        anim.knock.delete(ev.monsterId)
         anim.monsterFlip.delete(ev.monsterId)
         continue
       }
@@ -1081,13 +1097,24 @@ export function App() {
         const dy = target ? target.y - (u.cell.y + 0.5) : 0
         const verticalThrow = target && dx === 0 && dy !== 0 ? (dy > 0 ? 'down' : 'up') : undefined
         const facesRight = target ? dx > 0 : facesRightAtAttack(from.x, to.x, anim.unitAttackAt.get(ev.unitId)?.facesRight)
-        anim.unitAttackAt.set(ev.unitId, { at, motion: bakedBalloon ? rainbowBalloonThrow.motion : 'throw', facesRight, verticalThrow })
+        const fan = fanProcs.has(ev.unitId)
+        const fanning = fan || (anim.fanEndAt.get(ev.unitId) ?? -Infinity) > at
+        if (fan) {
+          // 팔을 내민 자세부터 시작해 FAN_HOLD_MS 동안 바람 (소품은 안 던짐)
+          anim.unitAttackAt.set(ev.unitId, { at: at - unitThrow.atMs - 1, motion: 'throw', facesRight, holdMs: FAN_HOLD_MS })
+          anim.fanEndAt.set(ev.unitId, at + FAN_HOLD_MS)
+          const fanHand = unitStrikeOrigin(from, u.inst, sim, true, facesRight)
+          fxRef.current.push({ kind: 'fan', gameTime: true, born: at, life: FAN_HOLD_MS, from: to, to: fanHand, tool: 'tool_knockback', size: fanHand.size })
+          const cells = [u.inst.ability, u.inst.ability2].find((x) => x?.kind === 'knockback')
+          if (fxRef.current.filter((f) => f.kind === 'gust').length < GUST_FX_MAX)
+            fxRef.current.push({ kind: 'gust', gameTime: true, born: at, life: 420, from: { x: fanHand.x, y: fanHand.y - fanHand.size * 0.22 }, to, targetMonsterId, size: cells?.kind === 'knockback' && cells.cells >= 2 ? 1.4 : 1 })
+        } else if (!fanning) anim.unitAttackAt.set(ev.unitId, { at, motion: bakedBalloon ? rainbowBalloonThrow.motion : 'throw', facesRight, verticalThrow })
         const releaseMs = bakedBalloon ? rainbowBalloonThrow.releaseFrame * 1000 / rainbowBalloonThrow.fps : unitThrow.atMs
         const fireAt = at + releaseMs
         const hand = unitStrikeOrigin(from, u.inst, sim, true, facesRight, verticalThrow)
         const travel = propTravel(u, hand, to)
         // 앞 소품이 아직 날아가는 중이면 이번 소품은 그리지 않음 (맞는 효과 · 숫자 · 팔 동작은 그대로, 2026-12-15 사용자)
-        const skipProp = (anim.throwEndAt.get(ev.unitId) ?? -Infinity) > fireAt
+        const skipProp = fanning || (anim.throwEndAt.get(ev.unitId) ?? -Infinity) > fireAt
         if (!skipProp) anim.throwEndAt.set(ev.unitId, fireAt + travel)
         const d = Math.hypot(to.x - hand.x, to.y - hand.y) || 1
         // 빗나가면 슬라임을 지나 바닥에 떨어진다.
@@ -1124,6 +1151,8 @@ export function App() {
         fxRef.current.push({ kind: 'leak', born: now, life: 500, to: { x: (e.x + 0.5) * CELL_PX, y: (e.y + 0.5) * CELL_PX } })
       } else if (ev.type === 'resist') {
         fxRef.current.push({ kind: 'text', born: now, life: 700, to: { ...monsterScreenPos(map, ev.dist, ev.monsterId), y: monsterScreenPos(map, ev.dist, ev.monsterId).y - 14 }, text: '버팀!', color: '#b0bec5' })
+        // 넉백을 버티면 제자리에서 몸만 젖혔다 돌아옴
+        if (ev.kind === 'knockback' && !anim.knock.has(ev.monsterId)) anim.knock.set(ev.monsterId, { at, ms: 0, from: ev.dist, length: 0 })
       } else if (ev.type === 'immune') {
         fxRef.current.push({ kind: 'text', born: now, life: 800, to: { ...monsterScreenPos(map, ev.dist, ev.monsterId), y: monsterScreenPos(map, ev.dist, ev.monsterId).y - 14 }, text: '왕은 안 통함', color: '#b0bec5' })
       } else if (ev.type === 'heal') {

@@ -3,7 +3,7 @@ import { signFont } from './signFont.ts'
 import { unitStrike, unitThrow, unitThrowTool, referenceUnitTool, usesRainbowReference, usesBalloonThrow, rainbowBalloonThrow } from '../../../scripts/sprites/sheet.mjs'
 import { freeCanvas, onCanvasWipe, watchCanvas, freeCanvasMap } from './canvasMem.ts'
 import { isLite } from './sound.ts'
-import { baseStats, heavyStrikeOf, deployCount, inRange, unitReaches, isCommander, moraleMulBpOf, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type Structure, type UnitInstance, type WaveSim } from '@def/defense'
+import { baseStats, heavyStrikeOf, deployCount, inRange, unitReaches, isCommander, moraleMulBpOf, moraleOf, moraleRadiusOf, unitStatsNow, MONSTER_ABILITIES, GIANT_MUL_BP, msToTicks, positionAt, CELL, type Cell, type DefenseConfig, type GameMap, type Placements, type SimUnit, type Structure, type UnitInstance, type WaveSim } from '@def/defense'
 import { unitLook } from './format.ts'
 import { monsterAbilityIcon, MON_AB_COLOR } from './format.ts'
 import { FONT } from './format.ts'
@@ -198,6 +198,142 @@ function drawDecoyArrow(ctx: CanvasRenderingContext2D, x: number, tipY: number, 
   ctx.restore()
 }
 
+/** 넉백으로 멈춘 뒤 통통 튀는 시간 · 버틸 때 젖혔다 돌아오는 시간 (게임 시간 ms) */
+const KNOCK_HOP_MS = 200
+const KNOCK_LEAN_MS = 260
+interface KnockPose { squash: number; lean: number; hop: number; wince: boolean; /** 미끄러진 자국: 출발 거리 · 진하기 */ skid: number; from: number; length: number; q: number }
+/**
+ * 넉백 자세 (2026-12-24 사용자: 모션 중요): 바람 방향으로 납작하게 젖혀짐 → 멈추면 통통 한 번 튐. 버티면 제자리에서 젖혔다 돌아옴.
+ * 엔진이 옮기는 건 다음 틱부터라 한 틱(50ms) 뒤부터 시작
+ */
+function knockPose(anim: AnimState, map: GameMap, id: number, dist: number): KnockPose | null {
+  const kn = anim.knock.get(id)
+  if (!kn) return null
+  const t = anim.clock - kn.at - 50
+  if (t < 0) return null
+  const total = kn.length ? kn.ms + KNOCK_HOP_MS : KNOCK_LEAN_MS
+  if (t >= total) {
+    anim.knock.delete(id)
+    return null
+  }
+  const a = positionAt(map, Math.max(0, dist - 300))
+  const b = positionAt(map, Math.min(map.length, dist + 300))
+  const len = Math.hypot(a.x - b.x, a.y - b.y) || 1
+  const bx = (a.x - b.x) / len
+  const base = { from: kn.from, length: kn.length }
+  if (!kn.length) {
+    const f = Math.sin((Math.PI * t) / KNOCK_LEAN_MS)
+    return { ...base, squash: 0.08 * f, lean: 0.3 * bx * f, hop: 0, wince: true, skid: 0, q: 1 }
+  }
+  if (t < kn.ms) {
+    const q = t / kn.ms
+    const f = Math.min(1, t / 45) * (1 - 0.55 * q * q)
+    return { ...base, squash: 0.2 * f, lean: 0.42 * bx * f, hop: 0, wince: true, skid: 1, q }
+  }
+  const h = (t - kn.ms) / KNOCK_HOP_MS
+  return { ...base, squash: -0.1 * Math.sin(Math.PI * h) + 0.09 * (1 - h) * (1 - h), lean: 0, hop: 0.13 * Math.sin(Math.PI * h), wince: false, skid: 1 - h, q: 1 }
+}
+
+/** 넉백으로 미끄러진 자국 두 줄 + 발 앞 먼지 (지나온 길 위에) */
+function drawSkid(ctx: CanvasRenderingContext2D, map: GameMap, id: number, k: KnockPose, dist: number, size: number) {
+  if (!k.skid || k.from - dist < 20) return
+  const drop = size * 0.42
+  ctx.save()
+  ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.strokeStyle = `rgba(84,58,36,${0.34 * k.skid})`
+  ctx.lineWidth = Math.max(2, size * 0.07)
+  const steps = 6
+  for (const side of [-1, 1]) {
+    ctx.beginPath()
+    for (let i = 0; i <= steps; i++) {
+      const at = monsterScreenPos(map, dist + ((k.from - dist) * i) / steps, id)
+      ctx.lineTo(at.x + side * size * 0.16, at.y + drop + side * size * 0.05)
+    }
+    ctx.stroke()
+  }
+  if (!isLite()) {
+    // 먼지: 지나온 쪽에 셋, 커지면서 흐려짐
+    const big = k.length > CELL ? 1.3 : 1
+    const age = k.q < 1 ? k.q : 2 - k.skid
+    for (let i = 0; i < 3; i++) {
+      const at = monsterScreenPos(map, Math.min(k.from, dist + (k.from - dist) * (0.15 + i * 0.32)), id)
+      const r = size * (0.07 + 0.05 * age + i * 0.012) * big
+      ctx.fillStyle = `rgba(255,248,232,${0.75 * k.skid * (1 - i * 0.2)})`
+      ctx.strokeStyle = `rgba(120,92,62,${0.4 * k.skid})`
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.arc(at.x + (i % 2 ? 1 : -1) * size * 0.2, at.y + drop - size * 0.06 * age, r, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
+/** 바람 줄: from → to 로 휙 지나가는 물결 줄 (끝이 살짝 말림). size 1.4 = 2칸 */
+function drawGust(ctx: CanvasRenderingContext2D, from: { x: number; y: number }, to: { x: number; y: number }, k: number, size: number, color: string) {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const len = Math.max(CELL_PX * 0.8, Math.hypot(dx, dy)) + 10
+  ctx.save()
+  ctx.translate(from.x, from.y)
+  ctx.rotate(Math.atan2(dy, dx))
+  ctx.lineCap = ctx.lineJoin = 'round'
+  const lines = size > 1.2 ? 4 : 3
+  for (let i = 0; i < lines; i++) {
+    const head = Math.min(1, k * 1.7 - i * 0.12)
+    const tail = Math.max(0, k * 1.5 - 0.42 - i * 0.12)
+    if (head <= 0 || tail >= head) continue
+    const off = (i - (lines - 1) / 2) * 7.5 * size
+    ctx.globalAlpha = Math.min(1, (1 - k) * 2.2)
+    ctx.beginPath()
+    for (let s = 0; s <= 8; s++) {
+      const u = tail + ((head - tail) * s) / 8
+      // 선풍기 앞에서 좁고 슬라임 쪽으로 퍼짐
+      ctx.lineTo(u * len, off * (0.45 + 0.55 * u) + Math.sin(u * 7 + i * 2) * 2.4 * size)
+    }
+    ctx.strokeStyle = 'rgba(38,84,110,0.45)'
+    ctx.lineWidth = 4.6 * size
+    ctx.stroke()
+    ctx.strokeStyle = color
+    ctx.lineWidth = 2.5 * size
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+/** 넉백이 터진 병사가 앞으로 내민 손선풍기: 손 자리(hand)에서 aim 쪽으로 기울고 날개가 빠르게 돎 */
+function drawFan(ctx: CanvasRenderingContext2D, tool: string, hand: { x: number; y: number }, aim: { x: number; y: number }, k: number, size: number, clock: number) {
+  const dir = aim.x < hand.x ? -1 : 1
+  const pop = 1.12 + 0.22 * Math.sin(Math.min(1, k * 4) * Math.PI * 0.5) * (1 - k * 0.5)
+  const tilt = dir * 28
+  ctx.save()
+  ctx.translate(hand.x, hand.y)
+  ctx.scale(pop, pop)
+  drawToolAt(ctx, tool, 0, 0, size, 48, 88, tilt)
+  // 시트 안 날개 위에 도는 날개를 덧그림 (art.mjs knockback 의 머리 가운데 (3,-22), 6도 기울기)
+  const s = (size / 96) * 1.03
+  ctx.rotate((tilt + 6) * DEG)
+  ctx.translate(3 * s, -22 * s)
+  ctx.fillStyle = '#e6fbf6'
+  ctx.beginPath()
+  ctx.arc(0, 0, 10 * s, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.rotate(clock / 28)
+  ctx.fillStyle = 'rgba(56,165,150,0.8)'
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath()
+    ctx.ellipse(0, -5 * s, 3.4 * s, 4.8 * s, 0.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.rotate((Math.PI * 2) / 3)
+  }
+  ctx.fillStyle = '#ffd25e'
+  ctx.beginPath()
+  ctx.arc(0, 0, 2.8 * s, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
 /** 화면 효과 (시간은 performance.now 밀리초) */
 /** '#rrggbb' + 투명도 → rgba() (단어 레이저 등) */
 const withAlpha = (hex: string, a: number) => {
@@ -207,7 +343,7 @@ const withAlpha = (hex: string, a: number) => {
 
 export interface Fx {
   /** bolt = 날아가는 빛 구슬 · slash = 베기 반달 · burst = 맞은 자리 팡 (2026-11-27 평타 효과) */
-  kind: 'blast' | 'rescuePulse' | 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap' | 'skillLand' | 'mirror'
+  kind: 'blast' | 'rescuePulse' | 'shot' | 'text' | 'leak' | 'skill' | 'bolt' | 'slash' | 'burst' | 'area' | 'beam' | 'notes' | 'throw' | 'water' | 'lightning' | 'orbFlash' | 'giantPulse' | 'scatterCircle' | 'zap' | 'skillLand' | 'mirror' | 'gust' | 'fan'
   /** area: 칸 반경 (5×5 = 2) */
   radius?: number
   /** 크기 배율 (2배 데미지는 크게) */
@@ -262,10 +398,14 @@ export interface DrawInput {
 /** 화면용 애니메이션 상태 (게임 계산과 무관). clock = 게임 시간(밀리초) → 일시정지·배속 따라감 */
 export interface AnimState {
   clock: number
-  unitAttackAt: Map<string, { at: number; motion: 'attack' | 'throw' | 'balloonThrow'; facesRight: boolean; verticalThrow?: VerticalThrow }>
+  unitAttackAt: Map<string, { at: number; motion: 'attack' | 'throw' | 'balloonThrow'; facesRight: boolean; verticalThrow?: VerticalThrow; holdMs?: number }>
   /** 병사별 마지막으로 그린 소품이 닿는 시각(게임 시간) — 겹치면 새 소품은 건너뜀 (2026-12-15 사용자) */
   throwEndAt: Map<string, number>
   monsterHitAt: Map<number, number>
+  /** 넉백 (2026-12-24): 미끄러지기 시작한 게임 시각 · 걸리는 시간 · 출발 거리. 버틴 슬라임은 length 0 (몸만 젖혀짐) */
+  knock: Map<number, { at: number; ms: number; from: number; length: number }>
+  /** 손선풍기를 내밀고 있는 동안(게임 시각까지)은 다음 던지기 동작으로 안 바뀜 */
+  fanEndAt: Map<string, number>
   /** 몬스터가 마지막으로 왼쪽을 보고 있었나 (위아래로 갈 땐 그대로) */
   monsterFlip: Map<number, boolean>
   corpses: { type: string; sprite: string; size: number; x: number; y: number; flip: boolean; at: number }[]
@@ -273,7 +413,7 @@ export interface AnimState {
   shakeUntil?: number
 }
 
-export const newAnimState = (): AnimState => ({ clock: 0, unitAttackAt: new Map(), throwEndAt: new Map(), monsterHitAt: new Map(), monsterFlip: new Map(), corpses: [] })
+export const newAnimState = (): AnimState => ({ clock: 0, unitAttackAt: new Map(), throwEndAt: new Map(), monsterHitAt: new Map(), knock: new Map(), fanEndAt: new Map(), monsterFlip: new Map(), corpses: [] })
 
 /** 몬스터 그림 크기 (px) */
 /** 몬스터 그림 이름. 보스는 섞인 특성 조합마다 그림이 다름 (mon_boss_hp_armor_agi 등) */
@@ -1190,7 +1330,10 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       ctx.lineWidth = 1
     }
     const attack = d.anim.unitAttackAt.get(u.id)
-    const atkT = attack ? d.anim.clock - attack.at : Infinity
+    const atkRaw = attack ? d.anim.clock - attack.at : Infinity
+    // 손선풍기(넉백)는 팔을 내민 자세로 holdMs 동안 멈춰 있음
+    const heldFrom = unitThrow.atMs + 1
+    const atkT = attack?.holdMs && atkRaw > heldFrom ? Math.max(heldFrom, atkRaw - attack.holdMs) : atkRaw
     // 배치 화면(판이 안 돎)은 항상 기본 모습 — 직전 판의 공격 기록이 남아 공격 자세로 멈춰 있던 것 (2026-11-30)
     const motion = !d.sim ? 'idle' : frozen ? 'frozen' : attack && atkT < motionDuration(look.body, attack.motion) ? attack.motion : 'idle'
     // 배치 화면(판이 아직 안 돎)은 모두 기본 모습(첫 프레임) — 병사마다 다른 순간에 멈춰 있지 않게 (2026-11-30)
@@ -1304,9 +1447,18 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       const stunned = d.sim.tick < m.stunnedUntil
       const hitAt = d.anim.monsterHitAt.get(m.id)
       const hitT = hitAt === undefined ? Infinity : d.anim.clock - hitAt
-      const motion = stunned ? 'stun' : hitT < motionDuration(monsterSprite(m.spec), 'hit') ? 'hit' : 'walk'
-      const mt = motion === 'hit' ? hitT : d.anim.clock + m.id * 137
+      const push = knockPose(d.anim, map, m.id, dist)
+      // 밀리는 동안은 눈을 질끈 감은 맞은 표정 (하얗게 번쩍이는 첫 프레임은 빼고)
+      const motion = stunned ? 'stun' : push?.wince || hitT < motionDuration(monsterSprite(m.spec), 'hit') ? 'hit' : 'walk'
+      const mt = motion === 'hit' ? (push?.wince ? 100 : hitT) : d.anim.clock + m.id * 137
       const foot = p.y + size * 0.42
+      if (push) {
+        drawSkid(ctx, map, m.id, push, dist, size)
+        ctx.save()
+        ctx.translate(p.x, foot - push.hop * size)
+        ctx.transform(1 + push.squash, 0, -push.lean, 1 - push.squash, 0, 0)
+        ctx.translate(-p.x, -foot)
+      }
       if (d.sim.tick < m.giantUntil) {
         ctx.fillStyle = 'rgba(134,57,39,0.25)'
         ctx.strokeStyle = 'rgba(223,109,71,0.65)'
@@ -1406,6 +1558,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       if (t.abilities.includes('headset')) drawHeadset(ctx, p.x, foot, size, flip)
       // 사이렌 경광등 (2026-11-30 사용자: 체력 막대 위에 떠 있으면 혹 같음 → 머리 위에 올려 둠). 몸·모자 다음에 그려서 머리에 얹힌 모양
       if (t.abilities.includes('siren')) drawSirenLamp(ctx, p.x, foot - headTop(t) * size, size, d.sim.tick < m.sirenUntil, d.now)
+      if (push) ctx.restore()
       if (d.sim.tick < m.iceUntil) {
         // 빙결: 반투명 얼음 덩어리 + 반짝 줄
         const w = size * 0.8
@@ -1536,7 +1689,7 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
   const lite = isLite()
   for (const f of d.fx) {
     // 최적화 모드: 꾸밈 효과(팡 · 발동 고리 · 자장가 음표)는 안 그림
-    if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes' || f.kind === 'orbFlash' || f.kind === 'giantPulse' || f.kind === 'scatterCircle')) continue
+    if (lite && (f.kind === 'burst' || f.kind === 'water' || f.kind === 'skill' || f.kind === 'notes' || f.kind === 'orbFlash' || f.kind === 'giantPulse' || f.kind === 'scatterCircle' || f.kind === 'gust')) continue
     const k = ((f.gameTime ? d.anim.clock : d.now) - f.born) / f.life
     if (k < 0 || k > 1) continue
     const to = f.targetMonsterId === undefined ? f.to : (impactCenters.get(f.targetMonsterId) ?? f.to)
@@ -1555,6 +1708,12 @@ export function draw(ctx: CanvasRenderingContext2D, d: DrawInput) {
       // 손잡이(손 자리)가 회전 중심 — 시트의 대기 그림을 그대로 씀
       drawToolAt(ctx, f.tool, 0, 0, f.size ?? CELL_PX * UNIT_SCALE, 48, 88, unitThrowTool.flightAngle)
       ctx.restore()
+    } else if (f.kind === 'gust' && f.from) {
+      ctx.globalAlpha = 1
+      drawGust(ctx, f.from, to, k, f.size ?? 1, f.color ?? '#ffffff')
+    } else if (f.kind === 'fan' && f.tool) {
+      ctx.globalAlpha = 1
+      drawFan(ctx, f.tool, to, f.from ?? to, k, f.size ?? CELL_PX * UNIT_SCALE, d.anim.clock)
     } else if (f.kind === 'scatterCircle') {
       const r = ((f.radius ?? 1) + 0.5) * CELL_PX
       ctx.globalAlpha = 1

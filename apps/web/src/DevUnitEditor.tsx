@@ -41,6 +41,8 @@ function fieldsOf(kind: AbilityKind): Field[] {
         { label: '피해', key: 'amountBp', opts: t.mine!.amountBp!, fmt: pct },
         { label: '개수', key: 'count', opts: t.mine!.count!, fmt: (v) => `${v}개` },
       ]
+    case 'knockback':
+      return [...chance('knockback'), { label: '거리', key: 'cells', opts: t.knockback!.cells!, fmt: (v) => `${v}칸` }]
     case 'blast':
       return [
         { label: '피해', key: 'pctBp', opts: t.blast!.pctBp!, fmt: pct },

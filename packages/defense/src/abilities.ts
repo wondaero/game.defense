@@ -10,7 +10,7 @@
  */
 import { Rng } from './rng.ts'
 
-export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock' | 'armorBreak' | 'curse' | 'heavyStrike' | 'mine' | 'blast'
+export type AbilityKind = 'stun' | 'splash' | 'crit' | 'obstacle' | 'recall' | 'teamLevel' | 'allAttack' | 'poison' | 'boostAll' | 'frenzy' | 'hawkeye' | 'hypnosis' | 'instakill' | 'iceTile' | 'lullaby' | 'agiCopy' | 'pierce' | 'multishot' | 'mark' | 'random' | 'squareRange' | 'goldSpoon' | 'danger' | 'ghost' | 'checkpoint' | 'chill' | 'scatter' | 'construction' | 'shock' | 'armorBreak' | 'curse' | 'heavyStrike' | 'mine' | 'blast' | 'knockback'
 export type BuffStat = 'atk' | 'range' | 'speed' | 'agility' | 'resist' | 'all'
 export type ObstacleKind = 'damage' | 'slow' | 'mine'
 
@@ -122,8 +122,10 @@ export type Ability =
    * 다른 슬라임 모두 자기 최대 체력의 pctBp — 방어 무시 · 명중 없음 · 왕 포함 · 무적·안전공간 제외. 여러 명이면 각자 터짐, 폭발로 죽은 슬라임은 다시 안 터짐
    */
   | { kind: 'blast'; chanceBp: 0; pctBp: number; radius: number }
+  /** 넉백 (2026-12-24 사용자, 손선풍기): 때린 슬라임이 길을 따라 cells 칸 뒤로 미끄러짐 (순간이동 아님 · 쿨타임 없음 · 저항 받음 · 왕은 늘 1칸) */
+  | { kind: 'knockback'; chanceBp: number; cells: number }
 
-export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock', 'armorBreak', 'curse', 'heavyStrike', 'mine', 'blast']
+export const ABILITY_KINDS: readonly AbilityKind[] = ['stun', 'splash', 'crit', 'obstacle', 'recall', 'teamLevel', 'allAttack', 'poison', 'boostAll', 'frenzy', 'hawkeye', 'hypnosis', 'instakill', 'iceTile', 'lullaby', 'agiCopy', 'pierce', 'multishot', 'mark', 'random', 'squareRange', 'goldSpoon', 'danger', 'ghost', 'checkpoint', 'chill', 'scatter', 'construction', 'shock', 'armorBreak', 'curse', 'heavyStrike', 'mine', 'blast', 'knockback']
 
 export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   stun: '스턴',
@@ -160,6 +162,7 @@ export const ABILITY_NAMES: Readonly<Record<AbilityKind, string>> = {
   heavyStrike: '몰빵',
   mine: '지뢰',
   blast: '확인사살',
+  knockback: '넉백',
 }
 
 /** 쿨타임 (0 = 없음 또는 개체별 cooldownMs). 장애물·공사중은 판당 1회라 따로 */
@@ -198,6 +201,7 @@ export const ABILITY_COOLDOWN_MS: Readonly<Record<AbilityKind, number>> = {
   heavyStrike: 0,
   mine: 0,
   blast: 0,
+  knockback: 0,
 }
 
 /** 뽑기 표 (docs/spec 그대로) */
@@ -262,6 +266,7 @@ export const ROLL_TABLE = {
   mine: { chanceBp: [1000], amountBp: [100, 200], count: [1, 2, 3] },
   /** 확인사살 (2026-12-23 사용자): 최대 체력 3~8% · 3×3 / 5×5 따로 뽑음 */
   blast: { pctBp: [300, 400, 500, 600, 700, 800], radius: [1, 2] },
+  knockback: { chanceBp: [300, 400, 500, 600, 700, 800], cells: [1, 2] },
 } as const
 /** 갑옷 부수기 · 약점 노출 지속 시간 */
 export const ARMOR_BREAK_MS = 3000
@@ -318,7 +323,10 @@ export const HYPNOSIS_CELLS = 5
  */
 export const RESIST_POWER = 20
 /** 저항 판정을 하는 능력 */
-export const RESISTABLE: readonly AbilityKind[] = ['stun', 'recall', 'hypnosis', 'poison', 'instakill', 'iceTile', 'chill']
+export const RESISTABLE: readonly AbilityKind[] = ['stun', 'recall', 'hypnosis', 'poison', 'instakill', 'iceTile', 'chill', 'knockback']
+/** 넉백 (2026-12-24 사용자): 미끄러지는 시간 — 1칸 · 2칸 · 왕(무거워서 천천히). 왕은 칸 수와 상관없이 늘 KNOCK_BOSS_CELLS 칸 (2칸이면 150탄 왕이 묶임) */
+export const KNOCK_BOSS_CELLS = 1
+export const KNOCK_MS = { 1: 250, 2: 400, boss: 400 } as const
 /** 빙결: 멈추는 시간 (스턴과 같은 규칙, 풀리면 STUN_IMMUNE_MS 면역) */
 export const ICE_TILE_MS = 1000
 /** 감속 지속 시간 (2026-12-05 사용자) */
@@ -421,6 +429,8 @@ export function rollAbility(rng: Rng): Ability {
       return { kind, chanceBp: 0, multiplier: pick(rng, t.heavyStrike.multiplier) }
     case 'mine':
       return { kind, chanceBp: pick(rng, t.mine.chanceBp), amountBp: pick(rng, t.mine.amountBp), count: pick(rng, t.mine.count) }
+    case 'knockback':
+      return { kind, chanceBp: pick(rng, t.knockback.chanceBp), cells: pick(rng, t.knockback.cells) }
     case 'blast':
       return { kind, chanceBp: 0, pctBp: pick(rng, t.blast.pctBp), radius: pick(rng, t.blast.radius) }
   }
@@ -582,6 +592,8 @@ export function abilityDesc(a: Ability): string {
       return `${pct(a.chanceBp)} 확률로 길 무작위 칸에 ${
         a.obstacle === 'damage' ? `철조망 ${a.count ?? 1}개 (슬라임이 처음 밟을 때 ${pct(SPIKE_HIT_BP)} 확률로 최대 체력의 ${pct(a.amountBp)}, 마리마다 한 번, 판 전체 최대 ${SPIKE_MAX}개)` : `공사중 구역 ${a.count ?? 1}개 (들어갈 때 ${pct(SWAMP_HIT_BP)} 확률로 지나가는 동안 속도 −${pct(a.amountBp)}, 판 전체 최대 ${SWAMP_MAX}개)`
       } · 판당 1회`
+    case 'knockback':
+      return `${pct(a.chanceBp)} 확률로 때린 슬라임을 ${a.cells}칸 뒤로 밀어냄 (왕은 ${KNOCK_BOSS_CELLS}칸 · 밀리는 동안은 또 안 밀림)`
     case 'blast':
       return `맞힌 슬라임이 ${sec(BLAST_WINDOW_MS)} 안에 죽으면 그 자리 ${a.radius * 2 + 1}×${a.radius * 2 + 1} 의 다른 슬라임 모두 최대 체력의 ${pct(a.pctBp)} 피해 (방어 무시 · 왕도 · 폭발로 죽은 슬라임은 다시 안 터짐)`
     case 'mine':

@@ -31,6 +31,8 @@ import {
   CHECKPOINT_MAX,
   CHECKPOINT_MS,
   BLAST_WINDOW_MS,
+  KNOCK_BOSS_CELLS,
+  KNOCK_MS,
 } from './abilities.ts'
 import { applyBp, ATTACK_WINDOW_MS, BP, MAX_ATTACK_SPEED, msToTicks, type DefenseConfig } from './config.ts'
 import { CELL, inRange, pathIndexAt, pierceLine, type Cell, type GameMap } from './map.ts'
@@ -67,7 +69,7 @@ import {
   type StageDef,
 } from './stages.ts'
 import { placedStructureLetters, type Structure } from './structures.ts'
-import { deployedWords, REWARD_WORDS, unitLetter, WORD_CHANCE_BP, WORD_BUFF_BP, WORD_BUFF_MS, WORD_CLEAN_RADIUS, WORD_COOLTIME_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, KILL_WORDS, WORD_EXPLODE_BP, WORD_EXPLODE_RADIUS, type WordKind } from './words.ts'
+import { deployedWords, REWARD_WORDS, unitLetter, WORD_CHANCE_BP, WORD_BUFF_BP, WORD_BUFF_MS, WORD_CLEAN_RADIUS, WORD_COOLTIME_RADIUS, WORD_CRIT_BP, WORD_SLOW_BP, WORD_SLOW_MS, WORD_COPY_MS, WORD_SPLASH_BP, WORD_SPLASH_RADIUS, WORD_THRU_BP, KILL_WORDS, WORD_EXPLODE_BP, WORD_EXPLODE_RADIUS, WORD_KNOCK_CELLS, type WordKind } from './words.ts'
 
 /**
  * 탄 하나의 진행. 고정 틱 + 정수 계산 + 탄 번호 시드 난수 → 같은 배치면 항상 같은 결과
@@ -125,6 +127,9 @@ export interface Monster {
   giantUntil: number
   giantBaseMax: number
   /** 최면: 아직 뒤로 가야 할 거리 (0 = 앞으로 감) */
+  /** 넉백 (2026-12-24): 아직 뒤로 미끄러질 거리 · 남은 틱 (0 이면 안 밀리는 중) */
+  knockLeft: number
+  knockTicks: number
   hypnoLeft: number
   /** 최면에 걸린 적 있음 (몬스터당 한 번) */
   hypnotized: boolean
@@ -231,6 +236,8 @@ export type SimEvent =
   /** 검문에 걸림 (spec 25) */
   | { type: 'checkpoint'; monsterId: number; dist: number }
   | { type: 'chill'; monsterId: number; dist: number }
+  /** 넉백 (2026-12-24): dist 에서 뒤로 length 만큼 ticks 동안 미끄러지기 시작 */
+  | { type: 'knock'; via: 'ability' | 'word'; unitId: string; monsterId: number; dist: number; length: number; ticks: number }
   /** 감전 피해 (2026-12-11) */
   | { type: 'shock'; unitId: string; monsterId: number; dist: number; amount: number }
   | { type: 'poison'; monsterId: number; dist: number; amount: number }
@@ -740,6 +747,8 @@ function makeMonster(sim: WaveSim, type: MonsterId, spec: MonsterSpec, hp: numbe
     checkedUntil: 0,
     giantUntil: 0,
     giantBaseMax: 0,
+    knockLeft: 0,
+    knockTicks: 0,
     hypnoLeft: 0,
     hypnotized: false,
     iceUntil: 0,
@@ -1039,6 +1048,8 @@ function rollProc(sim: WaveSim, u: SimUnit, target: Monster, slot: 1 | 2 = 1): A
   if (!a || sim.tick < readyAt || sim.tick < u.sealedUntil || a.chanceBp <= 0) return null
   // 스턴(무쿨): 이미 기절 중이거나 풀린 뒤 1초 면역 중인 대상엔 발동 판정 자체를 생략 (허탕 노란 원·효과음 스팸 방지)
   if (a.kind === 'stun' && (sim.tick < target.stunnedUntil || sim.tick < target.stunImmuneUntil)) return null
+  // 넉백: 밀리는 동안은 또 안 밀림 (판정도 생략)
+  if (a.kind === 'knockback' && target.knockTicks > 0) return null
   if (a.kind === 'obstacle') {
     const cap = a.obstacle === 'slow' ? SWAMP_MAX : SPIKE_MAX
     if (u.obstacleUsed || sim.obstacles.filter((o) => o.kind === a.obstacle).length >= cap) return null
@@ -1070,6 +1081,16 @@ function rollProc(sim: WaveSim, u: SimUnit, target: Monster, slot: 1 | 2 = 1): A
 }
 
 const cellOfMonster = (sim: WaveSim, m: Monster) => sim.map.path[pathIndexAt(sim.map, m.dist)]!
+
+/** 넉백을 걸 수 있나: 살아 있고, 이미 밀리는 중이 아니고, 출발점이 아님 */
+const canKnock = (sim: WaveSim, m: Monster) => m.hp > 0 && m.knockTicks <= 0 && m.dist > 0 && !isInvincible(sim, m)
+/** 넉백 시작 (2026-12-24 사용자): 왕은 늘 KNOCK_BOSS_CELLS 칸 · 천천히. 출발지보다 뒤로는 안 감 */
+function startKnock(sim: WaveSim, u: SimUnit, m: Monster, cells: number, via: 'ability' | 'word') {
+  const boss = m.spec.id === 'boss'
+  m.knockLeft = Math.min((boss ? KNOCK_BOSS_CELLS : cells) * CELL, m.dist)
+  m.knockTicks = msToTicks(sim.cfg, boss ? KNOCK_MS.boss : cells >= 2 ? KNOCK_MS[2] : KNOCK_MS[1])
+  sim.events.push({ type: 'knock', via, unitId: u.inst.id, monsterId: m.id, dist: m.dist, length: m.knockLeft, ticks: m.knockTicks })
+}
 
 /** 캐릭 특수능력 효과 (명중 판정 뒤). crit 은 피해 계산에서 이미 반영 */
 function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Ability, atk: number): boolean {
@@ -1117,6 +1138,7 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
       if (!blocked('recall') && target.hp > 0 && lands()) {
         target.dist = 0
         target.prevDist = 0
+        target.knockLeft = target.knockTicks = 0
         ok = true
       }
       break
@@ -1191,6 +1213,12 @@ function applyUnitAbility(sim: WaveSim, u: SimUnit, target: Monster, proc: Abili
         damage(sim, u, m, atk, false, true, true)
       }
       ok = hitSince()
+      break
+    case 'knockback':
+      if (canKnock(sim, target) && !blocked('knockback') && lands()) {
+        startKnock(sim, u, target, proc.cells, 'ability')
+        ok = true
+      }
       break
     case 'hypnosis':
       // 몬스터당 한 번. 출발지보다 뒤로는 안 감
@@ -1352,7 +1380,7 @@ function tryRevive(sim: WaveSim, m: Monster) {
     if (sim.rng.int(BP) >= MONSTER_ABILITIES[kind].chanceBp) continue
     m.hp = Math.max(1, Math.floor((m.maxHp * (kind === 'bigRevive' ? BIG_REVIVE_HP_BP : REVIVE_HP_BP)) / 10_000))
     m.stunnedUntil = m.iceUntil = m.sleepUntil = m.chillUntil = m.brokenUntil = m.cursedUntil = 0
-    m.chillBp = m.poisonDmg = m.hypnoLeft = 0
+    m.chillBp = m.poisonDmg = m.hypnoLeft = m.knockLeft = m.knockTicks = 0
     m.killerId = ''
     m.blastHitAt = {}
     sim.events.push({ type: 'revive', kind, monsterId: m.id, dist: m.dist })
@@ -1505,6 +1533,12 @@ function applyWords(sim: WaveSim, u: SimUnit, target: Monster, words: readonly W
       u.agiCopyUntil = sim.tick + msToTicks(sim.cfg, WORD_COPY_MS)
     }
   }
+  if (words.includes('KNOCKBACK') && canKnock(sim, target)) {
+    if (sim.rng.int(BP) < agilityChanceBp(sim.skillPower, monsterAgility(sim, target))) {
+      sim.events.push({ type: 'word', word: 'KNOCKBACK', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
+      startKnock(sim, u, target, WORD_KNOCK_CELLS, 'word')
+    } else sim.events.push({ type: 'resist', unitId: u.inst.id, monsterId: target.id, dist: target.dist, kind: 'knockback' })
+  }
   // SLOW 는 버티면 여기서 끝나므로 맨 뒤에
   if (words.includes('SLOW') && target.hp > 0 && !isInvincible(sim, target)) {
     // 저항(2026-12-11 사용자): 특수능력과 같은 식 — 탄 기술위력 ÷ (기술위력 + 슬라임 민첩) 로 걸림, 버티면 "버팀!"
@@ -1559,6 +1593,16 @@ export function stepWave(sim: WaveSim) {
     m.prevDist = m.dist
     // 거대화 끝: 남은 체력 ÷ 배율, 최대 체력은 원래대로 (멈춰 있어도 시간은 감)
     if (m.giantUntil && sim.tick >= m.giantUntil) endGiant(m)
+    if (m.knockTicks > 0) {
+      // 넉백: 처음엔 빠르게, 끝으로 갈수록 느리게 (정수 계산 — 마지막 틱에 남은 거리를 모두 감). 멈춰 있어도(스턴·얼음) 밀림
+      const n = m.knockTicks
+      const back = Math.min(m.dist, Math.ceil((m.knockLeft * (2 * n - 1)) / (n * n)))
+      m.dist -= back
+      m.knockLeft -= back
+      m.knockTicks = m.knockLeft > 0 && m.dist > 0 ? n - 1 : 0
+      if (!m.knockTicks) m.knockLeft = 0
+      continue
+    }
     if (sim.tick < m.stunnedUntil || sim.tick < m.sleepUntil) continue
     const o = obstacleAt(m)
     // 늪: 그 늪 칸에 처음 들어갈 때 SWAMP_HIT_BP 확률로 굴려, 걸리면 그 칸에 있는 동안 느림 (2026-12-02 사용자 — 예전엔 무조건)
@@ -1750,8 +1794,8 @@ export function stepWave(sim: WaveSim) {
     // 사령관 단어 (2026-12-11): 명중한 평타마다 켜진 단어별로 따로 10% (단어가 없으면 난수를 안 써서 예전 판과 같음)
     const words = wordsNow(sim)
     const wordsHit = hit && words.length ? words.filter((w) => !KILL_WORDS.includes(w) && sim.rng.int(BP) < WORD_CHANCE_BP) : []
-    // CLEAN(풀린 병사가 있을 때만) · COOLTIME(줄어든 병사가 있을 때만) · CANCEL(지운 버프가 있을 때만) · SLOW(저항을 넘었을 때만)는 applyWords 에서 표시
-    for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW' && w !== 'CANCEL' && w !== 'COOLTIME') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
+    // CLEAN(풀린 병사가 있을 때만) · COOLTIME(줄어든 병사가 있을 때만) · CANCEL(지운 버프가 있을 때만) · SLOW · KNOCKBACK(저항을 넘었을 때만)는 applyWords 에서 표시
+    for (const w of wordsHit) if (w !== 'CLEAN' && w !== 'SLOW' && w !== 'CANCEL' && w !== 'COOLTIME' && w !== 'KNOCKBACK') sim.events.push({ type: 'word', word: w, unitId: u.inst.id, monsterId: target.id, dist: target.dist })
     const heavyMultiplier = sim.tick >= u.sealedUntil ? heavyStrikeOf(u.inst)?.multiplier ?? 1 : 1
     if (hit) damage(sim, u, target, targetAtk * heavyMultiplier, isCrit, false, undefined, scatter?.mainBp, wordsHit.includes('CRITICAL'))
     else sim.events.push({ type: 'miss', unitId: u.inst.id, monsterId: target.id, dist: target.dist })
