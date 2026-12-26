@@ -131,6 +131,13 @@ function cleanUnit(u: unknown): Obj | null {
   return out
 }
 
+/** 칸 순서와 상관없이 같은 값인가 (JSON 값끼리) */
+export function sameData(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => sameData(x, b[i]))
+  if (!isObj(a) || !isObj(b)) return a === b
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => sameData(a[k], b[k]))
+}
+
 /**
  * 기기 기록 → 서버 계정 (시험 기간 이전용). 모양이 틀리거나 말이 안 되게 큰 값이면 null.
  * 기기 기록은 조작할 수 있어서 완전히 막지는 못함 — 정식 출시 때 이 기능을 끄고 초기화 (server-plan.md)

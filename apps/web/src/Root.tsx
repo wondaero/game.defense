@@ -133,7 +133,12 @@ export function Root() {
               setInstall(true)
               // 화면이 새 기록을 다시 읽게
               if (phase === 'local') setN((x) => x + 1)
-              if (phase === 'playing') return void showAlert('이 기기에 옮겨 두었어요.\n[내 계정]의 [이 기기 기록 가져오기]로 계정에 넣을 수 있어요.')
+              // 이미 로그인돼 있으면 바로 계정 기록과 비교해서 고르게
+              if (phase === 'playing')
+                return void session!.flush().then(() => {
+                  setFlow({ kind: 'login' })
+                  setSheet(true)
+                })
               void showAlert('기록을 옮겼어요.')
             }}
           />

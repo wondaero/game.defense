@@ -332,7 +332,14 @@ const tests: Record<string, () => Promise<void>> = {
     for (const b of bad) check('말이 안 되는 기록 거절', (await call(u.token, { action: 'localImport', accountId: u.acc.id, version: 1, local: b, agree: true })).code === 'LOCAL_BAD')
     const r = await call(u.token, { action: 'localImport', accountId: u.acc.id, version: 1, local, settings, agree: true })
     check('가져오기', r.ok && r.account.data.best === 30 && r.account.data.gold === 777 && r.account.data.units.length === 10 && r.account.settings.placementsByMap.m1 && r.account.uid === u.acc.uid, r)
-    check('한 번만', (await call(u.token, { action: 'localImport', accountId: u.acc.id, version: r.account.version, local, agree: true })).code === 'LOCAL_USED')
+    check('똑같은 기록이면 묻지 않음', (await call(u.token, { action: 'localInspect', accountId: u.acc.id, local })).status === 'same')
+    // 제한을 풀어 둔 동안 (IMPORT_ONCE = false)
+    const more = { ...local, gold: 888 }
+    const c2 = await call(u.token, { action: 'localInspect', accountId: u.acc.id, local: more })
+    check('다르면 또 비교', c2.status === 'compare' && c2.local.gold === 888 && c2.server.gold === 777 && r.account.localImported === false, c2)
+    const r2 = await call(u.token, { action: 'localImport', accountId: u.acc.id, version: r.account.version, local: more, agree: true })
+    check('다시 가져오기 · 앞 기록은 보관', r2.ok && r2.account.data.gold === 888 && sql(`select count(*) from app.archives where account_id = '${u.acc.id}' and reason = 'import' and (data ->> 'gold')::int = 777`) === '1', r2)
+    check('다시 제한하면 막힘', JSON.parse(sql(`select public.srv_import_local('${u.acc.id}', ${r2.account.version}, '{}', null, true)`)).status === 'used')
     // 실제로 나올 수 있는 병사는 모두 통과해야 함
     const rng = new Rng(createRngState(99))
     let lost = 0

@@ -54,6 +54,12 @@ const idEmail = (id: string) => `${id.trim().toLowerCase()}@id.wondaero.app`
 const LOCAL = 'defense.account.v1'
 const LOCAL_SAVE = 'defense.save.v1'
 const asked = (id: string) => `defense.localAsked.${id}`
+/** 어떤 기기 기록을 두고 "계정 기록"을 골랐는지: 그 뒤 기기 기록이 바뀌면(다시 옮김 · 로그아웃하고 함) 또 물어봄 */
+const localPrint = () => {
+  let h = 0
+  for (const c of localStorage.getItem(LOCAL) ?? '') h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0
+  return String(h)
+}
 /** 이 브라우저 표시 (하루 가입 수 제한 · 연동을 같은 브라우저에서 마치는지) */
 const browserId = () => {
   const KEY = 'defense.browser.v1'
@@ -158,9 +164,10 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
     setServerMode(true)
     const a = s.account
     const local = localRecord()
-    if (!local || a.localImported || localStorage.getItem(asked(a.id))) return finish(s)
+    if (!local || a.localImported || localStorage.getItem(asked(a.id)) === localPrint()) return finish(s)
     const r = await s.server.call<{ status: string; local?: Summary; server?: Side }>('localInspect', { accountId: a.id, local })
     if (r.status !== 'compare') {
+      if (r.status === 'same') localStorage.setItem(asked(a.id), localPrint())
       if (r.status === 'bad') await showAlert('이 기기의 기록은 옮길 수 없는 모양이에요.\n기기에는 그대로 남아 있어요.')
       return finish(s)
     }
@@ -388,7 +395,7 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
                 <button
                   disabled={busy}
                   onClick={() =>
-                    void showConfirm({ title: '이 기기 기록으로 바꾸기', message: `계정에 있던 기록(${recordLine(view.server)})이 사라져요. 되돌릴 수 없고, 이 계정에서는 한 번만 할 수 있어요.`, ok: '바꾸기', danger: true }).then((y) => {
+                    void showConfirm({ title: '이 기기 기록으로 바꾸기', message: `계정에 있던 기록(${recordLine(view.server)})이 사라져요. 되돌릴 수 없어요.`, ok: '바꾸기', danger: true }).then((y) => {
                       if (y) void run(() => importLocal(view.session))
                     })
                   }
@@ -399,7 +406,7 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
                   className="primary inline"
                   disabled={busy}
                   onClick={() => {
-                    localStorage.setItem(asked(view.session.account.id), '1')
+                    localStorage.setItem(asked(view.session.account.id), localPrint())
                     finish(view.session)
                   }}
                 >
