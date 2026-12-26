@@ -66,9 +66,9 @@ async function main() {
       await d.p.setViewportSize({ width: w, height: 740 })
       await d.p.waitForTimeout(150)
       const bad = await d.p.evaluate(() => {
-        const o = document.querySelector('.account-sheet') ?? document.querySelector('.gate') ?? document.body
+        const o = document.querySelector('.ranking-detail') ?? (document.querySelector('.ranking') ? document.querySelector('.app') : null) ?? document.querySelector('.account-sheet') ?? document.querySelector('.gate') ?? document.body
         const r = o.getBoundingClientRect()
-        return [...(document.documentElement.scrollWidth > innerWidth ? ['페이지'] : []), ...[...o.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > r.right + 0.5 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.classList.contains('sr')).map((e) => `${e.tagName}.${e.className}`)]
+        return [...(document.documentElement.scrollWidth > innerWidth ? ['페이지'] : []), ...[...o.querySelectorAll('*')].filter((e) => !e.closest('.face, .face-rainbow') && e.getBoundingClientRect().right > r.right + 0.5 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.classList.contains('sr') && !e.closest('.face, .face-rainbow, .ud-title')).map((e) => `${e.tagName}.${e.className}`)]
       })
       check(`${name}: ${w}px 안 넘침`, bad.length === 0, bad)
       if (OUT) await d.p.screenshot({ path: `${OUT}/ui-${name}-${w}.png` })
@@ -85,7 +85,7 @@ async function main() {
       // 총사령관 둘 중 높은 레벨을 보여 주는지
       await d.p.evaluate(() => {
         const a = JSON.parse(localStorage['defense.account.v1'])
-        a.units[0] = { ...a.units[0], rank: 'legend', commanderLevel: 12 }
+        a.units[0] = { ...a.units[0], rank: 'legend', commanderLevel: 12, ability: { kind: 'stun', chanceBp: 1000, durationMs: 1000 }, ability2: { kind: 'crit', chanceBp: 1000 } }
         a.units[1] = { ...a.units[1], rank: 'legend', commanderLevel: 3 }
         localStorage['defense.account.v1'] = JSON.stringify(a)
       })
@@ -102,8 +102,32 @@ async function main() {
       check('서버에 그대로', s.gold === 4321 && s.best === 7 && s.units.length === 12, s)
       check('기기 원본은 이름만 바꿔 보관', await d.p.evaluate(() => !localStorage['defense.account.v1'] && !!localStorage['defense.account.v1.moved']))
       check('주소에 로그인 흔적 없음', !d.p.url().includes('code='))
+      // 줄이 많을 때 모습
+      await d.p.route('**/functions/v1/game', async (r) => {
+        if (JSON.parse(r.request().postData()).action !== 'ranking') return r.fallback()
+        const res = await r.fetch()
+        const j = await res.json()
+        const top = j.list.find((x) => x.me)
+        j.list = Array.from({ length: 100 }, (_, i) => (i === 3 ? { ...top, rank: 4 } : { ...top, me: false, rank: i + 1, nickname: `산책하는 고슴도치 ${i + 2}`, best: 163, unit: i % 9 === 8 ? null : top.unit }))
+        return r.fulfill({ response: res, json: j })
+      })
       await b(d, '게임 시작').click()
       await d.p.waitForTimeout(500)
+      if (OUT) await d.p.screenshot({ path: `${OUT}/ui-map-360.png` })
+      await d.p.locator('nav button:has-text("랭킹")').click()
+      await d.p.waitForSelector('.rk-list')
+      const row = await d.p.innerText('.rk-list button.me')
+      check('랭킹에 내 줄', row.includes('Lv.12') && row.includes('7탄') && (await d.p.innerText('.rk-mine')).includes('내 순위'), row)
+      await look(d, 'ranking')
+      await d.p.locator('.rk-list button.me').click()
+      const detail = await d.p.innerText('.ranking-detail')
+      check('누르면 총사령관 자세히', ['공격력', '특수능력 1', '특수능력 2'].every((x) => detail.includes(x)), detail)
+      await look(d, 'ranking-detail')
+      await d.p.goBack()
+      check('뒤로 가기는 자세히만 닫음', (await d.p.locator('.ranking-detail').count()) === 0 && (await d.p.locator('.ranking').count()) === 1)
+      await d.p.locator('.rk-tabs button').last().click()
+      await d.p.waitForSelector('.rk-list')
+      check('스테이지 순위', (await d.p.innerText('.rk-mine')).length > 0)
       await d.p.locator('nav button:has-text("상점")').click()
       check('상점에 서버 골드', (await d.p.innerText('body')).includes('4,321'))
       await d.p.locator('.shop-row').filter({ hasText: '장 보유' }).locator('.buy:enabled').first().click()

@@ -6,6 +6,7 @@ import { isServerMode, setServerMode, takeFlow } from './api/mode.ts'
 import { installDone, installWanted, keepMoved, OLD_ADDRESS, takeMoved, type Moved } from './api/move.ts'
 import { showAlert } from './dialog.tsx'
 import './account.css'
+import './ranking.css'
 
 const AccountSheet = lazy(() => import('./AccountSheet.tsx').then((m) => ({ default: m.AccountSheet })))
 const MoveIn = lazy(() => import('./MoveSheet.tsx').then((m) => ({ default: m.MoveIn })))

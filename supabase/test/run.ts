@@ -353,6 +353,42 @@ const tests: Record<string, () => Promise<void>> = {
     check('뽑은 병사 6000명이 그대로 옮겨짐', lost === 0, lost)
   },
 
+  async '랭킹'() {
+    const cmd = (i: number, level: number, two = false) => ({ id: `u${i}`, image: 'img1', atk: 30, range: 3, attackSpeed: 5, agility: 10, resist: 5, ability: { kind: 'stun', chanceBp: 1000, durationMs: 1000 }, ...(two ? { ability2: { kind: 'crit', chanceBp: 1000 } } : {}), rank: 'legend', commanderLevel: level })
+    const [a, b, c, d] = await Promise.all([socialUser('google'), socialUser('custom:kakao'), socialUser('google'), idUser()])
+    const white = { ...cmd(9, 1), rank: undefined, commanderLevel: undefined }
+    // 이 시험 계정끼리만 비교되게 아주 큰 값
+    setData(a.acc.id, { units: [cmd(1, 700), cmd(2, 900), cmd(3, 900, true)], best: 2001, stars: { 1: 3 }, gold: 12345 } as never)
+    setData(b.acc.id, { units: [white, cmd(1, 900)], best: 2005, stars: { 1: 1 } } as never)
+    setData(c.acc.id, { units: [white], best: 2005, stars: { 1: 3 } } as never)
+    setData(d.acc.id, { units: [cmd(1, 999)], best: 2999 } as never)
+    for (const u of [a, b, c]) u.acc = (await call(u.token, { action: 'enter' })).account
+    const rank = (by: string, token: string | null) => call(token, { action: 'ranking', by })
+    const names = (r: Res) => r.list.filter((x: Res) => x.best >= 2000).map((x: Res) => x.nickname)
+    const lv = await rank('level', a.token)
+    check('레벨 → 스테이지 순서 · 총사령관 없으면 · 게임 ID 만이면 안 나옴', isDeepStrictEqual(names(lv), [b.acc.nickname, a.acc.nickname]), lv)
+    const mine = lv.list.find((x: Res) => x.me)
+    check('가장 높은 레벨 한 명 · 같으면 능력 2개', mine.level === 900 && mine.unit.commanderLevel === 900 && mine.unit.ability2?.kind === 'crit' && mine.unit.ability.kind === 'stun', mine)
+    check('내 순위', lv.me.rank === 2 && lv.me.joined && lv.me.level === 900, lv.me)
+    const st = await rank('stage', c.token)
+    check('스테이지 → 별 → 레벨 순서', isDeepStrictEqual(names(st), [c.acc.nickname, b.acc.nickname, a.acc.nickname]) && st.list[0].unit === null && st.me.rank === 1, st)
+    check('총사령관이 없으면 레벨 순위 없음', (await rank('level', c.token)).me.rank === null)
+    const guest = await rank('level', null)
+    check('로그인 안 해도 봄', guest.ok && guest.me === null && guest.list.length === lv.list.length && guest.list.every((x: Res) => !x.me))
+    check('로그인이 풀렸어도 봄', (await rank('level', 'a.b.c')).ok)
+    const text = JSON.stringify([lv, st, guest])
+    check('남의 고유번호 · 계정 · 골드는 안 나감', [a, b, c].every((u) => !text.includes(u.acc.id) && !text.includes(String(u.acc.uid))) && !text.includes('12345') && !text.includes('gold'))
+    const idOnly = await rank('level', d.token)
+    check('게임 ID 만 있으면 참여 안 됨', idOnly.me.joined === false && idOnly.me.rank === null, idOnly.me)
+    setData(b.acc.id, { best: 2001 } as never)
+    const tie = await rank('level', a.token)
+    check('똑같으면 공동 순위', tie.me.rank === 1 && tie.list[0].rank === 1 && tie.list[1].rank === 1, tie.me)
+    sql(`update app.game_accounts set ban_until = now() + interval '1 day' where id = '${b.acc.id}'`)
+    check('정지되면 빠짐', isDeepStrictEqual(names(await rank('level', a.token)), [a.acc.nickname]))
+    for (const u of [a, b, c, d]) check('탈퇴', (await call(u.token, { action: 'withdraw', accountId: u.acc.id, browserId: u.browserId, agree: true })).ok)
+    check('탈퇴하면 빠짐', names(await rank('stage', null)).length === 0)
+  },
+
   async '운영자: 유저 관리'() {
     const boss = await socialUser('google')
     const u = await idUser()

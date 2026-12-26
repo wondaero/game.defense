@@ -104,6 +104,7 @@ import { takeAdminReturn } from './adminReturn.ts'
 
 // 자주 안 쓰는 화면은 따로 받음 (2026-11-28 최적화): 성능 시험 · 스프라이트 모아 보기 · 도감 → 첫 화면이 가벼워짐
 const AdminUsers = lazy(() => import('./AdminUsers.tsx').then((m) => ({ default: m.AdminUsers })))
+const Ranking = lazy(() => import('./Ranking.tsx').then((m) => ({ default: m.Ranking })))
 const Bench = lazy(() => import('./Bench.tsx').then((m) => ({ default: m.Bench })))
 const Codex = lazy(() => import('./Codex.tsx').then((m) => ({ default: m.Codex })))
 const GameGuide = lazy(() => import('./Guides.tsx').then((m) => ({ default: m.GameGuide })))
@@ -255,7 +256,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
     setDevOn(true)
     leaveTitle('dev')
   }, [])
-  const visibleTabs = TABS.filter((t) => t.id !== 'dev' || devOn)
+  const visibleTabs = TABS.filter((t) => (t.id === 'dev' ? devOn : t.id !== 'rank' || !OLD_ADDRESS)) // 옛 주소에서는 서버를 못 불러서 랭킹 없음
   const [shopTab, setShopTab] = useState<'shop' | 'trade'>('shop')
   /** 설정 탭을 특정 페이지·자리로 열기 (병사 창 "자세히" 링크 → 능력 설명의 티켓 설명, 2026-11-30) */
   const [settingsOpen, setSettingsOpen] = useState<{ view: 'guide'; anchor?: string } | null>(null)
@@ -1796,6 +1797,12 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
           />
         )}
 
+        {tab === 'rank' && (
+          <Suspense fallback={<p className="dim">불러오는 중…</p>}>
+            <Ranking cfg={cfg} session={session} />
+          </Suspense>
+        )}
+
         {tab === 'barracks' && account && (
           <Barracks
             onOpenGuide={() => {
@@ -2757,7 +2764,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
 }
 
 /** 아래 고정 메뉴 (막사 · 스테이지 · 상점, 가운데 스테이지) */
-type Tab = 'barracks' | 'stages' | 'shop' | 'settings' | 'dev'
+type Tab = 'barracks' | 'stages' | 'shop' | 'rank' | 'settings' | 'dev'
 /**
  * 개발자 모드 (2026-11-29 이스터에그):
  * - 설정 탭 "정보" 제목을 빠르게 7번 누르면 코드 입력 창
@@ -2857,10 +2864,11 @@ const TABS: { id: Tab; icon: IconName; label: string }[] = [
   { id: 'barracks', icon: 'tent', label: '막사' },
   { id: 'stages', icon: 'road', label: '스테이지' },
   { id: 'shop', icon: 'cart', label: '상점' },
+  { id: 'rank', icon: 'trophy', label: '랭킹' },
   { id: 'settings', icon: 'gear', label: '설정' },
   { id: 'dev', icon: 'wrench', label: '개발자' },
 ]
-const TAB_TITLES: Record<Tab, string> = { barracks: '막사', stages: '스테이지', shop: '상점', settings: '설정', dev: '개발자' }
+const TAB_TITLES: Record<Tab, string> = { barracks: '막사', stages: '스테이지', shop: '상점', rank: '랭킹', settings: '설정', dev: '개발자' }
 /** 막사에서 할 일 (아직 준비 중) */
 const BARRACKS_ACTIONS = [
   { icon: '🎟️', label: '병사 뽑기' },

@@ -310,6 +310,15 @@ const ICONS = {
     </>
   ),
   /** 보스 (왕관) */
+  /** 랭킹 */
+  trophy: () => (
+    <>
+      <path d="M6.5 5 H3 c0 4 1.6 6 4.6 6.4 M17.5 5 H21 c0 4-1.6 6-4.6 6.4" fill="none" stroke={O} strokeWidth={W} strokeLinecap="round" />
+      <path d="M6 3 H18 V8.5 a6 6 0 0 1-12 0 Z" fill="#ffc107" stroke={O} strokeWidth={W} strokeLinejoin="round" />
+      <path d="M10.5 14.2 h3 V18 h-3 Z" fill="#e0a800" stroke={O} strokeWidth={W} strokeLinejoin="round" />
+      <path d="M7 18 H17 V21.2 H7 Z" fill="#a46a3f" stroke={O} strokeWidth={W} strokeLinejoin="round" />
+    </>
+  ),
   crown: () => (
     <>
       <path d="M3 8 L7.5 12 L12 5 L16.5 12 L21 8 L19 19 H5 Z" fill="#ffca28" stroke={O} strokeWidth={W} strokeLinejoin="round" />

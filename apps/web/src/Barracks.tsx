@@ -731,7 +731,7 @@ function Modal({ title, children, onClose, sheet }: { title: string; children: R
 
 /** 캐릭 자세히 (창 위쪽): 큰 얼굴 · 이름 · 등급·점수 · 능력치 5개(뜻 포함) · 특수능력 전체 설명 */
 /** keep: 능력치 변경(상급·최상급)에서 유지할 능력치를 능력치 줄 체크로 고를 때 (2026-11-28) */
-export function UnitDetail({ u, cfg, groups, keep, stages, ownedLetters, itemLetters, liveStats }: { /** 속한 배치 그룹 이름 (2026-12-23) */ groups?: readonly string[]; /** 황금 상자 알파벳 글자 (2026-12-15, 알파벳 상세 창에서 따로) */ itemLetters?: readonly string[]; u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string; /** 막사에 있는 사령관 글자 전부 (단어 목록 창에 불 켜기, 2026-12-11 사용자). 없으면 이 병사 글자만 */ ownedLetters?: readonly string[]; liveStats?: { stats: RealStatValues; title: string; note?: string } }) {
+export function UnitDetail({ u, cfg, look: looking, groups, keep, stages, ownedLetters, itemLetters, liveStats }: { /** 속한 배치 그룹 이름 (2026-12-23) */ groups?: readonly string[]; /** 황금 상자 알파벳 글자 (2026-12-15, 알파벳 상세 창에서 따로) */ itemLetters?: readonly string[]; /** 남의 병사 구경 (랭킹): 티켓 안내를 뺌 */ look?: boolean; u: UnitInstance; cfg: DefenseConfig; keep?: { picked: StatKey[]; need: number; onToggle: (k: StatKey) => void }; /** 이 병사가 배치된 스테이지 글 (2026-12-01 사용자, 막사 자세히만). 빈 글 = 없음, undefined = 안 보임 */ stages?: string; /** 막사에 있는 사령관 글자 전부 (단어 목록 창에 불 켜기, 2026-12-11 사용자). 없으면 이 병사 글자만 */ ownedLetters?: readonly string[]; liveStats?: { stats: RealStatValues; title: string; note?: string } }) {
   const look = unitLook(cfg, u)
   const b = baseStats(cfg, u)
   const ab = abilityText(u)
@@ -893,7 +893,7 @@ export function UnitDetail({ u, cfg, groups, keep, stages, ownedLetters, itemLet
           </AbBox>
         </div>
       ) : (
-        <p className="dim">특수능력 없음 — 부여 티켓으로 붙이거나, 능력치 변경 때 5% 확률로 생겨요.</p>
+        <p className="dim">{looking ? '특수능력 없음' : '특수능력 없음 — 부여 티켓으로 붙이거나, 능력치 변경 때 5% 확률로 생겨요.'}</p>
       )}
       {u.ability2 ? (
         <div className="ab2 big">
@@ -904,7 +904,7 @@ export function UnitDetail({ u, cfg, groups, keep, stages, ownedLetters, itemLet
             <AbilityRolls ability={u.ability2} />
           </AbBox>
         </div>
-      ) : u.rank === 'legend' ? (
+      ) : !looking && u.rank === 'legend' ? (
         <p className="dim" style={{ marginTop: 8, fontSize: 12 }}>
           특수능력 2: Lv.{COMMANDER_ABILITY2_LEVEL}이 되면 최상급 특수능력 1개가 더 열려요 (같은 능력은 안 나와요).
         </p>

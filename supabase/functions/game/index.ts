@@ -237,6 +237,23 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
     return { nickname }
   },
 
+  /** 랭킹 보기 (로그인 안 해도 됨). by: level = 총사령관 레벨 · stage = 최고 스테이지. 남의 것은 총사령관 하나와 최고 기록만 나감 */
+  async ranking(c) {
+    const me = await c.find().catch((e) => {
+      if (e instanceof Refuse) return null
+      throw e
+    })
+    const r = await rpc<{ list: (Obj & { unit: Data['units'][number] | null; migrateV: number | null })[]; me: Obj | null }>('srv_ranking', { p_by: c.body.by === 'stage' ? 'stage' : 'level', p_account: me?.id ?? null })
+    return {
+      me: r.me,
+      list: r.list.map(({ migrateV, unit, ...x }) => {
+        // 오래 안 들어온 계정의 옛 특수능력도 지금 모양으로
+        const u = unit && restoreAccount({ units: [unit], migrateV: migrateV ?? 0 }).units[0]!
+        return { ...x, unit: u && { id: 'u1', image: u.image, atk: u.atk, range: u.range, attackSpeed: u.attackSpeed, agility: u.agility, resist: u.resist, ability: u.ability, ability2: u.ability2, rank: u.rank, commanderLevel: u.commanderLevel, letter: u.letter } }
+      }),
+    }
+  },
+
   async barracks(c) {
     const action = cleanAction(c.body.request)
     if (!action) throw new Refuse('BAD_REQUEST', '잘못된 요청이에요.')
