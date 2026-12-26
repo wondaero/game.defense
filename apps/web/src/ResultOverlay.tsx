@@ -101,7 +101,7 @@ export function ResultOverlay(props: {
         {/* 버튼 줄 (2026-11-29 사용자): [다음 탄] / [다시 하기 · 스테이지로] / [막사로 · 상점으로] — 줄마다 칸을 똑같이 나눔 */}
         {cleared && (
           <div className="result-buttons result-row">
-            <button className="primary inline" onClick={props.onNext}>
+            <button className="primary inline" data-coach="next" onClick={props.onNext}>
               <Icon name="swords" /> 다음 탄 ({stageName(stage + 1)}) →
             </button>
           </div>
@@ -132,10 +132,10 @@ export function ResultOverlay(props: {
           </div>
         )}
         <div className="result-buttons result-row">
-          <button onClick={props.onBarracks}>
+          <button data-coach="result-barracks" onClick={props.onBarracks}>
             <Icon name="tent" /> 막사
           </button>
-          <button onClick={props.onShop}>
+          <button data-coach="result-shop" onClick={props.onShop}>
             <Icon name="cart" /> 상점
           </button>
         </div>

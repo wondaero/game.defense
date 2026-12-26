@@ -97,6 +97,7 @@ import { UpdateHistory } from './UpdateBanner.tsx'
 import { hasNewMonsterCodex, hasNewUnitCodex } from './codexMeta.ts'
 import { SHOP_ITEMS } from './ticketGuide.ts'
 import type { DevSnapshot, GameApi } from './api/api.ts'
+import { Coach } from './Coach.tsx'
 import { createLocalApi } from './api/localApi.ts'
 import type { GameSession } from './api/session.ts'
 import type { InviteState } from './Invite.tsx'
@@ -1785,6 +1786,9 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
       />
     )
 
+  /** 지금 누를 버튼 가리키기 (coach.ts) */
+  const coach = account && <Coach screen={screen} tab={tab} account={account} placed={placedCount} cleared={screen === 'result' && result ? result.cleared : null} />
+
   if (screen === 'select') {
     return (
       <div className={`app with-tabbar ${tab === 'stages' ? 'stages-view' : ''}`}>
@@ -2206,10 +2210,12 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
             onUse={async kind => setAccount((await api.barracks({ type: 'useBuffTicket', kind })).account)}
           />
         )}
+        {coach}
         <nav className="tabbar">
           {visibleTabs.map((t) => (
             <button
               key={t.id}
+              data-coach={`tab-${t.id}`}
               className={tab === t.id ? 'on' : ''}
               onClick={() => {
                 if (t.id === 'stages') setMapScrollAnim((n) => n + 1)
@@ -2441,6 +2447,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
               <button onClick={() => setAskAuto(false)}>취소</button>
               <button
                 className="primary inline"
+                data-coach="auto-ok"
                 onClick={() => {
                   // 2026-12-17 사용자: 지금 보기(그룹·등급·능력 …)에 보이는 병사로만
                   // 2026-12-18 사용자: 병사 먼저 → 남은 칸에 단어 완성에 쓰이는 알파벳만 (보기 안의 알파벳: 그룹 = 그 그룹 알파벳 · 전체 = 가진 알파벳 전부 · 등급·능력 보기 = 없음)
@@ -2627,7 +2634,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
                   >
                     그룹 저장
                   </button>
-                  <button className="place-auto" disabled={prepList.length === 0} title={prepList.length === 0 ? '알파벳 병사 보기에서는 자동 배치를 못 써요' : undefined} onClick={() => setAskAuto(true)}>
+                  <button className="place-auto" data-coach="auto" disabled={prepList.length === 0} title={prepList.length === 0 ? '알파벳 병사 보기에서는 자동 배치를 못 써요' : undefined} onClick={() => setAskAuto(true)}>
                     자동 배치
                   </button>
                   <button disabled={placedCount === 0} onClick={() => setAskClear(true)}>
@@ -2680,7 +2687,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
               <p className="empty-note">
                 병사가 없어요.
                 <br />
-                <button className="link" onClick={() => { setTab('barracks'); goSelect() }}>막사</button>에서 뽑기 티켓으로 병사를 뽑아 오세요.
+                <button className="link" data-coach="go-barracks" onClick={() => { setTab('barracks'); goSelect() }}>막사</button>에서 뽑기 티켓으로 병사를 뽑아 오세요.
               </p>
             )}
             {/* 알파벳 보기 (2026-12-15 사용자): 줄을 눌러 고르고 판의 빈 배치 칸을 누르면 놓기 · 출전 인원 밖 · 개수 제한 없음 */}
@@ -2697,6 +2704,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
         </aside>
       </main>
 
+      {coach}
       {/* 배치 화면 아래 떠 있는 버튼 2개 (2026-11-28) */}
       {screen === 'prepare' && (
         <div className="prep-bar">
@@ -2713,7 +2721,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
           <button className="back-btn big" onClick={goSelect}>
             스테이지
           </button>
-          <button className="primary" disabled={placedCount === 0} onClick={startStage}>
+          <button className="primary" data-coach="start" disabled={placedCount === 0} onClick={startStage}>
             {/* 그냥 "게임 시작" (2026-11-30 사용자) — 탄 번호는 위 출연 슬라임 제목에 있음 */}
             ▶ 게임 시작
           </button>

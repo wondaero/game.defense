@@ -538,14 +538,14 @@ export function Barracks(props: {
       <div className="barracks-sticky">
         {/* 메인 버튼 2개 (2026-11-28): 캐릭 뽑기 · 합성. 능력치·특수능력 변경은 캐릭을 누르면 */}
         <div className="barracks-actions two">
-          <button title="병사 뽑기" className={`act draw ${tickets.draw ? '' : 'empty'}`} onClick={() => void draw()} disabled={!!mode || busy}>
+          <button title="병사 뽑기" data-coach="draw" className={`act draw ${tickets.draw ? '' : 'empty'}`} onClick={() => void draw()} disabled={!!mode || busy}>
             <span className="big">
               <Icon name="ticket" />
             </span>
             <span className="label">병사 뽑기</span>
             {tickets.draw > 0 && <b className="badge">{badgeText(tickets.draw)}</b>}
           </button>
-          <button title="병사 합성" className={`act merge ${mode ? 'on' : ''}`} onClick={() => (mode ? setMode(null) : setPopup({ kind: 'mergePick' }))}>
+          <button title="병사 합성" data-coach="merge" className={`act merge ${mode ? 'on' : ''}`} onClick={() => (mode ? setMode(null) : setPopup({ kind: 'mergePick' }))}>
             <span className="big">
               <Icon name="flask" />
             </span>
@@ -1296,7 +1296,7 @@ function BarracksPopup(props: {
               if (pp.unitTicket || pp.rainbow) return null
               const n = Math.min(props.tickets.draw, props.rosterMax - props.units.length)
               return n > 0 ? (
-                <button onClick={() => void props.onDrawAll()}>
+                <button data-coach="draw-all" onClick={() => void props.onDrawAll()}>
                   <Icon name="ticket" /> {n}명 한 번에 뽑기
                 </button>
               ) : null

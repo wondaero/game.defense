@@ -151,6 +151,60 @@ async function main() {
       check('다른 기기가 먼저 바꾸면 알려 주고 최신으로', said.includes('다른 기기') && (await e.p.innerText('body')).includes('9,000'), [said, before])
       return [d, e]
     },
+    async '처음 안내'() {
+      const d = await device(null)
+      const at = async (text, name) => {
+        await d.p.waitForSelector(`.coach-say:has-text("${text}")`)
+        const w = await d.p.evaluate(() => { const r = document.querySelector('.coach-tip').getBoundingClientRect(); const k = document.querySelector('.coach-ring').getBoundingClientRect(); return [r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, k.left + k.width / 2, k.top + k.height / 2] })
+        check(`안내 "${text}" 화면 안`, w[0], w)
+        if (OUT) await d.p.screenshot({ path: `${OUT}/ui-coach-${name}.png` })
+        // 가리킨 자리를 실제로 누름
+        await d.p.mouse.click(w[1], w[2])
+      }
+      await d.p.setViewportSize({ width: 280, height: 653 })
+      await b(d, '게임 시작').click()
+      // 병사 없이 1탄에 들어가도 막사로 데려감
+      await d.p.locator('.stage-map .node').filter({ hasText: /^1$/ }).first().click()
+      await at('막사에서 먼저 뽑아요', '1-prepare-empty')
+      await at('티켓이 5장', '2-draw')
+      await at('남은 티켓도', '3-drawall')
+      await d.p.locator('.modal button.primary').last().click()
+      // 껐다 켜도 맞는 곳
+      await d.p.reload()
+      await b(d, '게임 시작').click()
+      await at('1탄을 눌러요', '4-stage')
+      await at('알맞은 자리', '5-auto')
+      await at('알아서', '6-autook')
+      await at('준비 끝', '7-start')
+      await d.p.waitForTimeout(1500)
+      check('싸우는 동안엔 안 나옴', (await d.p.locator('.coach').count()) === 0)
+      await d.ctx.close()
+      const e = await device(null)
+      await b(e, '게임 시작').click()
+      await e.p.waitForSelector('.coach-say:has-text("먼저 병사를 뽑아요")')
+      if (OUT) await e.p.screenshot({ path: `${OUT}/ui-coach-0-map.png` })
+      await b(e, '안내 그만 보기').click()
+      await e.p.reload()
+      await b(e, '게임 시작').click()
+      await e.p.waitForTimeout(800)
+      check('그만 보기', (await e.p.locator('.coach').count()) === 0)
+      await e.p.evaluate((a) => { localStorage.clear(); localStorage.setItem('defense.sound.v1', JSON.stringify({ bgm: false, sfx: false })); localStorage.setItem('defense.account.v1', JSON.stringify({ ...a, best: 477, gift40: true, gift100: true, barracksExpanded: true })) }, LOCAL())
+      await e.p.reload()
+      await b(e, '게임 시작').click()
+      await e.p.locator('nav button:has-text("막사")').click()
+      await e.p.waitForTimeout(800)
+      check('오래 한 사람에겐 안 나옴', (await e.p.locator('.coach').count()) === 0)
+      await e.p.evaluate((a) => localStorage.setItem('defense.account.v1', JSON.stringify(a)), LOCAL())
+      await e.p.reload()
+      await b(e, '게임 시작').click()
+      await e.p.locator('nav button:has-text("막사")').click()
+      await e.p.waitForSelector('.coach-say:has-text("능력치를 바꿀 수 있어요")')
+      if (OUT) await e.p.screenshot({ path: `${OUT}/ui-coach-8-stat.png` })
+      await b(e, '알겠어요').click()
+      await e.p.waitForTimeout(500)
+      check('한 번만 나오는 안내', (await e.p.locator('.coach').count()) === 0)
+      return [e]
+    },
     async '친구 초대'() {
       const mail = async () => {
         const m = await socialUser('custom:kakao')
