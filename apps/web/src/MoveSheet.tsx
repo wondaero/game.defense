@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { alreadySent, hereSummary, NEW_HOME, openNewHome, sendToNewHome, summaryOf, type Moved } from './api/move.ts'
+import { alreadySent, hereSummary, NEW_HOME, openNewHome, recordLine, sendToNewHome, summaryOf, type Moved } from './api/move.ts'
 import { useBackClose } from './backClose.ts'
 import { Compare } from './Compare.tsx'
 import { showAlert } from './dialog.tsx'
@@ -30,7 +30,7 @@ export function MoveOut({ onClose }: { onClose: () => void }) {
         {here && !sent && (
           <p>
             아래 버튼을 누르면 기록도 함께 옮겨요.
-            {'\n'}({here.best}탄 · 병사 {here.units}명 · 골드 {here.gold.toLocaleString()})
+            {'\n'}({recordLine(here)})
           </p>
         )}
         {here && sent && <p className="ac-warn">기록은 전에 보냈어요. 이제 새 앱에서 이어서 해 주세요.</p>}
@@ -135,7 +135,7 @@ export function MoveIn({ moved, onKeep, onClose }: { moved: Moved; onKeep: () =>
           </>
         ) : (
           <p>
-            {from.best}탄 · 병사 {from.units}명 · 골드 {from.gold.toLocaleString()} · 티켓 {from.tickets.toLocaleString()}장
+            {recordLine(from)} · 티켓 {from.tickets.toLocaleString()}장
           </p>
         )}
         <div className="row pause-row">

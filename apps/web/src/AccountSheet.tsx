@@ -3,7 +3,7 @@ import { auth, forgetLink, linkAuth, startLinking, tokenOf, TURNSTILE_KEY } from
 import { saveFlow, setServerMode, type Flow } from './api/mode.ts'
 import { newServer, openSession, settingsOf, type GameSession } from './api/session.ts'
 import { ServerError, type ServerAccount } from './api/serverApi.ts'
-import { hereSummary } from './api/move.ts'
+import { hereSummary, recordLine } from './api/move.ts'
 import { useBackClose } from './backClose.ts'
 import { Compare } from './Compare.tsx'
 import { showAlert, showConfirm } from './dialog.tsx'
@@ -327,7 +327,7 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
                 <>
                   <p>이 기기의 기록을 {NAME[view.provider]} 계정으로 옮겨요.</p>
                   <p className="ac-have">
-                    {here.best}탄 · 병사 {here.units}명 · 골드 {here.gold.toLocaleString()}
+                    {recordLine(here)}
                   </p>
                 </>
               ) : (
@@ -357,7 +357,7 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
                 <button
                   disabled={busy}
                   onClick={() =>
-                    void showConfirm({ title: '이 기기 기록으로 바꾸기', message: `계정에 있던 기록(${view.server.best}탄 · 병사 ${view.server.units}명)이 사라져요. 되돌릴 수 없고, 이 계정에서는 한 번만 할 수 있어요.`, ok: '바꾸기', danger: true }).then((y) => {
+                    void showConfirm({ title: '이 기기 기록으로 바꾸기', message: `계정에 있던 기록(${recordLine(view.server)})이 사라져요. 되돌릴 수 없고, 이 계정에서는 한 번만 할 수 있어요.`, ok: '바꾸기', danger: true }).then((y) => {
                       if (y) void run(() => importLocal(view.session))
                     })
                   }
@@ -453,7 +453,7 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
         const pick = (keep: Side, drop: Side) =>
           void showConfirm({
             title: '이 기록만 남길까요?',
-            message: `남는 기록: ${keep.uid} · ${keep.best}탄\n\n사라지는 기록: ${drop.uid} · ${drop.best}탄 · 병사 ${drop.units}명 · 골드 ${drop.gold.toLocaleString()} · 티켓 ${drop.tickets}장${drop.methods.includes('id') && keep.methods.includes('id') ? '\n사라지는 쪽의 게임 ID로는 더 로그인할 수 없어요.' : ''}\n\n합쳐지지 않고, 되돌릴 수 없어요.`,
+            message: `남는 기록: ${keep.uid} · ${recordLine(keep)}\n\n사라지는 기록: ${drop.uid} · ${recordLine(drop)} · 티켓 ${drop.tickets}장${drop.methods.includes('id') && keep.methods.includes('id') ? '\n사라지는 쪽의 게임 ID로는 더 로그인할 수 없어요.' : ''}\n\n합쳐지지 않고, 되돌릴 수 없어요.`,
             ok: '동의하고 통합',
             danger: true,
           }).then((y) => {

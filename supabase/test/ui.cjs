@@ -82,12 +82,19 @@ async function main() {
     async '기기 기록 → 구글 새 계정'() {
       const d = await device(await socialUser('google'))
       await local(d)
+      // 총사령관 둘 중 높은 레벨을 보여 주는지
+      await d.p.evaluate(() => {
+        const a = JSON.parse(localStorage['defense.account.v1'])
+        a.units[0] = { ...a.units[0], rank: 'legend', commanderLevel: 12 }
+        a.units[1] = { ...a.units[1], rank: 'legend', commanderLevel: 3 }
+        localStorage['defense.account.v1'] = JSON.stringify(a)
+      })
       await d.p.reload()
       await b(d, '로그인').click()
       await look(d, 'login')
       await b(d, 'Google 로그인').click()
       await d.p.waitForSelector('text=이 기록으로 시작할까요?')
-      check('옮길 기록을 미리 보여 줌', (await d.p.innerText('.account-sheet')).includes('7탄 · 병사 12명 · 골드 4,321'))
+      check('옮길 기록을 미리 보여 줌', (await d.p.innerText('.account-sheet')).includes('7탄 · 병사 12명 · 총사령관 Lv.12 · 골드 4,321'))
       await look(d, 'fresh')
       await begin(d)
       check('기기 기록이 자동으로 옮겨짐', (await ok(d)).includes('옮겼어요'))

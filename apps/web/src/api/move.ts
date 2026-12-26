@@ -61,6 +61,8 @@ export function summaryOf(raw: string | null): MoveSummary | null {
     return null
   }
 }
+/** 기록 한 줄: 총사령관이 있으면 가장 높은 레벨도 (2026-12-26 사용자) */
+export const recordLine = (s: MoveSummary) => [`${s.best}탄`, `병사 ${s.units}명`, s.topCommanderLevel ? `총사령관 Lv.${s.topCommanderLevel}` : '', `골드 ${s.gold.toLocaleString()}`].filter(Boolean).join(' · ')
 export const hereSummary = () => summaryOf(localStorage.getItem(ACCOUNT))
 export const alreadySent = () => !!localStorage.getItem(SENT)
 
