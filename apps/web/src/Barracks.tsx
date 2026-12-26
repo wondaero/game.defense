@@ -545,7 +545,7 @@ export function Barracks(props: {
             <span className="label">병사 뽑기</span>
             {tickets.draw > 0 && <b className="badge">{badgeText(tickets.draw)}</b>}
           </button>
-          <button title="병사 합성" data-coach="merge" className={`act merge ${mode ? 'on' : ''}`} onClick={() => (mode ? setMode(null) : setPopup({ kind: 'mergePick' }))}>
+          <button title="병사 합성" className={`act merge ${mode ? 'on' : ''}`} onClick={() => (mode ? setMode(null) : setPopup({ kind: 'mergePick' }))}>
             <span className="big">
               <Icon name="flask" />
             </span>

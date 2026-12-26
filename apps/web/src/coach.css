@@ -1,6 +1,6 @@
 /* 처음 안내 (2026-12-26): 누를 버튼만 밝힘. 말풍선의 작은 버튼 말고는 손가락을 안 받음 → 아래 버튼이 그대로 눌림 */
 .coach { position: fixed; inset: 0; z-index: 120; pointer-events: none; overflow: hidden; }
-.coach-ring { position: absolute; border: 3px solid #ffd54f; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(20, 24, 16, .5); }
+.coach-ring { position: absolute; border: 3px solid #ffd54f; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(20, 24, 16, .3); }
 .coach.once .coach-ring { box-shadow: 0 0 0 3px rgba(255, 213, 79, .35); }
 .coach-tip { position: absolute; }
 .coach-tip i { display: block; width: 30px; margin-left: -15px; position: relative; font-style: normal; font-size: 26px; line-height: 32px; text-align: center; animation: coach-tap .8s ease-in-out infinite alternate; }

@@ -59,13 +59,7 @@ export function coachHints({ screen, tab, account, placed, cleared }: CoachState
     if (tab === 'stages') return needDraw || units === 0 ? [{ at: nav('barracks'), text: '먼저 병사를 뽑아요' }] : [{ at: '[data-coach="stage-1"]', text: '1탄을 눌러요' }]
     return []
   }
-  if (screen === 'select' && tab === 'barracks') {
-    const out: Hint[] = []
-    if ((account.tickets.rainbow ?? 0) > 0) out.push({ at: '.rainbow-strip.tk-rainbow button', text: '무지개 병사를 뽑을 수 있어요!', once: 'rainbow' })
-    if (units >= 15) out.push({ at: '[data-coach="merge"]', text: '병사가 많아졌어요.\n안 쓰는 병사는 합쳐서 티켓으로 바꿔요', once: 'merge' })
-    if (account.best >= 3 && units > 0 && (account.tickets.statNormal ?? 0) > 0) out.push({ at: '.roster.picking > li', text: '병사를 누르면 티켓으로\n능력치를 바꿀 수 있어요', once: 'stat' })
-    return out
-  }
+  if (screen === 'select' && tab === 'barracks' && (account.tickets.rainbow ?? 0) > 0) return [{ at: '.rainbow-strip.tk-rainbow button', text: '무지개 병사를 뽑을 수 있어요!', once: 'rainbow' }]
   return []
 }
 
