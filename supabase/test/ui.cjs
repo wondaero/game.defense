@@ -151,6 +151,64 @@ async function main() {
       check('다른 기기가 먼저 바꾸면 알려 주고 최신으로', said.includes('다른 기기') && (await e.p.innerText('body')).includes('9,000'), [said, before])
       return [d, e]
     },
+    async '친구 초대'() {
+      const mail = async () => {
+        const m = await socialUser('custom:kakao')
+        sql(`update auth.identities set provider = 'custom:kakao', provider_id = '${randomUUID()}' where user_id = (select id from auth.users where email = '${m}')`)
+        return m
+      }
+      const a = await device(await mail())
+      await a.p.evaluate(() => { navigator.share = undefined; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t } } }) })
+      await b(a, '게임 시작').click()
+      await a.p.locator('nav button:has-text("설정")').click()
+      await b(a, '초대하기').click()
+      check('로그인 전엔 로그인 안내', (await a.p.innerText('.invite-sheet')).includes('로그인하면 초대할 수 있어요'))
+      await a.p.locator('.invite-sheet button.primary').click()
+      await b(a, '카카오 로그인').click()
+      await begin(a)
+      await b(a, '게임 시작').click()
+      await a.p.evaluate(() => { navigator.share = undefined; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t } } }) })
+      await a.p.locator('nav button:has-text("랭킹")').click()
+      await a.p.locator('.rk-invite').click()
+      await a.p.waitForSelector('text=들어온 친구 0명')
+      await look(a, 'invite')
+      await b(a, '초대 링크 보내기').click()
+      check('공유 창이 없으면 복사', (await ok(a)).includes('복사했어요'))
+      const url = await a.p.evaluate(() => window.copied)
+      check('초대 링크', url.startsWith(`${T}?invite=`), url)
+
+      const f = await device(await mail(), url)
+      await f.p.waitForSelector('text=친구가 초대했어요!')
+      check('주소에서 코드가 지워짐', f.p.url() === T, f.p.url())
+      await look(f, 'invited')
+      await b(f, '선물 받고 시작하기').click()
+      await b(f, '카카오 로그인').click()
+      await f.p.waitForSelector('text=친구 초대 선물')
+      await look(f, 'invited-fresh')
+      await begin(f)
+      await b(f, '게임 시작').click()
+      await f.p.waitForSelector('.iv-get')
+      await look(f, 'invite-gift')
+      await b(f, '받기').click()
+      check('무지개 티켓', (await ok(f)).includes('무지개 티켓 1장') && data(byMail(f.as)).tickets.rainbow === 1)
+      await f.p.waitForFunction(() => !document.querySelector('.iv-get'))
+      check('받으면 사라짐', true)
+      await b(f, '닫기').click()
+
+      sql(`insert into app.stage_records select account_id, 20, false, 1, 0, 1, 1, 1, '{}', '${JSON.stringify(LOCAL().units[0])}', 3 from app.login_methods m where ${byMail(f.as)}`)
+      await a.p.reload()
+      await b(a, '게임 시작').click()
+      await a.p.waitForSelector('.iv-get')
+      await look(a, 'invite-box')
+      await b(a, '1개 열기').click()
+      check('상자 결과', (await ok(a)).length > 0)
+      await a.p.waitForSelector('text=20탄 깬 친구 1/10명')
+      await a.p.waitForFunction(() => !document.querySelector('.iv-get'))
+      check('연 상자는 사라짐', true)
+      await a.p.goto(url)
+      check('하던 사람이 초대 링크를 열면 안내만', (await ok(a)).includes('처음 시작하는 친구만'))
+      return [a, f]
+    },
     async '로그인 안 하고 하기 (예전 그대로)'() {
       const d = await device(null)
       const calls = []
@@ -359,9 +417,9 @@ async function main() {
       await b(d, '내 계정').waitFor()
       check('게임 ID 로 다시 로그인', true)
       // 정지
-      sql(`update app.game_accounts set ban_until = now() + interval '3 days', ban_reason = '시험 정지' where id = (select account_id from app.login_methods where game_id = '${gameId}')`)
       await b(d, '게임 시작').click()
       await d.p.locator('nav button:has-text("상점")').click()
+      sql(`update app.game_accounts set ban_until = now() + interval '3 days', ban_reason = '시험 정지' where id = (select account_id from app.login_methods where game_id = '${gameId}')`)
       await d.p.locator('.shop-row').filter({ hasText: '장 보유' }).locator('.buy:enabled').first().click()
       await d.p.waitForSelector('.gate button')
       check('노는 중 정지되면 까닭을 보여 줌', (await d.p.innerText('.gate')).includes('시험 정지'))

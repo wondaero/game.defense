@@ -131,6 +131,12 @@ export function createServerApi(o: ServerOptions) {
         const r = await call<{ settingsVersion: number }>('saveSettings', { accountId: mine().id, settingsVersion: mine().settingsVersion, settings })
         me = { ...mine(), settings, settingsVersion: r.settingsVersion }
       }),
+    /** 친구 초대 선물 받기. 상자면 outcome 에 결과 */
+    inviteClaim: (kind: 'gift' | 'box') =>
+      inTurn(async () => {
+        const r = await call<{ data: Account; version: number; outcome: BarracksOutcome | null }>('inviteClaim', { accountId: mine().id, version: mine().version, kind })
+        return { account: take(r), outcome: r.outcome }
+      }),
     /** 가입 · 연동 · 통합 · 탈퇴 등 나머지 요청 (로그인 화면이 씀) */
     call,
   }

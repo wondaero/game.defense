@@ -99,12 +99,14 @@ import { SHOP_ITEMS } from './ticketGuide.ts'
 import type { DevSnapshot, GameApi } from './api/api.ts'
 import { createLocalApi } from './api/localApi.ts'
 import type { GameSession } from './api/session.ts'
+import type { InviteState } from './Invite.tsx'
 import { OLD_ADDRESS } from './api/move.ts'
 import { takeAdminReturn } from './adminReturn.ts'
 
 // 자주 안 쓰는 화면은 따로 받음 (2026-11-28 최적화): 성능 시험 · 스프라이트 모아 보기 · 도감 → 첫 화면이 가벼워짐
 const AdminUsers = lazy(() => import('./AdminUsers.tsx').then((m) => ({ default: m.AdminUsers })))
 const Ranking = lazy(() => import('./Ranking.tsx').then((m) => ({ default: m.Ranking })))
+const InviteSheet = lazy(() => import('./Invite.tsx').then((m) => ({ default: m.InviteSheet })))
 const Bench = lazy(() => import('./Bench.tsx').then((m) => ({ default: m.Bench })))
 const Codex = lazy(() => import('./Codex.tsx').then((m) => ({ default: m.Codex })))
 const GameGuide = lazy(() => import('./Guides.tsx').then((m) => ({ default: m.GameGuide })))
@@ -260,6 +262,8 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
   const [shopTab, setShopTab] = useState<'shop' | 'trade'>('shop')
   /** 설정 탭을 특정 페이지·자리로 열기 (병사 창 "자세히" 링크 → 능력 설명의 티켓 설명, 2026-11-30) */
   const [settingsOpen, setSettingsOpen] = useState<{ view: 'guide'; anchor?: string } | null>(null)
+  /** 친구 초대 창 */
+  const [inviteOpen, setInviteOpen] = useState(false)
   /** 상점 줄 자세히 창 (누른 티켓) */
   const [boxInfo, setBoxInfo] = useState<GoldBoxKind | null>(null)
   const [shopInfo, setShopInfo] = useState<ShopTicketKind | null>(null)
@@ -338,6 +342,17 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
         .catch((e: unknown) => console.warn('100탄 선물 받기 실패', e))
     }
   }, [account, onTitle, screen, api])
+  // 초대 선물 · 상자가 와 있으면 게임을 열 때 한 번 알려 줌
+  const inviteAsked = useRef(false)
+  useEffect(() => {
+    const me = session?.server.current()
+    if (!me?.full || onTitle || screen !== 'select' || inviteAsked.current) return
+    inviteAsked.current = true
+    session!.server
+      .call<InviteState>('invite', { accountId: me.id })
+      .then((r) => (r.gift || r.boxes > 0) && setInviteOpen(true))
+      .catch((e: unknown) => console.warn('초대 선물 확인 실패', e))
+  }, [session, onTitle, screen])
   /** 배치 화면 들어가기 전 그림 준비 (로딩 화면) — null 이면 다 됨 */
   const [loading, setLoading] = useState<{ done: number; total: number } | null>(null)
   const loadTokenRef = useRef(0)
@@ -1619,28 +1634,33 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
     setSelectedId(null)
   }
 
+  /** 상자 1개 결과 알림 (상점 · 친구 초대) */
+  const showBoxPrize = (outcome: Extract<import('@def/defense').BarracksOutcome, { type: 'goldBox' }>) => {
+    const { box } = outcome
+    const spec = GOLD_BOXES[box]
+    const msg = isBuffTicket(outcome.prize)
+      ? `${goldBoxPrizeName(box, outcome.prize)} 티켓을 받았어요!\n스테이지 화면의 버프 티켓에서 사용하세요.`
+      : outcome.topKind
+      ? `${topTicketName(outcome.topKind)}이 나왔어요!\n막사에서 병사를 누르면 쓸 수 있어요.`
+      : outcome.structure
+      ? `「${outcome.structure.letter}」 팻말을 든 병사를 얻었어요!\n배치 화면 보기에서 '알파벳 병사'를 골라 판의 빈 배치 칸에 놓아 주세요.`
+      : ['legend', 'supreme', 'commander', 'rainbow'].includes(outcome.prize)
+        ? `${goldBoxPrizeName(box, outcome.prize)} 1장을 받았어요!\n막사에서 [${outcome.prize === 'rainbow' ? '뽑기' : '받기'}]를 누르면 병사가 들어와요 (막사에 빈칸이 있어야 해요)`
+        : outcome.gold
+          ? `${outcome.gold.toLocaleString()} 골드를 받았어요!`
+          : Object.entries(outcome.tickets.reduce<Record<string, number>>((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {}))
+              .map(([k, n]) => `${TICKET_NAMES[k as TicketKind].replace(/\u00a0/g, ' ')} +${n}`)
+              .join('\n')
+    const big = outcome.prize === 'legend' ? '🎉 대박! 총사령관 티켓' : outcome.topKind ? '🎉 최상급 특수능력 티켓' : outcome.prize === 'gold4' ? '🎉 골드 두 배!' : spec.name
+    void showAlert(msg, big)
+  }
+
   /** 10만 · 5만 상자 열기 (2026-12-15, v183): 창은 GoldBoxSheet, 1개면 여기서 결과 알림 · 여러 개는 창이 모아서 보여 줌 */
   const openGoldBox = async (box: GoldBoxKind, count: number) => {
-    const spec = GOLD_BOXES[box]
     try {
       const { account: a, outcome } = await api.barracks({ type: 'goldBox', box, count })
       setAccount(a)
-      if (outcome.type !== 'goldBox') return outcome
-      const msg = isBuffTicket(outcome.prize)
-        ? `${goldBoxPrizeName(box, outcome.prize)} 티켓을 받았어요!\n스테이지 화면의 버프 티켓에서 사용하세요.`
-        : outcome.topKind
-        ? `${topTicketName(outcome.topKind)}이 나왔어요!\n막사에서 병사를 누르면 쓸 수 있어요.`
-        : outcome.structure
-        ? `「${outcome.structure.letter}」 팻말을 든 병사를 얻었어요!\n배치 화면 보기에서 '알파벳 병사'를 골라 판의 빈 배치 칸에 놓아 주세요.`
-        : ['legend', 'supreme', 'commander', 'rainbow'].includes(outcome.prize)
-          ? `${goldBoxPrizeName(box, outcome.prize)} 1장을 받았어요!\n막사에서 [${outcome.prize === 'rainbow' ? '뽑기' : '받기'}]를 누르면 병사가 들어와요 (막사에 빈칸이 있어야 해요)`
-          : outcome.gold
-            ? `${outcome.gold.toLocaleString()} 골드를 받았어요!`
-            : Object.entries(outcome.tickets.reduce<Record<string, number>>((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {}))
-                .map(([k, n]) => `${TICKET_NAMES[k as TicketKind].replace(/\u00a0/g, ' ')} +${n}`)
-                .join('\n')
-      const big = outcome.prize === 'legend' ? '🎉 대박! 총사령관 티켓' : outcome.topKind ? '🎉 최상급 특수능력 티켓' : outcome.prize === 'gold4' ? '🎉 골드 두 배!' : spec.name
-      void showAlert(msg, big)
+      if (outcome.type === 'goldBox') showBoxPrize(outcome)
       return outcome
     } catch (err) {
       void showAlert(err instanceof Error ? err.message : String(err), '열 수 없어요')
@@ -1797,9 +1817,23 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
           />
         )}
 
+        {inviteOpen && (
+          <Suspense fallback={null}>
+            <InviteSheet
+              session={session}
+              onLogin={() => {
+                setInviteOpen(false)
+                onAccount()
+              }}
+              onAccount={setAccount}
+              onBox={(o) => o.type === 'goldBox' && showBoxPrize(o)}
+              onClose={() => setInviteOpen(false)}
+            />
+          </Suspense>
+        )}
         {tab === 'rank' && (
           <Suspense fallback={<p className="dim">불러오는 중…</p>}>
-            <Ranking cfg={cfg} session={session} />
+            <Ranking cfg={cfg} session={session} onInvite={() => setInviteOpen(true)} />
           </Suspense>
         )}
 
@@ -2057,6 +2091,15 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
               <small className="dim">{session ? `${session.server.current()?.nickname ?? '닉네임 없음'} · ${session.account.uid}` : '이 기기에만 저장돼요'}</small>
             </div>
             <button onClick={onAccount}>{session ? '내 계정' : OLD_ADDRESS ? '새 앱 받기' : '로그인'}</button>
+          </section>
+        )}
+        {tab === 'settings' && !settingsOpen && !OLD_ADDRESS && (
+          <section className="settings-account settings-invite">
+            <div>
+              <h3>친구 초대</h3>
+              <small className="dim">친구는 무지개 티켓, 나는 5만 상자</small>
+            </div>
+            <button onClick={() => setInviteOpen(true)}>초대하기</button>
           </section>
         )}
         {tab === 'settings' && <SettingsPage cfg={cfg} onSecret={() => setDevAsk(true)} open={settingsOpen} onOpened={() => setSettingsOpen(null)} />}

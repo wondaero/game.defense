@@ -19,6 +19,8 @@ export interface AuthUser {
   id: string
   /** 로그인한 방법: 'email' = 일반 게임 ID */
   provider: 'id' | 'google' | 'kakao' | null
+  /** 카카오 · 구글이 준 이 사람의 번호. 저장할 땐 꼭 hash() 로 */
+  identity: string | null
   /** 실제로 로그인한 시각(ms). 자동 연장된 시각이 아님 */
   signedInAt: number
 }
@@ -29,13 +31,14 @@ export async function whoIs(token: string): Promise<AuthUser | null> {
   await (r.ok ? null : r.body?.cancel())
   if (r.status >= 500) throw new Error(`auth ${r.status}`)
   if (!r.ok) return null
-  const u = (await r.json()) as { id: string; app_metadata?: { provider?: string } }
+  const u = (await r.json()) as { id: string; app_metadata?: { provider?: string }; identities?: { id?: string; provider?: string }[] }
   const p = u.app_metadata?.provider
   // 위에서 진짜로 확인된 토큰이라 내용을 읽어도 됨
   const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))) as { amr?: { timestamp?: number }[] }
   return {
     id: u.id,
     provider: p === 'google' ? 'google' : p === 'custom:kakao' ? 'kakao' : p === 'email' ? 'id' : null,
+    identity: u.identities?.find((i) => i.provider === p)?.id ?? null,
     signedInAt: Math.max(0, ...(claims.amr ?? []).map((a) => a.timestamp ?? 0)) * 1000,
   }
 }

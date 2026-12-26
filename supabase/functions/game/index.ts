@@ -1,7 +1,7 @@
 // 디펜슬라임 게임 서버 (2026-12-25). 정책: docs/account-spec.md · 설계: docs/server-plan.md
 // 화면은 { action, ... } 만 보내고, 뽑기 · 합성 · 판 판정은 모두 여기서 같은 게임 규칙(engine.js)으로 함.
 // 답: { ok: true, ... } 또는 { ok: false, code, error }. error 는 플레이어에게 그대로 보여 줘도 되는 말
-import { applyBarracks, clearRecord, createRngState, DEFAULT_CONFIG, ENGINE_ID, judgeStage, makeNickname, newAccount, randomNickname, restoreAccount, Rng, stageOpen } from '../_shared/engine.js'
+import { applyBarracks, clearRecord, createRngState, DEFAULT_CONFIG, ENGINE_ID, GOLD_BOXES, judgeStage, makeNickname, newAccount, randomNickname, restoreAccount, Rng, stageOpen } from '../_shared/engine.js'
 import { cleanupUsers, createIdUser, deleteUser, devPassword, hash, humanCheck, idEmail, passwordOk, rpc, serve, setUserPassword, whoIs, type AuthUser } from '../_shared/backend.ts'
 import { cleanAction, cleanLocalAccount, cleanPlacements, cleanSettings, isObj, sameData } from '../_shared/clean.ts'
 
@@ -34,12 +34,17 @@ const SIGNUPS_PER_IP = 20
 const FRESH_MS = 10 * 60_000
 /** 가장 빠른 배속 ×4. 판을 이보다 빨리 끝냈다고 하면 거절 (시계 차이를 봐서 20% 여유) */
 const MAX_SPEED = 4
+/** 친구 초대: 친구가 이 탄을 깨면 상자, 이 인원까지 (실제 판단은 DB — 바꾸려면 마이그레이션도) */
+const INVITE_STAGE = 20
+const INVITE_MAX = 10
+const INVITE_CODE = /^[0-9A-HJKMNP-TV-Z]{10}$/
 const NICKNAME = /^[가-힣A-Za-z0-9]{2,10}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MAX_BODY = 2_000_000
 
 const rand32 = () => crypto.getRandomValues(new Uint32Array(1))[0]!
 const freshRng = () => new Rng(createRngState(rand32()))
+const makeInviteCode = () => [...crypto.getRandomValues(new Uint8Array(10))].map((b) => '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[b % 32]).join('')
 const makeGameId = () => {
   const h = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()
   return `DS-${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8)}`
@@ -172,7 +177,11 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
     const u = await c.user()
     // 일반 게임 ID 는 signup 으로만 (로그인 서버에 직접 가입해서 제한을 피하는 것 막기)
     if (u.provider !== 'google' && u.provider !== 'kakao') throw new Refuse('PROVIDER', '카카오나 구글로 로그인해 주세요.')
-    return { account: view(await rpc<Row>('srv_create', { p_user: u.id, p_provider: u.provider, p_game_id: null, p_data: newAccount() })) }
+    const row = await rpc<Row>('srv_create', { p_user: u.id, p_provider: u.provider, p_game_id: null, p_data: newAccount() })
+    // 초대가 잘못돼도 계정 만들기는 됨
+    const code = c.body.invite
+    const invite = typeof code === 'string' && INVITE_CODE.test(code) && u.identity ? await rpc<string>('srv_invite_join', { p_account: row.id, p_code: code, p_identity: await hash('identity', `${u.provider}:${u.identity}`) }) : 'none'
+    return { account: view(row), invite }
   },
   /** 일반 게임 ID 가입 (로그인 없이). 답을 못 받았으면 같은 requestId 로 다시 부르면 됨 */
   async signup(c) {
@@ -235,6 +244,33 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
     const nickname = await rpc<string | null>('srv_pick_nickname', { p_account: (await c.account()).id, p_base: base })
     if (!nickname) throw new Refuse('NO_ACCOUNT', '게임 계정이 없어요.')
     return { nickname }
+  },
+
+  /** 친구 초대: 내 링크 코드 · 들어온 친구 수 · 받을 것 */
+  async invite(c) {
+    const row = await c.account()
+    if (!row.methods.some((m) => m.provider !== 'id')) throw new Refuse('NOT_FULL', '카카오나 구글을 연동하면 초대할 수 있어요.')
+    return { ...(await rpc<Obj>('srv_invite', { p_account: row.id, p_code: makeInviteCode() })), stage: INVITE_STAGE, max: INVITE_MAX }
+  },
+  /** kind: gift = 초대받은 무지개 티켓 · box = 친구가 20탄을 깬 5만 상자 하나 열기 */
+  async inviteClaim(c) {
+    const kind = c.body.kind
+    if (kind !== 'gift' && kind !== 'box') throw new Refuse('BAD_REQUEST', '잘못된 요청이에요.')
+    const row = await c.account()
+    if (c.body.version !== row.version) throw await stale(c)
+    let data: Data = { ...row.data, tickets: { ...row.data.tickets, rainbow: (row.data.tickets.rainbow ?? 0) + 1 } }
+    let outcome: unknown = null
+    if (kind === 'box') {
+      // 상자값을 잠깐 얹어서 상점과 똑같이 엶 → 내 골드는 안 줄어듦
+      const r = applyBarracks(DEFAULT_CONFIG, { ...row.data, gold: row.data.gold + GOLD_BOXES.b50k.price }, { type: 'goldBox', box: 'b50k' }, freshRng(), Date.now())
+      if (!r.ok) throw new Refuse('GAME', r.error)
+      data = r.account
+      outcome = r.value
+    }
+    const version = await rpc<number | null>('srv_invite_claim', { p_account: row.id, p_version: row.version, p_data: data, p_kind: kind })
+    if (version === null) throw await stale(c)
+    if (version < 0) throw new Refuse('GAME', '이미 받았어요.')
+    return { data, version, outcome }
   },
 
   /** 랭킹 보기 (로그인 안 해도 됨). by: level = 총사령관 레벨 · stage = 서버에서 깬 가장 높은 스테이지와 그때 가장 좋은 병사. 남의 것은 병사 하나와 최고 기록만 나감 */

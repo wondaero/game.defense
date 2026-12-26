@@ -4,6 +4,7 @@ import { auth, forgetLink, linkAuth, startLinking, tokenOf, TURNSTILE_KEY } from
 import { saveFlow, setServerMode, type Flow } from './api/mode.ts'
 import { newServer, openSession, settingsOf, type GameSession } from './api/session.ts'
 import { ServerError, type ServerAccount } from './api/serverApi.ts'
+import { forgetInvite, invitedBy } from './api/invite.ts'
 import { hereSummary, recordLine } from './api/move.ts'
 import { useBackClose } from './backClose.ts'
 import { Compare } from './Compare.tsx'
@@ -174,6 +175,11 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
     }
     if (!r.server!.played) return importLocal(s)
     setView({ v: 'local', session: s, local: r.local!, server: r.server! })
+  }
+  const create = async () => {
+    const { invite } = await newServer().call<{ invite: string }>('create', { invite: invitedBy() })
+    if (invite === 'used') await showAlert('이 계정은 전에 초대 선물을 받아서 또 받을 수 없어요.\n게임은 그대로 할 수 있어요.')
+    forgetInvite()
   }
   const importLocal = async (s: GameSession) => {
     setView({ v: 'busy', text: '이 기기의 기록을 옮기는 중…' })
@@ -372,12 +378,13 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
               ) : (
                 <p>이 {NAME[view.provider]} 로그인에는 아직 게임 기록이 없어요.</p>
               )}
+              {invitedBy() && <p className="ac-have">친구 초대 선물 · 무지개 티켓 1장</p>}
               <p>다른 방법으로 만든 계정이 있으면, 그 방법으로 로그인한 다음 [내 계정]에서 {NAME[view.provider]} 연동을 해 주세요.</p>
               <div className="row pause-row">
                 <button disabled={busy} onClick={() => void run(async () => { await auth().signOut({ scope: 'local' }); setView({ v: 'login' }) })}>
                   다른 방법
                 </button>
-                <button className="primary inline" disabled={busy} onClick={() => void run(async () => { await newServer().call('create'); await enter() })}>
+                <button className="primary inline" disabled={busy} onClick={() => void run(async () => { await create(); await enter() })}>
                   {here ? '이 기록으로 시작' : '새로 시작'}
                 </button>
               </div>

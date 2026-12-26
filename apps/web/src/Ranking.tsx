@@ -29,7 +29,7 @@ const TABS: readonly [By, string][] = [
   ['stage', '스테이지'],
 ]
 
-export function Ranking({ cfg, session }: { cfg: DefenseConfig; session: GameSession | null }) {
+export function Ranking({ cfg, session, onInvite }: { cfg: DefenseConfig; session: GameSession | null; onInvite: () => void }) {
   const [by, setBy] = useState<By>('level')
   const [got, setGot] = useState<Partial<Record<By, Reply>>>({})
   const [error, setError] = useState('')
@@ -70,6 +70,9 @@ export function Ranking({ cfg, session }: { cfg: DefenseConfig; session: GameSes
   return (
     <>
       <section className="ranking">
+        <button className="rk-invite" onClick={onInvite}>
+          <Icon name="gift" /> 친구 초대
+        </button>
         <div className="seg rk-tabs">
           {TABS.map(([k, label]) => (
             <button key={k} className={by === k ? 'on' : ''} aria-pressed={by === k} onClick={() => setBy(k)}>

@@ -495,6 +495,71 @@ const tests: Record<string, () => Promise<void>> = {
     check('로그인 안 됨', (await code(createServerApi({ ...opts, token: async () => null }).loadAccount())) === 'LOGIN')
   },
 
+  async '친구 초대'() {
+    /** 카카오 번호가 있는 새 사용자 (같은 번호로 다시 가입하는 것도 흉내) */
+    const person = async (sub: string = randomUUID()) => {
+      const u = await social('custom:kakao')
+      sql(`update auth.identities set provider = 'custom:kakao', provider_id = '${sub}' where user_id = '${u.id}'`)
+      return { ...u, sub }
+    }
+    const join = async (code: unknown, sub?: string) => {
+      const u = await person(sub)
+      const r = await call(u.token, { action: 'create', invite: code })
+      return { ...u, acc: r.account as Res, invite: r.invite as string }
+    }
+    const state = (u: Res) => call(u.token, { action: 'invite', accountId: u.acc.id })
+    const claim = async (u: Res, kind: string) => call(u.token, { action: 'inviteClaim', accountId: u.acc.id, version: Number(sql(`select version from app.game_accounts where id = '${u.acc.id}'`)), kind })
+    const clear = (u: Res, stage: number) => {
+      const run = sql(`select public.srv_start_run('${u.acc.id}', ${stage}, 1, 'manual')`)
+      const rec = { letters: false, grade: 1, level: 0, count: 5, ticks: 100, stars: 3, deck: { 1: 5 }, unit: strong()[0], migrateV: 3 }
+      sql(`select public.srv_finish_run(id, '${run}', version, data, '{}', '${JSON.stringify(rec)}') from app.game_accounts where id = '${u.acc.id}'`)
+    }
+    const a = await socialUser('google')
+    const s0 = await state(a)
+    check('초대 코드', s0.ok && /^[0-9A-Z]{10}$/.test(s0.code) && s0.joined === 0 && s0.boxes === 0 && !s0.gift && s0.max === 10, s0)
+    check('다시 봐도 같은 코드', (await state(a)).code === s0.code)
+    check('게임 ID 만이면 못 함', (await state(await idUser())).code === 'NOT_FULL')
+    for (const bad of [null, 'x', 'ZZZZZZZZZZ', { a: 1 }]) check(`없는 초대 ${JSON.stringify(bad)} 도 시작은 됨`, await join(bad).then((u) => !!u.acc && u.invite === 'none'))
+    const f = await join(s0.code)
+    check('초대로 시작', f.invite === 'ok' && (await state(f)).gift, f)
+    check('다시 보내도 됨', (await call(f.token, { action: 'create', invite: s0.code })).invite === 'ok')
+    const gs = await Promise.all([1, 2, 3].map(() => claim(f, 'gift')))
+    check('무지개 티켓은 동시에 받아도 1장', gs.filter((g) => g.ok).length === 1 && sql(`select data->'tickets'->>'rainbow' from app.game_accounts where id = '${f.acc.id}'`) === '1', gs.map((g) => g.code))
+    check('또 받기 불가', (await claim(f, 'gift')).code === 'GAME')
+    clear(f, 19)
+    const s1 = await state(a)
+    check('19탄까지는 상자 없음', s1.joined === 1 && s1.boxes === 0 && (await claim(a, 'box')).code === 'GAME', s1)
+    clear(f, 20)
+    clear(f, 21)
+    check('20탄을 깨면 상자 하나', (await state(a)).boxes === 1)
+    const gold = Number(sql(`select data->>'gold' from app.game_accounts where id = '${a.acc.id}'`))
+    const bs = await Promise.all([1, 2, 3].map(() => claim(a, 'box')))
+    const box = bs.filter((x) => x.ok)
+    check('상자는 한 번만 · 골드 안 씀', box.length === 1 && box[0]!.outcome.type === 'goldBox' && box[0]!.outcome.box === 'b50k' && box[0]!.data.gold === gold + (box[0]!.outcome.gold ?? 0), bs)
+    check('남의 상자는 못 받음', (await claim(f, 'box')).code === 'GAME')
+    // 이미 하던 사람
+    const old = await person()
+    old.acc = (await call(old.token, { action: 'create' })).account
+    sql(`update app.game_accounts set created_at = now() - interval '1 hour' where id = '${old.acc.id}'`)
+    check('하던 계정은 초대 안 됨', (await call(old.token, { action: 'create', invite: s0.code })).invite === 'none')
+    // 탈퇴하고 같은 카카오로 다시
+    const w = await call(f.token, { action: 'withdraw', accountId: f.acc.id, browserId: newBrowser(), agree: true })
+    check('탈퇴하고 다시 와도 선물은 한 번', w.ok && (await join(s0.code, f.sub)).invite === 'used', w)
+    check('카카오 번호는 원본으로 안 남김', sql(`select count(*) from app.invite_used where identity_hash like '%${f.sub}%'`) === '0')
+    // 10명까지
+    const more = await Promise.all(Array.from({ length: 11 }, () => join(s0.code)))
+    for (const m of more) clear(m, 25)
+    const s2 = await state(a)
+    check('상자는 10명까지', s2.joined === 12 && s2.earned === 10 && s2.boxes === 9, s2)
+    // 초대한 사람이 통합 · 탈퇴
+    const b = await socialUser('google')
+    sql(`update app.game_accounts set status = 'merged', merged_into = '${b.acc.id}', data = null where id = '${a.acc.id}'`)
+    check('통합하면 상자도 옮겨 감 · 옛 링크도 됨', (await state(b)).boxes === 9 && (await join(s0.code)).invite === 'ok' && (await state(b)).joined === 13, await state(b))
+    check('초대한 사람 탈퇴', (await call(b.token, { action: 'withdraw', accountId: b.acc.id, browserId: newBrowser(), agree: true })).ok && (await join(s0.code)).invite === 'none')
+    const last = more[0]!
+    check('초대한 사람이 떠나도 친구 선물은 그대로', (await claim(last, 'gift')).ok)
+  },
+
   async '닉네임 · 탈퇴 · 개발자'() {
     const u = await idUser()
     const v = await socialUser('google')

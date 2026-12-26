@@ -4,17 +4,21 @@ import type { GameSession } from './api/session.ts'
 import type { ServerError } from './api/serverApi.ts'
 import { isServerMode, setServerMode, takeFlow } from './api/mode.ts'
 import { installDone, installWanted, keepMoved, OLD_ADDRESS, takeMoved, type Moved } from './api/move.ts'
+import { forgetInvite, takeInvite } from './api/invite.ts'
 import { showAlert } from './dialog.tsx'
 import './account.css'
 import './ranking.css'
 
 const AccountSheet = lazy(() => import('./AccountSheet.tsx').then((m) => ({ default: m.AccountSheet })))
 const MoveIn = lazy(() => import('./MoveSheet.tsx').then((m) => ({ default: m.MoveIn })))
+const InviteWelcome = lazy(() => import('./Invite.tsx').then((m) => ({ default: m.InviteWelcome })))
 const InstallSheet = lazy(() => import('./MoveSheet.tsx').then((m) => ({ default: m.InstallSheet })))
 const MoveOut = lazy(() => import('./MoveSheet.tsx').then((m) => ({ default: m.MoveOut })))
 
 /** 구글 · 카카오에 다녀온 것이면 하던 일 (주소는 처음 한 번만 봄) */
 const FLOW = takeFlow()
+/** 친구 초대 링크로 들어옴 */
+const INVITED = takeInvite()
 /** 옛 주소에서 가져온 기록 */
 const MOVED = takeMoved()
 
@@ -30,6 +34,14 @@ export function Root() {
   const [sheet, setSheet] = useState(!!FLOW || OLD_ADDRESS)
   const [flow, setFlow] = useState(FLOW)
 
+  const [invited, setInvited] = useState(INVITED)
+  // 이미 계정이 있으면 초대는 끝 (새로 온 사람만)
+  useEffect(() => {
+    if (!invited || phase !== 'playing') return
+    setInvited(false)
+    forgetInvite()
+    void showAlert('초대 선물은 처음 시작하는 친구만 받을 수 있어요.\n지금 계정으로 계속해 주세요.')
+  }, [invited, phase])
   const [moved, setMoved] = useState<Moved | null>(null)
   /** 옛 앱에서 온 사람: 새 앱 깔기 안내 (기록을 받는 중이면 그 뒤에) */
   const [install, setInstall] = useState(() => !OLD_ADDRESS && !MOVED && installWanted())
@@ -154,6 +166,17 @@ export function Root() {
               installDone()
               setInstall(false)
             }}
+          />
+        </Suspense>
+      )}
+      {invited && !sheet && phase === 'local' && (
+        <Suspense fallback={null}>
+          <InviteWelcome
+            onLogin={() => {
+              setInvited(false)
+              setSheet(true)
+            }}
+            onClose={() => setInvited(false)}
           />
         </Suspense>
       )}
