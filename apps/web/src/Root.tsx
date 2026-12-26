@@ -3,12 +3,13 @@ import { App } from './App.tsx'
 import type { GameSession } from './api/session.ts'
 import type { ServerError } from './api/serverApi.ts'
 import { isServerMode, setServerMode, takeFlow } from './api/mode.ts'
-import { keepMoved, OLD_ADDRESS, takeMoved, type Moved } from './api/move.ts'
-import { showAlert, showConfirm } from './dialog.tsx'
+import { installDone, installWanted, keepMoved, OLD_ADDRESS, takeMoved, type Moved } from './api/move.ts'
+import { showAlert } from './dialog.tsx'
 import './account.css'
 
 const AccountSheet = lazy(() => import('./AccountSheet.tsx').then((m) => ({ default: m.AccountSheet })))
 const MoveIn = lazy(() => import('./MoveSheet.tsx').then((m) => ({ default: m.MoveIn })))
+const InstallSheet = lazy(() => import('./MoveSheet.tsx').then((m) => ({ default: m.InstallSheet })))
 const MoveOut = lazy(() => import('./MoveSheet.tsx').then((m) => ({ default: m.MoveOut })))
 
 /** 구글 · 카카오에 다녀온 것이면 하던 일 (주소는 처음 한 번만 봄) */
@@ -29,6 +30,8 @@ export function Root() {
   const [flow, setFlow] = useState(FLOW)
 
   const [moved, setMoved] = useState<Moved | null>(null)
+  /** 옛 앱에서 온 사람: 새 앱 깔기 안내 (기록을 받는 중이면 그 뒤에) */
+  const [install, setInstall] = useState(() => !OLD_ADDRESS && !MOVED && installWanted())
   useEffect(() => {
     let gone = false
     void MOVED?.then((m) => {
@@ -120,14 +123,30 @@ export function Root() {
         <Suspense fallback={null}>
           <MoveIn
             moved={moved}
-            onClose={() => setMoved(null)}
+            onClose={() => {
+              setMoved(null)
+              setInstall(true)
+            }}
             onKeep={() => {
               keepMoved(moved)
               setMoved(null)
+              setInstall(true)
               // 화면이 새 기록을 다시 읽게
               if (phase === 'local') setN((x) => x + 1)
               if (phase === 'playing') return void showAlert('이 기기에 옮겨 두었어요.\n[내 계정]의 [이 기기 기록 가져오기]로 계정에 넣을 수 있어요.')
-              void showConfirm({ title: '기록을 옮겼어요', message: '병사와 골드가 맞는지 보고 로그인해 주세요.\n로그인하면 다른 기기에서도 이어서 할 수 있어요.', ok: '로그인', cancel: '먼저 볼게요' }).then((y) => y && setSheet(true))
+              void showAlert('기록을 옮겼어요.')
+            }}
+          />
+        </Suspense>
+      )}
+      {install && !sheet && !moved && (phase === 'local' || phase === 'playing') && (
+        <Suspense fallback={null}>
+          <InstallSheet
+            loggedIn={phase === 'playing'}
+            onLogin={() => setSheet(true)}
+            onClose={() => {
+              installDone()
+              setInstall(false)
             }}
           />
         </Suspense>

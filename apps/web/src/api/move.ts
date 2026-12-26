@@ -13,6 +13,8 @@ const ACCOUNT = 'defense.account.v1'
 const SAVE = 'defense.save.v1'
 const SENT = 'defense.moved.v1'
 const MARK = '#move='
+const INSTALL = '#install'
+const WANT = 'defense.install.v1'
 /** 크롬 주소 한도(2MB)보다 넉넉히 작게 */
 const MAX_URL = 1_500_000
 
@@ -82,9 +84,34 @@ export async function sendToNewHome() {
   location.assign(url)
 }
 
+/** 옛 주소: 기록 없이 새 앱 받는 화면만 엶 */
+export const openNewHome = () => location.assign(`${NEW_HOME}/${INSTALL}`)
+
+/**
+ * 새 주소: 새 앱을 깔라는 안내를 보여 줄지. 로그인하러 다녀와도 이어지게 저장해 둠.
+ * fromOld = 옛 앱 안에서 열린 화면 (이때는 "앱으로 열림"처럼 보여도 새 앱이 아님)
+ */
+export const installWanted = () => {
+  if (!localStorage.getItem(WANT)) return false
+  if (sessionStorage.getItem(WANT) || !matchMedia('(display-mode: standalone)').matches) return true
+  installDone() // 새 앱으로 열었음
+  return false
+}
+export const installDone = () => localStorage.removeItem(WANT)
+const wantInstall = () => {
+  localStorage.setItem(WANT, '1')
+  sessionStorage.setItem(WANT, '1')
+}
+
 /** 새 주소: 들어온 기록 꺼내기 (주소에서는 바로 지움). 처음 한 번만 부름 */
 export function takeMoved(): Promise<Moved | null> | null {
-  if (OLD_ADDRESS || !location.hash.startsWith(MARK)) return null
+  if (OLD_ADDRESS) return null
+  if (location.hash === INSTALL) {
+    wantInstall()
+    history.replaceState(history.state, '', location.pathname + location.search)
+  }
+  if (!location.hash.startsWith(MARK)) return null
+  wantInstall()
   const body = location.hash.slice(MARK.length)
   history.replaceState(history.state, '', location.pathname + location.search)
   return (async () => {

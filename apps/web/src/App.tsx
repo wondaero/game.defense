@@ -1754,7 +1754,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
       <Title
         onStart={() => leaveTitle('stages')}
         onAccount={onAccount}
-        account={session ? '내 계정' : OLD_ADDRESS ? '기록 옮기기' : '로그인'}
+        account={session ? '내 계정' : OLD_ADDRESS ? '새 앱 받기' : '로그인'}
         settings={
           <>
             <SoundSettings compact />
@@ -2049,7 +2049,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
               <h3>계정</h3>
               <small className="dim">{session ? `${session.server.current()?.nickname ?? '닉네임 없음'} · ${session.account.uid}` : '이 기기에만 저장돼요'}</small>
             </div>
-            <button onClick={onAccount}>{session ? '내 계정' : OLD_ADDRESS ? '기록 옮기기' : '로그인'}</button>
+            <button onClick={onAccount}>{session ? '내 계정' : OLD_ADDRESS ? '새 앱 받기' : '로그인'}</button>
           </section>
         )}
         {tab === 'settings' && <SettingsPage cfg={cfg} onSecret={() => setDevAsk(true)} open={settingsOpen} onOpened={() => setSettingsOpen(null)} />}
@@ -3176,7 +3176,8 @@ function SettingsPage({ cfg, onSecret, open, onOpened }: { cfg: DefenseConfig; o
 /** 앱 설치 (PWA, 2026-11-28): 이미 앱으로 열었으면 안 보임 */
 function InstallSection() {
   const pwa = usePwa()
-  if (pwa.standalone) return null
+  // 옛 주소에서는 옛 앱을 또 깔지 않게
+  if (pwa.standalone || OLD_ADDRESS) return null
   return (
     <section className="install-section">
       <h3>앱으로 설치</h3>

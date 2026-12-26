@@ -36,3 +36,9 @@
 .settings-account small { display: block; overflow-wrap: anywhere; }
 .settings-account button { flex: none; min-height: 32px; }
 .account-sheet .ac-host { font-size: clamp(13px, 4.4vw, 17px); }
+.account-sheet .ac-get { width: 100%; min-height: 50px; margin: 0 0 11px; font-size: 16px; }
+.ac-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; text-align: left; }
+.ac-steps li { counter-increment: s; position: relative; padding: 0 0 14px 34px; }
+.ac-steps li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; border-radius: 50%; background: #328838; color: #fff; font-size: 13px; font-weight: 800; line-height: 24px; text-align: center; }
+.ac-steps span { display: block; color: var(--dim); font-size: 13px; line-height: 1.5; word-break: keep-all; }
+.ac-steps button { width: 100%; min-height: 42px; margin: 8px 0 3px; }
