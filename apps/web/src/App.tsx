@@ -99,6 +99,7 @@ import { SHOP_ITEMS } from './ticketGuide.ts'
 import type { DevSnapshot, GameApi } from './api/api.ts'
 import { createLocalApi } from './api/localApi.ts'
 import type { GameSession } from './api/session.ts'
+import { OLD_ADDRESS } from './api/move.ts'
 import { takeAdminReturn } from './adminReturn.ts'
 
 // 자주 안 쓰는 화면은 따로 받음 (2026-11-28 최적화): 성능 시험 · 스프라이트 모아 보기 · 도감 → 첫 화면이 가벼워짐
@@ -1753,7 +1754,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
       <Title
         onStart={() => leaveTitle('stages')}
         onAccount={onAccount}
-        account={session ? '내 계정' : '로그인'}
+        account={session ? '내 계정' : OLD_ADDRESS ? '기록 옮기기' : '로그인'}
         settings={
           <>
             <SoundSettings compact />
@@ -2048,7 +2049,7 @@ export function App({ session, onAccount }: { session: GameSession | null; onAcc
               <h3>계정</h3>
               <small className="dim">{session ? `${session.server.current()?.nickname ?? '닉네임 없음'} · ${session.account.uid}` : '이 기기에만 저장돼요'}</small>
             </div>
-            <button onClick={onAccount}>{session ? '내 계정' : '로그인'}</button>
+            <button onClick={onAccount}>{session ? '내 계정' : OLD_ADDRESS ? '기록 옮기기' : '로그인'}</button>
           </section>
         )}
         {tab === 'settings' && <SettingsPage cfg={cfg} onSecret={() => setDevAsk(true)} open={settingsOpen} onOpened={() => setSettingsOpen(null)} />}

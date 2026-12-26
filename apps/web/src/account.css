@@ -27,6 +27,7 @@
 .ac-compare thead th:first-child { width: 28%; }
 .account-sheet .ac-note { margin: 14px 0 0; font-size: 12px; }
 .ac-compare tbody th { color: var(--dim); font-weight: 400; text-align: left; word-break: keep-all; }
+.title-sub .title-settings { white-space: nowrap; }
 .gate { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
 .gate p { margin: 0; white-space: pre-line; word-break: keep-all; color: var(--dim); }
 .gate button { width: min(100%, 300px); min-height: 48px; margin: 0; }
@@ -34,3 +35,4 @@
 .settings-account h3 { margin: 0; }
 .settings-account small { display: block; overflow-wrap: anywhere; }
 .settings-account button { flex: none; min-height: 32px; }
+.account-sheet .ac-host { font-size: clamp(13px, 4.4vw, 17px); }

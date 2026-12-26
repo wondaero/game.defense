@@ -4,6 +4,7 @@ import { saveFlow, setServerMode, type Flow } from './api/mode.ts'
 import { newServer, openSession, settingsOf, type GameSession } from './api/session.ts'
 import { ServerError, type ServerAccount } from './api/serverApi.ts'
 import { useBackClose } from './backClose.ts'
+import { Compare } from './Compare.tsx'
 import { showAlert, showConfirm } from './dialog.tsx'
 
 /**
@@ -684,41 +685,6 @@ function PasswordForm({ busy, ok, captcha, onSubmit }: { busy: boolean; ok: stri
         {ok}
       </button>
     </form>
-  )
-}
-
-function Compare({ a, b }: { a: [string, Summary & Partial<Side>]; b: [string, Summary & Partial<Side>] }) {
-  const rows: [string, (s: Summary & Partial<Side>) => ReactNode][] = [
-    ['고유번호', (s) => s.uid ?? '-'],
-    ['닉네임', (s) => s.nickname ?? '-'],
-    ['최고', (s) => `${s.best}탄`],
-    ['별', (s) => s.stars],
-    ['골드', (s) => s.gold.toLocaleString()],
-    ['티켓', (s) => `${s.tickets.toLocaleString()}장`],
-    ['병사', (s) => `${s.units}명`],
-    ['알파벳 병사', (s) => `${s.structures}명`],
-    ['총사령관', (s) => (s.topCommanderLevel ? `Lv.${s.topCommanderLevel}` : '-')],
-    ['마지막 플레이', (s) => (s.lastPlayedAt ? new Date(s.lastPlayedAt).toLocaleDateString('sv-SE').slice(2).replaceAll('-', '.') : '-')],
-  ]
-  return (
-    <table className="ac-compare">
-      <thead>
-        <tr>
-          <th />
-          <th>{a[0]}</th>
-          <th>{b[0]}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(([k, f]) => (
-          <tr key={k}>
-            <th>{k}</th>
-            <td>{f(a[1])}</td>
-            <td>{f(b[1])}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }
 

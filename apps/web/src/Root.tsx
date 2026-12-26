@@ -3,13 +3,18 @@ import { App } from './App.tsx'
 import type { GameSession } from './api/session.ts'
 import type { ServerError } from './api/serverApi.ts'
 import { isServerMode, setServerMode, takeFlow } from './api/mode.ts'
-import { showAlert } from './dialog.tsx'
+import { keepMoved, OLD_ADDRESS, takeMoved, type Moved } from './api/move.ts'
+import { showAlert, showConfirm } from './dialog.tsx'
 import './account.css'
 
 const AccountSheet = lazy(() => import('./AccountSheet.tsx').then((m) => ({ default: m.AccountSheet })))
+const MoveIn = lazy(() => import('./MoveSheet.tsx').then((m) => ({ default: m.MoveIn })))
+const MoveOut = lazy(() => import('./MoveSheet.tsx').then((m) => ({ default: m.MoveOut })))
 
 /** 구글 · 카카오에 다녀온 것이면 하던 일 (주소는 처음 한 번만 봄) */
 const FLOW = takeFlow()
+/** 옛 주소에서 가져온 기록 */
+const MOVED = takeMoved()
 
 /**
  * 어디에 저장하며 노는지 정함 (2026-12-25): 로그인 안 함 = 이 기기(예전 그대로), 로그인함 = 서버.
@@ -20,8 +25,21 @@ export function Root() {
   const [n, setN] = useState(0)
   const [phase, setPhase] = useState<'local' | 'opening' | 'playing' | 'stopped'>(() => (isServerMode() ? 'opening' : 'local'))
   const [stopped, setStopped] = useState<ServerError | null>(null)
-  const [sheet, setSheet] = useState(!!FLOW)
+  const [sheet, setSheet] = useState(!!FLOW || OLD_ADDRESS)
   const [flow, setFlow] = useState(FLOW)
+
+  const [moved, setMoved] = useState<Moved | null>(null)
+  useEffect(() => {
+    let gone = false
+    void MOVED?.then((m) => {
+      if (gone) return
+      if (m) setMoved(m)
+      else void showAlert('옮길 기록을 읽지 못했어요.\n옛 앱에서 [기록 옮기기]를 다시 눌러 주세요.')
+    })
+    return () => {
+      gone = true
+    }
+  }, [])
 
   const stop = useCallback((e: ServerError) => {
     setStopped(e)
@@ -98,7 +116,28 @@ export function Root() {
         </div>
       )}
       {(phase === 'local' || phase === 'playing') && <App key={n} session={session} onAccount={() => setSheet(true)} />}
-      {sheet && phase !== 'opening' && (
+      {moved && phase !== 'opening' && (
+        <Suspense fallback={null}>
+          <MoveIn
+            moved={moved}
+            onClose={() => setMoved(null)}
+            onKeep={() => {
+              keepMoved(moved)
+              setMoved(null)
+              // 화면이 새 기록을 다시 읽게
+              if (phase === 'local') setN((x) => x + 1)
+              if (phase === 'playing') return void showAlert('이 기기에 옮겨 두었어요.\n[내 계정]의 [이 기기 기록 가져오기]로 계정에 넣을 수 있어요.')
+              void showConfirm({ title: '기록을 옮겼어요', message: '병사와 골드가 맞는지 보고 로그인해 주세요.\n로그인하면 다른 기기에서도 이어서 할 수 있어요.', ok: '로그인', cancel: '먼저 볼게요' }).then((y) => y && setSheet(true))
+            }}
+          />
+        </Suspense>
+      )}
+      {sheet && OLD_ADDRESS && (
+        <Suspense fallback={null}>
+          <MoveOut onClose={() => setSheet(false)} />
+        </Suspense>
+      )}
+      {sheet && !OLD_ADDRESS && phase !== 'opening' && (
         <Suspense fallback={null}>
           <AccountSheet
             session={phase === 'playing' ? session : null}

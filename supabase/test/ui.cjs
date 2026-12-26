@@ -29,8 +29,14 @@ const LOCAL = () => ({ units: Array.from({ length: 12 }, (_, i) => ({ id: `u${i 
 async function main() {
   const browser = await chromium.launch()
   /** 새 기기 하나 */
-  const device = async (as) => {
+  const device = async (as, home = T) => {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 } })
+    // 옛 주소 흉내: .app 은 https 로만 열려서 개발 서버 답을 대신 줌
+    await ctx.route('https://old-test.vercel.app/**', async (r) => {
+      const u = new URL(r.request().url())
+      const res = await fetch(new URL(u.pathname + u.search, T), { headers: { accept: r.request().headers().accept ?? '*/*' } })
+      await r.fulfill({ status: res.status, contentType: res.headers.get('content-type') ?? '', body: Buffer.from(await res.arrayBuffer()) })
+    })
     const p = await ctx.newPage()
     p.setDefaultTimeout(9000)
     const d = { ctx, p, as, errs: [], offline: false }
@@ -38,7 +44,7 @@ async function main() {
     await p.route('**/auth/v1/authorize**', (r) => r.fulfill({ status: 302, headers: { location: `${T}?code=${d.as ? randomUUID() : ''}` } }))
     await p.route('**/auth/v1/token?grant_type=pkce', async (r) => r.fulfill({ json: await post('/auth/v1/token?grant_type=password', { email: d.as, password: PW }, st.PUBLISHABLE_KEY) }))
     await p.route('**/functions/v1/game', (r) => (d.offline ? r.abort() : r.continue()))
-    await p.goto(T)
+    await p.goto(home)
     await p.evaluate(() => localStorage.setItem('defense.sound.v1', JSON.stringify({ bgm: false, sfx: false })))
     await p.waitForSelector('.title-buttons')
     const off = p.locator('text=소리 끄고 하기')
@@ -128,6 +134,53 @@ async function main() {
       await d.p.waitForSelector('.settings-account')
       await look(d, 'settings')
       check('서버에 아무것도 안 보냄', calls.length === 0, calls)
+      return [d]
+    },
+    async '옛 주소에서 기록 옮기기'() {
+      const OLD = 'https://old-test.vercel.app/'
+      const d = await device(null, OLD)
+      check('옛 주소: 옮길 기록이 없으면 새 주소만 안내', (await b(d, '새 주소 열기').count()) === 1)
+      // 큰 기록(병사 200명 = 막사 최대, 알파벳 병사 2000명)도 되는지
+      await d.p.evaluate((a) => {
+        const units = Array.from({ length: 200 }, (_, i) => ({ ...a.units[0], id: `u${i + 1}`, atk: 20 + ((i * 7919) % 80), attackSpeed: 1 + ((i * 31) % 9), agility: 1 + ((i * 13) % 20) }))
+        localStorage.setItem('defense.account.v1', JSON.stringify({ ...a, units, nextUnitId: 201, structures: Array.from({ length: 2000 }, (_, i) => ({ id: `st${i + 1}`, letter: String.fromCharCode(65 + ((i * 7) % 26)) })), nextStructureId: 2001 }))
+        localStorage.setItem('defense.save.v1', JSON.stringify({ placementsByMap: { 시험맵: { u1: { x: 1, y: 1 } } } }))
+      }, LOCAL())
+      await d.p.reload()
+      await b(d, '기록 옮기기').waitFor()
+      await look(d, 'moveout')
+      check('옛 주소에는 로그인 버튼이 없음', (await d.p.locator('button:text-is("로그인")').count()) === 0)
+      // 새 주소에는 다른 기록이 이미 있음
+      const other = await d.ctx.newPage()
+      await other.goto(T)
+      await other.evaluate((a) => { localStorage.setItem('defense.account.v1', JSON.stringify({ ...a, best: 1, gold: 5 })); localStorage.setItem('defense.sound.v1', JSON.stringify({ bgm: false, sfx: false })) }, LOCAL())
+      await other.close()
+      await d.p.locator('.account-sheet button.primary').click()
+      await d.p.waitForURL((u) => u.origin === new URL(T).origin)
+      await d.p.waitForSelector('.ac-compare')
+      check('새 주소로 가고 주소에 기록이 안 남음', d.p.url() === T, d.p.url())
+      await look(d, 'movein')
+      const here = () => d.p.evaluate(() => JSON.parse(localStorage['defense.account.v1']))
+      check('누르기 전엔 안 바뀜', (await here()).gold === 5)
+      await d.p.locator('.account-sheet button.primary').click()
+      await d.p.waitForSelector('.dialog')
+      const a = await here()
+      const kept = await d.p.evaluate(() => [JSON.parse(localStorage['defense.account.v1.before']).gold, !!JSON.parse(localStorage['defense.save.v1']).placementsByMap.시험맵])
+      check('기록 · 배치가 그대로 옮겨짐, 있던 기록은 보관', a.gold === 4321 && a.units.length === 200 && a.structures.length === 2000 && a.best === 7 && kept[0] === 5 && kept[1], [a.gold, kept])
+      d.as = await socialUser('custom:kakao')
+      await d.p.locator('.dialog button').last().click()
+      await b(d, '카카오 로그인').click()
+      await b(d, '새로 시작').click()
+      const said = await ok(d)
+      const got = data(byMail(d.as)).units.length
+      check('이어서 로그인하면 계정으로', said.includes('옮겼어요') && got === 200, [said, got])
+      const e = await d.ctx.newPage()
+      await e.goto(OLD)
+      check('옛 주소 기록은 그대로', (await e.evaluate(() => JSON.parse(localStorage['defense.account.v1']).gold)) === 4321)
+      await e.close()
+      await d.p.goto(`${T}#move=zabc`)
+      await d.p.reload()
+      check('망가진 기록은 거절', (await ok(d)).includes('읽지 못했어요'))
       return [d]
     },
     async '판 하기 · 끊김'() {
@@ -296,7 +349,7 @@ async function main() {
   await browser.close()
 }
 
-const vite = spawn('npx', ['vite', '--port', '5180', '--strictPort'], { cwd: `${__dirname}/../../apps/web`, env: { ...process.env, VITE_SUPABASE_URL: U, VITE_SUPABASE_KEY: st.PUBLISHABLE_KEY, VITE_TURNSTILE_KEY: 'test' }, stdio: ['ignore', 'pipe', 'inherit'], detached: true })
+const vite = spawn('npx', ['vite', '--port', '5180', '--strictPort'], { cwd: `${__dirname}/../../apps/web`, env: { ...process.env, VITE_SUPABASE_URL: U, VITE_SUPABASE_KEY: st.PUBLISHABLE_KEY, VITE_TURNSTILE_KEY: 'test', VITE_NEW_HOME: 'http://localhost:5180' }, stdio: ['ignore', 'pipe', 'inherit'], detached: true })
 const ready = new Promise((r) => vite.stdout.on('data', (x) => /Local/.test(String(x)) && r()))
 ready
   .then(main)
