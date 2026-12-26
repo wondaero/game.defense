@@ -52,6 +52,8 @@ async function main() {
     return d
   }
   const b = (d, text) => d.p.locator(`button:text-is("${text}")`).last()
+  /** 처음 로그인한 창에서 시작 (기기 기록이 있으면 버튼 글이 다름) */
+  const begin = (d) => d.p.locator('.account-sheet button.primary:has-text("시작")').click()
   const ok = async (d) => {
     await d.p.waitForSelector('.dialog')
     const t = await d.p.innerText('.dialog')
@@ -84,9 +86,10 @@ async function main() {
       await b(d, '로그인').click()
       await look(d, 'login')
       await b(d, 'Google 로그인').click()
-      await d.p.waitForSelector('text=처음 오셨네요')
+      await d.p.waitForSelector('text=이 기록으로 시작할까요?')
+      check('옮길 기록을 미리 보여 줌', (await d.p.innerText('.account-sheet')).includes('7탄 · 병사 12명 · 골드 4,321'))
       await look(d, 'fresh')
-      await b(d, '새로 시작').click()
+      await begin(d)
       check('기기 기록이 자동으로 옮겨짐', (await ok(d)).includes('옮겼어요'))
       const s = data(byMail(d.as))
       check('서버에 그대로', s.gold === 4321 && s.best === 7 && s.units.length === 12, s)
@@ -177,7 +180,7 @@ async function main() {
       await look(d, 'install2')
       await d.p.locator('.ac-steps button:text-is("로그인")').click()
       await b(d, '카카오 로그인').click()
-      await b(d, '새로 시작').click()
+      await begin(d)
       const said = await ok(d)
       const got = data(byMail(d.as)).units.length
       check('이어서 로그인하면 계정으로', said.includes('옮겼어요') && got === 200, [said, got])
@@ -207,7 +210,7 @@ async function main() {
       await local(d)
       await b(d, '로그인').click()
       await b(d, '카카오 로그인').click()
-      await b(d, '새로 시작').click()
+      await begin(d)
       await ok(d)
       await b(d, '게임 시작').click()
       await d.p.waitForTimeout(500)
@@ -273,7 +276,7 @@ async function main() {
       await local(e)
       await b(e, '로그인').click()
       await b(e, 'Google 로그인').click()
-      await b(e, '새로 시작').click()
+      await begin(e)
       await ok(e)
       sql(`update app.game_accounts set data = jsonb_set(data, '{gold}', '77') where uid = ${uid}`)
       d.as = google
@@ -324,7 +327,7 @@ async function main() {
       await local(d)
       await b(d, '로그인').click()
       await b(d, 'Google 로그인').click()
-      await b(d, '새로 시작').click()
+      await begin(d)
       await ok(d)
       const e = await device(null)
       await e.p.evaluate((a) => localStorage.setItem('defense.account.v1', JSON.stringify({ ...a, best: 2, gold: 5 })), LOCAL())

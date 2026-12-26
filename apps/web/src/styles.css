@@ -1729,7 +1729,8 @@ img, svg, canvas { -webkit-user-drag: none; }
 .title-stage {
   position: relative;
   width: min(100vw, calc(max(100dvh, 480px) * 756 / 1344));
-  min-height: max(100dvh, 480px);
+  /* 위아래 안전 여백(상태 막대 · 내비게이션 막대)은 .title-screen 이 두므로 빼야 화면을 안 넘침 (2026-12-26 아래 버튼이 잘림) */
+  min-height: calc(max(100dvh, 480px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;

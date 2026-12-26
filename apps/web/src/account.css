@@ -42,3 +42,4 @@
 .ac-steps li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; border-radius: 50%; background: #328838; color: #fff; font-size: 13px; font-weight: 800; line-height: 24px; text-align: center; }
 .ac-steps span { display: block; color: var(--dim); font-size: 13px; line-height: 1.5; word-break: keep-all; }
 .ac-steps button { width: 100%; min-height: 42px; margin: 8px 0 3px; }
+.account-sheet .ac-have { padding: 10px 6px; border-radius: 10px; background: #f6efdc; color: var(--text); font-weight: 800; }

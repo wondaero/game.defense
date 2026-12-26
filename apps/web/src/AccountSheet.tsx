@@ -3,6 +3,7 @@ import { auth, forgetLink, linkAuth, startLinking, tokenOf, TURNSTILE_KEY } from
 import { saveFlow, setServerMode, type Flow } from './api/mode.ts'
 import { newServer, openSession, settingsOf, type GameSession } from './api/session.ts'
 import { ServerError, type ServerAccount } from './api/serverApi.ts'
+import { hereSummary } from './api/move.ts'
 import { useBackClose } from './backClose.ts'
 import { Compare } from './Compare.tsx'
 import { showAlert, showConfirm } from './dialog.tsx'
@@ -316,24 +317,35 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
             </>
           ),
         }
-      case 'fresh':
+      case 'fresh': {
+        const here = hereSummary()
         return {
-          title: '처음 오셨네요',
+          title: here ? '이 기록으로 시작할까요?' : '처음 오셨네요',
           el: (
             <>
-              <p>이 {NAME[view.provider]} 로그인에는 아직 게임 기록이 없어요.</p>
+              {here ? (
+                <>
+                  <p>이 기기의 기록을 {NAME[view.provider]} 계정으로 옮겨요.</p>
+                  <p className="ac-have">
+                    {here.best}탄 · 병사 {here.units}명 · 골드 {here.gold.toLocaleString()}
+                  </p>
+                </>
+              ) : (
+                <p>이 {NAME[view.provider]} 로그인에는 아직 게임 기록이 없어요.</p>
+              )}
               <p>다른 방법으로 만든 계정이 있으면, 그 방법으로 로그인한 다음 [내 계정]에서 {NAME[view.provider]} 연동을 해 주세요.</p>
               <div className="row pause-row">
                 <button disabled={busy} onClick={() => void run(async () => { await auth().signOut({ scope: 'local' }); setView({ v: 'login' }) })}>
                   다른 방법
                 </button>
                 <button className="primary inline" disabled={busy} onClick={() => void run(async () => { await newServer().call('create'); await enter() })}>
-                  새로 시작
+                  {here ? '이 기록으로 시작' : '새로 시작'}
                 </button>
               </div>
             </>
           ),
         }
+      }
       case 'local':
         return {
           title: '어느 기록으로 할까요?',
