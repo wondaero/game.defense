@@ -1,7 +1,7 @@
 // 디펜슬라임 게임 서버 (2026-12-25). 정책: docs/account-spec.md · 설계: docs/server-plan.md
 // 화면은 { action, ... } 만 보내고, 뽑기 · 합성 · 판 판정은 모두 여기서 같은 게임 규칙(engine.js)으로 함.
 // 답: { ok: true, ... } 또는 { ok: false, code, error }. error 는 플레이어에게 그대로 보여 줘도 되는 말
-import { applyBarracks, createRngState, DEFAULT_CONFIG, ENGINE_ID, judgeStage, makeNickname, newAccount, randomNickname, restoreAccount, Rng, stageOpen } from '../_shared/engine.js'
+import { applyBarracks, clearRecord, createRngState, DEFAULT_CONFIG, ENGINE_ID, judgeStage, makeNickname, newAccount, randomNickname, restoreAccount, Rng, stageOpen } from '../_shared/engine.js'
 import { cleanupUsers, createIdUser, deleteUser, devPassword, hash, humanCheck, idEmail, passwordOk, rpc, serve, setUserPassword, whoIs, type AuthUser } from '../_shared/backend.ts'
 import { cleanAction, cleanLocalAccount, cleanPlacements, cleanSettings, isObj, sameData } from '../_shared/clean.ts'
 
@@ -237,7 +237,7 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
     return { nickname }
   },
 
-  /** 랭킹 보기 (로그인 안 해도 됨). by: level = 총사령관 레벨 · stage = 최고 스테이지. 남의 것은 총사령관 하나와 최고 기록만 나감 */
+  /** 랭킹 보기 (로그인 안 해도 됨). by: level = 총사령관 레벨 · stage = 서버에서 깬 가장 높은 스테이지와 그때 가장 좋은 병사. 남의 것은 병사 하나와 최고 기록만 나감 */
   async ranking(c) {
     const me = await c.find().catch((e) => {
       if (e instanceof Refuse) return null
@@ -286,7 +286,8 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
       if (!r.ok) throw new Refuse('GAME', r.error)
       const least = (r.value.ticks / DEFAULT_CONFIG.tickRate / MAX_SPEED) * 1000 * 0.8
       if (run.now - run.startedAt < least) throw new Refuse('TOO_FAST', '아직 끝나지 않은 판이에요.')
-      const done = await rpc<{ status: string; version?: number; result?: unknown }>('srv_finish_run', { p_account: row.id, p_run: runId, p_version: row.version, p_data: r.account, p_result: r.value })
+      const record = r.value.cleared ? clearRecord(DEFAULT_CONFIG, row.data.units, placements) : null
+      const done = await rpc<{ status: string; version?: number; result?: unknown }>('srv_finish_run', { p_account: row.id, p_run: runId, p_version: row.version, p_data: r.account, p_result: r.value, p_record: record && { ...record, ticks: r.value.ticks, stars: r.value.stars, migrateV: row.data.migrateV ?? 0 } })
       if (done.status === 'ok') return { result: r.value, data: r.account, version: done.version }
       // 'conflict' · 'done' → 다시 읽어서 (보상 두 번 없음)
     }

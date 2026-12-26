@@ -104,7 +104,7 @@ async function main() {
       check('주소에 로그인 흔적 없음', !d.p.url().includes('code='))
       // 줄이 많을 때 모습
       await d.p.route('**/functions/v1/game', async (r) => {
-        if (JSON.parse(r.request().postData()).action !== 'ranking') return r.fallback()
+        if (JSON.parse(r.request().postData()).by !== 'level') return r.fallback()
         const res = await r.fetch()
         const j = await res.json()
         const top = j.list.find((x) => x.me)
@@ -126,8 +126,8 @@ async function main() {
       await d.p.goBack()
       check('뒤로 가기는 자세히만 닫음', (await d.p.locator('.ranking-detail').count()) === 0 && (await d.p.locator('.ranking').count()) === 1)
       await d.p.locator('.rk-tabs button').last().click()
-      await d.p.waitForSelector('.rk-list')
-      check('스테이지 순위', (await d.p.innerText('.rk-mine')).length > 0)
+      await d.p.waitForSelector('.rk-mine:has-text("한 번 깨면")')
+      check('한 판도 안 깨면 스테이지 순위 없음', (await d.p.locator('.rk-list button.me').count()) === 0)
       await d.p.locator('nav button:has-text("상점")').click()
       check('상점에 서버 골드', (await d.p.innerText('body')).includes('4,321'))
       await d.p.locator('.shop-row').filter({ hasText: '장 보유' }).locator('.buy:enabled').first().click()
@@ -266,6 +266,18 @@ async function main() {
       const g2 = data(byMail(d.as)).gold
       check('다시 보내면 보상을 받음', g2 > gold, [gold, g2])
       check('기록 안 됨 글 없음', !(await d.p.innerText('body')).includes('기록 안 됨'))
+      await d.p.reload()
+      await b(d, '게임 시작').click()
+      await d.p.locator('nav button:has-text("랭킹")').click()
+      await d.p.locator('.rk-tabs button').last().click()
+      await d.p.waitForSelector('.rk-list button.me')
+      const line = await d.p.innerText('.rk-list button.me')
+      check('깬 병사로 스테이지 순위', line.includes('1탄') && /총 \d+명/.test(line), line)
+      await d.p.locator('.rk-list button.me').click()
+      check('깬 병사 자세히', /1탄을 총 \d+명으로 깼어요/.test(await d.p.innerText('.ranking-detail')))
+      await look(d, 'ranking-stage-detail')
+      await d.p.locator('.ranking-detail .sheet-close').click()
+      await look(d, 'ranking-stage')
       return [d]
     },
     async '게임 ID → 카카오 연동 → 통합'() {

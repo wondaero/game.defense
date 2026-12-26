@@ -341,7 +341,12 @@ const tests: Record<string, () => Promise<void>> = {
     check('초기화하면 다시 비교', c2.status === 'compare' && c2.local.gold === 888 && c2.server.gold === 777, c2)
     const r2 = await call(u.token, { action: 'localImport', accountId: u.acc.id, version: r.account.version, local: more, agree: true })
     check('다시 가져오기 · 앞 기록은 보관', r2.ok && r2.account.data.gold === 888 && sql(`select count(*) from app.archives where account_id = '${u.acc.id}' and reason = 'import' and (data ->> 'gold')::int = 777`) === '1', r2)
-    check('그 뒤엔 또 막힘', (await call(u.token, { action: 'localInspect', accountId: u.acc.id, local })).status === 'used')
+    sql(`insert into app.stage_records values ('${u.acc.id}', 3, false, 1, 0, 1, 1, 1, '{}', '{}', 3); update app.game_accounts set settings_version = settings_version + 1, data = data where id = '${u.acc.id}'`)
+    check('놀기 · 배치 저장으로는 깬 기록이 안 지워짐', sql(`select count(*) from app.stage_records where account_id = '${u.acc.id}'`) === '1')
+    sql(`update app.game_accounts set local_imported_at = null where id = '${u.acc.id}'`)
+    const r3 = await call(u.token, { action: 'localImport', accountId: u.acc.id, version: r2.account.version, local, agree: true })
+    check('기기 기록으로 바꾸면 깬 기록은 지워짐', r3.ok && sql(`select count(*) from app.stage_records where account_id = '${u.acc.id}'`) === '0', r3.code)
+    check('그 뒤엔 또 막힘', (await call(u.token, { action: 'localInspect', accountId: u.acc.id, local: more })).status === 'used')
     // 실제로 나올 수 있는 병사는 모두 통과해야 함
     const rng = new Rng(createRngState(99))
     let lost = 0
@@ -370,8 +375,27 @@ const tests: Record<string, () => Promise<void>> = {
     const mine = lv.list.find((x: Res) => x.me)
     check('가장 높은 레벨 한 명 · 같으면 능력 2개', mine.level === 900 && mine.unit.commanderLevel === 900 && mine.unit.ability2?.kind === 'crit' && mine.unit.ability.kind === 'stun', mine)
     check('내 순위', lv.me.rank === 2 && lv.me.joined && lv.me.level === 900, lv.me)
+    check('한 판도 안 깨면 스테이지 순위 없음', isDeepStrictEqual(names(await rank('stage', c.token)), []) && (await rank('stage', c.token)).me.rank === null)
+    // 실제로 깬 것처럼: 판을 만들고 판정 결과를 저장
+    const clear = (u: Res, stage: number, x: Res) => {
+      const run = sql(`select public.srv_start_run('${u.acc.id}', ${stage}, 1, 'manual')`)
+      const rec = { letters: false, grade: 9, level: 900, count: 5, ticks: 100, stars: 3, deck: { 9: 1 }, unit: cmd(1, 900), migrateV: 3, ...x }
+      return sql(`select public.srv_finish_run(id, '${run}', version, data, '{}', '${JSON.stringify(rec)}') ->> 'status' from app.game_accounts where id = '${u.acc.id}'`)
+    }
+    check('깬 기록 저장', clear(a, 2001, {}) === 'ok' && clear(b, 2005, {}) === 'ok' && clear(c, 2005, { grade: 1, level: 0, count: 3, unit: white }) === 'ok')
     const st = await rank('stage', c.token)
-    check('스테이지 → 별 → 레벨 순서', isDeepStrictEqual(names(st), [c.acc.nickname, b.acc.nickname, a.acc.nickname]) && st.list[0].unit === null && st.me.rank === 1, st)
+    check('스테이지 → 별 → 레벨 순서', isDeepStrictEqual(names(st), [c.acc.nickname, b.acc.nickname, a.acc.nickname]) && st.me.rank === 1, st)
+    check('깬 병사 · 인원', st.list[0].count === 3 && st.list[0].unit.rank === undefined && st.list[0].level === 0 && st.list[1].unit.commanderLevel === 900, st.list[0])
+    const kept = () => sql(`select count || '/' || ticks || '/' || letters from app.stage_records where account_id = '${c.acc.id}' and stage_no = 2005`)
+    const same = { grade: 1, level: 0, unit: white }
+    clear(c, 2005, { ...same, count: 4, ticks: 1 })
+    check('더 나쁜 덱이면 그대로', kept() === '3/100/false', kept())
+    clear(c, 2005, { ...same, count: 1, ticks: 1, letters: true })
+    check('알파벳 병사를 쓴 판은 밀림', kept() === '3/100/false', kept())
+    clear(c, 2005, { ...same, count: 3, ticks: 90 })
+    check('더 빠르면 바뀜', kept() === '3/90/false', kept())
+    clear(c, 2002, { ...same })
+    check('낮은 탄을 깨도 가장 높은 탄', (await rank('stage', c.token)).me.best === 2005)
     check('총사령관이 없으면 레벨 순위 없음', (await rank('level', c.token)).me.rank === null)
     const guest = await rank('level', null)
     check('로그인 안 해도 봄', guest.ok && guest.me === null && guest.list.length === lv.list.length && guest.list.every((x: Res) => !x.me))
@@ -386,7 +410,7 @@ const tests: Record<string, () => Promise<void>> = {
     sql(`update app.game_accounts set ban_until = now() + interval '1 day' where id = '${b.acc.id}'`)
     check('정지되면 빠짐', isDeepStrictEqual(names(await rank('level', a.token)), [a.acc.nickname]))
     for (const u of [a, b, c, d]) check('탈퇴', (await call(u.token, { action: 'withdraw', accountId: u.acc.id, browserId: u.browserId, agree: true })).ok)
-    check('탈퇴하면 빠짐', names(await rank('stage', null)).length === 0)
+    check('탈퇴하면 빠짐 · 깬 기록도 지움', names(await rank('stage', null)).length === 0 && [a, b, c].every((u) => sql(`select count(*) from app.stage_records where account_id = '${u.acc.id}'`) === '0'))
   },
 
   async '운영자: 유저 관리'() {

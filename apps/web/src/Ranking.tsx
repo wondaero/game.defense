@@ -15,12 +15,14 @@ interface Row {
   level: number
   best: number
   stars: number
+  /** 스테이지 순위: 그 판에 출전한 병사 수 */
+  count: number | null
   unit: UnitInstance | null
   me: boolean
 }
 interface Reply extends Record<string, unknown> {
   list: Row[]
-  me: { nickname: string | null; level: number; best: number; joined: boolean; rank: number | null } | null
+  me: { nickname: string | null; level: number | null; best: number | null; joined: boolean; rank: number | null } | null
 }
 const TABS: readonly [By, string][] = [
   ['level', '총사령관 레벨'],
@@ -64,7 +66,7 @@ export function Ranking({ cfg, session }: { cfg: DefenseConfig; session: GameSes
           ? ''
           : by === 'level'
             ? '총사령관을 만들면 순위가 나와요.'
-            : '스테이지를 깨면 순위가 나와요.'
+            : '스테이지를 한 번 깨면 순위가 나와요.'
   return (
     <>
       <section className="ranking">
@@ -84,7 +86,7 @@ export function Ranking({ cfg, session }: { cfg: DefenseConfig; session: GameSes
           ) : !data ? (
             <p className="rk-empty">불러오는 중…</p>
           ) : data.list.length === 0 ? (
-            <p className="rk-empty">아직 순위가 없어요.</p>
+            <p className="rk-empty">{by === 'stage' ? '아직 순위가 없어요. 스테이지를 깨면 나와요.' : '아직 순위가 없어요.'}</p>
           ) : (
             <ol className="rk-list">
               {data.list.map((r, i) => (
@@ -94,7 +96,7 @@ export function Ranking({ cfg, session }: { cfg: DefenseConfig; session: GameSes
                     <Face cfg={cfg} u={r.unit} />
                     <span className="rk-name">
                       <b>{r.nickname ?? '이름 없음'}</b>
-                      <small>{r.unit ? unitAbilities(r.unit).map((a) => ABILITY_NAMES[a.kind]).join(' · ') || '특수능력 없음' : '총사령관 없음'}</small>
+                      <small>{r.unit && lineOf(cfg, r.unit, r.count)}</small>
                     </span>
                     <span className="rk-score">
                       {r.unit && <CommanderLevelBadge u={r.unit} />}
@@ -110,7 +112,7 @@ export function Ranking({ cfg, session }: { cfg: DefenseConfig; session: GameSes
           <p className="rk-mine">
             {mine || (
               <>
-                내 순위 <b>{me!.rank}위</b> · {by === 'level' ? `Lv.${me!.level}` : stageName(me!.best)}
+                내 순위 <b>{me!.rank}위</b> · {by === 'level' ? `Lv.${me!.level}` : stageName(me!.best!)}
               </>
             )}
           </p>
@@ -118,21 +120,31 @@ export function Ranking({ cfg, session }: { cfg: DefenseConfig; session: GameSes
       </section>
       {open && (
         <div className="modal-back sheet" onClick={() => setOpen(null)}>
-          <div className="modal sheet ranking-detail" role="dialog" aria-label="총사령관 자세히" onClick={(e) => e.stopPropagation()}>
+          <div className="modal sheet ranking-detail" role="dialog" aria-label="병사 자세히" onClick={(e) => e.stopPropagation()}>
             <h3>{open.nickname ?? '이름 없음'}</h3>
             <button className="sheet-close" aria-label="닫기" onClick={() => setOpen(null)}>
               <Icon name="close" />
             </button>
             <p className="rk-sum">
-              최고 {open.best ? stageName(open.best) : '-'} · <Icon name="star" /> {open.stars.toLocaleString()}
+              {open.count ? (
+                `${stageName(open.best)}을 총 ${open.count}명으로 깼어요. 그중 가장 좋은 병사예요.`
+              ) : (
+                <>
+                  최고 {open.best ? stageName(open.best) : '-'} · <Icon name="star" /> {open.stars.toLocaleString()}
+                </>
+              )}
             </p>
-            {open.unit ? <UnitDetail u={open.unit} cfg={cfg} look /> : <p className="rk-empty">아직 총사령관이 없어요.</p>}
+            {open.unit ? <UnitDetail u={open.unit} cfg={cfg} look /> : null}
           </div>
         </div>
       )}
     </>
   )
 }
+
+/** 줄 아래 작은 글: 인원 · 병사 이름(총사령관은 레벨 배지가 있어 뺌) · 특수능력 */
+const lineOf = (cfg: DefenseConfig, u: UnitInstance, count: number | null) =>
+  [count ? `총 ${count}명` : '', u.rank === 'legend' ? '' : unitLook(cfg, u).title, unitAbilities(u).map((a) => ABILITY_NAMES[a.kind]).join(' · ') || '특수능력 없음'].filter(Boolean).join(' · ')
 
 function Face({ cfg, u }: { cfg: DefenseConfig; u: UnitInstance | null }) {
   if (!u) return <UnitFace body="unit_t1" tool={null} />
