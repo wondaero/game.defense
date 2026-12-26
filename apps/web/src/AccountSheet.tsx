@@ -164,10 +164,11 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
     setServerMode(true)
     const a = s.account
     const local = localRecord()
-    if (!local || a.localImported || localStorage.getItem(asked(a.id)) === localPrint()) return finish(s)
+    if (!local || localStorage.getItem(asked(a.id)) === localPrint()) return finish(s)
     const r = await s.server.call<{ status: string; local?: Summary; server?: Side }>('localInspect', { accountId: a.id, local })
     if (r.status !== 'compare') {
-      if (r.status === 'same') localStorage.setItem(asked(a.id), localPrint())
+      if (r.status !== 'bad') localStorage.setItem(asked(a.id), localPrint())
+      if (r.status === 'used') await showAlert('이미 한 번 옮긴 계정이에요.\n계정에 있는 기록으로 이어서 해요. 이 기기의 기록도 그대로 남아 있어요.')
       if (r.status === 'bad') await showAlert('이 기기의 기록은 옮길 수 없는 모양이에요.\n기기에는 그대로 남아 있어요.')
       return finish(s)
     }
@@ -395,7 +396,7 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
                 <button
                   disabled={busy}
                   onClick={() =>
-                    void showConfirm({ title: '이 기기 기록으로 바꾸기', message: `계정에 있던 기록(${recordLine(view.server)})이 사라져요. 되돌릴 수 없어요.`, ok: '바꾸기', danger: true }).then((y) => {
+                    void showConfirm({ title: '이 기기 기록으로 바꾸기', message: `계정에 있던 기록(${recordLine(view.server)})이 사라져요. 되돌릴 수 없고, 이 계정에서는 한 번만 할 수 있어요.`, ok: '바꾸기', danger: true }).then((y) => {
                       if (y) void run(() => importLocal(view.session))
                     })
                   }

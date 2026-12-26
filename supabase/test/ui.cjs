@@ -346,9 +346,16 @@ async function main() {
       await b(e, '로그인').click()
       await b(e, 'Google 로그인').click()
       check('로그인을 취소하고 오면 알려 줌', (await ok(e)).includes('로그인하지 못했어요'))
-      // 한 번 가져온 계정이어도 기록이 다르면 물어봄
       e.as = mail
       await b(e, 'Google 로그인').click()
+      check('이미 한 번 옮긴 계정이면 알려 줌', (await ok(e)).includes('이미 한 번 옮긴 계정'))
+      await b(e, '내 계정').waitFor()
+      check('두 기록 모두 그대로', (await e.p.evaluate(() => JSON.parse(localStorage['defense.account.v1']).gold)) === 5 && data(byMail(mail)).gold === 4321)
+      // 횟수를 초기화한 다음
+      sql(`update app.game_accounts set local_imported_at = null where id = (select account_id from app.login_methods m where ${byMail(mail)})`)
+      await e.p.reload()
+      await b(e, '내 계정').click()
+      await b(e, '이 기기 기록 가져오기').click()
       await e.p.waitForSelector('text=어느 기록으로 할까요?')
       await look(e, 'local')
       await b(e, '계정 기록').click()
@@ -377,9 +384,7 @@ async function main() {
       await e.p.evaluate((a) => localStorage.setItem('defense.account.v1', JSON.stringify({ ...a, gold: 55 })), LOCAL())
       await b(e, '로그인').click()
       await b(e, 'Google 로그인').click()
-      await e.p.waitForSelector('text=어느 기록으로 할까요?')
-      check('다시 로그인할 때도 비교', (await e.p.innerText('.ac-compare')).includes('55'))
-      await b(e, '계정 기록').click()
+      check('옮긴 뒤 또 하면 막고 알려 줌', (await ok(e)).includes('이미 한 번 옮긴 계정') && data(byMail(mail)).gold === 99)
       await b(e, '내 계정').waitFor()
       await b(e, '내 계정').click()
       await b(e, '회원 탈퇴').click()

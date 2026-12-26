@@ -45,12 +45,6 @@ const makeGameId = () => {
   return `DS-${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8)}`
 }
 
-/**
- * 기기 기록 가져오기를 계정당 한 번으로 막을지. 2026-12-26 사용자: 옮기기가 되는 걸 확인할 때까지 풀어 둠.
- * 풀린 동안은 예전 기록으로 되돌리기가 되므로 랭킹 · 공개 전에 꼭 true 로
- */
-const IMPORT_ONCE = false
-
 const view = (r: Row) => ({
   id: r.id,
   uid: r.uid,
@@ -59,7 +53,7 @@ const view = (r: Row) => ({
   settings: r.settings,
   version: r.version,
   settingsVersion: r.settingsVersion,
-  localImported: IMPORT_ONCE && r.localImported,
+  localImported: r.localImported,
   methods: r.methods,
   /** 소셜을 하나라도 연결하면 정식 계정 (랭킹 등) */
   full: r.methods.some((m) => m.provider !== 'id'),
@@ -321,20 +315,20 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
   /** 기기 기록 가져오기 1: 서버 기록과 비교만 */
   async localInspect(c) {
     const row = await c.account()
-    if (IMPORT_ONCE && row.localImported) return { status: 'used' }
     const local = cleanLocalAccount(c.body.local)
     if (!local) return { status: 'bad' }
     if (sameData(local, row.data)) return { status: 'same' }
+    if (row.localImported) return { status: 'used' }
     return { status: 'compare', local: dataSummary(local), server: summary(row) }
   },
-  /** 기기 기록 가져오기 2: 서버 기록을 기기 기록으로 바꿈 (횟수는 IMPORT_ONCE) */
+  /** 기기 기록 가져오기 2: 서버 기록을 기기 기록으로 바꿈 (계정당 한 번) */
   async localImport(c) {
     if (c.body.agree !== true) throw new Refuse('AGREE', '사라지는 기록을 확인하고 동의해 주세요.')
     const local = cleanLocalAccount(c.body.local)
     if (!local) throw new Refuse('LOCAL_BAD', '이 기기의 기록을 읽을 수 없어요.')
     const row = await c.account()
     if (c.body.version !== row.version) throw await stale(c)
-    const r = await rpc<{ status: string; account?: Row }>('srv_import_local', { p_account: row.id, p_version: row.version, p_data: local, p_settings: cleanSettings(c.body.settings), p_once: IMPORT_ONCE })
+    const r = await rpc<{ status: string; account?: Row }>('srv_import_local', { p_account: row.id, p_version: row.version, p_data: local, p_settings: cleanSettings(c.body.settings) })
     if (r.status === 'used') throw new Refuse('LOCAL_USED', '기기 기록은 한 번만 가져올 수 있어요.')
     if (r.status !== 'ok') throw await stale(c)
     return { account: view(r.account!) }
