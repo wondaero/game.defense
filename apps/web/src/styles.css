@@ -1783,15 +1783,29 @@ img, svg, canvas { -webkit-user-drag: none; }
 }
 .title-buttons .title-start {
   --depth: 4px;
+  position: relative;
+  overflow: hidden;
   width: 100%;
   min-height: 54px;
   font-size: clamp(18px, 5vw, 21px);
   border-radius: 18px;
-  background: linear-gradient(180deg, #62e36e 0%, #2eb843 56%, #249b36 100%);
-  border: 3px solid #d49724;
-  color: #fff;
-  text-shadow: 0 1.5px 0 rgba(20, 82, 30, 0.55);
-  box-shadow: 0 4px 0 #8f6015;
+  background: linear-gradient(180deg, #6fd14b 0%, #46b032 54%, #369325 100%);
+  border: 3px solid #236b24;
+  color: #fffef7;
+  text-shadow: 0 1.5px 0 rgba(20, 74, 24, 0.55);
+  box-shadow: 0 4px 0 #236b24;
+}
+.title-buttons .title-start::before {
+  content: '';
+  position: absolute;
+  inset: 2px 6px auto;
+  height: 40%;
+  border-radius: 14px 14px 10px 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.title-buttons .title-start svg {
+  filter: drop-shadow(0 1px 1px rgba(20, 74, 24, 0.5));
 }
 .title-sub { display: flex; gap: 10px; width: 100%; align-items: flex-end; }
 .title-buttons .title-settings {
