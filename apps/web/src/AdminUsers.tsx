@@ -384,7 +384,7 @@ function UserDetail({ user: u, onChange, onBack, ask }: { user: User; onChange: 
               바꾸기
             </button>
             {u.nickname && (
-              <button disabled={busy} onClick={() => void showConfirm({ title: '닉네임 지우기', message: `${name} 닉네임을 지울까요?`, ok: '지우기', danger: true }).then((y) => (y ? send({ op: 'nickname', nickname: null }, () => {}) : undefined))}>
+              <button disabled={busy} onClick={() => void showConfirm({ title: '닉네임 지우기', message: `${name} 닉네임을 지울까요?\n다음 접속 때 무작위로 새로 정해져요.`, ok: '지우기', danger: true }).then((y) => (y ? send({ op: 'nickname', nickname: null }, () => {}) : undefined))}>
                 지우기
               </button>
             )}

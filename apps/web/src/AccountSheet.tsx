@@ -1,3 +1,4 @@
+import { NICK_ADJECTIVES, NICK_NOUNS } from '@def/defense'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { auth, forgetLink, linkAuth, startLinking, tokenOf, TURNSTILE_KEY } from './api/auth.ts'
 import { saveFlow, setServerMode, type Flow } from './api/mode.ts'
@@ -79,11 +80,41 @@ const copy = (text: string) =>
   )
 const gameIdOf = (a: ServerAccount) => a.methods.find((m) => m.provider === 'id')?.gameId ?? null
 
+/** 닉네임 고르기: 정해진 형용사 + 명사 (직접 입력 없음 → 욕설 걸러낼 필요 없음) */
+function NickPick({ now, busy, onPick }: { now: string | null; busy: boolean; onPick: (adjective: string, noun: string) => void }) {
+  const [word0, word1] = (now ?? '').split(' ')
+  const [adj, setAdj] = useState(NICK_ADJECTIVES.includes(word0!) ? word0! : NICK_ADJECTIVES[0]!)
+  const [noun, setNoun] = useState(NICK_NOUNS.includes(word1!) ? word1! : NICK_NOUNS[0]!)
+  const any = (list: readonly string[]) => list[Math.floor(Math.random() * list.length)]!
+  return (
+    <div className="ac-nick">
+      {([['앞 단어', NICK_ADJECTIVES, adj, setAdj], ['뒤 단어', NICK_NOUNS, noun, setNoun]] as const).map(([label, list, value, set]) => (
+        <select key={label} aria-label={`닉네임 ${label}`} value={value} onChange={(e) => set(e.target.value)}>
+          {list.map((w) => (
+            <option key={w}>{w}</option>
+          ))}
+        </select>
+      ))}
+      <button
+        disabled={busy}
+        onClick={() => {
+          setAdj(any(NICK_ADJECTIVES))
+          setNoun(any(NICK_NOUNS))
+        }}
+      >
+        🎲 무작위
+      </button>
+      <button disabled={busy || (adj === word0 && noun === word1)} onClick={() => onPick(adj, noun)}>
+        이걸로 정하기
+      </button>
+    </div>
+  )
+}
+
 export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { session: GameSession | null; flow: Flow | null; onPlay: (s: GameSession) => void; onLogout: () => void; onClose: () => void }) {
   const [view, setView] = useState<View>(flow ? { v: 'busy', text: '확인하는 중…' } : { v: session ? 'me' : 'login' })
   const [busy, setBusy] = useState(false)
   const [me, setMe] = useState<ServerAccount | null>(session?.server.current() ?? null)
-  const [nick, setNick] = useState(me?.nickname ?? '')
   const home = (): View => ({ v: session ? 'me' : 'login' })
   const close = () => {
     if (busy) return
@@ -502,6 +533,8 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
     return (
       <div className="ac-me">
         <dl>
+          <dt>닉네임</dt>
+          <dd>{a.nickname ?? '-'}</dd>
           <dt>고유번호</dt>
           <dd>
             {a.uid} <button className="link" onClick={() => void copy(String(a.uid))}>복사</button>
@@ -518,22 +551,19 @@ export function AccountSheet({ session, flow, onPlay, onLogout, onClose }: { ses
           <dd>{a.methods.map((m) => NAME[m.provider]).join(' · ')}</dd>
         </dl>
         {!a.full && <p className="ac-warn">지금은 체험 계정이에요. 카카오나 구글을 연동하면 게임 ID를 잊어도 기록을 지킬 수 있어요.</p>}
-        <form
-          className="ac-line"
-          onSubmit={(e) => {
-            e.preventDefault()
+        <NickPick
+          now={a.nickname}
+          busy={busy}
+          onPick={(adjective, noun) =>
             void run(async () => {
-              const r = await session!.server.call<{ nickname: string }>('setNickname', { accountId: a.id, nickname: nick.trim() })
+              const r = await session!.server.call<{ nickname: string }>('setNickname', { accountId: a.id, adjective, noun })
               const next = { ...session!.server.current()!, nickname: r.nickname }
               session!.server.adopt(next)
               setMe(next)
-              void showAlert('닉네임을 정했어요.')
+              void showAlert(`닉네임을 정했어요.\n${r.nickname}`)
             })
-          }}
-        >
-          <input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={10} placeholder="닉네임 2~10자" aria-label="닉네임" />
-          <button disabled={busy || nick.trim().length < 2 || nick.trim() === a.nickname}>{a.nickname ? '바꾸기' : '정하기'}</button>
-        </form>
+          }
+        />
         {(!has('google') || !has('kakao') || !id) && (
           <button className="ac-wide" disabled={busy} onClick={() => setView({ v: 'link' })}>
             계정 연동

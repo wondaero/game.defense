@@ -18,9 +18,9 @@
 .ac-me dt { color: var(--dim); }
 .ac-me dd { margin: 0; overflow-wrap: anywhere; }
 .ac-me .ac-wide { display: block; margin: 0 0 11px; }
-.ac-line { display: flex; gap: 8px; margin: 0 0 14px; align-items: flex-end; }
-.ac-line input { flex: 1; }
-.ac-line button { flex: none; min-height: 41px; margin-bottom: 3px; }
+.ac-nick { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 8px; margin: 0 0 14px; }
+.ac-nick select { min-width: 0; height: 44px; padding: 0 8px; font-size: 16px; border-radius: 10px; }
+.ac-nick button { min-height: 41px; padding: 4px 6px; margin-bottom: 3px; }
 .ac-leave { color: var(--dim) !important; font-size: 13px; }
 .ac-compare { width: 100%; margin: 0 0 12px; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
 .ac-compare th, .ac-compare td { padding: 5px 1px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; text-align: center; }

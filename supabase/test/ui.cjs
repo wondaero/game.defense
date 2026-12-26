@@ -265,9 +265,14 @@ async function main() {
       await d.p.locator('.account-sheet button:has-text("게임 시작")').click()
       await b(d, '내 계정').click()
       await look(d, 'me')
-      await d.p.fill('[aria-label="닉네임"]', `손${Date.now() % 1e7}`)
-      await b(d, '정하기').click()
-      check('닉네임', (await ok(d)).includes('정했어요'))
+      check('처음엔 무작위 닉네임', /^[가-힣]+ [가-힣]+/.test(await d.p.innerText('.ac-me dd')))
+      await d.p.selectOption('[aria-label="닉네임 앞 단어"]', '용감한')
+      await d.p.selectOption('[aria-label="닉네임 뒤 단어"]', '슬라임')
+      if (await b(d, '이걸로 정하기').isEnabled()) {
+        await b(d, '이걸로 정하기').click()
+        check('닉네임', (await ok(d)).includes('용감한 슬라임'))
+      }
+      check('같은 단어면 더 누를 것 없음', await b(d, '이걸로 정하기').isDisabled())
       await b(d, '계정 연동').click()
       await look(d, 'link')
       await b(d, '카카오 연동').click()

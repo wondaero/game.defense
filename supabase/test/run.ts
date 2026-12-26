@@ -351,8 +351,7 @@ const tests: Record<string, () => Promise<void>> = {
     check('운영자가 아니면 없는 요청', (await go({ op: 'find' })).code === 'NOT_FOUND')
     sql(`insert into app.admins (account_id) values ('${boss.acc.id}')`)
     check('비밀번호가 다르면 거절', (await go({ op: 'find', password: 'x' })).code === 'DEV_PASSWORD')
-    const nick = `찾기${Math.floor(Math.random() * 1e6)}`
-    await call(u.token, { action: 'setNickname', accountId: u.acc.id, nickname: nick })
+    const nick = (await call(u.token, { action: 'setNickname', accountId: u.acc.id, adjective: '졸린', noun: '수달' })).nickname as string
     for (const query of [String(u.acc.uid), nick, nick.slice(0, 5), u.gameId, u.gameId.toLowerCase()]) check(`찾기 ${query}`, (await go({ op: 'find', query })).list?.some((x: Res) => x.uid === u.acc.uid))
     check('없는 유저 찾기 · 특수문자', (await go({ op: 'find', query: "%_'" })).list?.length === 0)
     const all = await go({ op: 'find', query: '' })
@@ -380,6 +379,7 @@ const tests: Record<string, () => Promise<void>> = {
     check('풀기', (await go({ op: 'unban' })).user.ban === null && (await call(u.token, { action: 'barracks', accountId: u.acc.id, version: v2.version, request: { type: 'draw' } })).ok)
     check('운영자 자신은 정지 불가', (await go({ op: 'ban', days: 1, target: boss.acc.id })).code === 'NO_USER')
     check('닉네임 지우기', (await go({ op: 'nickname', nickname: null })).user.nickname === null)
+    check('지우면 다음 접속 때 무작위로 새로', /^[가-힣]+ [가-힣]+/.test((await call(u.token, { action: 'enter' })).account.nickname))
     check('한 일이 모두 남음', (await go({ op: 'get' })).user.log.length === 7, (await go({ op: 'get' })).user.log)
     await go({ op: 'ban', days: 0 })
     check('정지돼도 탈퇴는 됨', (await call(u.token, { action: 'withdraw', accountId: u.acc.id, browserId: u.browserId, agree: true })).ok)
@@ -428,11 +428,24 @@ const tests: Record<string, () => Promise<void>> = {
 
   async '닉네임 · 탈퇴 · 개발자'() {
     const u = await idUser()
-    const nick = `용사${Math.floor(Math.random() * 1e6)}`
-    check('닉네임', (await call(u.token, { action: 'setNickname', accountId: u.acc.id, nickname: nick })).ok)
     const v = await socialUser('google')
-    check('같은 닉네임', (await call(v.token, { action: 'setNickname', accountId: v.acc.id, nickname: nick })).code === 'NICKNAME_TAKEN')
-    check('이상한 닉네임', (await call(v.token, { action: 'setNickname', accountId: v.acc.id, nickname: '<b>' })).code === 'BAD_REQUEST')
+    // 만든 뒤 화면이 불러올 때(enter) 붙음
+    const vn = (await call(v.token, { action: 'enter' })).account.nickname
+    check('새 계정은 무작위 닉네임', [u.acc.nickname, vn].every((x) => /^[가-힣]+ [가-힣]+/.test(x)), [u.acc.nickname, vn])
+    check('다시 불러와도 그대로', (await call(v.token, { action: 'enter' })).account.nickname === vn)
+    const pick = async (who: Res, adjective: unknown, noun: unknown) => call(who.token, { action: 'setNickname', accountId: who.acc.id, adjective, noun })
+    sql(`update app.game_accounts set nickname = null where nickname like '빛나는 도넛%'`)
+    check('닉네임', (await pick(u, '빛나는', '도넛')).nickname === '빛나는 도넛')
+    check('같은 닉네임이면 숫자', (await pick(v, '빛나는', '도넛')).nickname === '빛나는 도넛 2')
+    check('같은 걸 다시 골라도 그대로', (await pick(v, '빛나는', '도넛')).nickname === '빛나는 도넛 2')
+    await pick(u, '졸린', '만두')
+    const w3 = await socialUser('google')
+    check('빈 숫자부터', (await pick(w3, '빛나는', '도넛')).nickname === '빛나는 도넛')
+    const many = await Promise.all([1, 2, 3, 4].map(() => socialUser('google')))
+    const got = await Promise.all(many.map((m) => pick(m, '빛나는', '도넛')))
+    check('한꺼번에 골라도 안 겹침', isDeepStrictEqual(got.map((g) => g.nickname).sort(), ['빛나는 도넛 3', '빛나는 도넛 4', '빛나는 도넛 5', '빛나는 도넛 6']), got)
+    for (const [a, n] of [['<b>', '도넛'], ['도넛', '빛나는'], [null, '도넛'], [['빛나는'], '도넛'], ['빛나는', '도넛 2']]) check(`목록에 없는 단어 ${a} ${n}`, (await pick(v, a, n)).code === 'BAD_REQUEST')
+    check('직접 쓴 닉네임은 안 받음', (await call(v.token, { action: 'setNickname', accountId: v.acc.id, nickname: '직접쓴이름' })).code === 'BAD_REQUEST')
     const dev = (x: Res) => call(v.token, { action: 'dev', accountId: v.acc.id, version: 1, password: 'local-dev-password', op: 'grantGold', n: 500, ...x })
     check('관리자가 아니면 없는 요청', (await dev({})).code === 'NOT_FOUND')
     sql(`insert into app.admins (account_id) values ('${v.acc.id}')`)

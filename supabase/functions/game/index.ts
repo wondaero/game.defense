@@ -1,7 +1,7 @@
 // 디펜슬라임 게임 서버 (2026-12-25). 정책: docs/account-spec.md · 설계: docs/server-plan.md
 // 화면은 { action, ... } 만 보내고, 뽑기 · 합성 · 판 판정은 모두 여기서 같은 게임 규칙(engine.js)으로 함.
 // 답: { ok: true, ... } 또는 { ok: false, code, error }. error 는 플레이어에게 그대로 보여 줘도 되는 말
-import { applyBarracks, createRngState, DEFAULT_CONFIG, ENGINE_ID, judgeStage, newAccount, restoreAccount, Rng, stageOpen } from '../_shared/engine.js'
+import { applyBarracks, createRngState, DEFAULT_CONFIG, ENGINE_ID, judgeStage, makeNickname, newAccount, randomNickname, restoreAccount, Rng, stageOpen } from '../_shared/engine.js'
 import { cleanupUsers, createIdUser, deleteUser, devPassword, hash, humanCheck, idEmail, passwordOk, rpc, serve, setUserPassword, whoIs, type AuthUser } from '../_shared/backend.ts'
 import { cleanAction, cleanLocalAccount, cleanPlacements, cleanSettings, isObj } from '../_shared/clean.ts'
 
@@ -163,6 +163,8 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
   /** 로그인한 뒤 처음. 게임 계정이 없으면 account: null → 화면이 새로 시작(create)할지 연동할지 물음 */
   async enter(c) {
     const row = await c.find()
+    // 닉네임이 없으면(새 계정 · 운영자가 지움) 무작위로 하나
+    if (row && !row.nickname) row.nickname = await rpc<string | null>('srv_pick_nickname', { p_account: row.id, p_base: randomNickname(freshRng()) })
     return { account: row && view(row), provider: (await c.user()).provider }
   },
   /** 카카오 · 구글로 새 게임 시작 */
@@ -228,8 +230,10 @@ const actions: Record<string, (c: Ctx) => Promise<Obj>> = {
     return {}
   },
   async setNickname(c) {
-    const nickname = str(c.body.nickname, '닉네임은 한글 · 영문 · 숫자 2~10자', NICKNAME)
-    if (!(await rpc<boolean>('srv_set_nickname', { p_account: (await c.account()).id, p_nickname: nickname }))) throw new Refuse('NICKNAME_TAKEN', '이미 쓰는 닉네임이에요.')
+    const base = makeNickname(c.body.adjective, c.body.noun)
+    if (!base) throw new Refuse('BAD_REQUEST', '목록에 있는 단어로 골라 주세요.')
+    const nickname = await rpc<string | null>('srv_pick_nickname', { p_account: (await c.account()).id, p_base: base })
+    if (!nickname) throw new Refuse('NO_ACCOUNT', '게임 계정이 없어요.')
     return { nickname }
   },
 
